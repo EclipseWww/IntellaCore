@@ -115,6 +115,9 @@ export const getActivityInstructions = (activity) =>
 /** AI 评分提示词（教师可见；旧数据在 description 中） */
 export const getActivityAiPrompt = (activity) => (activity && (activity.aiPrompt || activity.description)) || '';
 
+/** 整页编辑器的活动（HTML、Python）：学生端不显示活动标题栏，编辑器占满页面 */
+export const WORKSPACE_TYPES = new Set(['html', 'python']);
+
 /** 在编辑器内自己显示说明的类型（流程图、HTML、填空、Python）；其余类型的说明显示在活动上方 */
 export const SELF_INSTRUCTION_TYPES = new Set(['flowchart', 'html', 'fillblank', 'python']);
 

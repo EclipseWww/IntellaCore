@@ -73,6 +73,27 @@
   background: transparent;
 }
 
+/* HTML、Python 等整页编辑器活动：课时标题一行，活动卡片不留大边距 */
+.lesson-header-compact {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fafbfc;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.activity-detail-workspace > .ant-card-body {
+  padding: 8px 12px 12px;
+}
+
+.activity-detail-workspace.ant-card {
+  border: none;
+}
+
 .activity-content {
   margin: 0;
   padding: 0 16px;

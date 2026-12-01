@@ -326,7 +326,7 @@ const PythonActivity = ({
                         onCodeChange={handleCodeChange}
                         onExecutionComplete={handleExecutionComplete}
                         onSave={handleSaveDraft}
-                        height="calc(100vh - 200px)"
+                        height="calc(100vh - 90px)"
                         sidePanel={sidePanel}
                         scoreTag={isGraded ? (
                             <Tag icon={<TrophyOutlined />} color="gold">得分: {submission.score}/10</Tag>

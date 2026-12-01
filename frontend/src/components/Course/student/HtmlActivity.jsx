@@ -158,7 +158,7 @@ const HtmlActivity = ({ lessonId, activity, submission, readOnlySubmit = false, 
     );
 
     return (
-        <div style={{ height: 'calc(100vh - 200px)', minHeight: 600 }}>
+        <div style={{ height: 'calc(100vh - 70px)', minHeight: 520 }}>
             <HtmlEditor
                 key={activityId}
                 initialCode={initialCode}

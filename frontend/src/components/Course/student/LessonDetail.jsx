@@ -46,7 +46,7 @@ import MarkdownRenderer from '../../../components/shared/MarkdownRenderer';
 import FillBlankActivity from './FillBlankActivity';
 import PythonActivity from './PythonActivity';
 import HtmlActivity from './HtmlActivity';
-import { getActivityDisplayLabel, getActivityDisplayColor, requiresFileSubmission, usesAssignmentSubmission, isTrackedActivity, getActivityInstructions, SELF_INSTRUCTION_TYPES } from '../../../utils/activityTypes';
+import { WORKSPACE_TYPES, getActivityDisplayLabel, getActivityDisplayColor, requiresFileSubmission, usesAssignmentSubmission, isTrackedActivity, getActivityInstructions, SELF_INSTRUCTION_TYPES } from '../../../utils/activityTypes';
 
 // 注册 Python 语言支持
 SyntaxHighlighter.registerLanguage('python', python);
@@ -1204,10 +1204,13 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
     const activity = activities[selectedActivityIndex];
 
     if (!activity) return null;
+    // HTML、Python 是整页编辑器：编辑器工具栏已显示活动名称，不再显示活动标题栏，把高度留给编辑器
+    const workspace = WORKSPACE_TYPES.has(activity.type);
 
     return (
-      <Card className="activity-detail">
+      <Card className={`activity-detail${workspace ? ' activity-detail-workspace' : ''}`}>
         <Space direction="vertical" style={{ width: '100%' }}>
+          {!workspace && (<>
           <Row justify="space-between" align="middle">
             <Col>
               <Space align="center" size={12}>
@@ -1248,6 +1251,7 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
 
           {/* 标题分割线 - 带渐变色 */}
           <Divider style={{ margin: '16px 0 20px 0', borderColor: '#e8e8e8' }} />
+          </>)}
 
           {/* 移除活动描述显示
           {activity.description && (
@@ -1905,6 +1909,13 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
 
       <Layout style={{ padding: 0, margin: 0 }}>
         <Content style={{ background: '#fff', padding: 0, margin: 0, minHeight: 280 }}>
+          {WORKSPACE_TYPES.has(activities[getSelectedActivityIndex(selectedTask)]?.type) ? (
+            // 整页编辑器活动：课时标题只占一行
+            <div className="lesson-header-compact">
+              <Text strong>{lesson.title}</Text>
+              {lesson.description && <Text type="secondary" ellipsis style={{ marginLeft: 12, maxWidth: '60%' }}>{lesson.description}</Text>}
+            </div>
+          ) : (
           <Card className="lesson-header">
             <Row gutter={24} align="top">
               <Col flex="auto">
@@ -1957,6 +1968,7 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
               )}
             </Row>
           </Card>
+          )}
 
           {renderContent()}
 

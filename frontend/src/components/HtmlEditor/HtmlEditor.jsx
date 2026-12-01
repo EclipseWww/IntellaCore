@@ -949,7 +949,21 @@ const HtmlEditor = ({
                 open={showTutorial}
                 mask={false} // 允许同时操作编辑器
                 extra={
-                    <Button type="primary" size="small" onClick={() => insertTag(getDefaultTemplate())}>
+                    <Button
+                        size="small"
+                        disabled={readOnly}
+                        onClick={() => Modal.confirm({
+                            title: '重置代码',
+                            content: '编辑器中的代码将替换为空白网页模板，当前代码会丢失。确定吗？',
+                            okText: '重置',
+                            cancelText: '取消',
+                            onOk: () => {
+                                // 替换全部代码（之前是插入到光标处，多点几次会重复出现多份模板）
+                                setCode(getDefaultTemplate());
+                                setHasUnsavedChanges(true);
+                            }
+                        })}
+                    >
                         重置代码
                     </Button>
                 }
