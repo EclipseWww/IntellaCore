@@ -622,8 +622,6 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
       fetchAllFlowchartSubmissions();
       refreshProgress();
       fetchAllSpreadsheetSubmissions();
-      fetchAllFillBlankSubmissions();
-      fetchAllPythonSubmissions();
     }
   }, [activities]); // 当activities变化时重新获取
 

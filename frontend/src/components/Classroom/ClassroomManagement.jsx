@@ -635,15 +635,12 @@ const ClassroomManagement = () => {
   // 修改班级选择的处理函数
   const handleClassChange = (classId) => {
     // 清空所有与班级相关的状态，避免数据刷新问题
-    setTypingRecords([]);
-    setQuizSubmissions({});
-    setAssignmentSubmissions([]);
+    setLessonProgress({});
     setActivities([]);
     setSelectedKeys([]);
     setStudents([]);
 
     // 更新选定的班级
-    setSelectedClass(classId);
     setSelectedClass(classId);
     try {
       const user = JSON.parse(localStorage.getItem('user') || '{}');
