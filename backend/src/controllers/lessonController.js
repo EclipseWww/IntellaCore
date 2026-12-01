@@ -79,7 +79,19 @@ function activityForStudent(activity) {
         : testCase))
     };
   }
-  const { referenceAnswer, pptGradingSettings, excelGradingSettings, ...rest } = activityObj;
+  // 填空的标准答案写在内容里：学生端只保留“有答案”的标记 *，判分和公布答案都由服务器完成
+  if (activityObj.fillBlankSettings?.content) {
+    activityObj.fillBlankSettings = {
+      ...activityObj.fillBlankSettings,
+      content: activityObj.fillBlankSettings.content.replace(/\{\{blank:([^}]*)\}\}/g, (match, answer) => (answer.trim() ? '{{blank:*}}' : '{{blank:}}'))
+    };
+  }
+  if (activityObj.flowchartSettings?.referenceAnswer !== undefined) {
+    const { referenceAnswer: hiddenFlowchartAnswer, ...flowchartRest } = activityObj.flowchartSettings;
+    activityObj.flowchartSettings = flowchartRest;
+  }
+  // 教师用的 AI 评分提示词不给学生（description 为旧字段）
+  const { referenceAnswer, pptGradingSettings, excelGradingSettings, aiPrompt, description, ...rest } = activityObj;
   return rest;
 }
 exports.activityForStudent = activityForStudent;
@@ -770,10 +782,12 @@ exports.updateActivityPublishStatus = async (req, res) => {
 exports.updateActivityDetails = async (req, res) => {
   try {
     const { lessonId, activityId } = req.params;
-    const { description, referenceAnswer } = req.body;
+    const { referenceAnswer } = req.body;
+    // AI 评分提示词；旧版前端传 description
+    const aiPrompt = req.body.aiPrompt !== undefined ? req.body.aiPrompt : req.body.description;
 
     // 记录请求信息
-    logger.info('更新活动详情', { lessonId, activityId, hasDescription: !!description, hasReferenceAnswer: !!referenceAnswer });
+    logger.info('更新活动详情', { lessonId, activityId, hasAiPrompt: !!aiPrompt, hasReferenceAnswer: !!referenceAnswer });
 
     // 查找课时
     const lesson = await Lesson.findById(lessonId);
@@ -796,8 +810,9 @@ exports.updateActivityDetails = async (req, res) => {
     }
 
     // 更新字段
-    if (description !== undefined) {
-      activity.description = description;
+    if (aiPrompt !== undefined) {
+      activity.aiPrompt = aiPrompt;
+      activity.description = undefined;
     }
 
     if (referenceAnswer !== undefined) {

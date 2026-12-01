@@ -17,6 +17,26 @@ function extractCorrectAnswers(content) {
     return answers;
 }
 
+const answersObject = answers => (answers instanceof Map ? Object.fromEntries(answers) : (answers || {}));
+
+// 逐空判断对错：没有标准答案的空返回 null（等待教师评分）
+function blankResults(correctAnswers, answers) {
+    const given = answersObject(answers);
+    return correctAnswers.map((correct, i) => (correct
+        ? (given[String(i)] || '').trim().toLowerCase() === correct.toLowerCase()
+        : null));
+}
+
+// 已提交时返回给学生的判分结果；答案只在教师允许时返回
+function resultsForStudent(activity, submission) {
+    if (!activity || !submission || submission.status !== 'submitted') return {};
+    const correctAnswers = extractCorrectAnswers(activity.fillBlankSettings?.content || '');
+    return {
+        blankResults: blankResults(correctAnswers, submission.answers),
+        correctAnswers: activity.fillBlankSettings?.showCorrectAfterSubmit ? correctAnswers : null
+    };
+}
+
 // 获取学生的填空提交记录
 router.get('/:lessonId/:activityId/submission', auth, async (req, res) => {
     try {
@@ -41,9 +61,16 @@ router.get('/:lessonId/:activityId/submission', auth, async (req, res) => {
             await submission.save();
         }
 
+        let activity = null;
+        if (submission.status === 'submitted') {
+            const lesson = await Lesson.findById(lessonId).select('activities');
+            activity = lesson?.activities.find(a => String(a._id) === String(activityId) && a.type === 'fillblank');
+        }
+
         res.json({
             success: true,
-            data: submission
+            data: submission,
+            ...resultsForStudent(activity, submission)
         });
     } catch (error) {
         logger.error('获取填空提交失败:', error);
@@ -184,6 +211,7 @@ router.post('/:lessonId/:activityId/submit', auth, async (req, res) => {
         res.json({
             success: true,
             data: submission,
+            blankResults: blankResults(correctAnswers, answers),
             correctAnswers: activity.fillBlankSettings?.showCorrectAfterSubmit ? correctAnswers : null
         });
     } catch (error) {
@@ -405,3 +433,5 @@ router.post('/grade/:submissionId', auth, async (req, res) => {
 
 
 module.exports = router;
+module.exports.extractCorrectAnswers = extractCorrectAnswers;
+module.exports.blankResults = blankResults;

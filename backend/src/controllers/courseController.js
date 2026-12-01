@@ -695,7 +695,6 @@ exports.getHtmlActivities = async (req, res) => {
             htmlActivities.push({
               activityId: activity._id.toString(),
               title: activity.title || 'HTML活动',
-              description: activity.description || '',
               courseId: lesson.course._id,
               courseName: lesson.course.title,
               unitId: lesson.unit?._id,

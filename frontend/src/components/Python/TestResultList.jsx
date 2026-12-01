@@ -24,8 +24,8 @@ export function describeResultError(result) {
         const message = result.error.replace(new RegExp(`^${result.errorType}:\\s*`), '');
         return formatPythonError({ type: result.errorType, message, line: result.errorLine });
     }
-    if (/Error|Exception/.test(result.error) && !/[一-龥]/.test(result.error)) return `❌ ${translatePythonError(result.error)}`;
-    return `❌ ${result.error}`;
+    if (/Error|Exception/.test(result.error) && !/[一-龥]/.test(result.error)) return `${translatePythonError(result.error)}`;
+    return `${result.error}`;
 }
 
 const ActualOutput = ({ result, expected, showDiff }) => {
@@ -45,7 +45,7 @@ const ActualOutput = ({ result, expected, showDiff }) => {
                     <div key={i} style={line.ok ? undefined : { background: '#ffccc7' }}>{line.text || ' '}</div>
                 ))}
             </pre>
-            {hint && <div style={{ color: '#cf1322', marginTop: 4 }}>💡 {hint}</div>}
+            {hint && <div style={{ color: '#cf1322', marginTop: 4 }}>{hint}</div>}
         </>
     );
 };

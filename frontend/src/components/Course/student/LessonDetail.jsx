@@ -28,7 +28,7 @@ import {
   FileUnknownOutlined,
   ExportOutlined
 } from '@ant-design/icons';
-import { courseManagementAPI, API_BASE_URL, typingAPI, quizAPI, classAPI, flowchartAPI, spreadsheetActivityAPI, fillBlankAPI, pythonAPI } from '../../../services/api';
+import { courseManagementAPI, API_BASE_URL, typingAPI, quizAPI, classAPI, flowchartAPI, spreadsheetActivityAPI, lessonAPI } from '../../../services/api';
 import AutoGradeFeedback from './AutoGradeFeedback';
 import { isManualGrade, getAutoGrade } from '../../../utils/submissionGrading';
 import TypingPractice from '../../Typing/TypingPractice';
@@ -45,7 +45,8 @@ import Quiz from '../../Quiz/student/Quiz';
 import MarkdownRenderer from '../../../components/shared/MarkdownRenderer';
 import FillBlankActivity from './FillBlankActivity';
 import PythonActivity from './PythonActivity';
-import { getActivityTypeLabel } from '../../../utils/activityTypes';
+import HtmlActivity from './HtmlActivity';
+import { getActivityDisplayLabel, getActivityDisplayColor, requiresFileSubmission, usesAssignmentSubmission, isTrackedActivity, getActivityInstructions, SELF_INSTRUCTION_TYPES } from '../../../utils/activityTypes';
 
 // 注册 Python 语言支持
 SyntaxHighlighter.registerLanguage('python', python);
@@ -193,11 +194,10 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
   const [collapsed, setCollapsed] = useState(false);
   const [typingRecord, setTypingRecord] = useState(null);
   const [selectedActivityId, setSelectedActivityId] = useState(null);
-  const [quizSubmissionMap, setQuizSubmissionMap] = useState({});
+  // 本课时各活动的完成情况（所有活动类型统一）：{ activityId: { state, done, score, text } }
+  const [myProgress, setMyProgress] = useState({});
   const [flowchartSubmissionMap, setFlowchartSubmissionMap] = useState({});
   const [spreadsheetSubmissionMap, setSpreadsheetSubmissionMap] = useState({}); // 表格提交记录
-  const [fillBlankSubmissionMap, setFillBlankSubmissionMap] = useState({}); // 填空提交记录
-  const [pythonSubmissionMap, setPythonSubmissionMap] = useState({}); // Python提交记录
   const [currentSpreadsheetSubmission, setCurrentSpreadsheetSubmission] = useState(null); // 当前选中的表格提交记录
   const [showHtmlPreview, setShowHtmlPreview] = useState(false);
   const [htmlPreviewUrl, setHtmlPreviewUrl] = useState('');
@@ -305,90 +305,18 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
     ...activities.map((activity, index) => {
       if (!activity.isPublished) return null; // 过滤未发布的活动
 
-      // 作业提交状态判断
-      const hasSubmission = activity.requireSubmission && submissionHistoryMap[activity._id]?.length > 0;
-      const hasGrade = hasSubmission &&
-        ((submissionHistoryMap[activity._id][0]?.grade?.score !== undefined) ||
-          (submissionHistoryMap[activity._id][0]?.aiGrade?.score !== undefined));
-
-      // 打字活动状态判断
-      const isTypingActivity = activity.type === 'typing';
-      const hasTypingRecord = isTypingActivity && submissionHistoryMap[activity._id]?.hasRecord === true;
-
-      // 测验活动状态判断
-      const isQuizActivity = activity.type === 'quiz';
-      const hasQuizSubmission = isQuizActivity && quizSubmissionMap[activity._id]?.hasSubmission === true;
-
-      // 流程图活动状态判断
-      const isFlowchartActivity = activity.type === 'flowchart';
-      const hasFlowchartSubmission = isFlowchartActivity && flowchartSubmissionMap[activity._id]?.hasSubmission === true;
-
-      // 表格活动状态判断
-      const isSpreadsheetActivity = activity.type === 'spreadsheet';
-      const hasSpreadsheetSubmission = isSpreadsheetActivity && spreadsheetSubmissionMap[activity._id]?.hasSubmission === true;
-
-      // 统一计算完成状态
+      // 完成状态：来自课时完成情况接口，所有活动类型统一
       const getCompletionStatus = () => {
-        // 需要提交作业的活动
-        if (activity.requireSubmission) {
-          if (hasGrade) return { done: true, label: '已评分' };
-          if (hasSubmission) return { done: true, label: '已提交' };
-          return { done: false, label: '待提交' };
-        }
-        // 打字活动
-        if (isTypingActivity) {
-          return hasTypingRecord ? { done: true, label: '已完成' } : { done: false, label: '待完成' };
-        }
-        // 测验活动
-        if (isQuizActivity) {
-          return hasQuizSubmission ? { done: true, label: '已完成' } : { done: false, label: '待完成' };
-        }
-        // 流程图活动
-        if (isFlowchartActivity) {
-          return hasFlowchartSubmission ? { done: true, label: '已提交' } : { done: false, label: '待提交' };
-        }
-        // 表格活动
-        if (isSpreadsheetActivity) {
-          return hasSpreadsheetSubmission ? { done: true, label: '已保存' } : { done: false, label: '进行中' };
-        }
-        // HTML活动
-        if (activity.type === 'html') {
-          return submissionHistoryMap[activity._id]?.length > 0
-            ? { done: true, label: '已提交' }
-            : { done: false, label: '待提交' };
-        }
-        // 填空活动
-        if (activity.type === 'fillblank') {
-          return fillBlankSubmissionMap[activity._id]?.hasSubmission
-            ? { done: true, label: '已提交' }
-            : { done: false, label: '待完成' };
-        }
-        // Python活动
-        if (activity.type === 'python') {
-          return pythonSubmissionMap[activity._id]?.hasSubmission
-            ? { done: true, label: '已提交' }
-            : { done: false, label: '待完成' };
-        }
-        // 阅读/讨论等无需提交的活动
-        return null;
+        if (!isTrackedActivity(activity)) return null; // 阅读等无需完成的活动
+        const entry = myProgress[activity._id];
+        if (entry?.state === 'graded') return { done: true, label: '已评分' };
+        if (entry?.done) return { done: true, label: '已完成' };
+        if (entry?.state === 'saved') return { done: false, label: '进行中' };
+        return { done: false, label: '待完成' };
       };
 
       const status = getCompletionStatus();
 
-      // 活动类型颜色映射
-      const activityTypeColors = {
-        video: 'blue',
-        reading: 'blue',
-        quiz: 'green',
-        practice: 'purple',
-        discussion: 'orange',
-        typing: 'cyan',
-        flowchart: 'magenta',
-        spreadsheet: 'green',
-        html: 'volcano',
-        fillblank: 'geekblue',
-        python: 'gold'
-      };
 
       return {
         key: `activity-${index}`, // 使用过滤后的索引
@@ -408,7 +336,7 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
               width: '100%'
             }}>
               <Tag
-                color={activityTypeColors[activity.type] || 'default'}
+                color={getActivityDisplayColor(activity)}
                 style={{
                   margin: 0,
                   fontSize: 11,
@@ -417,7 +345,7 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
                   flexShrink: 0
                 }}
               >
-                {getActivityTypeLabel(activity.type)}
+                {getActivityDisplayLabel(activity)}
               </Tag>
               <span style={{
                 overflow: 'hidden',
@@ -455,7 +383,7 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
             </div>
           </div>
         ),
-        icon: activityIcons[activity.type] || <BookOutlined />,
+        icon: activityIcons[requiresFileSubmission(activity) ? 'practice' : activity.type] || <BookOutlined />,
       };
     }).filter(item => item !== null) // 过滤掉 null
   ];
@@ -515,24 +443,8 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
       });
       if (records && records.length > 0) {
         setTypingRecord(records[0]); // 获取最新的记录
-        // 更新打字记录映射
-        setSubmissionHistoryMap(prev => ({
-          ...prev,
-          [activityId]: {
-            ...(prev[activityId] || {}),
-            hasRecord: true
-          }
-        }));
       } else {
         setTypingRecord(null);
-        // 更新打字记录映射为无记录
-        setSubmissionHistoryMap(prev => ({
-          ...prev,
-          [activityId]: {
-            ...(prev[activityId] || {}),
-            hasRecord: false
-          }
-        }));
       }
     } catch (error) {
 
@@ -540,57 +452,19 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
     }
   };
 
-  // 添加获取测验提交记录的函数
-  // 添加获取测验提交记录的函数
-  const fetchQuizSubmissions = async (activityId, quizIdOrObj) => {
-    // 处理传入的 ID 可能是对象的情况
-    const quizId = typeof quizIdOrObj === 'object' ? quizIdOrObj?._id : quizIdOrObj;
-
-    if (!quizId) return;
-
+  // 获取本课时的完成情况（菜单中的“已完成 / 待完成”）
+  const refreshProgress = useCallback(async () => {
+    if (!lessonId) return;
     try {
-      const response = await quizAPI.submissions.getByQuiz(quizId);
-      // 正确处理API返回的数据结构
-      // 正确处理API返回的数据结构
-      const submissions = response.data || [];
-      // 只有状态为 SUBMITTED 才算完成
-      const hasSubmission = submissions && submissions.some(s => s.status === 'SUBMITTED');
-
-      // 更新测验提交记录映射
-      setQuizSubmissionMap(prev => ({
-        ...prev,
-        [activityId]: { hasSubmission }
-      }));
+      const response = await lessonAPI.getMyProgress(lessonId);
+      if (response.success) setMyProgress(response.data.progress || {});
     } catch (error) {
-      console.error('获取测验提交记录失败:', error);
-      message.error('获取测验提交记录失败');
+      console.error('获取课时完成情况失败:', error);
     }
-  };
+  }, [lessonId]);
 
-  // 添加测验提交后重新获取数据的函数
-  // 添加测验提交后重新获取数据的函数
-  const refreshQuizSubmission = async (activityId, quizIdOrObj) => {
-    // 处理传入的 ID 可能是对象的情况
-    const quizId = typeof quizIdOrObj === 'object' ? quizIdOrObj?._id : quizIdOrObj;
-
-    if (!quizId) return;
-
-    try {
-      const response = await quizAPI.submissions.getByQuiz(quizId);
-      // 正确处理API返回的数据结构
-      const submissions = response.data || [];
-      // 只有状态为 SUBMITTED 才算完成
-      const hasSubmission = submissions && submissions.some(s => s.status === 'SUBMITTED');
-
-      // 更新测验提交记录映射
-      setQuizSubmissionMap(prev => ({
-        ...prev,
-        [activityId]: { hasSubmission }
-      }));
-    } catch (error) {
-      console.error('获取测验提交记录失败:', error);
-    }
-  };
+  // 测验提交后刷新完成情况
+  const refreshQuizSubmission = () => refreshProgress();
 
   // 获取流程图提交记录
   const fetchFlowchartSubmission = async (activityId) => {
@@ -612,7 +486,7 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
 
   // 刷新流程图提交记录
   const refreshFlowchartSubmission = async (activityId) => {
-    await fetchFlowchartSubmission(activityId);
+    await Promise.all([fetchFlowchartSubmission(activityId), refreshProgress()]);
   };
 
   // 获取表格提交记录
@@ -637,11 +511,12 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
 
   // 刷新表格提交记录
   const refreshSpreadsheetSubmission = async (activityId) => {
-    await fetchSpreadsheetSubmission(activityId);
+    await Promise.all([fetchSpreadsheetSubmission(activityId), refreshProgress()]);
   };
 
   // 添加打字记录刷新函数
   const refreshTypingRecord = async (activityId) => {
+    refreshProgress();
     try {
       const records = await typingAPI.getRecords({
         lessonId,
@@ -649,24 +524,8 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
       });
       if (records && records.length > 0) {
         setTypingRecord(records[0]); // 获取最新的记录
-        // 更新打字记录映射
-        setSubmissionHistoryMap(prev => ({
-          ...prev,
-          [activityId]: {
-            ...(prev[activityId] || {}),
-            hasRecord: true
-          }
-        }));
       } else {
         setTypingRecord(null);
-        // 更新打字记录映射为无记录
-        setSubmissionHistoryMap(prev => ({
-          ...prev,
-          [activityId]: {
-            ...(prev[activityId] || {}),
-            hasRecord: false
-          }
-        }));
       }
     } catch (error) {
       console.error('获取打字记录失败:', error);
@@ -718,8 +577,8 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
   // 添加获取所有活动提交历史的useEffect
   useEffect(() => {
     const fetchAllSubmissionHistories = async () => {
-      // 获取所有需要提交作业的活动，以及所有的 HTML 活动
-      const submissionActivities = activities.filter(activity => activity.requireSubmission || activity.type === 'html');
+      // 提交记录在作业提交中的活动（需要提交的练习、流程图、HTML 网页）
+      const submissionActivities = activities.filter(usesAssignmentSubmission);
 
       // 并行获取所有活动的提交历史
       await Promise.all(
@@ -734,20 +593,6 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
       // 并行获取所有打字活动的记录
       await Promise.all(
         typingActivities.map(activity => fetchTypingRecord(activity._id))
-      );
-    };
-
-    const fetchAllQuizSubmissions = async () => {
-      // 获取所有测验活动
-      const quizActivities = activities.filter(activity => activity.type === 'quiz');
-
-      // 并行获取所有测验活动的提交记录
-      await Promise.all(
-        quizActivities.map(activity => {
-          const quiz = activity.quizSettings?.quiz;
-          const quizId = typeof quiz === 'object' ? quiz?._id : quiz;
-          return fetchQuizSubmissions(activity._id, quizId);
-        })
       );
     };
 
@@ -771,61 +616,11 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
       );
     };
 
-    const fetchAllFillBlankSubmissions = async () => {
-      // 获取所有填空活动
-      const fillBlankActivities = activities.filter(activity => activity.type === 'fillblank');
-
-      // 并行获取所有填空活动的提交记录
-      await Promise.all(
-        fillBlankActivities.map(async (activity) => {
-          try {
-            const response = await fillBlankAPI.getSubmission(lessonId, activity._id);
-            if (response.success) {
-              setFillBlankSubmissionMap(prev => ({
-                ...prev,
-                [activity._id]: {
-                  hasSubmission: response.data?.status === 'submitted',
-                  submission: response.data
-                }
-              }));
-            }
-          } catch (error) {
-            console.error('获取填空提交记录失败:', error);
-          }
-        })
-      );
-    };
-
-    const fetchAllPythonSubmissions = async () => {
-      // 获取所有Python活动
-      const pythonActivities = activities.filter(activity => activity.type === 'python');
-
-      // 并行获取所有Python活动的提交记录
-      await Promise.all(
-        pythonActivities.map(async (activity) => {
-          try {
-            const response = await pythonAPI.getSubmission(lessonId, activity._id);
-            if (response.success) {
-              setPythonSubmissionMap(prev => ({
-                ...prev,
-                [activity._id]: {
-                  hasSubmission: response.data?.status === 'submitted',
-                  submission: response.data
-                }
-              }));
-            }
-          } catch (error) {
-            console.error('获取Python提交记录失败:', error);
-          }
-        })
-      );
-    };
-
     if (activities.length > 0) {
       fetchAllSubmissionHistories();
       fetchAllTypingRecords();
-      fetchAllQuizSubmissions();
       fetchAllFlowchartSubmissions();
+      refreshProgress();
       fetchAllSpreadsheetSubmissions();
       fetchAllFillBlankSubmissions();
       fetchAllPythonSubmissions();
@@ -845,10 +640,6 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
       // 如果是打字活动，加载打字记录
       if (activities[currentActivity].type === 'typing') {
         fetchTypingRecord(activities[currentActivity]._id);
-      }
-      // 如果是测验活动，加载测验提交记录
-      if (activities[currentActivity].type === 'quiz') {
-        fetchQuizSubmissions(activities[currentActivity]._id, activities[currentActivity].quizSettings.quiz);
       }
       // 如果是表格活动，加载表格提交记录
       if (activities[currentActivity].type === 'spreadsheet') {
@@ -1035,6 +826,7 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
         else message.success(result.submission?.grade?.score != null ? '自动评阅完成：' + result.submission.grade.score + '/10 分' : result.message || '作业提交成功');
         // 刷新提交历史
         await fetchSubmissionHistory(activity._id);
+        refreshProgress();
         if (result.submission?.pptAutoGrade?.score != null || result.submission?.excelAutoGrade?.score != null) {
           setSelectedActivityId(activity._id);
           setShowHistory(true);
@@ -1431,7 +1223,7 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
                   alignItems: 'center',
                   justifyContent: 'center'
                 }}>
-                  {activityIcons[activity.type] || <BookOutlined style={{ fontSize: 18, color: '#1890ff' }} />}
+                  {activityIcons[requiresFileSubmission(activity) ? 'practice' : activity.type] || <BookOutlined style={{ fontSize: 18, color: '#1890ff' }} />}
                 </div>
                 <div>
                   <Title level={4} style={{ marginTop: 0, marginBottom: 0 }}>{activity.title}</Title>
@@ -1608,282 +1400,207 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
             </div>
           )}
 
-          {/* 根据活动类型渲染不同的内容 */}
-          {activity.type === 'quiz' ? (
-            <>
-              {/* 教师讲题面板（显示在测验上方） */}
-              {isTeacherSimulation && showTeachPanel && (
-                <Card style={{ marginTop: 0, marginBottom: 16, borderColor: '#b7eb8f' }}>
-                  <Space direction="vertical" style={{ width: '100%' }} size="large">
-                    <Row justify="space-between" align="middle">
-                      <Col>
-                        <Title level={4} style={{ margin: 0 }}>讲题模式</Title>
-                      </Col>
-                      <Col>
-                        <Space>
-                          <Button onClick={handleTeachPrev} disabled={teachCurrentIndex === 0}>上一题</Button>
-                          <Button type="primary" onClick={handleTeachNext} disabled={teachCurrentIndex >= teachQuestions.length - 1}>下一题</Button>
-                          <Button type={teachShowAnswers ? 'default' : 'primary'} onClick={() => setTeachShowAnswers(!teachShowAnswers)}>
-                            {teachShowAnswers ? '关闭答案' : '显示答案'}
-                          </Button>
-                        </Space>
-                      </Col>
-                    </Row>
+          {/* 活动说明（所有类型统一保存在 content）：流程图、HTML、填空、Python 在编辑器内显示，其余显示在这里 */}
+          {!SELF_INSTRUCTION_TYPES.has(activity.type) && getActivityInstructions(activity) && (
+            <div className="activity-content" style={{ marginBottom: 16 }}>
+              <MarkdownRenderer content={getActivityInstructions(activity)} onVideoLinkClick={handleMarkdownVideoLink} />
+            </div>
+          )}
 
-                    {teachLoading ? (
-                      <div style={{ textAlign: 'center', padding: 24 }}>
-                        <Spin tip="加载题目中..." />
-                      </div>
-                    ) : teachQuestions.length === 0 ? (
-                      <Empty description="暂无题目" />
-                    ) : (
-                      (() => {
-                        const q = teachQuestions[teachCurrentIndex];
-                        const isScale = q?.type === 'PSYCHOLOGICAL_SCALE';
-                        if (!q) return null;
-                        return (
-                          <>
-                            <div className="quiz-markdown-content" style={{ marginTop: 4 }}>
-                              <MarkdownRenderer content={q.content} hideCopyButton={true} onVideoLinkClick={handleMarkdownVideoLink} />
-                            </div>
-                            {!isScale ? (
-                              <List
-                                style={{ marginTop: 8 }}
-                                dataSource={q.options || []}
-                                renderItem={(opt, idx) => (
-                                  <List.Item key={opt._id} style={{ padding: '8px 12px' }}>
-                                    <Space style={{ width: '100%', alignItems: 'flex-start' }}>
-                                      <Text strong style={{ width: 20 }}>{String.fromCharCode(65 + idx)}.</Text>
-                                      <div className="quiz-markdown-content" style={{ flex: 1 }}>
-                                        <MarkdownRenderer content={opt.content} hideCopyButton={true} onVideoLinkClick={handleMarkdownVideoLink} />
-                                      </div>
-                                      {teachShowAnswers && opt.isCorrect && <Tag color="success">正确</Tag>}
-                                    </Space>
-                                  </List.Item>
-                                )}
-                              />
-                            ) : (
-                              <Text type="secondary">量表题</Text>
-                            )}
-                            {teachShowAnswers && q.explanation && (
-                              <div style={{ marginTop: 12, background: '#f6ffed', border: '1px solid #b7eb8f', borderRadius: 4, padding: 12 }}>
-                                <Text strong style={{ display: 'block', marginBottom: 8 }}>解析</Text>
-                                <div className="quiz-markdown-content explanation">
-                                  <MarkdownRenderer content={q.explanation} hideCopyButton={true} onVideoLinkClick={handleMarkdownVideoLink} />
-                                </div>
+          {/* 根据活动类型渲染学生作答区域；阅读等没有作答区域 */}
+          {({
+            quiz: () => (
+              <>
+                {/* 教师讲题面板（显示在测验上方） */}
+                {isTeacherSimulation && showTeachPanel && (
+                  <Card style={{ marginTop: 0, marginBottom: 16, borderColor: '#b7eb8f' }}>
+                    <Space direction="vertical" style={{ width: '100%' }} size="large">
+                      <Row justify="space-between" align="middle">
+                        <Col>
+                          <Title level={4} style={{ margin: 0 }}>讲题模式</Title>
+                        </Col>
+                        <Col>
+                          <Space>
+                            <Button onClick={handleTeachPrev} disabled={teachCurrentIndex === 0}>上一题</Button>
+                            <Button type="primary" onClick={handleTeachNext} disabled={teachCurrentIndex >= teachQuestions.length - 1}>下一题</Button>
+                            <Button type={teachShowAnswers ? 'default' : 'primary'} onClick={() => setTeachShowAnswers(!teachShowAnswers)}>
+                              {teachShowAnswers ? '关闭答案' : '显示答案'}
+                            </Button>
+                          </Space>
+                        </Col>
+                      </Row>
+
+                      {teachLoading ? (
+                        <div style={{ textAlign: 'center', padding: 24 }}>
+                          <Spin tip="加载题目中..." />
+                        </div>
+                      ) : teachQuestions.length === 0 ? (
+                        <Empty description="暂无题目" />
+                      ) : (
+                        (() => {
+                          const q = teachQuestions[teachCurrentIndex];
+                          const isScale = q?.type === 'PSYCHOLOGICAL_SCALE';
+                          if (!q) return null;
+                          return (
+                            <>
+                              <div className="quiz-markdown-content" style={{ marginTop: 4 }}>
+                                <MarkdownRenderer content={q.content} hideCopyButton={true} onVideoLinkClick={handleMarkdownVideoLink} />
                               </div>
-                            )}
-                          </>
-                        );
-                      })()
-                    )}
-                  </Space>
-                </Card>
-              )}
+                              {!isScale ? (
+                                <List
+                                  style={{ marginTop: 8 }}
+                                  dataSource={q.options || []}
+                                  renderItem={(opt, idx) => (
+                                    <List.Item key={opt._id} style={{ padding: '8px 12px' }}>
+                                      <Space style={{ width: '100%', alignItems: 'flex-start' }}>
+                                        <Text strong style={{ width: 20 }}>{String.fromCharCode(65 + idx)}.</Text>
+                                        <div className="quiz-markdown-content" style={{ flex: 1 }}>
+                                          <MarkdownRenderer content={opt.content} hideCopyButton={true} onVideoLinkClick={handleMarkdownVideoLink} />
+                                        </div>
+                                        {teachShowAnswers && opt.isCorrect && <Tag color="success">正确</Tag>}
+                                      </Space>
+                                    </List.Item>
+                                  )}
+                                />
+                              ) : (
+                                <Text type="secondary">量表题</Text>
+                              )}
+                              {teachShowAnswers && q.explanation && (
+                                <div style={{ marginTop: 12, background: '#f6ffed', border: '1px solid #b7eb8f', borderRadius: 4, padding: 12 }}>
+                                  <Text strong style={{ display: 'block', marginBottom: 8 }}>解析</Text>
+                                  <div className="quiz-markdown-content explanation">
+                                    <MarkdownRenderer content={q.explanation} hideCopyButton={true} onVideoLinkClick={handleMarkdownVideoLink} />
+                                  </div>
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()
+                      )}
+                    </Space>
+                  </Card>
+                )}
 
-              {/* 测验作答模块 */}
-              <Quiz
-                key={activity._id} // 添加key以确保切换活动时重新挂载组件，防止状态残留
-                quizId={typeof activity.quizSettings?.quiz === 'object' ? activity.quizSettings.quiz._id : activity.quizSettings?.quiz}
-                settings={activity.quizSettings}
-                mode="embedded"
-                isTeacher={isTeacherSimulation}
-                activityId={activity._id}
-                lessonId={lessonId}
-                onComplete={(result) => {
-                  message.success('测验完成！');
-                  // 从服务器重新获取测验提交记录
-                  const quizId = typeof activity.quizSettings?.quiz === 'object' ? activity.quizSettings.quiz._id : activity.quizSettings?.quiz;
-                  refreshQuizSubmission(activity._id, quizId);
-                }}
-              />
-            </>
-          ) : activity.type === 'typing' ? (
-            <TypingPractice
-              key={activity._id}
-              mode="lesson"
-              textId={activity.typingSettings?.text}
-              targetSpeed={activity.typingSettings?.targetSpeed}
-              targetAccuracy={activity.typingSettings?.targetAccuracy}
-              timeLimit={activity.typingSettings?.timeLimit * 60}
-              lessonId={lessonId}
-              activityId={activity._id}
-              existingRecord={typingRecord}
-              disabled={activity.typingSettings?.allowOnce && typingRecord}
-              allowOnce={activity.typingSettings?.allowOnce}
-              onComplete={(result) => {
-                // Optimistic update
-                setSubmissionHistoryMap(prev => ({
-                  ...prev,
-                  [activity._id]: {
-                    ...(prev[activity._id] || {}),
-                    hasRecord: true
-                  }
-                }));
-
-                // Refresh from server with delay for consistency
-                setTimeout(() => {
-                  refreshTypingRecord(activity._id);
-                }, 1000);
-              }}
-            />
-          ) : activity.type === 'flowchart' ? (
-            <MxGraphEditor
-              key={activity._id}
-              mode="edit"
-              initialData={flowchartSubmissionMap[activity._id]?.submission?.flowchartData}
-              instructions={activity.flowchartSettings?.instructions}
-              readOnly={flowchartSubmissionMap[activity._id]?.submission?.status === 'graded'}
-              lessonId={lessonId}
-              activityId={activity._id}
-              onSubmit={async () => {
-                // 编辑器会独立保存，这里只需要刷新数据
-                refreshFlowchartSubmission(activity._id);
-              }}
-            />
-
-          ) : activity.type === 'spreadsheet' ? (
-            <div style={{ height: 'calc(100vh - 200px)', minHeight: '600px' }}>
-              {currentSpreadsheetSubmission?.spreadsheetData ? (
-                <SpreadsheetEditor
-                  key={`${currentSpreadsheetSubmission?._id}-${currentSpreadsheetSubmission?.updatedAt}`}
-                  data={currentSpreadsheetSubmission?.spreadsheetData}
-                  readOnly={currentSpreadsheetSubmission?.status === 'graded'}
-                  onSave={async (data) => {
-                    try {
-                      if (currentSpreadsheetSubmission?._id) {
-                        await spreadsheetActivityAPI.updateSubmission(currentSpreadsheetSubmission._id, {
-                          spreadsheetData: data,
-                          status: 'submitted'
-                        });
-                        message.success('已保存');
-                        // Wait a bit before refreshing to ensure database write is complete
-                        setTimeout(() => {
-                          refreshSpreadsheetSubmission(activity._id);
-                        }, 500);
-                      }
-                    } catch (error) {
-                      console.error('LessonDetail: Save error:', error);
-                      message.error('保存失败');
-                    }
+                {/* 测验作答模块 */}
+                <Quiz
+                  key={activity._id} // 添加key以确保切换活动时重新挂载组件，防止状态残留
+                  quizId={typeof activity.quizSettings?.quiz === 'object' ? activity.quizSettings.quiz._id : activity.quizSettings?.quiz}
+                  settings={activity.quizSettings}
+                  mode="embedded"
+                  isTeacher={isTeacherSimulation}
+                  activityId={activity._id}
+                  lessonId={lessonId}
+                  onComplete={(result) => {
+                    message.success('测验完成！');
+                    // 从服务器重新获取测验提交记录
+                    const quizId = typeof activity.quizSettings?.quiz === 'object' ? activity.quizSettings.quiz._id : activity.quizSettings?.quiz;
+                    refreshQuizSubmission(activity._id, quizId);
                   }}
                 />
-              ) : (
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '400px' }}>
-                  <Spin tip="加载表格中..." />
-                </div>
-              )}
-            </div>
-          ) : activity.type === 'html' ? (
-            <div className="activity-content">
-              {activity.htmlSettings?.instructions && (
-                <div style={{ marginBottom: 24 }}>
-                  <Title level={4}>活动说明</Title>
-                  <MarkdownRenderer content={activity.htmlSettings.instructions} />
-                </div>
-              )}
+              </>
+            ),
+            typing: () => (
+              <TypingPractice
+                key={activity._id}
+                mode="lesson"
+                textId={activity.typingSettings?.text}
+                targetSpeed={activity.typingSettings?.targetSpeed}
+                targetAccuracy={activity.typingSettings?.targetAccuracy}
+                timeLimit={activity.typingSettings?.timeLimit * 60}
+                lessonId={lessonId}
+                activityId={activity._id}
+                existingRecord={typingRecord}
+                disabled={activity.typingSettings?.allowOnce && typingRecord}
+                allowOnce={activity.typingSettings?.allowOnce}
+                onComplete={(result) => {
+                  // 稍等服务器写入后刷新记录和完成情况
+                  setTimeout(() => {
+                    refreshTypingRecord(activity._id);
+                  }, 1000);
+                }}
+              />
+            ),
+            flowchart: () => (
+              <MxGraphEditor
+                key={activity._id}
+                mode="edit"
+                initialData={flowchartSubmissionMap[activity._id]?.submission?.flowchartData}
+                instructions={getActivityInstructions(activity)}
+                readOnly={flowchartSubmissionMap[activity._id]?.submission?.status === 'graded'}
+                lessonId={lessonId}
+                activityId={activity._id}
+                onSubmit={async () => {
+                  // 编辑器会独立保存，这里只需要刷新数据
+                  refreshFlowchartSubmission(activity._id);
+                }}
+              />
 
-              <div style={{
-                marginTop: 24,
-                padding: 24,
-                background: '#f5f5f5',
-                borderRadius: 8,
-                textAlign: 'center'
-              }}>
-                <Space direction="vertical" size="large">
-                  <div style={{ color: '#666' }}>
-                    <CodeOutlined style={{ fontSize: 48, color: '#ff4d4f', marginBottom: 16 }} />
-                    <div>这是一个 HTML 网页制作任务</div>
-                  </div>
-
-                  <Space>
-                    <Button
-                      type="primary"
-                      size="large"
-                      icon={<CodeOutlined />}
-                      onClick={() => {
-                        // 如果有提交记录且包含链接，尝试提取项目ID并打开对应编辑器
-                        const submission = submissionHistoryMap[activity._id]?.[0];
-                        if (submission?.content?.links?.[0]) {
-                          // 链接格式: /student/html-gallery/PROJECT_ID
-                          const match = submission.content.links[0].match(/\/html-gallery\/([a-zA-Z0-9]+)/);
-                          if (match && match[1]) {
-                            window.open(`/student/html-editor/${match[1]}`, '_blank');
-                            return;
-                          }
+            ),
+            spreadsheet: () => (
+              <div style={{ height: 'calc(100vh - 200px)', minHeight: '600px' }}>
+                {currentSpreadsheetSubmission?.spreadsheetData ? (
+                  <SpreadsheetEditor
+                    key={`${currentSpreadsheetSubmission?._id}-${currentSpreadsheetSubmission?.updatedAt}`}
+                    data={currentSpreadsheetSubmission?.spreadsheetData}
+                    readOnly={currentSpreadsheetSubmission?.status === 'graded'}
+                    onSave={async (data) => {
+                      try {
+                        if (currentSpreadsheetSubmission?._id) {
+                          await spreadsheetActivityAPI.updateSubmission(currentSpreadsheetSubmission._id, {
+                            spreadsheetData: data,
+                            status: 'submitted'
+                          });
+                          message.success('已保存');
+                          // Wait a bit before refreshing to ensure database write is complete
+                          setTimeout(() => {
+                            refreshSpreadsheetSubmission(activity._id);
+                          }, 500);
                         }
-                        // 默认打开编辑器首页
-                        window.open('/student/html-editor', '_blank');
-                      }}
-                    >
-                      打开 HTML 编辑器
-                    </Button>
-
-                  </Space>
-
-                  {submissionHistoryMap[activity._id]?.length > 0 && (
-                    <Alert
-                      type="success"
-                      showIcon
-                      message="已提交作业"
-                      description={`提交时间: ${new Date(submissionHistoryMap[activity._id][0].submittedAt).toLocaleString()}`}
-                      style={{ textAlign: 'left', maxWidth: 500, margin: '0 auto' }}
-                    />
-                  )}
-                </Space>
-              </div>
-            </div>
-          ) : activity.type === 'fillblank' ? (
-            <FillBlankActivity
-              key={activity._id}
-              lessonId={lessonId}
-              activityId={activity._id}
-              content={activity.fillBlankSettings?.content}
-              instructions={activity.fillBlankSettings?.instructions}
-              showCorrectAfterSubmit={activity.fillBlankSettings?.showCorrectAfterSubmit}
-              onSubmitSuccess={() => {
-                // 刷新填空提交状态
-                fillBlankAPI.getSubmission(lessonId, activity._id).then(response => {
-                  if (response.success) {
-                    setFillBlankSubmissionMap(prev => ({
-                      ...prev,
-                      [activity._id]: {
-                        hasSubmission: response.data?.status === 'submitted',
-                        submission: response.data
+                      } catch (error) {
+                        console.error('LessonDetail: Save error:', error);
+                        message.error('保存失败');
                       }
-                    }));
-                  }
-                });
-              }}
-            />
-          ) : activity.type === 'python' ? (
-            <PythonActivity
-              key={activity._id}
-              lessonId={lessonId}
-              activityId={activity._id}
-              pythonSettings={activity.pythonSettings}
-              onSubmitSuccess={() => {
-                // 刷新Python提交状态
-                pythonAPI.getSubmission(lessonId, activity._id).then(response => {
-                  if (response.success) {
-                    setPythonSubmissionMap(prev => ({
-                      ...prev,
-                      [activity._id]: {
-                        hasSubmission: response.data?.status === 'submitted',
-                        submission: response.data
-                      }
-                    }));
-                  }
-                });
-              }}
-            />
-          ) : (
-            activity.content && (
-              <div className="activity-content">
-                <MarkdownRenderer content={activity.content} onVideoLinkClick={handleMarkdownVideoLink} />
+                    }}
+                  />
+                ) : (
+                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '400px' }}>
+                    <Spin tip="加载表格中..." />
+                  </div>
+                )}
               </div>
+            ),
+            html: () => (
+              <HtmlActivity
+                key={activity._id}
+                lessonId={lessonId}
+                activity={activity}
+                submission={submissionHistoryMap[activity._id]?.[0]}
+                readOnlySubmit={isTeacherSimulation}
+                onSubmitSuccess={() => { fetchSubmissionHistory(activity._id); refreshProgress(); }}
+              />
+            ),
+            fillblank: () => (
+              <FillBlankActivity
+                key={activity._id}
+                lessonId={lessonId}
+                activityId={activity._id}
+                content={activity.fillBlankSettings?.content}
+                instructions={getActivityInstructions(activity)}
+                showCorrectAfterSubmit={activity.fillBlankSettings?.showCorrectAfterSubmit}
+                onSubmitSuccess={refreshProgress}
+              />
+            ),
+            python: () => (
+              <PythonActivity
+                key={activity._id}
+                lessonId={lessonId}
+                activityId={activity._id}
+                pythonSettings={activity.pythonSettings}
+                instructions={getActivityInstructions(activity)}
+                onSubmitSuccess={refreshProgress}
+              />
             )
-          )}
+          }[activity.type] || (() => null))()}
 
 
         </Space>

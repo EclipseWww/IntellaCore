@@ -61,7 +61,9 @@ const HtmlProjectSchema = new mongoose.Schema({
             ref: 'Lesson'
         },
         activityId: String,
-        submittedAt: Date
+        submittedAt: Date,
+        // 提交时的代码：学生提交后继续修改，教师批阅看到的仍是提交的版本
+        submittedCode: String
     }
 }, {
     timestamps: true

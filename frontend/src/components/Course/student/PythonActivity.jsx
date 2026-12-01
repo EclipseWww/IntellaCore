@@ -49,6 +49,7 @@ const PythonActivity = ({
     lessonId,
     activityId,
     pythonSettings = {},
+    instructions: instructionsProp,
     onSubmitSuccess
 }) => {
     const [loading, setLoading] = useState(true);
@@ -62,11 +63,14 @@ const PythonActivity = ({
     const [expandedAttempt, setExpandedAttempt] = useState(null);
 
     const {
-        instructions = '',
+        instructions: legacyInstructions = '',
         starterCode = DEFAULT_STARTER,
         testCases = [],
         maxAttempts = 0
     } = pythonSettings;
+
+    // 活动说明统一放在活动内容中；旧数据仍在 pythonSettings.instructions
+    const instructions = instructionsProp || legacyInstructions;
 
     const storageKey = `python-draft:${currentUserId()}:${lessonId}:${activityId}`;
     const serverCodeRef = useRef('');   // 服务器上最新的代码（草稿或未提交修改）
@@ -261,18 +265,11 @@ const PythonActivity = ({
         ? '老师已评分，不能再提交；如需修改请联系老师'
         : attemptsExhausted ? `已达到最多提交次数（${maxAttempts} 次）` : null;
 
-    return (
-        <div className="python-activity-container">
-            <div className="python-activity-layout">
-                <div className="python-activity-left">
-                    {instructions && (
-                        <Card title="📝 活动说明" size="small" className="instructions-card" extra={statusTags}>
-                            <div className="instructions-content">
-                                <MarkdownRenderer content={instructions} />
-                            </div>
-                        </Card>
-                    )}
-                    {!instructions && <div style={{ marginBottom: 12 }}>{statusTags}</div>}
+    // 右侧控制台下方：提交状态、评分与评测结果、练习提示（与 HTML 活动布局一致）
+    const sidePanel = (
+        <div className="python-activity-hints">
+
+                    <div style={{ marginBottom: 8 }}>{statusTags}</div>
 
                     {locked && (
                         <Alert
@@ -292,7 +289,7 @@ const PythonActivity = ({
                         <Card
                             title={
                                 <Space>
-                                    <span>📊 最近一次提交的评测结果</span>
+                                    <span>最近一次提交的评测结果</span>
                                     <Tag color={serverResults.passedCount === serverResults.totalCount ? 'success' : 'warning'}>
                                         {serverResults.passedCount}/{serverResults.totalCount} 通过
                                     </Tag>
@@ -313,16 +310,24 @@ const PythonActivity = ({
                             <TestResultList results={serverResults.results} testCases={testCases} />
                         </Card>
                     )}
-                </div>
+                    <div style={{ marginTop: 12 }}>
+                        {instructions
+                            ? <MarkdownRenderer content={instructions} />
+                            : <span style={{ color: '#999' }}>老师没有填写练习提示，按照课堂要求完成即可。</span>}
+                    </div>
+        </div>
+    );
 
-                <div className="python-activity-right">
+    return (
+        <div className="python-activity-container">
                     <PythonEditor
                         initialCode={code}
                         starterCode={starterCode}
                         onCodeChange={handleCodeChange}
                         onExecutionComplete={handleExecutionComplete}
                         onSave={handleSaveDraft}
-                        height="100%"
+                        height="calc(100vh - 200px)"
+                        sidePanel={sidePanel}
                         scoreTag={isGraded ? (
                             <Tag icon={<TrophyOutlined />} color="gold">得分: {submission.score}/10</Tag>
                         ) : null}
@@ -348,8 +353,6 @@ const PythonActivity = ({
                             </>
                         }
                     />
-                </div>
-            </div>
 
             <Modal
                 title="提交历史（最近 30 次）"

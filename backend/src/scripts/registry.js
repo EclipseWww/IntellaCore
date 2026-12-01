@@ -45,5 +45,13 @@ module.exports = [
         file: 'roundLegacyPoints.js',
         dangerous: true,
         requiresConfirmation: true
+    },
+    {
+        id: 'unify-lesson-activities',
+        name: '统一课时活动',
+        description: '把旧的“视频”“讨论”活动转为“阅读”；把流程图、表格、HTML、填空、Python 设置里的说明移到统一的“活动说明”；把旧的活动描述移到“AI提示词”。学生看到的内容不变。可重复执行，已统一的课时不受影响。',
+        file: 'unifyLessonActivities.js',
+        dangerous: true,
+        requiresConfirmation: true
     }
 ];

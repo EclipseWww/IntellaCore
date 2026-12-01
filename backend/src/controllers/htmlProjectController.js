@@ -1,6 +1,105 @@
+const mongoose = require('mongoose');
 const HtmlProject = require('../models/HtmlProject');
+const Lesson = require('../models/Lesson');
 const { detectGameCopy, isGameCopyCached, COPY_MESSAGE } = require('../services/gameCopyGuard');
 const logger = require('../utils/logger');
+const roster = require('../services/classRoster');
+const teachingAccess = require('../services/teachingAccess');
+
+const MAX_CODE_LENGTH = 512 * 1024;
+const isStaff = user => user && (user.role === 'teacher' || user.role === 'admin');
+
+/** 这位教师任教班级的全部学生 ID（字符串集合） */
+async function taughtStudentIdSet(user) {
+    const classIds = await teachingAccess.taughtClassIds(teachingAccess.userIdOf(user));
+    return classIds.length ? roster.rosterIdSet(classIds) : new Set();
+}
+
+/**
+ * 教师能否管理（查看、删除、发布/取消发布）学生的网页：
+ * 管理员可以；教师需任教该学生所在的班级，或网页提交到的是自己创建/协作的课程。
+ */
+async function canManageStudentProject(user, project) {
+    if (!user || !project) return false;
+    if (user.role === 'admin') return true;
+    if (user.role !== 'teacher') return false;
+    const courseId = project.linkedAssignment && project.linkedAssignment.course;
+    if (courseId && await teachingAccess.canMaintainCourseId(user, courseId)) return true;
+    const creatorId = String(project.creator && project.creator._id ? project.creator._id : project.creator);
+    return (await taughtStudentIdSet(user)).has(creatorId);
+}
+
+/** 按 ID 找到教师可以管理的网页；不存在或无权时返回 null */
+async function findManageableProject(user, id) {
+    if (!mongoose.isValidObjectId(id)) return null;
+    const project = await HtmlProject.findById(id);
+    return project && await canManageStudentProject(user, project) ? project : null;
+}
+
+// 找到课时中的 HTML 活动；课程和单元以课时为准，不信任前端传来的值
+async function findHtmlActivity(lessonId, activityId) {
+    if (!mongoose.isValidObjectId(lessonId)) return { error: [400, '课时ID无效'] };
+    const lesson = await Lesson.findById(lessonId).select('course unit activities');
+    if (!lesson) return { error: [404, '课时不存在'] };
+    const activity = lesson.activities.find(a => String(a._id) === String(activityId));
+    if (!activity || activity.type !== 'html') return { error: [404, '活动不存在'] };
+    return { lesson, activity };
+}
+
+// 学生在课时页面中做 HTML 活动时用的网页：同一活动取最近修改的一个
+const findActivityProject = (userId, lessonId, activityId) => HtmlProject.findOne({
+    creator: userId,
+    'linkedAssignment.lesson': lessonId,
+    'linkedAssignment.activityId': String(activityId)
+}).sort({ updatedAt: -1 });
+
+// 获取当前学生在某个 HTML 活动中的网页（还没有时返回 null，第一次保存时再创建）
+exports.getActivityProject = async (req, res) => {
+    try {
+        const { lessonId, activityId } = req.params;
+        if (!mongoose.isValidObjectId(lessonId)) return res.status(400).json({ success: false, message: '课时ID无效' });
+        const project = await findActivityProject(req.user.id, lessonId, activityId);
+        res.json({ success: true, data: project });
+    } catch (error) {
+        logger.error('Get activity HTML project error:', error);
+        res.status(500).json({ success: false, message: '获取网页失败' });
+    }
+};
+
+// 在 HTML 活动中保存网页：没有就创建并关联到该活动（未提交），有就更新代码
+exports.saveActivityProject = async (req, res) => {
+    try {
+        const { lessonId, activityId } = req.params;
+        const { code } = req.body;
+        if (typeof code !== 'string') return res.status(400).json({ success: false, message: '代码格式不正确' });
+        if (code.length > MAX_CODE_LENGTH) return res.status(400).json({ success: false, message: '代码过长' });
+
+        const { lesson, activity, error } = await findHtmlActivity(lessonId, activityId);
+        if (error) return res.status(error[0]).json({ success: false, message: error[1] });
+
+        let project = await findActivityProject(req.user.id, lessonId, activityId);
+        if (project) {
+            project.code = code;
+        } else {
+            project = new HtmlProject({
+                name: activity.title || 'HTML活动',
+                code,
+                creator: req.user.id,
+                linkedAssignment: { course: lesson.course, unit: lesson.unit, lesson: lesson._id, activityId: String(activity._id) }
+            });
+        }
+        let unpublished = false;
+        if (project.isPublished && detectGameCopy(code)) {
+            project.isPublished = false;
+            unpublished = true;
+        }
+        await project.save();
+        res.json({ success: true, data: project, ...(unpublished && { unpublished, message: COPY_MESSAGE + '已自动取消发布。' }) });
+    } catch (error) {
+        logger.error('Save activity HTML project error:', error);
+        res.status(500).json({ success: false, message: '保存失败' });
+    }
+};
 
 // Create a new HTML project
 exports.createProject = async (req, res) => {
@@ -123,18 +222,11 @@ exports.updateProject = async (req, res) => {
     }
 };
 
-// Delete a project
+// Delete a project：学生只能删除自己的；教师只能删除自己任教学生或自己课程中的网页
 exports.deleteProject = async (req, res) => {
     try {
-        // Build query: User is creator OR User is teacher/admin
-        const query = { _id: req.params.id };
-
-        // If not admin or teacher, enforce creator check
-        if (req.user.role !== 'admin' && req.user.role !== 'teacher') {
-            query.creator = req.user.id;
-        }
-
-        const project = await HtmlProject.findOneAndDelete(query);
+        let project = await HtmlProject.findOne({ _id: req.params.id, creator: req.user.id });
+        if (!project && isStaff(req.user)) project = await findManageableProject(req.user, req.params.id);
 
         if (!project) {
             return res.status(404).json({
@@ -142,6 +234,7 @@ exports.deleteProject = async (req, res) => {
                 message: '项目不存在或无权删除'
             });
         }
+        await HtmlProject.deleteOne({ _id: project._id });
 
         res.json({
             success: true,
@@ -236,22 +329,11 @@ exports.publishProject = async (req, res) => {
     }
 };
 
-// Unpublish a project
+// Unpublish a project：学生取消发布自己的；教师可取消发布自己任教学生或自己课程中的网页
 exports.unpublishProject = async (req, res) => {
     try {
-        // Build query: User is creator OR User is teacher/admin
-        const query = { _id: req.params.id };
-
-        // If not admin or teacher, enforce creator check
-        if (req.user.role !== 'admin' && req.user.role !== 'teacher') {
-            query.creator = req.user.id;
-        }
-
-        const project = await HtmlProject.findOneAndUpdate(
-            query,
-            { isPublished: false },
-            { new: true }
-        );
+        let project = await HtmlProject.findOne({ _id: req.params.id, creator: req.user.id });
+        if (!project && isStaff(req.user)) project = await findManageableProject(req.user, req.params.id);
 
         if (!project) {
             return res.status(404).json({
@@ -259,6 +341,8 @@ exports.unpublishProject = async (req, res) => {
                 message: '项目不存在或无权操作'
             });
         }
+        project.isPublished = false;
+        await project.save();
 
         res.json({
             success: true,
@@ -286,19 +370,16 @@ exports.teacherPublishProject = async (req, res) => {
             });
         }
 
-        const target = await HtmlProject.findById(req.params.id).select('code');
-        if (target && detectGameCopy(target.code)) {
+        const project = await findManageableProject(req.user, req.params.id);
+        if (project && detectGameCopy(project.code)) {
             return res.status(400).json({ success: false, message: COPY_MESSAGE, code: 'GAME_COPY' });
         }
 
-        const project = await HtmlProject.findByIdAndUpdate(
-            req.params.id,
-            {
-                isPublished: true,
-                publishedAt: new Date()
-            },
-            { new: true }
-        );
+        if (project) {
+            project.isPublished = true;
+            project.publishedAt = new Date();
+            await project.save();
+        }
 
         if (!project) {
             return res.status(404).json({
@@ -326,10 +407,24 @@ exports.teacherPublishProject = async (req, res) => {
 exports.getProjectsByLesson = async (req, res) => {
     try {
         const { lessonId, activityId } = req.params;
+        if (!mongoose.isValidObjectId(lessonId)) return res.status(400).json({ success: false, message: '课时ID无效' });
+
+        // 教师只看自己任教班级的学生；维护该课程（创建或协作）的教师和管理员看全部
+        let creatorFilter = {};
+        if (req.user.role !== 'admin') {
+            const lesson = await Lesson.findById(lessonId).select('course');
+            if (!lesson) return res.status(404).json({ success: false, message: '课时不存在' });
+            if (!await teachingAccess.canMaintainCourseId(req.user, lesson.course)) {
+                creatorFilter = { creator: { $in: [...await taughtStudentIdSet(req.user)] } };
+            }
+        }
 
         const projects = await HtmlProject.find({
+            ...creatorFilter,
             'linkedAssignment.lesson': lessonId,
-            'linkedAssignment.activityId': activityId
+            'linkedAssignment.activityId': activityId,
+            // 学生在课时页面里保存但还没提交的网页不算作业
+            'linkedAssignment.submittedAt': { $ne: null }
         })
             .populate('creator', 'name avatar grade classId')
             .populate({
@@ -437,30 +532,30 @@ exports.viewPublishedProject = async (req, res) => {
 // Link project to assignment
 exports.linkAssignment = async (req, res) => {
     try {
-        const { courseId, unitId, lessonId, activityId } = req.body;
+        const { lessonId, activityId } = req.body;
+        const found = await findHtmlActivity(lessonId, activityId);
+        if (found.error) return res.status(found.error[0]).json({ success: false, message: found.error[1] });
+        const courseId = found.lesson.course;
+        const unitId = found.lesson.unit;
         const projectUrl = `/student/html-gallery/${req.params.id}`;
 
-        // 1. Update HtmlProject
-        const project = await HtmlProject.findOneAndUpdate(
-            { _id: req.params.id, creator: req.user.id },
-            {
-                linkedAssignment: {
-                    course: courseId,
-                    unit: unitId,
-                    lesson: lessonId,
-                    activityId,
-                    submittedAt: new Date()
-                }
-            },
-            { new: true }
-        );
-
+        // 1. Update HtmlProject：保存提交时的代码，之后的修改不影响已提交的版本
+        const project = await HtmlProject.findOne({ _id: req.params.id, creator: req.user.id });
         if (!project) {
             return res.status(404).json({
                 success: false,
                 message: '项目不存在'
             });
         }
+        project.linkedAssignment = {
+            course: courseId,
+            unit: unitId,
+            lesson: lessonId,
+            activityId: String(activityId),
+            submittedAt: new Date(),
+            submittedCode: project.code
+        };
+        await project.save();
 
         // 2. Create or Update AssignmentSubmission
         // Import AssignmentSubmission model (assuming it's needed here, require it at top normally, but here inside function or ensure top import)

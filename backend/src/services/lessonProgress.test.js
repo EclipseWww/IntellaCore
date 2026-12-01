@@ -1,0 +1,57 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { summarize, sourceOf } = require('./lessonProgress');
+
+const q = (student, activity, rows) => ({ student, activity, rows });
+
+test('按活动类型选择记录来源：阅读不统计，需要提交的练习和 HTML 用作业提交', () => {
+  assert.equal(sourceOf({ type: 'reading' }), null);
+  assert.equal(sourceOf({ type: 'reading', requireSubmission: true }), 'assignment');
+  assert.equal(sourceOf({ type: 'html' }), 'assignment');
+  assert.equal(sourceOf({ type: 'quiz' }), 'quiz');
+  assert.equal(sourceOf({ type: 'python', requireSubmission: true }), 'python');
+});
+
+test('各类型汇总为统一结构', () => {
+  const activities = [
+    { _id: 'a1', type: 'html' }, { _id: 'a2', type: 'quiz' }, { _id: 'a3', type: 'typing' },
+    { _id: 'a4', type: 'fillblank' }, { _id: 'a5', type: 'python' }, { _id: 'a6', type: 'spreadsheet' }, { _id: 'a7', type: 'reading' }
+  ];
+  const progress = summarize(activities, {
+    assignment: q('student', 'activity', [
+      { student: 's1', activity: 'a1', status: 'submitted', submittedAt: '2026-12-01T01:00:00Z' },
+      { student: 's1', activity: 'a1', status: 'graded', grade: { score: 8 }, submittedAt: '2026-12-01T02:00:00Z' }
+    ]),
+    quiz: q('studentId', 'activityId', [
+      { studentId: 's1', activityId: 'a2', score: 3, answers: [{}, {}, {}, {}], submitTime: '2026-12-01T01:00:00Z', attemptNumber: 1 },
+      { studentId: 's1', activityId: 'a2', score: 4, answers: [{}, {}, {}, {}], submitTime: '2026-12-01T03:00:00Z', attemptNumber: 2 }
+    ]),
+    typing: q('userId', 'activityId', [
+      { userId: 's1', activityId: 'a3', speed: 40, accuracy: 90 }, { userId: 's1', activityId: 'a3', speed: 60, accuracy: 100 }
+    ]),
+    fillblank: q('studentId', 'activityId', [
+      { studentId: 's1', activityId: 'a4', status: 'submitted', autoScore: 7, grade: { bonusScore: 1 }, correctCount: 7, blanksWithAnswers: 10 },
+      { studentId: 's2', activityId: 'a4', status: 'draft' },
+      { studentId: 's3', activityId: 'a4', status: 'graded', autoScore: null, grade: { bonusScore: 6 } }
+    ]),
+    python: q('studentId', 'activityId', [{ studentId: 's1', activityId: 'a5', status: 'draft' }]),
+    spreadsheet: q('userId', 'activityId', [
+      { userId: 's1', activityId: 'a6', status: 'submitted', updatedAt: '2026-12-01T01:00:00Z' },
+      { userId: 's2', activityId: 'a6', status: 'draft', updatedAt: '2026-12-01T01:00:00Z' }
+    ])
+  });
+  const s1 = progress.s1;
+  assert.equal(s1.a1.state, 'graded');
+  assert.equal(s1.a1.score, 8);
+  assert.equal(s1.a2.score, 100, '取最近一次测验');
+  assert.equal(s1.a3.text, '50字/分');
+  assert.equal(s1.a4.score, 8);
+  assert.equal(s1.a4.done, true);
+  assert.equal(s1.a5.done, false, 'Python 草稿不算完成');
+  assert.equal(s1.a6.done, true, '表格保存后算完成');
+  assert.equal(progress.s2.a6.done, false, '只打开过的表格不算完成');
+  assert.equal(progress.s2.a6.state, 'saved');
+  assert.equal(s1.a7, undefined, '阅读不统计');
+  assert.equal(progress.s2.a4.done, false);
+  assert.equal(progress.s3.a4.score, 6, '没有标准答案的填空按教师加分计分');
+});

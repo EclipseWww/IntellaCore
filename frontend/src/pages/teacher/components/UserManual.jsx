@@ -165,19 +165,21 @@ const UserManual = () => {
                             <Col span={12}>
                                 <Card size="small" title="活动类型 (Activity Types)" className="feature-card">
                                     <ul style={{ paddingLeft: 20, margin: 0 }}>
-                                        <li><Tag color="green">Reading</Tag> Markdown 图文混排，支持代码高亮。</li>
-                                        <li><Tag color="geekblue">Video</Tag> 视频教学，支持上传或外链。</li>
-                                        <li><Tag color="gold">Python</Tag> 在线编程环境，内置自动评测 (Test Cases)。</li>
-                                        <li><Tag color="purple">Quiz</Tag> 嵌入式随堂测验，支持即时反馈。</li>
-                                        <li><Tag color="cyan">Typing</Tag> 打字练习，自定义目标速度与准确率。</li>
-                                        <li><Tag color="magenta">Flowchart</Tag> 流程图绘制工具 (MxGraph)。</li>
+                                        <li><Tag color="blue">阅读</Tag> Markdown 图文混排，可插入图片和视频。</li>
+                                        <li><Tag color="purple">练习</Tag> 学生按要求提交文件，可设置文件格式、AI 提示词与 PPT / Excel 自动评分。</li>
+                                        <li><Tag color="green">测验</Tag> 嵌入式随堂测验，支持即时反馈。</li>
+                                        <li><Tag color="cyan">打字练习</Tag> 自定义目标速度与准确率。</li>
+                                        <li><Tag color="gold">Python编程</Tag> 在线编程环境，内置自动评测 (Test Cases)。</li>
+                                        <li><Tag color="volcano">HTML网页</Tag> 左侧写代码，右侧实时预览和练习提示。</li>
+                                        <li><Tag color="magenta">流程图</Tag>、<Tag color="lime">在线表格</Tag>、<Tag color="geekblue">填空</Tag>。</li>
+                                        <li>每种活动都在“活动说明”中填写要求，学生端统一显示。</li>
                                     </ul>
                                 </Card>
                             </Col>
                             <Col span={12}>
                                 <Card size="small" title="高级设置 (Advanced Settings)" className="feature-card">
                                     <ul style={{ paddingLeft: 20, margin: 0 }}>
-                                        <li><strong>作业提交 (Submission)</strong>: 勾选 <Text code>Require Submission</Text> 后，学生必须上传文件或提交代码。</li>
+                                        <li><strong>作业提交 (Submission)</strong>: 练习活动要求学生上传文件；可填写 AI 提示词和参考答案用于 AI 评阅。</li>
                                         <li><strong>参考答案 (Reference)</strong>: 可为编程题预置参考代码，仅在教师端可见。</li>
                                         <li><strong>资源附件</strong>: 支持随课时下发 PDF, ZIP 等课件供学生下载。</li>
                                         <li><strong>课时导出</strong>: 支持将整个课时及其资源打包导出 (.zip)，便于迁移。</li>
@@ -747,11 +749,38 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.8.2</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.9.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.9.0 (2026-12-01)</strong>
+                                    <ul>
+                                        <li>活动类型精简：“视频”“讨论”不再新建，按阅读处理。现在可新建的类型：阅读、练习、打字练习、Python编程、测验、填空、流程图、在线表格、HTML网页；阅读和练习仍是两个独立类型，在下拉框最前面。</li>
+                                        <li>活动说明统一：每种活动都在编辑页上方的“活动说明”中填写要求（支持 Markdown），不再分散在各类型设置里。学生端：测验、打字、在线表格的说明显示在活动上方（在线表格的说明之前学生看不到），流程图、填空在作答区域内显示，Python 和 HTML 显示在编辑器右下方的“练习提示”中。</li>
+                                        <li>AI 提示词单独保存：练习的“AI提示词”不再与活动描述共用一个字段，学生端也不再收到这段内容；作业批阅页“活动设置”中的“活动描述”改名为“AI提示词”。</li>
+                                        <li>Python 编程活动与 HTML 活动布局一致：左侧代码，右侧上方控制台，右侧下方是练习提示、提交状态和评测结果；去掉了 Python 编辑器中的 emoji。</li>
+                                        <li>完成情况统一：课堂“作业提交情况”、座位图上的完成数、学生课时页的“已完成 / 待完成”都由同一个接口统计，所有活动类型规则一致。修复：HTML 活动不显示在提交情况中；座位图把只打开过的流程图、表格算作完成，并把不需要完成的“讨论”活动计入总数。流程图、表格以“已提交”为完成，只打开过显示为“进行中”。</li>
+                                        <li>填空的成绩（自动评分 + 教师加分，满分 10 分）计入平时成绩、班级成绩和考试成绩导出；没有标准答案的填空按教师加分计分，课堂“作业提交情况”中也会显示。</li>
+                                        <li>管理员后台“脚本”新增“统一课时活动”：把旧数据转换为新的结构（视频、讨论 → 阅读，各类型说明 → 活动说明，活动描述 → AI提示词）。运行前后学生看到的内容不变，可重复运行。</li>
+                                    </ul>
+                                </Timeline.Item>
+
+                                <Timeline.Item color="green">
+                                    <strong>v1.8.3 (2026-12-01)</strong>
+                                    <ul>
+                                        <li>修复课时中 HTML 网页活动的说明保存后丢失、学生看不到的问题。HTML 活动的说明（在“活动说明”中填写）显示为学生编辑器右下方的练习提示；还可以设置“初始代码”作为学生第一次打开时的网页。</li>
+                                        <li>学生在课时页面中直接做 HTML 活动，不再跳转到新窗口：左侧是代码编辑器，右侧上方是实时预览，右侧下方是老师的练习提示（中间分隔条可拖动调整大小）。代码停止输入几秒后自动保存，点“提交作业”即可提交。提交时会保存当时的网页，教师批阅看到的是提交的版本；学生之后修改需要点“重新提交”，批阅页会标出“提交后有修改”。得分和评语显示在练习提示上方。</li>
+                                                                                <li>修复网页编辑器和作品展示的预览不显示写在 &lt;head&gt; 中的样式（&lt;style&gt;）的问题，现在预览效果与实际网页一致。</li>
+                                        <li>安全加固：作品中的链接只能打开 http / https 网址；提交 HTML 作业时课程和单元以课时为准；作业批阅只列出已提交的网页。教师查看、删除、发布或取消发布学生的网页，只限自己任教班级的学生或自己创建 / 协作的课程，不能再操作其他老师学生的作品。</li>
+                                        <li>安全加固：学生端课时数据中不再包含填空题的标准答案和流程图的参考答案，判分和公布答案都由服务器完成；填空题提交后刷新页面，对错标记和正确答案仍会显示（之前刷新后消失）。</li>
+                                        <li>“讨论”活动类型停止新建：它一直没有发帖和回复功能，实际只显示文字，与“阅读”相同。已有的讨论活动照常显示，编辑时可以改成“阅读”。</li>
+                                        <li>网页编辑器的模板和互动教程去掉了 emoji（学生电脑上显示不正常），示例图片改为内嵌图片，不再依赖已无法访问的外部占位图网站。</li>
+                                        <li>修复课时编辑中切换活动时，上一个活动的部分设置（如说明）残留到当前活动并被一起保存的问题。</li>
+                                    </ul>
+                                </Timeline.Item>
+
                                 <Timeline.Item color="green">
                                     <strong>v1.8.2 (2026-11-28)</strong>
                                     <ul>

@@ -15,7 +15,7 @@ import {
   ArrowUpOutlined,
   ArrowDownOutlined
 } from '@ant-design/icons';
-import { getActivityTypeColor, getActivityTypeShortLabel } from '../../../../utils/activityTypes';
+import { getActivityDisplayColor, getActivityShortLabel } from '../../../../utils/activityTypes';
 
 const { TextArea } = Input;
 
@@ -119,8 +119,8 @@ const LessonSidebar = ({ activities, form, handleActivitySelect, handleAddActivi
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap'
                     }}>
-                      <Tag color={getActivityTypeColor(activity.type)}>
-                        {getActivityTypeShortLabel(activity.type)}
+                      <Tag color={getActivityDisplayColor(activity)}>
+                        {getActivityShortLabel(activity)}
                       </Tag>
                       <span style={{ marginLeft: 8 }}>{activity.title}</span>
                     </div>

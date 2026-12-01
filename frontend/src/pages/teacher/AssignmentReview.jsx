@@ -42,6 +42,7 @@ import BatchAIGradeModal from './components/review/BatchAIGradeModal';
 import ActivitySettingsDrawer from './components/review/ActivitySettingsDrawer';
 import PendingSummaryDrawer from './components/review/PendingSummaryDrawer';
 import BatchGradeModal from './components/review/BatchGradeModal';
+import { getActivityAiPrompt } from '../../utils/activityTypes';
 
 const { TextArea } = Input;
 
@@ -90,7 +91,7 @@ const AssignmentReview = () => {
 
   // 新增状态：活动详情
   const [activityDetails, setActivityDetails] = useState({
-    description: '',
+    aiPrompt: '',
     referenceAnswer: ''
   });
 
@@ -384,7 +385,7 @@ const AssignmentReview = () => {
     setSubmissions([]);
     setAllSubmissions([]);
     setActivityDetails({
-      description: '',
+      aiPrompt: '',
       referenceAnswer: ''
     });
     setIsPythonAssignment(false);
@@ -440,7 +441,7 @@ const AssignmentReview = () => {
               setIsFlowchartActivity(true);
               setIsSpreadsheetActivity(false);
               setActivityDetails({
-                description: activity.flowchartSettings?.instructions || '',
+                aiPrompt: getActivityAiPrompt(activity),
                 referenceAnswer: activity.flowchartSettings?.referenceAnswer || ''
               });
               // 获取流程图提交
@@ -456,7 +457,7 @@ const AssignmentReview = () => {
               setIsSpreadsheetActivity(true);
               setIsFlowchartActivity(false);
               setActivityDetails({
-                description: activity.spreadsheetSettings?.instructions || '',
+                aiPrompt: getActivityAiPrompt(activity),
                 referenceAnswer: ''
               });
               // 获取在线表格提交
@@ -472,7 +473,7 @@ const AssignmentReview = () => {
               setIsFlowchartActivity(false);
               setIsSpreadsheetActivity(false);
               setActivityDetails({
-                description: activity.fillBlankSettings?.instructions || '',
+                aiPrompt: getActivityAiPrompt(activity),
                 content: activity.fillBlankSettings?.content || ''
               });
               // 获取填空提交
@@ -486,7 +487,7 @@ const AssignmentReview = () => {
               setIsSpreadsheetActivity(false);
               setIsFillBlankActivity(false);
               setActivityDetails({
-                description: activity.description || '',
+                aiPrompt: getActivityAiPrompt(activity),
                 referenceAnswer: '' // HTML usually doesn't have a simple reference answer string
               });
 
@@ -520,7 +521,7 @@ const AssignmentReview = () => {
               setIsFillBlankActivity(false);
               setIsHtmlActivity(false);
               setActivityDetails({
-                description: activity.pythonSettings?.instructions || '',
+                aiPrompt: getActivityAiPrompt(activity),
                 referenceAnswer: activity.pythonSettings?.starterCode || '',
                 testCases: activity.pythonSettings?.testCases || []
               });
@@ -1812,7 +1813,7 @@ const AssignmentReview = () => {
 
           setIsPythonAssignment(isPython);
           setActivityDetails({
-            description: activity.description || '',
+            aiPrompt: getActivityAiPrompt(activity),
             referenceAnswer: activity.referenceAnswer || ''
           });
         } else {

@@ -48,7 +48,9 @@ const PythonEditor = ({
     onSave,                  // Ctrl+S 快捷键
     height = '400px',
     scoreTag = null,         // 得分标签（显示在运行按钮之前）
-    extraButtons = null      // 额外的按钮（如保存、提交，显示在运行按钮之后）
+    extraButtons = null,     // 额外的按钮（如保存、提交，显示在运行按钮之后）
+    sidePanel = null,        // 课时活动：右侧控制台下方显示练习提示（与 HTML 活动布局一致）
+    sidePanelTitle = '练习提示'
 }) => {
     const [code, setCode] = useState(initialCode);
     const [output, setOutput] = useState('');
@@ -182,13 +184,13 @@ const PythonEditor = ({
         if (!mountedRef.current) return;
 
         if (result.stopped) {
-            appendOutput('\n\n⛔ 程序已停止');
+            appendOutput('\n\n程序已停止');
         } else if (result.error) {
             appendOutput(`${consoleRef.current && !consoleRef.current.endsWith('\n') ? '\n' : ''}\n${formatPythonError(result.error)}`);
             setErrorLine(result.error.line || null);
         } else {
             if (result.truncated) appendOutput('\n…输出过多，程序已被停止');
-            appendOutput('\n✅ 程序执行完成');
+            appendOutput('\n程序执行完成');
         }
         runningRef.current = false;
         setIsRunning(false);
@@ -248,7 +250,7 @@ const PythonEditor = ({
             <Card
                 title={
                     <Space>
-                        <span>🐍 Python代码编辑器</span>
+                        <span>Python代码编辑器</span>
                         {statusLabel}
                     </Space>
                 }
@@ -365,7 +367,7 @@ const PythonEditor = ({
                                 {waitingForInput && (
                                     <div className="terminal-input-container">
                                         <div className="terminal-input-label">
-                                            <span className="terminal-input-icon">⌨️</span>
+                                            <span className="terminal-input-icon">&gt;</span>
                                             <span>程序等待您的输入</span>
                                         </div>
                                         <div className="terminal-input-line">
@@ -395,6 +397,12 @@ const PythonEditor = ({
                                 )}
                             </div>
                         </div>
+                        {sidePanel && (
+                            <div className="python-side-panel">
+                                <div className="python-side-panel-header">{sidePanelTitle}</div>
+                                <div className="python-side-panel-body">{sidePanel}</div>
+                            </div>
+                        )}
                     </div>
                 </div>
             </Card>
@@ -417,11 +425,11 @@ const PythonEditor = ({
                         <h3 style={{ color: '#1890ff', marginBottom: 8 }}>{selectedSyntax.title}</h3>
                         <p style={{ color: '#666', marginBottom: 16 }}>{selectedSyntax.description}</p>
                         <div style={{ marginBottom: 16 }}>
-                            <div style={{ fontWeight: 500, marginBottom: 8, color: '#333' }}>📌 基本语法</div>
+                            <div style={{ fontWeight: 500, marginBottom: 8, color: '#333' }}>基本语法</div>
                             <div style={codeBlockStyle}>{selectedSyntax.syntax}</div>
                         </div>
                         <div style={{ marginBottom: 16 }}>
-                            <div style={{ fontWeight: 500, marginBottom: 8, color: '#333' }}>💡 示例</div>
+                            <div style={{ fontWeight: 500, marginBottom: 8, color: '#333' }}>示例</div>
                             {selectedSyntax.examples.map((example, idx) => (
                                 <div key={idx} style={{ marginBottom: 12 }}>
                                     <div style={{ fontSize: 13, color: '#666', marginBottom: 4 }}>{example.title}</div>
@@ -430,7 +438,7 @@ const PythonEditor = ({
                             ))}
                         </div>
                         <div>
-                            <div style={{ fontWeight: 500, marginBottom: 8, color: '#333' }}>⚠️ 注意事项</div>
+                            <div style={{ fontWeight: 500, marginBottom: 8, color: '#333' }}>注意事项</div>
                             <ul style={{ margin: 0, paddingLeft: 20, color: '#666' }}>
                                 {selectedSyntax.tips.map((tip, idx) => (
                                     <li key={idx} style={{ marginBottom: 4 }}>{tip}</li>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Space, Tag, Button, Empty, message, Popconfirm, Row, Col, Radio, Input, Divider, InputNumber } from 'antd';
+import { Card, Space, Tag, Button, Empty, message, Popconfirm, Row, Col, Radio, Input, Divider, InputNumber, Tooltip } from 'antd';
 import { DeleteOutlined, UndoOutlined, SaveOutlined, LeftOutlined, RightOutlined, CodeOutlined, EyeOutlined, CheckOutlined } from '@ant-design/icons';
 import htmlProjectAPI from '../../../../services/htmlProjectAPI';
 import { courseManagementAPI } from '../../../../services/api';
@@ -61,11 +61,11 @@ const HtmlReview = ({
 
     const getMatchingProject = (submission) => {
         if (!submission || !projects) return null;
-        const studentId = submission.student?._id || submission.student;
-        return projects.find(p => {
-            const creatorId = p.creator?._id || p.creator;
-            return creatorId === studentId;
-        });
+        const studentId = String(submission.student?._id || submission.student);
+        // 优先找提交记录中链接的那个网页（学生可能有多个网页关联过同一活动）
+        const linkedId = (submission.content?.links?.[0] || '').match(/\/html-gallery\/([a-zA-Z0-9]+)/)?.[1];
+        const ofStudent = projects.filter(p => String(p.creator?._id || p.creator) === studentId);
+        return ofStudent.find(p => p._id === linkedId) || ofStudent[0];
     };
 
     const currentProject = getMatchingProject(selectedSubmission);
@@ -149,8 +149,10 @@ const HtmlReview = ({
         return <Empty description="暂无提交记录" />;
     }
 
-    // Use project.code directly from the projects list (already fetched by getProjectsByLesson)
-    const projectCode = currentProject?.code || '';
+    // 批阅提交时的版本；旧数据没有保存提交版本时用当前代码
+    const submittedCode = currentProject?.linkedAssignment?.submittedCode;
+    const projectCode = submittedCode ?? currentProject?.code ?? '';
+    const changedAfterSubmit = submittedCode != null && currentProject?.code !== submittedCode;
 
     return (
         <Row gutter={16} style={{ height: 'calc(100vh - 200px)' }}>
@@ -208,6 +210,11 @@ const HtmlReview = ({
                                 <Tag color="blue">{selectedSubmission.student?.name || '未知学生'}</Tag>
                             )}
                             {currentProject?.isPublished && <Tag color="cyan">已发布</Tag>}
+                            {changedAfterSubmit && (
+                                <Tooltip title="显示的是提交时的版本；学生之后修改过但还没有重新提交">
+                                    <Tag color="orange">提交后有修改</Tag>
+                                </Tooltip>
+                            )}
                         </Space>
                     }
                     extra={

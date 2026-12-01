@@ -65,9 +65,9 @@ export const htmlTutorials = [
                 `,
                 code: `<h3>购物清单 (无序)</h3>
 <ul>
-    <li>苹果 🍎</li>
-    <li>香蕉 🍌</li>
-    <li>牛奶 🥛</li>
+    <li>苹果</li>
+    <li>香蕉</li>
+    <li>牛奶</li>
 </ul>
 
 <h3>排名榜 (有序)</h3>
@@ -102,7 +102,7 @@ export const htmlTutorials = [
                 `,
                 code: `<!-- 图片 -->
 <h3>可爱的小猫</h3>
-<img src="https://via.placeholder.com/300x200?text=Cat" alt="一只小猫" width="300">
+<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200'%3E%3Crect width='100%25' height='100%25' fill='%23667eea'/%3E%3Ctext x='50%25' y='50%25' fill='white' font-size='33' text-anchor='middle' dominant-baseline='middle'%3ECat%3C/text%3E%3C/svg%3E" alt="一只小猫" width="300">
 
 <!-- 视频 (示例地址) -->
 <h3>视频播放</h3>
@@ -133,7 +133,7 @@ export const htmlTutorials = [
 
 <!-- 图片链接 -->
 <a href="https://example.com">
-    <img src="https://via.placeholder.com/100x50?text=ClickMe" alt="点击我">
+    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'%3E%3Crect width='100%25' height='100%25' fill='%23667eea'/%3E%3Ctext x='50%25' y='50%25' fill='white' font-size='12' text-anchor='middle' dominant-baseline='middle'%3EClickMe%3C/text%3E%3C/svg%3E" alt="点击我">
 </a>
 
 <!-- 锚点链接 -->
@@ -852,7 +852,7 @@ export const htmlTutorials = [
 </head>
 <body>
     <div class="card">
-        <img class="avatar" src="https://via.placeholder.com/150" alt="Avatar">
+        <img class="avatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Crect width='100%25' height='100%25' fill='%23667eea'/%3E%3C/svg%3E" alt="Avatar">
         <div class="name">李小明</div>
         <div class="title">前端初学者</div>
         <p>热爱编程，喜欢创造有趣的东西。</p>
@@ -949,10 +949,10 @@ export const htmlTutorials = [
 <body>
     <h2>我的相册</h2>
     <div class="gallery">
-        <div class="photo"><img src="https://via.placeholder.com/300x200?text=Photo+1" alt="1"></div>
-        <div class="photo"><img src="https://via.placeholder.com/300x200?text=Photo+2" alt="2"></div>
-        <div class="photo"><img src="https://via.placeholder.com/300x200?text=Photo+3" alt="3"></div>
-        <div class="photo"><img src="https://via.placeholder.com/300x200?text=Photo+4" alt="4"></div>
+        <div class="photo"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200'%3E%3Crect width='100%25' height='100%25' fill='%23667eea'/%3E%3Ctext x='50%25' y='50%25' fill='white' font-size='33' text-anchor='middle' dominant-baseline='middle'%3EPhoto 1%3C/text%3E%3C/svg%3E" alt="1"></div>
+        <div class="photo"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200'%3E%3Crect width='100%25' height='100%25' fill='%23667eea'/%3E%3Ctext x='50%25' y='50%25' fill='white' font-size='33' text-anchor='middle' dominant-baseline='middle'%3EPhoto 2%3C/text%3E%3C/svg%3E" alt="2"></div>
+        <div class="photo"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200'%3E%3Crect width='100%25' height='100%25' fill='%23667eea'/%3E%3Ctext x='50%25' y='50%25' fill='white' font-size='33' text-anchor='middle' dominant-baseline='middle'%3EPhoto 3%3C/text%3E%3C/svg%3E" alt="3"></div>
+        <div class="photo"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200'%3E%3Crect width='100%25' height='100%25' fill='%23667eea'/%3E%3Ctext x='50%25' y='50%25' fill='white' font-size='33' text-anchor='middle' dominant-baseline='middle'%3EPhoto 4%3C/text%3E%3C/svg%3E" alt="4"></div>
     </div>
 </body>
 </html>`
@@ -1069,7 +1069,7 @@ export const htmlTutorials = [
     </style>
 </head>
 <body>
-    <h2>📝 待办清单</h2>
+    <h2>待办清单</h2>
     <div class="input-group">
         <input type="text" id="taskInput" placeholder="今天要做什么？">
         <button onclick="addTask()">添加</button>
@@ -1146,7 +1146,7 @@ export const htmlTutorials = [
     </style>
 </head>
 <body>
-    <button onclick="toggleTheme()">🌙 切换模式</button>
+    <button onclick="toggleTheme()">深色模式</button>
     
     <h1>主题切换演示</h1>
     <p>点击上方按钮体验深色模式。</p>
@@ -1163,10 +1163,10 @@ export const htmlTutorials = [
             
             let btn = document.querySelector("button");
             if (body.classList.contains("dark-mode")) {
-                btn.innerText = "☀️ 切换模式";
+                btn.innerText = "浅色模式";
                 btn.style.background = "orange";
             } else {
-                btn.innerText = "🌙 切换模式";
+                btn.innerText = "深色模式";
                 btn.style.background = "#007bff";
             }
         }

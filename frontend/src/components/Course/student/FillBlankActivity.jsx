@@ -22,9 +22,10 @@ const preprocessContent = (content) => {
     let blankIndex = 0;
 
     const processedContent = content.replace(regex, (match, answer) => {
+        // 学生端的内容里答案已被服务器换成 *，这里只记录这个空有没有标准答案
         blanks.push({
             index: blankIndex,
-            correctAnswer: answer.trim()
+            hasAnswer: answer.trim() !== ''
         });
         const placeholder = `${BLANK_PLACEHOLDER_START}${blankIndex}${BLANK_PLACEHOLDER_END}`;
         blankIndex++;
@@ -43,6 +44,7 @@ const BlankInput = ({
     initialValue,
     isSubmitted,
     correctAnswersRef,
+    resultsRef,
     showCorrectAfterSubmit,
     answersRef
 }) => {
@@ -51,14 +53,17 @@ const BlankInput = ({
     const [inputWidth, setInputWidth] = useState(60);
     const measureSpanRef = useRef(null);
 
-    const hasCorrectAnswer = blank.correctAnswer && blank.correctAnswer.length > 0;
+    const hasCorrectAnswer = blank.hasAnswer;
+    // 对错和正确答案都以服务器返回的结果为准
+    const result = resultsRef.current ? resultsRef.current[blankIndex] : null;
+    const correctAnswer = correctAnswersRef.current ? correctAnswersRef.current[blankIndex] : '';
 
     // 提交后检查是否正确
     useEffect(() => {
-        if (isSubmitted && correctAnswersRef.current) {
+        if (isSubmitted && resultsRef.current) {
             setShowHint(true);
         }
-    }, [isSubmitted]);
+    }, [isSubmitted, resultsRef]);
 
     // 测量文字宽度
     useEffect(() => {
@@ -68,14 +73,13 @@ const BlankInput = ({
             // 最小宽度60px，最大宽度不设限（或者设一个比较大的值，比如parent的100%）
             setInputWidth(Math.max(60, width));
         }
-    }, [value, blank.correctAnswer, isSubmitted, showHint]);
+    }, [value, isSubmitted, showHint]);
 
-    const isCorrect = hasCorrectAnswer && showHint &&
-        value.trim().toLowerCase() === blank.correctAnswer.toLowerCase();
+    const isCorrect = hasCorrectAnswer && showHint && result === true;
 
     let className = 'fillblank-input';
     if (isSubmitted) {
-        if (hasCorrectAnswer) {
+        if (hasCorrectAnswer && showHint) {
             className += isCorrect ? ' correct' : ' incorrect';
         } else {
             className += ' neutral';
@@ -109,8 +113,8 @@ const BlankInput = ({
                 disabled={isSubmitted}
                 style={{ width: inputWidth }}
             />
-            {isSubmitted && showCorrectAfterSubmit && hasCorrectAnswer && !isCorrect && (
-                <span className="correct-answer-hint">{blank.correctAnswer}</span>
+            {isSubmitted && showCorrectAfterSubmit && showHint && hasCorrectAnswer && !isCorrect && correctAnswer && (
+                <span className="correct-answer-hint">{correctAnswer}</span>
             )}
         </span>
     );
@@ -135,13 +139,14 @@ const FillBlankActivity = ({
     const [renderKey, setRenderKey] = useState(0); // 用于强制重新渲染
     const answersRef = useRef({});
     const correctAnswersRef = useRef(null);
+    const resultsRef = useRef(null);
 
     // 预处理内容
     const { processedContent, blanks } = useMemo(() => preprocessContent(content), [content]);
 
     // 计算空格总数和有正确答案的空格数
     const totalBlanks = blanks.length;
-    const blanksWithAnswers = useMemo(() => blanks.filter(b => b.correctAnswer).length, [blanks]);
+    const blanksWithAnswers = useMemo(() => blanks.filter(b => b.hasAnswer).length, [blanks]);
 
     // 加载提交记录
     const loadSubmission = useCallback(async () => {
@@ -156,6 +161,10 @@ const FillBlankActivity = ({
                     ? Object.fromEntries(response.data.answers)
                     : (response.data.answers || {});
                 answersRef.current = answersObj;
+                // 已提交时服务器同时返回逐空对错（以及允许时的正确答案），刷新页面后仍能显示
+                resultsRef.current = response.blankResults || null;
+                correctAnswersRef.current = response.correctAnswers || null;
+                setRenderKey(prev => prev + 1);
             }
         } catch (error) {
             console.error('加载填空提交失败:', error);
@@ -196,9 +205,8 @@ const FillBlankActivity = ({
             const response = await fillBlankAPI.submit(lessonId, activityId, currentAnswers);
             if (response.success) {
                 setSubmission(response.data);
-                if (response.correctAnswers) {
-                    correctAnswersRef.current = response.correctAnswers;
-                }
+                resultsRef.current = response.blankResults || null;
+                correctAnswersRef.current = response.correctAnswers || null;
                 if (blanksWithAnswers > 0 && response.data.correctCount !== undefined) {
                     message.success(`提交成功！正确: ${response.data.correctCount}/${blanksWithAnswers}`);
                 } else {
@@ -223,6 +231,7 @@ const FillBlankActivity = ({
             if (response.success) {
                 setSubmission(response.data);
                 correctAnswersRef.current = null;
+                resultsRef.current = null;
                 setRenderKey(prev => prev + 1); // 强制重新渲染
                 message.success('已撤回，可以重新填写');
             }
@@ -249,6 +258,7 @@ const FillBlankActivity = ({
                 initialValue={answersRef.current[blankIndex.toString()] || ''}
                 isSubmitted={isSubmitted}
                 correctAnswersRef={correctAnswersRef}
+                resultsRef={resultsRef}
                 showCorrectAfterSubmit={showCorrectAfterSubmit}
                 answersRef={answersRef}
             />

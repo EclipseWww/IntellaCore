@@ -643,6 +643,14 @@ export const courseManagementAPI = {
 
 // 课程相关 API
 export const lessonAPI = {
+  // 课时活动完成情况（所有活动类型统一）：教师按班级查看
+  getProgress(lessonId, classId) {
+    return api.get(`/lessons/${lessonId}/progress`, { params: { classId } }).then(response => response.data);
+  },
+  // 学生查看自己在课时中的完成情况
+  getMyProgress(lessonId) {
+    return api.get(`/lessons/${lessonId}/progress/me`).then(response => response.data);
+  },
   // 更新活动发布状态
   updateActivityPublishStatus(lessonId, activityId, isPublished) {
     return api.put(`/lessons/${lessonId}/activities/${activityId}/publish`, { isPublished })

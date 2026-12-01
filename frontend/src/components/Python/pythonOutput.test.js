@@ -40,7 +40,7 @@ test('formatPythonError shows line, translated reason and Chinese punctuation hi
 test('describeResultError formats server results', () => {
     expect(describeResultError({ error: 'ZeroDivisionError: division by zero', errorType: 'ZeroDivisionError', errorLine: 3 }))
         .toMatch(/第 3 行：除零错误/);
-    expect(describeResultError({ error: '运行超时（超过 5 秒）' })).toBe('❌ 运行超时（超过 5 秒）');
+    expect(describeResultError({ error: '运行超时（超过 5 秒）' })).toBe('运行超时（超过 5 秒）');
     expect(describeResultError({})).toBeNull();
 });
 

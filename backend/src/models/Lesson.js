@@ -159,10 +159,12 @@ const lessonSchema = new mongoose.Schema({
     title: String,        // 活动标题
     type: {
       type: String,
+      // video、discussion 为旧类型：不能再新建，管理员脚本“统一课时活动”会转为 reading
       enum: ['video', 'reading', 'quiz', 'practice', 'discussion', 'typing', 'flowchart', 'spreadsheet', 'html', 'fillblank', 'python']
     },
-    description: String,  // 活动描述/作业要求
-    content: String,      // 活动内容
+    description: String,  // 旧字段：AI 评分提示词，已由 aiPrompt 代替（管理员脚本“统一课时活动”迁移）
+    content: String,      // 活动内容 / 活动说明（Markdown）：所有类型统一，学生可见
+    aiPrompt: String,     // AI 评分提示词（教师可见，学生端去掉）
     duration: Number,     // 预计时长（分钟）
     requireSubmission: {  // 是否需要学生提交
       type: Boolean,
@@ -262,6 +264,11 @@ const lessonSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Spreadsheet'
       },
+      timeLimit: Number
+    },
+    htmlSettings: {
+      instructions: String,           // 练习提示（Markdown），学生在编辑器右下方看到
+      starterCode: String,            // 初始代码，学生第一次打开时编辑器里的内容
       timeLimit: Number
     },
     fillBlankSettings: {

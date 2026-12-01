@@ -38,6 +38,10 @@ router.put('/:id/publish', htmlProjectController.publishProject);
 // Unpublish a project
 router.put('/:id/unpublish', htmlProjectController.unpublishProject);
 
+// 课时页面中的 HTML 活动：获取 / 保存当前学生在该活动里的网页
+router.get('/activity/:lessonId/:activityId', htmlProjectController.getActivityProject);
+router.put('/activity/:lessonId/:activityId', htmlProjectController.saveActivityProject);
+
 // Link project to assignment
 router.put('/:id/link-assignment', htmlProjectController.linkAssignment);
 

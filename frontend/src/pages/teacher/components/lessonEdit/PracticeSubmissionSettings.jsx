@@ -9,19 +9,15 @@ import {
 } from 'antd';
 
 
-// 课时编辑：练习类活动的提交与自动评分设置
-const PracticeSubmissionSettings = ({}) => (
+// 课时编辑：练习活动的文件提交与 AI 评分设置（练习自动需要学生提交文件）
+const PracticeSubmissionSettings = () => (
   <Form.Item
     noStyle
-    shouldUpdate={(prevValues, currentValues) =>
-      prevValues.type !== currentValues.type
-    }
+    shouldUpdate={(prevValues, currentValues) => prevValues.type !== currentValues.type}
   >
     {({ getFieldValue }) => {
-      const activityType = getFieldValue('type');
-      // 只有练习类型才显示文件提交设置
-      if (activityType === 'practice') {
-        return (
+      if (getFieldValue('type') !== 'practice') return null;
+      return (
           <Card
             title="文件提交设置"
             style={{ marginBottom: 24 }}
@@ -81,7 +77,7 @@ const PracticeSubmissionSettings = ({}) => (
                   <Row gutter={16}>
                     <Col span={12}>
                       <Form.Item
-                        name="description"
+                        name="aiPrompt"
                         label="AI提示词"
                         extra="为AI提供的指导信息，用于评估学生的代码"
                       >
@@ -108,9 +104,7 @@ const PracticeSubmissionSettings = ({}) => (
               }}
             </Form.Item>
           </Card>
-        );
-      }
-      return null;
+      );
     }}
   </Form.Item>
 );

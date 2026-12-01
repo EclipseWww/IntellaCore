@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Layout, Card, Row, Col, Spin, Empty, Typography, Button, Tag, Space, message } from 'antd';
 import {
@@ -9,6 +9,7 @@ import {
     ClockCircleOutlined
 } from '@ant-design/icons';
 import * as htmlProjectAPI from '../../services/htmlProjectAPI';
+import { buildPreviewDoc } from '../../components/HtmlEditor/previewDoc';
 import './HtmlGallery.css';
 
 const { Header, Content } = Layout;
@@ -21,6 +22,7 @@ const HtmlGallery = () => {
     const [projects, setProjects] = useState([]);
     const [loading, setLoading] = useState(true);
     const [viewProject, setViewProject] = useState(null);
+    const previewRef = useRef(null);
 
     // 加载已发布项目
     const fetchPublishedProjects = async () => {
@@ -66,8 +68,13 @@ const HtmlGallery = () => {
     // 监听 iframe 消息 (链接跳转) - 修复沙箱环境下的跳转问题
     useEffect(() => {
         const handleMessage = (event) => {
+            if (!previewRef.current || event.source !== previewRef.current.contentWindow) return;
             if (event.data && event.data.type === 'OPEN_LINK' && event.data.url) {
-                window.open(event.data.url, '_blank');
+                // 只打开 http/https 链接，避免作品里的 javascript: 链接在本站执行
+                try {
+                    const url = new URL(event.data.url, window.location.origin);
+                    if (url.protocol === 'http:' || url.protocol === 'https:') window.open(url.href, '_blank', 'noopener');
+                } catch (e) { /* 无效链接忽略 */ }
             }
         };
 
@@ -116,31 +123,8 @@ const HtmlGallery = () => {
                 </Header>
                 <Content className="gallery-content view-content">
                     <iframe
-                        srcDoc={`
-                            <!DOCTYPE html>
-                            <html>
-                                <head>
-                                    <base href="${window.location.origin}/" />
-                                    <script>
-                                        document.addEventListener('click', function(e) {
-                                            var link = e.target.closest('a');
-                                            if (link) {
-                                                if (link.target === '_blank') {
-                                                    e.preventDefault();
-                                                    window.parent.postMessage({
-                                                        type: 'OPEN_LINK',
-                                                        url: link.href
-                                                    }, '*');
-                                                }
-                                            }
-                                        });
-                                    </script>
-                                </head>
-                                <body>
-                                    ${viewProject.code.replace(/<!DOCTYPE html>|<html>|<head>.*?<\/head>|<body>|<\/body>|<\/html>/gs, '')}
-                                </body>
-                            </html>
-                        `}
+                        ref={previewRef}
+                        srcDoc={buildPreviewDoc(viewProject.code)}
                         title={viewProject.name}
                         className="project-preview-iframe"
                         sandbox="allow-scripts allow-modals allow-forms allow-popups"
@@ -162,7 +146,7 @@ const HtmlGallery = () => {
                         返回
                     </Button>
                     <Title level={4} className="page-title">
-                        🌟 作品展示
+                        作品展示
                     </Title>
                 </div>
                 <Text type="secondary">

@@ -60,6 +60,18 @@ export const linkAssignment = async (id, assignmentData) => {
     return response.data;
 };
 
+// 课时页面中的 HTML 活动：当前学生在该活动里的网页（没有时 data 为 null）
+export const getActivityProject = async (lessonId, activityId) => {
+    const response = await api.get(`/html-projects/activity/${lessonId}/${activityId}`);
+    return response.data;
+};
+
+// 课时页面中的 HTML 活动：保存代码（第一次保存时创建网页并关联到该活动）
+export const saveActivityProject = async (lessonId, activityId, code) => {
+    const response = await api.put(`/html-projects/activity/${lessonId}/${activityId}`, { code });
+    return response.data;
+};
+
 // Teacher: Get projects by lesson/activity
 export const getProjectsByLesson = async (lessonId, activityId) => {
     const response = await api.get(`/html-projects/assignment/${lessonId}/${activityId}`);
@@ -95,6 +107,8 @@ export default {
     getPublishedProjects,
     viewPublishedProject,
     linkAssignment,
+    getActivityProject,
+    saveActivityProject,
     getProjectsByLesson,
     teacherDeleteProject,
     teacherUnpublishProject,

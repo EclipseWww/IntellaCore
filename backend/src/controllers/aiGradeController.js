@@ -62,7 +62,7 @@ const aiGradeController = {
         const activity = submission.lesson?.activities.find(a => a._id.toString() === submission.activity);
         const lessonInfo = {
           objectives: submission.lesson?.objectives || [],
-          description: activity?.description || '',
+          description: activity?.aiPrompt || activity?.description || '', // AI 提示词（旧数据在 description）
           referenceAnswer: activity?.referenceAnswer || ''
         };
 

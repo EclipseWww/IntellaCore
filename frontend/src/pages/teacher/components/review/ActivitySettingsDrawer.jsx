@@ -64,13 +64,13 @@ const ActivitySettingsDrawer = ({ activityDetails, activitySettingsVisible, edit
     >
       <Spin spinning={loadingActivityDetails}>
         <Form layout="vertical">
-          <Form.Item label="活动描述">
+          <Form.Item label="AI提示词" extra="AI 评阅学生代码时参考的要求和评分要点，学生看不到">
             {editingActivityDetails ? (
               <TextArea
-                value={activityDetails.description}
-                onChange={e => handleActivityDetailsChange('description', e.target.value)}
+                value={activityDetails.aiPrompt}
+                onChange={e => handleActivityDetailsChange('aiPrompt', e.target.value)}
                 autoSize={{ minRows: 3, maxRows: 8 }}
-                placeholder="请输入活动描述"
+                placeholder="请输入AI提示词（评分标准、关键点等）"
               />
             ) : (
               <div style={{
@@ -82,7 +82,7 @@ const ActivitySettingsDrawer = ({ activityDetails, activitySettingsVisible, edit
                 overflowY: 'auto',
                 background: '#fafafa'
               }}>
-                {activityDetails.description || '暂无描述'}
+                {activityDetails.aiPrompt || '暂无'}
               </div>
             )}
           </Form.Item>

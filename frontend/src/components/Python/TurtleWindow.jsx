@@ -450,7 +450,7 @@ const TurtleWindow = ({ visible, onClose, commands, runId }) => {
                     userSelect: 'none'
                 }}
             >
-                <div style={{ fontWeight: 500 }}>🐢 Turtle 绘图</div>
+                <div style={{ fontWeight: 500 }}>Turtle 绘图</div>
                 <Button type="text" size="small" icon={<StopOutlined />} onClick={onClose} />
             </div>
             <div style={{ flex: 1, position: 'relative', background: '#fff' }}>

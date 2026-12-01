@@ -32,14 +32,22 @@ import {
 import ExcelGradingSettings from './components/ExcelGradingSettings';
 import OfficeGradingSettings from './components/OfficeGradingSettings';
 import { courseManagementAPI, API_BASE_URL, typingAPI, quizAPI, lessonAPI, mediaAPI } from '../../services/api';
-import { ACTIVITY_TYPES, getActivityTypeColor, getActivityTypeShortLabel } from '../../utils/activityTypes';
+import { ACTIVITY_TYPES, LEGACY_ACTIVITY_TYPES, buildActivityFromForm, activityToFormValues, requiresFileSubmission, isReadingLike, SELF_INSTRUCTION_TYPES, getActivityDisplayColor, getActivityShortLabel } from '../../utils/activityTypes';
 import LessonSidebar from './components/lessonEdit/LessonSidebar';
 import ActivityTypeSettings from './components/lessonEdit/ActivityTypeSettings';
 import PracticeSubmissionSettings from './components/lessonEdit/PracticeSubmissionSettings';
 import ActivityResourcesCard from './components/lessonEdit/ActivityResourcesCard';
 import PublicMediaPanel from './components/lessonEdit/PublicMediaPanel';
 import ImageResizeModal from './components/lessonEdit/ImageResizeModal';
+import MarkdownEditor from '../../components/shared/MarkdownEditor';
 
+
+// 活动说明在学生端的显示位置
+const instructionPlacement = (type) => {
+  if (type === 'html' || type === 'python') return '显示在学生编辑器右侧下方的“练习提示”中，支持Markdown格式';
+  if (SELF_INSTRUCTION_TYPES.has(type)) return '显示在学生作答区域的说明中，支持Markdown格式';
+  return '显示在活动上方，支持Markdown格式';
+};
 const { Content } = Layout;
 const { Title } = Typography;
 const { TabPane } = Tabs;
@@ -123,26 +131,11 @@ const LessonEdit = () => {
       const activity = activities[selectedActivityIndex];
       console.log('[DEBUG] useEffect setting form for activity:', activity.title);
 
-      const formValues = {
-        ...activity,
-        requireSubmission: !!activity.requireSubmission,
-        allowedFormats: activity.allowedFormats || [],
-        referenceAnswer: activity.referenceAnswer || ''
-      };
+      // 说明、AI 提示词兼容旧字段；旧的“练习”显示为“阅读 + 需要学生提交文件”
+      const formValues = activityToFormValues(activity);
 
-      // 确保 quiz ID 正确提取
-      if (formValues.quizSettings?.quiz) {
-        const quizId = typeof formValues.quizSettings.quiz === 'object' ?
-          formValues.quizSettings.quiz._id : formValues.quizSettings.quiz;
-
-        console.log('[DEBUG] Form quizId resolved to:', quizId);
-
-        formValues.quizSettings = {
-          ...formValues.quizSettings,
-          quiz: quizId
-        };
-      }
-
+      // 先清空表单，避免上一个活动独有的设置（如练习提示）残留到当前活动并被一起保存
+      activityForm.resetFields();
       activityForm.setFieldsValue(formValues);
 
       // 如果是测验类型，加载测验详情
@@ -265,7 +258,6 @@ const LessonEdit = () => {
     const newActivity = {
       title: '新活动',
       type: 'reading',
-      description: '',
       content: '',
       requireSubmission: false,
       resources: []
@@ -325,12 +317,7 @@ const LessonEdit = () => {
     localStorage.setItem(`selectedActivityIndex-${lessonId}`, index.toString());
 
     // 加载活动数据到表单
-    activityForm.setFieldsValue({
-      ...activity,
-      requireSubmission: !!activity.requireSubmission,
-      allowedFormats: activity.allowedFormats || [],
-      referenceAnswer: activity.referenceAnswer || ''
-    });
+    activityForm.setFieldsValue(activityToFormValues(activity));
 
     message.info('请在右侧编辑活动内容');
   };
@@ -400,152 +387,14 @@ const LessonEdit = () => {
 
 
 
-  // 修改handleActivitySubmit函数，确保正确处理description字段
   const handleActivitySubmit = async () => {
     try {
       setSubmitting(true);
       const values = await activityForm.validateFields();
       const newActivities = [...activities];
 
-      // 构建活动数据
-      let activityData = {
-        title: values.title,
-        type: values.type,
-        description: values.description || '', // 确保description字段被保存
-        content: values.content || '',
-        // 练习类型自动需要提交文件
-        requireSubmission: values.type === 'practice' ? true : false,
-        allowedFormats: values.type === 'practice' ? (values.allowedFormats || []) : [],
-        resources: activities[selectedActivityIndex]?.resources || [],
-        pptGradingSettings: activities[selectedActivityIndex]?.pptGradingSettings,
-        // 批阅配置不属于活动文字表单，保存时需保留规则和上传文件关联。
-        excelGradingSettings: activities[selectedActivityIndex]?.excelGradingSettings
-      };
-
-      // 如果是打字练习类型，添加打字相关设置
-      if (values.type === 'typing' && values.typingSettings) {
-        activityData = {
-          ...activityData,
-          typingSettings: {
-            text: values.typingSettings.text,
-            targetSpeed: values.typingSettings.targetSpeed,
-            targetAccuracy: values.typingSettings.targetAccuracy,
-            timeLimit: values.typingSettings.timeLimit,
-            allowOnce: values.typingSettings.allowOnce || false
-          }
-        };
-        // 打字练习不需要content字段
-        delete activityData.content;
-      }
-
-      // 如果是测验类型，添加测验相关设置
-      if (values.type === 'quiz' && values.quizSettings) {
-        activityData = {
-          ...activityData,
-          quizSettings: {
-            quiz: values.quizSettings.quiz,
-            timeLimit: values.quizSettings.timeLimit,
-            randomizeQuestions: values.quizSettings.randomizeQuestions,
-            randomizeOptions: values.quizSettings.randomizeOptions,
-            showAnswerAfterSubmit: values.quizSettings.showAnswerAfterSubmit,
-            showScoreAfterSubmit: values.quizSettings.showScoreAfterSubmit,
-            allowMultipleAttempts: values.quizSettings.allowMultipleAttempts,
-            maxAttempts: values.quizSettings.allowMultipleAttempts ? (values.quizSettings.maxAttempts || 1) : 1
-          }
-        };
-
-
-
-        // 测验不需要content字段
-        delete activityData.content;
-      }
-
-      // 如果是流程图类型，添加流程图相关设置
-      if (values.type === 'flowchart') {
-        activityData = {
-          ...activityData,
-          flowchartSettings: {
-            instructions: values.flowchartSettings?.instructions || '',
-            maxNodes: values.flowchartSettings?.maxNodes || 50,
-            timeLimit: values.flowchartSettings?.timeLimit || 0,
-            allowedNodeTypes: values.flowchartSettings?.allowedNodeTypes || [],
-            template: values.flowchartSettings?.template || '',
-            referenceAnswer: values.flowchartSettings?.referenceAnswer || ''
-          }
-        };
-        // 流程图不需要content字段
-        delete activityData.content;
-      }
-
-      // 如果是在线表格类型，添加表格相关设置
-      if (values.type === 'spreadsheet') {
-        activityData = {
-          ...activityData,
-          spreadsheetSettings: {
-            instructions: values.spreadsheetSettings?.instructions || '',
-            spreadsheetId: values.spreadsheetSettings?.spreadsheetId || null,
-            timeLimit: values.spreadsheetSettings?.timeLimit || 0
-          }
-        };
-        // 在线表格不需要content字段
-        delete activityData.content;
-      }
-
-      // 如果是 HTML 网页类型，添加 HTML 相关设置
-      if (values.type === 'html') {
-        activityData = {
-          ...activityData,
-          htmlSettings: {
-            instructions: values.htmlSettings?.instructions || '',
-            timeLimit: values.htmlSettings?.timeLimit || 0
-          }
-        };
-        // HTML网页不需要content字段
-        delete activityData.content;
-      }
-
-      // 如果是填空类型，添加填空相关设置
-      if (values.type === 'fillblank') {
-        activityData = {
-          ...activityData,
-          fillBlankSettings: {
-            instructions: values.fillBlankSettings?.instructions || '',
-            content: values.fillBlankSettings?.content || '',
-            showCorrectAfterSubmit: values.fillBlankSettings?.showCorrectAfterSubmit ?? true
-          }
-        };
-        // 填空不需要content字段
-        delete activityData.content;
-      }
-
-      // 如果是Python编程类型，添加Python相关设置
-      if (values.type === 'python') {
-        activityData = {
-          ...activityData,
-          pythonSettings: {
-            instructions: values.pythonSettings?.instructions || '',
-            starterCode: values.pythonSettings?.starterCode || '# 在这里编写你的Python代码\n',
-            maxAttempts: values.pythonSettings?.maxAttempts || 0,
-            testCases: values.pythonSettings?.testCases || []
-          }
-        };
-        // Python不需要content字段
-        delete activityData.content;
-      }
-
-      // 如果需要提交，添加相关字段
-      if (values.requireSubmission) {
-        activityData.allowedFormats = values.allowedFormats || [];
-        if (values.allowedFormats?.includes('PY')) {
-          activityData.referenceAnswer = values.referenceAnswer || '';
-        }
-      }
-
-      // 如果是编辑现有活动，保留原有的_id
-      const currentActivity = activities[selectedActivityIndex];
-      if (currentActivity?._id) {
-        activityData._id = currentActivity._id;
-      }
+      // 构建活动数据：各类型只保存自己用到的设置，说明统一保存在 content（见 utils/activityTypes.js）
+      const activityData = buildActivityFromForm(values, activities[selectedActivityIndex]);
 
       // 更新当前选中的活动
       newActivities[selectedActivityIndex] = activityData;
@@ -1402,8 +1251,8 @@ const LessonEdit = () => {
                   className="activity-details-card"
                   title={
                     <div style={{ display: 'flex', alignItems: 'center' }}>
-                      <Tag color={getActivityTypeColor(activities[selectedActivityIndex]?.type)} style={{ marginRight: 8 }}>
-                        {getActivityTypeShortLabel(activities[selectedActivityIndex]?.type)}
+                      <Tag color={getActivityDisplayColor(activities[selectedActivityIndex])} style={{ marginRight: 8 }}>
+                        {getActivityShortLabel(activities[selectedActivityIndex])}
                       </Tag>
                       <span style={{ fontWeight: 'bold' }}>{activities[selectedActivityIndex]?.title || '活动详情'}</span>
                     </div>
@@ -1471,12 +1320,6 @@ const LessonEdit = () => {
                             >
                               <Select
                                 placeholder="请选择活动类型"
-                                onChange={(value) => {
-                                  // 当类型为练习或HTML网页时，自动勾选需要学生提交
-                                  if (value === 'practice' || value === 'html') {
-                                    activityForm.setFieldsValue({ requireSubmission: true });
-                                  }
-                                }}
                                 optionLabelProp="label"
                               >
                                 {/* 选项来自 utils/activityTypes.js：常用类型在前 */}
@@ -1490,10 +1333,34 @@ const LessonEdit = () => {
                                     </Tooltip>
                                   </Select.Option>
                                 ))}
+                                {/* 旧类型不能新建，只在当前活动就是该类型时显示，可改成其他类型 */}
+                                {LEGACY_ACTIVITY_TYPES.filter(type => type.value === activities[selectedActivityIndex]?.type).map(type => (
+                                  <Select.Option key={type.value} value={type.value} label={type.label}>
+                                    <Tag color={type.color}>{type.label}</Tag>
+                                    <span>已停用，学生端按阅读显示，建议改为“阅读”</span>
+                                  </Select.Option>
+                                ))}
                               </Select>
                             </Form.Item>
                           </Col>
                         </Row>
+
+                        {/* 活动说明：所有类型统一，学生端显示位置见下方提示 */}
+                        <Form.Item noStyle shouldUpdate={(prev, cur) => prev.type !== cur.type}>
+                          {({ getFieldValue }) => {
+                            const type = getFieldValue('type');
+                            const reading = isReadingLike(type);
+                            return (
+                              <Form.Item
+                                name="content"
+                                label={type === 'practice' ? '练习要求' : reading ? '阅读内容' : '活动说明'}
+                                extra={reading ? '显示给学生，支持Markdown，可插入图片和视频' : instructionPlacement(type)}
+                              >
+                                <MarkdownEditor placeholder={reading ? '请输入活动内容...' : '请输入活动说明（选填），支持Markdown格式'} height={reading ? '600px' : 240} />
+                              </Form.Item>
+                            );
+                          }}
+                        </Form.Item>
 
                         <ActivityTypeSettings
                           handlePublishQuiz={handlePublishQuiz}
@@ -1505,7 +1372,7 @@ const LessonEdit = () => {
                           typingTexts={typingTexts}
                         />
 
-                        {/* 练习类型 - 自动需要提交文件 */}
+                        {/* 练习：文件提交与自动评分设置 */}
                         <PracticeSubmissionSettings />
                                               <Form.Item
                                                 noStyle
@@ -1515,10 +1382,10 @@ const LessonEdit = () => {
                                                 }
                                               >
                                                 {({ getFieldValue }) => {
-                                                  const activityType = getFieldValue('type');
+                                                  const fileSubmission = requiresFileSubmission({ type: getFieldValue('type') });
                                                   const allowedFormats = getFieldValue('allowedFormats') || [];
-                                                  const isPptPractice = activityType === 'practice' && allowedFormats.some(format => ['PPT', 'PPTX'].includes(format));
-                                                  if (activityType === 'practice' && allowedFormats.some(format => ['XLS', 'XLSX'].includes(format))) return <ExcelGradingSettings lessonId={lessonId} activity={activities[selectedActivityIndex]} onChange={settings => setActivities(previous => previous.map((a,i) => i === selectedActivityIndex ? { ...a, excelGradingSettings: settings } : a))} />;
+                                                  const isPptPractice = fileSubmission && allowedFormats.some(format => ['PPT', 'PPTX'].includes(format));
+                                                  if (fileSubmission && allowedFormats.some(format => ['XLS', 'XLSX'].includes(format))) return <ExcelGradingSettings lessonId={lessonId} activity={activities[selectedActivityIndex]} onChange={settings => setActivities(previous => previous.map((a,i) => i === selectedActivityIndex ? { ...a, excelGradingSettings: settings } : a))} />;
                                                   if (!isPptPractice) return null;
 
                                                   const pptSettings = activities[selectedActivityIndex]?.pptGradingSettings || {};

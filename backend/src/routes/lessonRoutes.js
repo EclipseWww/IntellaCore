@@ -168,6 +168,11 @@ router.put('/:lessonId/activities/:activityId/publish', auth, teacherOnly, requi
  */
 router.get('/:lessonId/export', auth, LessonController.exportLesson);
 
+// 课时活动完成情况（所有活动类型统一）：教师按班级查看，学生查看自己
+const lessonProgressController = require('../controllers/lessonProgressController');
+router.get('/:lessonId/progress', auth, lessonProgressController.classProgress);
+router.get('/:lessonId/progress/me', auth, lessonProgressController.myProgress);
+
 /**
  * @swagger
  * /lessons/units/{unitId}/import:

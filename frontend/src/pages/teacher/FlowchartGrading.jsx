@@ -32,6 +32,7 @@ import {
 import { courseManagementAPI, flowchartAPI } from '../../services/api';
 import MxGraphEditor from '../../components/mxgraph/MxGraphEditor';
 import MarkdownRenderer from '../../components/shared/MarkdownRenderer';
+import { getActivityInstructions } from '../../utils/activityTypes';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -469,9 +470,9 @@ const FlowchartGrading = () => {
                         </Card>
 
                         {/* Activity Instructions */}
-                        {activityDetails?.flowchartSettings?.instructions && (
+                        {getActivityInstructions(activityDetails) && (
                             <Card title="活动说明" size="small" style={{ marginTop: 16 }}>
-                                <MarkdownRenderer content={activityDetails.flowchartSettings.instructions} />
+                                <MarkdownRenderer content={getActivityInstructions(activityDetails)} />
                             </Card>
                         )}
                     </Col>

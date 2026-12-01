@@ -5,8 +5,9 @@ import { inTz } from '../../utils/scheduleTime';
 import SeatingChart from './SeatingChart';
 import SubmissionStatusDrawer from './SubmissionStatusDrawer';
 import { RocketOutlined, DesktopOutlined, EyeOutlined, EyeInvisibleOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined } from '@ant-design/icons';
-import { typingAPI, quizAPI, spreadsheetActivityAPI, fillBlankAPI, pythonAPI, flowchartAPI } from '../../services/api';
+import { quizAPI } from '../../services/api';
 import { formatClassName } from '../../utils/className';
+import { isTrackedActivity } from '../../utils/activityTypes';
 
 const { Option } = Select;
 const { Text } = Typography;
@@ -35,36 +36,15 @@ const ClassroomManagement = () => {
 
   const [activities, setActivities] = useState([]);
 
-  // 新增状态变量
-  const [assignmentSubmissions, setAssignmentSubmissions] = useState([]);
+  // 当前课时各活动的完成情况（所有活动类型统一）：{ studentId: { activityId: { state, done, score, text, detail } } }
+  const [lessonProgress, setLessonProgress] = useState({});
   const [loadingSubmissions, setLoadingSubmissions] = useState(false);
   const [showAssignmentWindow, setShowAssignmentWindow] = useState(false);
   const submissionsInFlightRef = useRef(false);
   const submissionsSeqRef = useRef(0);
   const [refreshingSubmissions, setRefreshingSubmissions] = useState(false);
   const [submissionsUpdatedAt, setSubmissionsUpdatedAt] = useState(null);
-  const [typingRecords, setTypingRecords] = useState([]);
-  const [loadingTypingRecords, setLoadingTypingRecords] = useState(false);
   const [loadingActivities, setLoadingActivities] = useState(false);
-  // 添加新的状态变量，用于控制何时获取打字记录
-  const [shouldFetchTypingRecords, setShouldFetchTypingRecords] = useState(false);
-
-  // 新增状态变量，用于控制何时获取quiz提交记录
-  const [shouldFetchQuizSubmissions, setShouldFetchQuizSubmissions] = useState(false);
-  const [quizSubmissions, setQuizSubmissions] = useState([]);
-
-  // 新增状态变量，用于spreadsheet、fillblank、python活动
-  const [spreadsheetSubmissions, setSpreadsheetSubmissions] = useState({});
-  const [fillBlankSubmissions, setFillBlankSubmissions] = useState({});
-  const [pythonSubmissions, setPythonSubmissions] = useState({});
-  const [shouldFetchSpreadsheetSubmissions, setShouldFetchSpreadsheetSubmissions] = useState(false);
-  const [shouldFetchFillBlankSubmissions, setShouldFetchFillBlankSubmissions] = useState(false);
-  const [shouldFetchPythonSubmissions, setShouldFetchPythonSubmissions] = useState(false);
-  const [loadingQuizSubmissions, setLoadingQuizSubmissions] = useState(false);
-
-  // 流程图提交相关状态
-  const [flowchartSubmissions, setFlowchartSubmissions] = useState({});
-  const [shouldFetchFlowchartSubmissions, setShouldFetchFlowchartSubmissions] = useState(false);
 
   // 登录请求相关状态
   const [loginRequests, setLoginRequests] = useState([]);
@@ -178,10 +158,10 @@ const ClassroomManagement = () => {
     }
   };
 
-  // 获取作业提交情况
+  // 获取当前班级在本课时的完成情况（一次请求包含所有活动类型）
   // silent：自动刷新时不显示“加载中”，避免表格闪烁
-  const fetchAssignmentSubmissions = async (courseId, unitId, lessonId, { silent = false } = {}) => {
-    if (!courseId || !unitId || !lessonId || !selectedClass) return;
+  const fetchLessonProgress = async (lessonId, { silent = false } = {}) => {
+    if (!lessonId || !selectedClass) return;
 
     // 自动刷新时若上一次请求未完成则跳过；切换课时等主动请求总是执行，且只采用最新一次的结果
     if (silent && submissionsInFlightRef.current) return;
@@ -191,425 +171,16 @@ const ClassroomManagement = () => {
 
     if (!silent) setLoadingSubmissions(true);
     try {
-      // 获取课时详情，找出需要提交的活动
-      const lessonResponse = await courseManagementAPI.getLesson(courseId, unitId, lessonId);
-      if (lessonResponse.success && lessonResponse.data) {
-        // 获取需要提交的活动（包括标记为requireSubmission的和flowchart类型的）
-        const submissionActivities = lessonResponse.data.activities.filter(activity =>
-          activity.requireSubmission || activity.type === 'flowchart'
-        );
-
-        // 如果有需要提交的活动，获取每个活动的提交情况
-        if (submissionActivities.length > 0) {
-          const allSubmissions = [];
-
-          // 各活动的请求同时发出，再按原顺序合并结果
-          const submissionActivitiesResponses = await Promise.all(submissionActivities.map(activity =>
-            courseManagementAPI.getTeacherSubmissions(courseId, unitId, lessonId, activity._id)
-          ));
-          for (const [index, activity] of submissionActivities.entries()) {
-            const response = submissionActivitiesResponses[index];
-
-            if (response && response.length > 0) {
-              // 过滤当前班级的提交（社团/选修的学生来自各行政班，按本班名单判断）
-              const rosterIds = new Set(students.map(s => s._id));
-              const classSubmissions = response.filter(submission =>
-                submission.student && (submission.student.classId === selectedClass || rosterIds.has(submission.student._id))
-              );
-
-              // 为每个提交添加活动信息
-              classSubmissions.forEach(submission => {
-                allSubmissions.push({
-                  ...submission,
-                  activityTitle: activity.title,
-                  activityId: activity._id
-                });
-              });
-            }
-          }
-
-          if (isLatest()) setAssignmentSubmissions(allSubmissions);
-        } else if (isLatest()) {
-          setAssignmentSubmissions([]);
-        }
-      }
+      const response = await lessonAPI.getProgress(lessonId, selectedClass);
+      if (isLatest() && response.success) setLessonProgress(response.data.progress || {});
     } catch (error) {
-      console.error('获取作业提交情况失败:', error);
+      console.error('获取课时完成情况失败:', error);
+      if (!silent) message.error('获取作业提交情况失败');
     } finally {
       if (isLatest()) {
         submissionsInFlightRef.current = false;
         setLoadingSubmissions(false);
       }
-    }
-  };
-
-  // 获取活动相关的打字记录（按活动分组，匹配LessonDetail的逻辑）
-  const fetchClassTypingRecords = async ({ silent = false } = {}) => {
-    if (!selectedClass || !selectedKeys || selectedKeys.length !== 3) return;
-
-    const hasTypingActivity = activities.some(activity => activity.type === 'typing');
-    if (!hasTypingActivity) {
-      return;
-    }
-
-    setLoadingTypingRecords(true);
-    try {
-      const [courseId, unitId, lessonId] = selectedKeys;
-      const recordsByStudent = {}; // { studentId: { activityId: { hasRecord, speed, accuracy } } }
-
-      // 获取所有打字活动
-      const typingActivities = activities.filter(activity => activity.type === 'typing');
-
-      // 各活动的请求同时发出，再按原顺序合并结果
-      // 使用教师端API，可以获取整个班级的记录
-      const typingActivitiesResponses = await Promise.all(typingActivities.map(activity =>
-        typingAPI.getTypingRecords({ classId: selectedClass, lessonId: lessonId, activityId: activity._id })
-          .catch(error => ({ __error: error }))
-      ));
-      for (const [index, activity] of typingActivities.entries()) {
-        try {
-          const response = typingActivitiesResponses[index];
-          if (response && response.__error) throw response.__error;
-
-          if (response && response.records) {
-            // 按学生ID分组
-            response.records.forEach(record => {
-              const studentId = record.student?._id || record.studentId;
-              if (!studentId) return;
-
-              // 只处理当前班级的学生
-              const isClassStudent = students.some(s => s._id === studentId);
-              if (!isClassStudent) return;
-
-              if (!recordsByStudent[studentId]) {
-                recordsByStudent[studentId] = {};
-              }
-
-              // 如果这个学生已经有这个活动的记录，更新为最新的或者累计统计
-              if (!recordsByStudent[studentId][activity._id]) {
-                recordsByStudent[studentId][activity._id] = {
-                  hasRecord: true,
-                  count: 1,
-                  speed: record.speed || 0,
-                  accuracy: record.accuracy || 0,
-                  totalSpeed: record.speed || 0,
-                  totalAccuracy: record.accuracy || 0
-                };
-              } else {
-                const existing = recordsByStudent[studentId][activity._id];
-                existing.count++;
-                existing.totalSpeed += record.speed || 0;
-                existing.totalAccuracy += record.accuracy || 0;
-                existing.speed = Math.round(existing.totalSpeed / existing.count);
-                existing.accuracy = Math.round(existing.totalAccuracy / existing.count);
-              }
-            });
-          }
-        } catch (error) {
-          console.error(`获取打字活动${activity._id}的记录失败:`, error);
-        }
-      }
-
-      setTypingRecords(recordsByStudent);
-    } catch (error) {
-      console.error('获取班级打字记录失败:', error);
-      if (!silent) message.error('获取打字记录失败');
-    } finally {
-      setLoadingTypingRecords(false);
-    }
-  };
-
-  // 获取班级quiz提交记录
-  const fetchClassQuizSubmissions = async ({ silent = false } = {}) => {
-    if (!selectedClass) return;
-
-    // 首先检查是否有quiz类型的活动
-    const hasQuizActivity = activities.some(activity => activity.type === 'quiz');
-
-    // 如果没有quiz活动，不需要获取提交记录
-    if (!hasQuizActivity) {
-      return;
-    }
-
-    setLoadingQuizSubmissions(true);
-    try {
-      // 如果当前有选择特定课时，并且能够确定对应的quizId
-      // 如果当前有选择特定课时，并且能够确定对应的quizId
-      let quizIds = [];
-      activities.forEach(activity => {
-        if (activity.type === 'quiz' && activity.quizSettings && activity.quizSettings.quiz) {
-          // Check if quiz is populated (object) or just ID (string)
-          const quiz = activity.quizSettings.quiz;
-          const quizId = typeof quiz === 'object' ? quiz._id : quiz;
-          if (quizId) {
-            quizIds.push(quizId);
-          }
-        }
-      });
-
-
-      // 合并所有班级学生的测验提交记录
-      const submissionsByStudent = {};
-
-      // 如果找到了具体的quizId，逐个获取对应的提交记录
-      if (quizIds.length > 0) {
-        // 各活动的请求同时发出，再按原顺序合并结果
-        const quizIdsResponses = await Promise.all(quizIds.map(quizId => quizAPI.submissions.getClassSubmissions(selectedClass, quizId)));
-        for (const index of quizIds.keys()) {
-          const response = quizIdsResponses[index];
-
-          if (response.success && response.students) {
-            // 处理当前测验的提交记录，合并到总记录中
-            response.students.forEach(student => {
-              if (student.student && student.student._id) {
-                const studentId = student.student._id;
-
-                // 如果这是第一次遇到这个学生，初始化其提交记录数组
-                if (!submissionsByStudent[studentId]) {
-                  submissionsByStudent[studentId] = [];
-                }
-
-                // 添加该学生的提交记录到已有的数组中
-                if (student.submissions && student.submissions.length > 0) {
-                  submissionsByStudent[studentId].push(...student.submissions);
-                }
-              }
-            });
-          }
-        }
-      } else {
-        // 如果没有找到任何quizId，获取所有的提交记录
-        const response = await quizAPI.submissions.getClassSubmissions(selectedClass);
-
-        if (response.success && response.students) {
-          response.students.forEach(student => {
-            if (student.student && student.student._id) {
-              submissionsByStudent[student.student._id] = student.submissions;
-            }
-          });
-        }
-      }
-
-      setQuizSubmissions(submissionsByStudent);
-    } catch (error) {
-      console.error('获取班级quiz提交记录失败:', error);
-      if (!silent) message.error('获取quiz提交记录失败');
-    } finally {
-      setLoadingQuizSubmissions(false);
-    }
-  };
-
-  // 获取班级spreadsheet提交记录
-  const fetchClassSpreadsheetSubmissions = async () => {
-    if (!selectedClass || !selectedKeys || selectedKeys.length !== 3) return;
-
-    const hasSpreadsheetActivity = activities.some(activity => activity.type === 'spreadsheet');
-    if (!hasSpreadsheetActivity) {
-      return;
-    }
-
-    try {
-      const [courseId, unitId, lessonId] = selectedKeys;
-      const submissionsByStudent = {};
-
-      // 获取所有spreadsheet活动
-      const spreadsheetActivities = activities.filter(activity => activity.type === 'spreadsheet');
-
-      // 各活动的请求同时发出，再按原顺序合并结果
-      const spreadsheetActivitiesResponses = await Promise.all(spreadsheetActivities.map(activity => spreadsheetActivityAPI.getActivitySubmissions(lessonId, activity._id).catch(error => ({ __error: error }))));
-      for (const [index, activity] of spreadsheetActivities.entries()) {
-        try {
-          // 使用批量获取所有提交的API
-          const response = spreadsheetActivitiesResponses[index];
-          if (response && response.__error) throw response.__error;
-          if (response.success && response.data) {
-            // 按学生ID分组
-            response.data.forEach(submission => {
-              const studentId = submission.studentId?._id || submission.studentId;
-              if (!studentId) return;
-
-              // 只处理当前班级的学生
-              const isClassStudent = students.some(s => s._id === studentId);
-              if (!isClassStudent) return;
-
-              if (!submissionsByStudent[studentId]) {
-                submissionsByStudent[studentId] = {};
-              }
-              submissionsByStudent[studentId][activity._id] = {
-                hasSubmission: !!submission.data, // 有内容即视为已保存
-                submission: submission
-              };
-            });
-          }
-        } catch (error) {
-          console.error(`获取spreadsheet活动${activity._id}的提交失败:`, error);
-        }
-      }
-
-      setSpreadsheetSubmissions(submissionsByStudent);
-    } catch (error) {
-      console.error('获取班级spreadsheet提交记录失败:', error);
-    }
-  };
-
-  // 获取班级fillblank提交记录
-  const fetchClassFillBlankSubmissions = async () => {
-    if (!selectedClass || !selectedKeys || selectedKeys.length !== 3) return;
-
-    const hasFillBlankActivity = activities.some(activity => activity.type === 'fillblank');
-    if (!hasFillBlankActivity) {
-      return;
-    }
-
-    try {
-      const [courseId, unitId, lessonId] = selectedKeys;
-      const submissionsByStudent = {};
-
-      // 获取所有fillblank活动
-      const fillBlankActivities = activities.filter(activity => activity.type === 'fillblank');
-
-      // 各活动的请求同时发出，再按原顺序合并结果
-      const fillBlankActivitiesResponses = await Promise.all(fillBlankActivities.map(activity => fillBlankAPI.getActivitySubmissions(lessonId, activity._id).catch(error => ({ __error: error }))));
-      for (const [index, activity] of fillBlankActivities.entries()) {
-        try {
-          // 使用批量获取所有提交的API
-          const response = fillBlankActivitiesResponses[index];
-          if (response && response.__error) throw response.__error;
-          if (response.success && response.data) {
-            // 按学生ID分组
-            response.data.forEach(submission => {
-              const studentId = submission.studentId?._id || submission.studentId;
-              if (!studentId) return;
-
-              // 只处理当前班级的学生
-              const isClassStudent = students.some(s => s._id === studentId);
-              if (!isClassStudent) return;
-
-              if (!submissionsByStudent[studentId]) {
-                submissionsByStudent[studentId] = {};
-              }
-              submissionsByStudent[studentId][activity._id] = {
-                hasSubmission: submission.status === 'submitted',
-                submission: submission
-              };
-            });
-          }
-        } catch (error) {
-          console.error(`获取fillblank活动${activity._id}的提交失败:`, error);
-        }
-      }
-
-      setFillBlankSubmissions(submissionsByStudent);
-    } catch (error) {
-      console.error('获取班级fillblank提交记录失败:', error);
-    }
-  };
-
-  // 获取班级python提交记录
-  const fetchClassPythonSubmissions = async () => {
-    if (!selectedClass || !selectedKeys || selectedKeys.length !== 3) return;
-
-    const hasPythonActivity = activities.some(activity => activity.type === 'python');
-    if (!hasPythonActivity) {
-      return;
-    }
-
-    try {
-      const [courseId, unitId, lessonId] = selectedKeys;
-      const submissionsByStudent = {};
-
-      // 获取所有python活动
-      const pythonActivities = activities.filter(activity => activity.type === 'python');
-
-      // 各活动的请求同时发出，再按原顺序合并结果
-      const pythonActivitiesResponses = await Promise.all(pythonActivities.map(activity => pythonAPI.getActivitySubmissions(lessonId, activity._id, selectedClass).catch(error => ({ __error: error }))));
-      for (const [index, activity] of pythonActivities.entries()) {
-        try {
-          // 使用批量获取所有提交的API
-          const response = pythonActivitiesResponses[index];
-          if (response && response.__error) throw response.__error;
-          if (response.success && response.data) {
-            // 按学生ID分组
-            response.data.forEach(submission => {
-              const studentId = submission.studentId?._id || submission.studentId;
-              if (!studentId) return;
-
-              // 只处理当前班级的学生
-              const isClassStudent = students.some(s => s._id === studentId);
-              if (!isClassStudent) return;
-
-              if (!submissionsByStudent[studentId]) {
-                submissionsByStudent[studentId] = {};
-              }
-              submissionsByStudent[studentId][activity._id] = {
-                hasSubmission: submission.status === 'submitted',
-                submission: submission
-              };
-            });
-          }
-        } catch (error) {
-          console.error(`获取python活动${activity._id}的提交失败:`, error);
-        }
-      }
-
-      setPythonSubmissions(submissionsByStudent);
-    } catch (error) {
-      console.error('获取班级python提交记录失败:', error);
-    }
-  };
-
-  // 获取班级flowchart提交记录
-  const fetchClassFlowchartSubmissions = async () => {
-    if (!selectedClass || !selectedKeys || selectedKeys.length !== 3) return;
-
-    const hasFlowchartActivity = activities.some(activity => activity.type === 'flowchart');
-    if (!hasFlowchartActivity) {
-      return;
-    }
-
-    try {
-      const [courseId, unitId, lessonId] = selectedKeys;
-      const submissionsByStudent = {};
-
-      // 获取所有flowchart活动
-      const flowchartActivities = activities.filter(activity => activity.type === 'flowchart');
-
-      // 各活动的请求同时发出，再按原顺序合并结果
-      const flowchartActivitiesResponses = await Promise.all(flowchartActivities.map(activity => flowchartAPI.getActivitySubmissions(lessonId, activity._id, selectedClass).catch(error => ({ __error: error }))));
-      for (const [index, activity] of flowchartActivities.entries()) {
-        try {
-          // 使用flowchartAPI获取活动的所有提交
-          const response = flowchartActivitiesResponses[index];
-          if (response && response.__error) throw response.__error;
-          if (response.success && response.submissions) {
-            // 按学生ID分组
-            response.submissions.forEach(submission => {
-              const studentId = submission.userId?._id || submission.userId;
-              if (!studentId) return;
-
-              // 只处理当前班级的学生
-              const isClassStudent = students.some(s => s._id === studentId);
-              if (!isClassStudent) return;
-
-              if (!submissionsByStudent[studentId]) {
-                submissionsByStudent[studentId] = {};
-              }
-              // 任何有记录的流程图都视为已完成（因为学生端只有保存按钮）
-              submissionsByStudent[studentId][activity._id] = {
-                hasSubmission: true, // 有数据就是已保存/已完成
-                status: submission.status,
-                submission: submission
-              };
-            });
-          }
-        } catch (error) {
-          console.error(`获取flowchart活动${activity._id}的提交失败:`, error);
-        }
-      }
-
-      setFlowchartSubmissions(submissionsByStudent);
-    } catch (error) {
-      console.error('获取班级flowchart提交记录失败:', error);
     }
   };
 
@@ -753,65 +324,14 @@ const ClassroomManagement = () => {
     fetchClasses();
   }, []);
 
-  // 在班级变更时不再自动获取打字记录，等待课时加载后再获取
-
-  // 修改 useEffect，使用 shouldFetchTypingRecords 作为依赖
-  useEffect(() => {
-    if (shouldFetchTypingRecords && selectedClass && students.length > 0) {
-      fetchClassTypingRecords();
-      setShouldFetchTypingRecords(false);
-    }
-  }, [shouldFetchTypingRecords, selectedClass, students]);
-
-  // 新增 useEffect，使用 shouldFetchQuizSubmissions 作为依赖
-  useEffect(() => {
-    if (shouldFetchQuizSubmissions && selectedClass) {
-      fetchClassQuizSubmissions();
-      // 重置标志，避免重复获取
-      setShouldFetchQuizSubmissions(false);
-    }
-  }, [shouldFetchQuizSubmissions, selectedClass]);
-
-  // 新增 useEffect，使用 shouldFetchSpreadsheetSubmissions 作为依赖
-  useEffect(() => {
-    if (shouldFetchSpreadsheetSubmissions && selectedClass && students.length > 0) {
-      fetchClassSpreadsheetSubmissions();
-      setShouldFetchSpreadsheetSubmissions(false);
-    }
-  }, [shouldFetchSpreadsheetSubmissions, selectedClass, students]);
-
-  // 新增 useEffect，使用 shouldFetchFillBlankSubmissions 作为依赖
-  useEffect(() => {
-    if (shouldFetchFillBlankSubmissions && selectedClass && students.length > 0) {
-      fetchClassFillBlankSubmissions();
-      setShouldFetchFillBlankSubmissions(false);
-    }
-  }, [shouldFetchFillBlankSubmissions, selectedClass, students]);
-
-  // 新增 useEffect，使用 shouldFetchPythonSubmissions 作为依赖
-  useEffect(() => {
-    if (shouldFetchPythonSubmissions && selectedClass && students.length > 0) {
-      fetchClassPythonSubmissions();
-      setShouldFetchPythonSubmissions(false);
-    }
-  }, [shouldFetchPythonSubmissions, selectedClass, students]);
-
-  // 新增 useEffect，使用 shouldFetchFlowchartSubmissions 作为依赖
-  useEffect(() => {
-    if (shouldFetchFlowchartSubmissions && selectedClass && students.length > 0) {
-      fetchClassFlowchartSubmissions();
-      setShouldFetchFlowchartSubmissions(false);
-    }
-  }, [shouldFetchFlowchartSubmissions, selectedClass, students]);
-
   useEffect(() => {
     if (selectedKeys && selectedKeys.length === 3 && options.length > 0) {
       const [courseId, unitId, lessonId] = selectedKeys;
       // 当选择的课时变化时，加载课时活动和提交情况
       loadActivitiesForLesson(courseId, unitId, lessonId);
-      // 这里调用获取作业提交情况，是级联选择变化后触发的数据获取
+      // 这里获取完成情况，是级联选择变化后触发的数据获取
       // handleCascaderChange中不再单独调用此函数，避免重复请求
-      fetchAssignmentSubmissions(courseId, unitId, lessonId);
+      fetchLessonProgress(lessonId);
     }
   }, [selectedKeys, options]);
 
@@ -899,9 +419,7 @@ const ClassroomManagement = () => {
     setSelectedKeys(value);
 
     // 清除旧的提交记录和相关状态
-    setAssignmentSubmissions([]);
-    setShouldFetchTypingRecords(false);
-    setShouldFetchQuizSubmissions(false);
+    setLessonProgress({});
     setActivities([]);
 
     if (value && value.length === 3) {
@@ -921,36 +439,11 @@ const ClassroomManagement = () => {
 
             setActivities(newActivities);
 
-            // 检查是否有打字活动，如果有则设置标志以触发获取打字记录
-            if (newActivities.some(activity => activity.type === 'typing')) {
-              setShouldFetchTypingRecords(true);
-            }
 
-            // 检查是否有quiz活动，如果有则设置标志以触发获取提交记录 
-            const hasQuiz = newActivities.some(activity => activity.type === 'quiz');
-            if (hasQuiz) {
-              setShouldFetchQuizSubmissions(true);
-            }
 
-            // 检查是否有spreadsheet活动，如果有则设置标志以触发获取提交记录
-            if (newActivities.some(activity => activity.type === 'spreadsheet')) {
-              setShouldFetchSpreadsheetSubmissions(true);
-            }
 
-            // 检查是否有fillblank活动，如果有则设置标志以触发获取提交记录
-            if (newActivities.some(activity => activity.type === 'fillblank')) {
-              setShouldFetchFillBlankSubmissions(true);
-            }
 
-            // 检查是否有python活动，如果有则设置标志以触发获取提交记录
-            if (newActivities.some(activity => activity.type === 'python')) {
-              setShouldFetchPythonSubmissions(true);
-            }
 
-            // 检查是否有flowchart活动，如果有则设置标志以触发获取提交记录
-            if (newActivities.some(activity => activity.type === 'flowchart')) {
-              setShouldFetchFlowchartSubmissions(true);
-            }
           } else {
             // 如果没有活动数据，设置空数组
             setActivities([]);
@@ -1061,9 +554,8 @@ const ClassroomManagement = () => {
 
         // 在这里加载活动
         await loadActivitiesForLesson(courseId, unitId, lessonId);
-        // 注：不需要在这里调用fetchAssignmentSubmissions
+        // 注：不需要在这里调用fetchLessonProgress
         // 因为setSelectedKeys(keys)会触发useEffect中的调用
-        // await fetchAssignmentSubmissions(courseId, unitId, lessonId);
       }
     } catch (error) {
       console.error('获取班级设置失败:', error);
@@ -1088,36 +580,11 @@ const ClassroomManagement = () => {
 
             setActivities(newActivities);
 
-            // 检查是否有打字活动，如果有则设置标志以触发获取打字记录
-            if (newActivities.some(activity => activity.type === 'typing')) {
-              setShouldFetchTypingRecords(true);
-            }
 
-            // 检查是否有quiz活动，如果有则设置标志以触发获取提交记录
-            const hasQuiz = newActivities.some(activity => activity.type === 'quiz');
-            if (hasQuiz && selectedClass) {
-              setShouldFetchQuizSubmissions(true);
-            }
 
-            // 检查是否有spreadsheet活动
-            if (newActivities.some(activity => activity.type === 'spreadsheet') && selectedClass) {
-              setShouldFetchSpreadsheetSubmissions(true);
-            }
 
-            // 检查是否有fillblank活动
-            if (newActivities.some(activity => activity.type === 'fillblank') && selectedClass) {
-              setShouldFetchFillBlankSubmissions(true);
-            }
 
-            // 检查是否有python活动
-            if (newActivities.some(activity => activity.type === 'python') && selectedClass) {
-              setShouldFetchPythonSubmissions(true);
-            }
 
-            // 检查是否有flowchart活动
-            if (newActivities.some(activity => activity.type === 'flowchart') && selectedClass) {
-              setShouldFetchFlowchartSubmissions(true);
-            }
 
             setLoadingActivities(false);
             return;
@@ -1136,36 +603,11 @@ const ClassroomManagement = () => {
 
         setActivities(newActivities);
 
-        // 检查是否有打字活动，如果有则设置标志以触发获取打字记录
-        if (newActivities.some(activity => activity.type === 'typing')) {
-          setShouldFetchTypingRecords(true);
-        }
 
-        // 检查是否有quiz活动，如果有则设置标志以触发获取提交记录
-        const hasQuiz = newActivities.some(activity => activity.type === 'quiz');
-        if (hasQuiz && selectedClass) {
-          setShouldFetchQuizSubmissions(true);
-        }
 
-        // 检查是否有spreadsheet活动
-        if (newActivities.some(activity => activity.type === 'spreadsheet') && selectedClass) {
-          setShouldFetchSpreadsheetSubmissions(true);
-        }
 
-        // 检查是否有fillblank活动
-        if (newActivities.some(activity => activity.type === 'fillblank') && selectedClass) {
-          setShouldFetchFillBlankSubmissions(true);
-        }
 
-        // 检查是否有python活动
-        if (newActivities.some(activity => activity.type === 'python') && selectedClass) {
-          setShouldFetchPythonSubmissions(true);
-        }
 
-        // 检查是否有flowchart活动
-        if (newActivities.some(activity => activity.type === 'flowchart') && selectedClass) {
-          setShouldFetchFlowchartSubmissions(true);
-        }
       } else {
         // 如果没有获取到数据，设置一个空数组
         setActivities([]);
@@ -1254,18 +696,8 @@ const ClassroomManagement = () => {
   // 重新拉取当前课时全部活动的提交情况（打开“作业提交情况”时、手动刷新、自动刷新共用）
   const refreshAllSubmissions = async ({ silent = true } = {}) => {
     if (!selectedClass || !selectedKeys || selectedKeys.length !== 3) return;
-    const [courseId, unitId, lessonId] = selectedKeys;
-    const has = (type) => activities.some(activity => activity.type === type);
-    const tasks = [fetchAssignmentSubmissions(courseId, unitId, lessonId, { silent })];
-    if (has('quiz')) tasks.push(fetchClassQuizSubmissions({ silent }));
-    if (students.length > 0) {
-      if (has('typing')) tasks.push(fetchClassTypingRecords({ silent }));
-      if (has('spreadsheet')) tasks.push(fetchClassSpreadsheetSubmissions());
-      if (has('fillblank')) tasks.push(fetchClassFillBlankSubmissions());
-      if (has('python')) tasks.push(fetchClassPythonSubmissions());
-      if (has('flowchart')) tasks.push(fetchClassFlowchartSubmissions());
-    }
-    await Promise.allSettled(tasks);
+    const lessonId = selectedKeys[2];
+    await fetchLessonProgress(lessonId, { silent });
     setSubmissionsUpdatedAt(new Date());
   };
   // 定时器里调用最新的闭包，避免拿到旧的班级/课时
@@ -1577,104 +1009,11 @@ const ClassroomManagement = () => {
       {/* 座位图 */}
       <SeatingChart
         students={students.map(student => {
-          // 计算该学生提交的作业数
-          const studentSubmissions = assignmentSubmissions.filter(
-            submission => submission.student?._id === student._id
-          );
-          const submittedCount = studentSubmissions.length;
-
-          // 计算当前课时中需要统计的活动总数（除了reading和video类型外的所有活动）
-          const countableActivities = activities.filter(activity =>
-            activity.type !== 'reading' && activity.type !== 'video'
-          );
-          const totalActivities = countableActivities.length;
-
-          // 检查当前课时是否包含打字活动
-          const typingActivitiesForStat = activities.filter(activity => activity.type === 'typing');
-          const hasTypingActivity = typingActivitiesForStat.length > 0;
-
-          // 计算学生的打字记录（仅当有打字活动时）
-          // typingRecords结构: { studentId: { activityId: { hasRecord, count, ... } } }
-          let typingCount = 0;
-          if (hasTypingActivity && student._id && typingRecords[student._id]) {
-            // 遍历每个打字活动，检查学生是否有对应记录
-            typingActivitiesForStat.forEach(activity => {
-              if (typingRecords[student._id][activity._id]?.hasRecord) {
-                typingCount++;
-              }
-            });
-          }
-
-          // 计算学生的quiz提交情况
-          let quizCount = 0;
-          if (student._id && quizSubmissions[student._id]) {
-            // 找出当前课时的quiz活动
-            const quizActivitiesForStat = activities.filter(a => a.type === 'quiz');
-            // 提取quiz ID，处理quiz可能是对象或字符串ID的情况
-            const quizIds = quizActivitiesForStat
-              .map(a => {
-                const quiz = a.quizSettings?.quiz;
-                return typeof quiz === 'object' ? quiz?._id : quiz;
-              })
-              .filter(Boolean);
-
-            // 计算学生提交了多少个quiz
-            if (quizIds.length > 0) {
-              const studentQuizSubmissions = quizSubmissions[student._id];
-              const submittedQuizIds = new Set(studentQuizSubmissions.map(s => s.quizId));
-              quizCount = quizIds.filter(id => submittedQuizIds.has(id)).length;
-            } else if (quizActivitiesForStat.length > 0 && quizSubmissions[student._id].length > 0) {
-              // 如果找不到具体的quizId但有quiz活动，并且学生有提交记录，视为提交了一个
-              quizCount = 1;
-            }
-          }
-
-          // 计算spreadsheet活动提交情况
-          let spreadsheetCount = 0;
-          const spreadsheetActivitiesForStat = activities.filter(a => a.type === 'spreadsheet');
-          if (spreadsheetActivitiesForStat.length > 0 && student._id && spreadsheetSubmissions[student._id]) {
-            spreadsheetActivitiesForStat.forEach(activity => {
-              if (spreadsheetSubmissions[student._id][activity._id]?.hasSubmission) {
-                spreadsheetCount++;
-              }
-            });
-          }
-
-          // 计算fillblank活动提交情况
-          let fillBlankCount = 0;
-          const fillBlankActivitiesForStat = activities.filter(a => a.type === 'fillblank');
-          if (fillBlankActivitiesForStat.length > 0 && student._id && fillBlankSubmissions[student._id]) {
-            fillBlankActivitiesForStat.forEach(activity => {
-              if (fillBlankSubmissions[student._id][activity._id]?.hasSubmission) {
-                fillBlankCount++;
-              }
-            });
-          }
-
-          // 计算python活动提交情况
-          let pythonCount = 0;
-          const pythonActivitiesForStat = activities.filter(a => a.type === 'python');
-          if (pythonActivitiesForStat.length > 0 && student._id && pythonSubmissions[student._id]) {
-            pythonActivitiesForStat.forEach(activity => {
-              if (pythonSubmissions[student._id][activity._id]?.hasSubmission) {
-                pythonCount++;
-              }
-            });
-          }
-
-          // 计算flowchart活动提交情况
-          let flowchartCount = 0;
-          const flowchartActivitiesForStat = activities.filter(a => a.type === 'flowchart');
-          if (flowchartActivitiesForStat.length > 0 && student._id && flowchartSubmissions[student._id]) {
-            flowchartActivitiesForStat.forEach(activity => {
-              if (flowchartSubmissions[student._id][activity._id]?.hasSubmission) {
-                flowchartCount++;
-              }
-            });
-          }
-
-          // 计算实际提交数（包括所有类型的提交）
-          const actualSubmittedCount = submittedCount + typingCount + quizCount + spreadsheetCount + fillBlankCount + pythonCount + flowchartCount;
+          // 本课时需要学生完成的活动，以及该学生已完成的数量（所有活动类型统一由完成情况接口提供）
+          const trackedActivities = activities.filter(isTrackedActivity);
+          const studentProgress = lessonProgress[student._id] || {};
+          const actualSubmittedCount = trackedActivities.filter(activity => studentProgress[activity._id]?.done).length;
+          const totalActivities = trackedActivities.length;
 
           return {
             ...student,
@@ -1718,13 +1057,7 @@ const ClassroomManagement = () => {
         currentLesson={settings.currentLesson}
         students={students}
         activities={activities}
-        assignmentSubmissions={assignmentSubmissions}
-        typingRecords={typingRecords}
-        quizSubmissions={quizSubmissions}
-        spreadsheetSubmissions={spreadsheetSubmissions}
-        fillBlankSubmissions={fillBlankSubmissions}
-        pythonSubmissions={pythonSubmissions}
-        flowchartSubmissions={flowchartSubmissions}
+        lessonProgress={lessonProgress}
       />
 
       {/* 登录请求抽屉 */}

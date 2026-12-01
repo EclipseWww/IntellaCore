@@ -22,6 +22,7 @@ import {
 } from '@ant-design/icons';
 import htmlProjectAPI from '../../services/htmlProjectAPI';
 import { htmlTutorials } from './HtmlTutorials';
+import { buildPreviewDoc } from './previewDoc';
 import './HtmlEditor.css';
 
 const { Option } = Select;
@@ -53,7 +54,13 @@ const HtmlEditor = ({
     isPublished = false,
     onLinkAssignment,
     linkedAssignment,
-    onReturnToLesson
+    onReturnToLesson,
+    // 课时中的 HTML 活动：右侧下方显示练习提示，工具栏右侧可放额外按钮（如提交作业）
+    sidePanel,
+    sidePanelTitle = '练习提示',
+    extraActions,
+    // 停止输入几秒后自动保存（不弹“保存成功”）
+    autoSave = false
 }) => {
     const [code, setCode] = useState(initialCode || getDefaultTemplate());
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -62,6 +69,9 @@ const HtmlEditor = ({
     const [previewKey, setPreviewKey] = useState(0);
     const [splitRatio, setSplitRatio] = useState(50);
     const [isDragging, setIsDragging] = useState(false);
+    const [previewRatio, setPreviewRatio] = useState(60);
+    const [isDraggingRow, setIsDraggingRow] = useState(false);
+    const rightColumnRef = useRef(null);
 
     const [showTemplateModal, setShowTemplateModal] = useState(false);
     const [showTutorial, setShowTutorial] = useState(false);
@@ -164,13 +174,13 @@ const HtmlEditor = ({
     </style>
 </head>
 <body>
-    <h1>👋 你好，我是小明</h1>
+    <h1>你好，我是小明</h1>
     <p>我今年14岁，是一名初中生。</p>
     <p>我的爱好是：</p>
     <ul>
-        <li>🎮 玩游戏</li>
-        <li>📚 看书</li>
-        <li>⚽ 踢足球</li>
+        <li>玩游戏</li>
+        <li>看书</li>
+        <li>踢足球</li>
     </ul>
 </body>
 </html>`
@@ -195,7 +205,7 @@ const HtmlEditor = ({
     </style>
 </head>
 <body>
-    <h1>🌈 彩色文字</h1>
+    <h1>彩色文字</h1>
     <p class="red big">这是红色的大字</p>
     <p class="blue">这是蓝色的字</p>
     <p class="green">这是绿色的字</p>
@@ -235,7 +245,7 @@ const HtmlEditor = ({
     </style>
 </head>
 <body>
-    <h1>🎯 漂亮的按钮</h1>
+    <h1>漂亮的按钮</h1>
     <button>绿色按钮</button>
     <button class="blue">蓝色按钮</button>
     <button class="red">红色按钮</button>
@@ -264,8 +274,8 @@ const HtmlEditor = ({
     </style>
 </head>
 <body>
-    <h1>🖼️ 我的照片</h1>
-    <img src="https://via.placeholder.com/300x200/667eea/ffffff?text=我的图片" alt="示例图片">
+    <h1>我的照片</h1>
+    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200'%3E%3Crect width='300' height='200' fill='%23667eea'/%3E%3C/svg%3E" alt="示例图片">
     <p>这是一张示例图片</p>
     <p>你可以把src换成真实的图片地址哦！</p>
 </body>
@@ -293,7 +303,7 @@ const HtmlEditor = ({
     </style>
 </head>
 <body>
-    <h1>🔗 超链接示例</h1>
+    <h1>超链接示例</h1>
     <p>点击下面的链接可以跳转到其他网站：</p>
     <ul>
         <li><a href="https://www.baidu.com" target="_blank">百度</a></li>
@@ -310,10 +320,14 @@ const HtmlEditor = ({
         const newCode = e.target.value;
         setCode(newCode);
         setHasUnsavedChanges(true);
-        if (onChange) {
-            onChange(newCode);
-        }
     };
+
+    // 代码变化（输入、插入标签、应用模板等）都通知外部
+    const onChangeRef = useRef(onChange);
+    onChangeRef.current = onChange;
+    useEffect(() => {
+        if (onChangeRef.current) onChangeRef.current(code);
+    }, [code]);
 
     // 刷新预览
     const refreshPreview = useCallback(() => {
@@ -339,22 +353,43 @@ const HtmlEditor = ({
         }
     }, [initialCode]);
 
-    // 手动保存
-    const handleSave = async () => {
-        if (onSave) {
-            setIsSaving(true);
-            try {
-                await onSave(code);
-                setHasUnsavedChanges(false);
-                antMessage.success('保存成功');
-            } catch (error) {
-                console.error('HtmlEditor: Save error:', error);
-                antMessage.error('保存失败');
-            } finally {
-                setIsSaving(false);
-            }
+    // 保存；silent 用于自动保存，成功时不提示
+    const codeRef = useRef(code);
+    codeRef.current = code;
+    const savingRef = useRef(false);
+    const handleSave = useCallback(async (silent = false) => {
+        if (!onSave || savingRef.current) return;
+        const saving = codeRef.current;
+        savingRef.current = true;
+        setIsSaving(true);
+        try {
+            await onSave(saving);
+            // 保存期间又改了代码，仍然算未保存
+            if (codeRef.current === saving) setHasUnsavedChanges(false);
+            if (!silent) antMessage.success('保存成功');
+        } catch (error) {
+            console.error('HtmlEditor: Save error:', error);
+            antMessage.error(silent ? '自动保存失败，请点击保存重试' : '保存失败');
+        } finally {
+            savingRef.current = false;
+            setIsSaving(false);
         }
-    };
+    }, [onSave]);
+
+    // 自动保存：停止输入 3 秒后保存
+    useEffect(() => {
+        if (!autoSave || readOnly || !hasUnsavedChanges) return undefined;
+        const timer = setTimeout(() => handleSave(true), 3000);
+        return () => clearTimeout(timer);
+    }, [autoSave, readOnly, hasUnsavedChanges, code, handleSave]);
+
+    // 有未保存的修改时，关闭或刷新页面前提醒
+    useEffect(() => {
+        if (!onSave || !hasUnsavedChanges) return undefined;
+        const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [onSave, hasUnsavedChanges]);
 
     // 复制代码
     const handleCopy = () => {
@@ -379,16 +414,29 @@ const HtmlEditor = ({
         antMessage.success('文件已下载');
     };
 
-    // 全屏切换
-    const toggleFullscreen = () => {
-        setIsFullscreen(!isFullscreen);
-    };
-
     // 拖拽分隔条
     const handleMouseDown = (e) => {
         e.preventDefault();
         setIsDragging(true);
     };
+
+    // 右侧预览与练习提示之间的分隔条
+    useEffect(() => {
+        if (!isDraggingRow) return undefined;
+        const handleMouseMove = (e) => {
+            if (!rightColumnRef.current) return;
+            const rect = rightColumnRef.current.getBoundingClientRect();
+            const ratio = ((e.clientY - rect.top) / rect.height) * 100;
+            setPreviewRatio(Math.max(20, Math.min(85, ratio)));
+        };
+        const handleMouseUp = () => setIsDraggingRow(false);
+        document.addEventListener('mousemove', handleMouseMove);
+        document.addEventListener('mouseup', handleMouseUp);
+        return () => {
+            document.removeEventListener('mousemove', handleMouseMove);
+            document.removeEventListener('mouseup', handleMouseUp);
+        };
+    }, [isDraggingRow]);
 
     useEffect(() => {
         const handleMouseMove = (e) => {
@@ -417,8 +465,13 @@ const HtmlEditor = ({
     // 监听 iframe 消息 (链接跳转)
     useEffect(() => {
         const handleMessage = (event) => {
+            if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) return;
             if (event.data && event.data.type === 'OPEN_LINK' && event.data.url) {
-                window.open(event.data.url, '_blank');
+                // 只打开 http/https 链接，避免 javascript: 等链接在本站执行
+                try {
+                    const url = new URL(event.data.url, window.location.origin);
+                    if (url.protocol === 'http:' || url.protocol === 'https:') window.open(url.href, '_blank', 'noopener');
+                } catch (e) { /* 无效链接忽略 */ }
             }
         };
 
@@ -629,7 +682,7 @@ const HtmlEditor = ({
                                 <Button
                                     type="primary"
                                     icon={<SaveOutlined />}
-                                    onClick={handleSave}
+                                    onClick={() => handleSave()}
                                     loading={isSaving}
                                 >
                                     保存
@@ -645,6 +698,7 @@ const HtmlEditor = ({
                                 )}
                             </>
                         )}
+                        {extraActions}
                         {onLinkAssignment && (
                             <Tooltip title="关联作业">
                                 <Button icon={<LinkOutlined />} onClick={onLinkAssignment}>
@@ -727,53 +781,52 @@ const HtmlEditor = ({
                     <div className="divider-handle"></div>
                 </div>
 
-                {/* 右侧预览区 */}
+                {/* 右侧：上方预览；有练习提示时下方显示提示 */}
                 <div
-                    className="editor-panel preview-panel"
+                    className={`editor-panel preview-panel ${sidePanel ? 'with-side-panel' : ''}`}
                     style={{ width: `${100 - splitRatio}%` }}
+                    ref={rightColumnRef}
                 >
-                    <div className="panel-header">
-                        <EyeOutlined /> 实时预览
-                        <span className="auto-refresh-hint">
-                            {autoRefresh ? '自动刷新已开启' : ''}
-                        </span>
+                    <div
+                        className="preview-section"
+                        style={sidePanel ? { height: `${previewRatio}%` } : { flex: 1 }}
+                    >
+                        <div className="panel-header">
+                            <EyeOutlined /> 实时预览
+                            <span className="auto-refresh-hint">
+                                {autoRefresh ? '自动刷新已开启' : ''}
+                            </span>
+                        </div>
+                        <div className="preview-wrapper">
+                            <iframe
+                                ref={iframeRef}
+                                key={previewKey}
+                                title="HTML Preview"
+                                className="preview-iframe"
+                                srcDoc={buildPreviewDoc(code)}
+                                sandbox="allow-scripts allow-modals allow-forms allow-popups" // 新窗口链接由父窗口打开
+                            />
+                            {(isDragging || isDraggingRow) && <div className="preview-drag-shield" />}
+                        </div>
                     </div>
-                    <div className="preview-wrapper">
-                        <iframe
-                            ref={iframeRef}
-                            key={previewKey}
-                            title="HTML Preview"
-                            className="preview-iframe"
-                            srcDoc={`
-                                <!DOCTYPE html>
-                                <html>
-                                    <head>
-                                        <base href="${window.location.origin}/" />
-                                        <script>
-                                            document.addEventListener('click', function(e) {
-                                                var link = e.target.closest('a');
-                                                if (link) {
-                                                    // console.log('Link clicked:', link.href);
-                                                    // 如果是新窗口打开，拦截并发送给父窗口
-                                                    if (link.target === '_blank') {
-                                                        e.preventDefault();
-                                                        window.parent.postMessage({
-                                                            type: 'OPEN_LINK',
-                                                            url: link.href
-                                                        }, '*');
-                                                    }
-                                                }
-                                            });
-                                        </script>
-                                    </head>
-                                    <body>
-                                        ${code.replace(/<!DOCTYPE html>|<html>|<head>.*?<\/head>|<body>|<\/body>|<\/html>/gs, '')}
-                                    </body>
-                                </html>
-                            `}
-                            sandbox="allow-scripts allow-modals allow-forms allow-popups" // 不需要 escape-sandbox 了，因为由父窗口打开
-                        />
-                    </div>
+                    {sidePanel && (
+                        <>
+                            <div
+                                className={`editor-row-divider ${isDraggingRow ? 'dragging' : ''}`}
+                                onMouseDown={(e) => { e.preventDefault(); setIsDraggingRow(true); }}
+                            >
+                                <div className="divider-handle"></div>
+                            </div>
+                            <div className="side-panel-section">
+                                <div className="panel-header">
+                                    <BookOutlined /> {sidePanelTitle}
+                                </div>
+                                <div className="side-panel-body">
+                                    {sidePanel}
+                                </div>
+                            </div>
+                        </>
+                    )}
                 </div>
             </div>
 
@@ -954,7 +1007,7 @@ const HtmlEditor = ({
                     ))}
                 </Tabs>
                 <div style={{ marginTop: 20, padding: '10px', background: '#e6f7ff', borderRadius: 4, fontSize: 13 }}>
-                    <p style={{ marginBottom: 5 }}><b>💡 学习提示：</b></p>
+                    <p style={{ marginBottom: 5 }}><b>学习提示：</b></p>
                     <ul style={{ paddingLeft: 20, margin: 0 }}>
                         <li>点击"插入代码"会将代码添加到当前光标位置。</li>
                         <li>你可以尝试修改代码中的文字和数值。</li>
