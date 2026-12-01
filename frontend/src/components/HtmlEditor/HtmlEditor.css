@@ -501,3 +501,161 @@
 .side-panel-body .markdown-content > :first-child {
     margin-top: 0;
 }
+
+/* ===== 三个区域分开显示：浅灰底上的独立面板，预览做成浏览器窗口 ===== */
+.html-editor-main {
+    background: #eef1f5;
+    padding: 10px;
+}
+
+.code-panel {
+    background: #fff;
+    border: 1px solid #dfe3ea;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    min-width: 0;
+}
+
+.preview-panel {
+    flex: 1 1 0;
+    min-width: 0;
+    background: transparent;
+}
+
+/* 预览：浏览器窗口 */
+.preview-section {
+    background: #fff;
+    border: 1px solid #cfd4dc;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+}
+
+.browser-titlebar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    flex-shrink: 0;
+    padding: 0 10px 0 12px;
+    background: linear-gradient(to bottom, #f7f7f7, #e8e8e8);
+    border-bottom: 1px solid #d4d4d4;
+}
+
+.browser-dots {
+    display: flex;
+    gap: 7px;
+    flex-shrink: 0;
+}
+
+.browser-dots i {
+    display: block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+}
+
+.browser-dots .dot-close { background: #ff5f57; border: 1px solid #e0443e; }
+.browser-dots .dot-min { background: #febc2e; border: 1px solid #dea123; }
+.browser-dots .dot-max { background: #28c840; border: 1px solid #1aab29; }
+
+.browser-address {
+    flex: 1;
+    min-width: 0;
+    max-width: 70%;
+    margin: 0 auto;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 10px;
+    background: #fff;
+    border: 1px solid #dadada;
+    border-radius: 6px;
+    color: #595959;
+    font-size: 12px;
+}
+
+.browser-address .anticon {
+    color: #8c8c8c;
+    flex-shrink: 0;
+}
+
+.browser-address-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.browser-refresh {
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: #8c8c8c;
+    font-size: 15px;
+    line-height: 1;
+    padding: 4px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.browser-refresh:hover {
+    background: rgba(0, 0, 0, 0.06);
+    color: #262626;
+}
+
+/* 练习提示面板 */
+.side-panel-section {
+    border: 1px solid #dfe3ea;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.side-panel-section .panel-header {
+    background: #f7f9fc;
+    color: #262626;
+}
+
+/* 分隔条变成面板之间的空隙，拖动时把手变蓝 */
+.editor-divider,
+.editor-divider:hover,
+.editor-divider.dragging {
+    width: 10px;
+    flex-shrink: 0;
+    background: transparent;
+}
+
+.editor-row-divider {
+    height: 10px;
+    background: transparent;
+}
+
+.editor-divider .divider-handle {
+    background: #c4c9d2;
+}
+
+.editor-row-divider .divider-handle {
+    background: #c4c9d2;
+}
+
+.editor-divider:hover .divider-handle,
+.editor-divider.dragging .divider-handle,
+.editor-row-divider:hover .divider-handle,
+.editor-row-divider.dragging .divider-handle {
+    background: #667eea;
+}
+
+@media (max-width: 768px) {
+    .code-panel {
+        flex: 0 0 50% !important;
+    }
+
+    .editor-divider,
+    .editor-divider:hover,
+    .editor-divider.dragging {
+        width: 100%;
+        height: 10px;
+    }
+}

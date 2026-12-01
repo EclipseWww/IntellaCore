@@ -23,6 +23,12 @@ import {
 import htmlProjectAPI from '../../services/htmlProjectAPI';
 import { htmlTutorials } from './HtmlTutorials';
 import { buildPreviewDoc } from './previewDoc';
+
+// 预览地址栏显示网页的 <title>
+const pageTitleOf = (code = '') => {
+    const match = code.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    return match ? match[1].trim() : '';
+};
 import './HtmlEditor.css';
 
 const { Option } = Select;
@@ -733,7 +739,7 @@ const HtmlEditor = ({
             <div className="html-editor-main">
                 {/* 左侧代码编辑区 */}
                 <div className="editor-panel code-panel"
-                    style={{ width: `${splitRatio}%` }}
+                    style={{ flex: `0 0 ${splitRatio}%` }}
                 >
                     {/* 合并的工具栏 - 包含标题和快捷标签 */}
                     <div className="code-panel-header">
@@ -784,18 +790,26 @@ const HtmlEditor = ({
                 {/* 右侧：上方预览；有练习提示时下方显示提示 */}
                 <div
                     className={`editor-panel preview-panel ${sidePanel ? 'with-side-panel' : ''}`}
-                    style={{ width: `${100 - splitRatio}%` }}
                     ref={rightColumnRef}
                 >
                     <div
                         className="preview-section"
                         style={sidePanel ? { height: `${previewRatio}%` } : { flex: 1 }}
                     >
-                        <div className="panel-header">
-                            <EyeOutlined /> 实时预览
-                            <span className="auto-refresh-hint">
-                                {autoRefresh ? '自动刷新已开启' : ''}
+                        {/* 浏览器窗口样式的标题栏：三个圆点、地址栏（显示网页标题）、刷新按钮 */}
+                        <div className="browser-titlebar">
+                            <span className="browser-dots" aria-hidden="true">
+                                <i className="dot-close" /><i className="dot-min" /><i className="dot-max" />
                             </span>
+                            <div className="browser-address" title="实时预览：修改代码后自动刷新">
+                                <EyeOutlined />
+                                <span className="browser-address-text">{pageTitleOf(code) || '实时预览'}</span>
+                            </div>
+                            <Tooltip title="刷新预览">
+                                <button type="button" className="browser-refresh" onClick={refreshPreview}>
+                                    <PlayCircleOutlined />
+                                </button>
+                            </Tooltip>
                         </div>
                         <div className="preview-wrapper">
                             <iframe
