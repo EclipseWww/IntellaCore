@@ -1,6 +1,6 @@
 import React from 'react';
 import { Drawer, Table, Tag, Tooltip, Space, Button, Typography } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
+import { ReloadOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { isTrackedActivity, getActivityShortLabel } from '../../utils/activityTypes';
 
 const { Text } = Typography;
@@ -26,6 +26,30 @@ const sortValue = entry => (!entry ? -3 : entry.done ? (entry.score ?? -1) : -2)
 
 // 上课页“作业提交情况”抽屉：按学生 × 活动显示完成情况
 // 数据来自课时完成情况接口（所有活动类型统一），每格显示状态与得分，悬停显示详情
+const legendTag = (color, text) => <Tag color={color} style={{ marginRight: 0 }}>{text}</Tag>;
+const legendRow = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginBottom: 6 };
+// 颜色说明：鼠标悬停在标题旁的图标上显示
+const legend = (
+  <div style={{ fontSize: 12 }}>
+    <div style={legendRow}>
+      <span>得分率：</span>
+      {SCORE_LEVELS.map(level => <React.Fragment key={level.min}>{legendTag(level.color, level.label)}</React.Fragment>)}
+    </div>
+    <div style={legendRow}>
+      <span>打字速度：</span>
+      {legendTag('success', '达到目标速度')}
+      {legendTag('warning', '达到目标的 2/3')}
+      {legendTag('error', '更低')}
+    </div>
+    <div style={{ color: '#8c8c8c', marginBottom: 6 }}>打字目标为活动设置的速度，未设置时 30 字/分</div>
+    <div style={{ ...legendRow, marginBottom: 0 }}>
+      <span>未评分：</span>
+      {legendTag('purple', '已提交')}
+      {legendTag('default', '进行中 / 未完成')}
+    </div>
+  </div>
+);
+
 const SubmissionStatusDrawer = ({
   open,
   onClose,
@@ -82,7 +106,14 @@ const SubmissionStatusDrawer = ({
 
   return (
   <Drawer
-    title="作业提交情况"
+    title={(
+      <Space size={6}>
+        <span>作业提交情况</span>
+        <Tooltip title={legend} color="#fff" overlayInnerStyle={{ color: 'rgba(0, 0, 0, 0.85)' }} overlayStyle={{ maxWidth: 420 }}>
+          <InfoCircleOutlined style={{ color: '#8c8c8c', fontSize: 14, cursor: 'help' }} />
+        </Tooltip>
+      </Space>
+    )}
     placement="right"
     onClose={onClose}
     open={open}
@@ -104,21 +135,6 @@ const SubmissionStatusDrawer = ({
     {loading ? (
       <div style={{ textAlign: 'center', padding: '20px' }}>加载中...</div>
     ) : currentLesson ? (
-      <>
-      <Space size={4} wrap style={{ marginBottom: 4, fontSize: 12, display: 'flex' }}>
-        <Text type="secondary" style={{ fontSize: 12 }}>得分率：</Text>
-        {SCORE_LEVELS.map(level => <Tag key={level.min} color={level.color} style={{ marginRight: 0 }}>{level.label}</Tag>)}
-        <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>未评分：</Text>
-        <Tag color="purple" style={{ marginRight: 0 }}>已提交</Tag>
-        <Tag color="default" style={{ marginRight: 0 }}>进行中 / 未完成</Tag>
-      </Space>
-      <Space size={4} wrap style={{ marginBottom: 8, fontSize: 12, display: 'flex' }}>
-        <Text type="secondary" style={{ fontSize: 12 }}>打字速度：</Text>
-        <Tag color="success" style={{ marginRight: 0 }}>达到目标速度</Tag>
-        <Tag color="warning" style={{ marginRight: 0 }}>达到目标的 2/3</Tag>
-        <Tag color="error" style={{ marginRight: 0 }}>更低</Tag>
-        <Text type="secondary" style={{ fontSize: 12 }}>（目标为活动设置的速度，未设置时 30 字/分）</Text>
-      </Space>
       <Table
         columns={columns}
         dataSource={dataSource}
@@ -128,7 +144,6 @@ const SubmissionStatusDrawer = ({
         locale={{ emptyText: '当前课时没有需要提交的作业' }}
         style={{ flex: 1 }}
       />
-      </>
     ) : (
       <div style={{ textAlign: 'center', padding: '20px' }}>
         请先选择课时

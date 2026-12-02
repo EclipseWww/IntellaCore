@@ -730,3 +730,37 @@
     white-space: nowrap;
     font-weight: normal;
 }
+
+/* 代码面板标题旁的撤销 / 重做按钮 */
+.history-btns {
+    display: inline-flex;
+    gap: 2px;
+    margin-left: -6px;
+}
+
+.history-btn {
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    color: #595959;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.15s;
+}
+
+.history-btn:hover:not(:disabled) {
+    background: #f5f7ff;
+    border-color: #dfe4fb;
+    color: #4058c8;
+}
+
+.history-btn:disabled {
+    color: #d9d9d9;
+    cursor: not-allowed;
+}

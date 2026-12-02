@@ -19,12 +19,15 @@ import {
 
     UserOutlined,
     BookOutlined,
-    PictureOutlined
+    PictureOutlined,
+    UndoOutlined,
+    RedoOutlined
 } from '@ant-design/icons';
 import htmlProjectAPI from '../../services/htmlProjectAPI';
 import { htmlTutorials } from './HtmlTutorials';
 import { buildPreviewDoc } from './previewDoc';
 import AssetPanel from './AssetPanel';
+import useUndoHistory, { changedCaret } from './useUndoHistory';
 
 // 预览地址栏显示网页的 <title>
 const pageTitleOf = (code = '') => {
@@ -73,7 +76,9 @@ const HtmlEditor = ({
     autoSave = false,
     // 网页 ID：预览时用来找素材；课时活动里还没保存过时为空，上传素材前用 ensureProjectId 先保存
     projectId,
-    ensureProjectId
+    ensureProjectId,
+    // “重置代码”恢复成的代码：课时活动传入教师设置的初始代码；不传时用空白网页模板
+    resetCode
 }) => {
     const [code, setCode] = useState(initialCode || getDefaultTemplate());
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -101,6 +106,23 @@ const HtmlEditor = ({
     const iframeRef = useRef(null);
     const containerRef = useRef(null);
     const textareaRef = useRef(null);
+    // 撤销 / 重做：浏览器自带的撤销在程序改动代码（Tab、插入标签、模板）后会失效，由编辑器自己记录
+    const history = useUndoHistory();
+
+    /** 程序改动代码（插入、缩进、模板等）：先记入撤销记录，再更新代码，caret 为改动后的光标位置 */
+    const applyEdit = (newCode, caret = null, focus = true) => {
+        history.record(code, 'edit');
+        setCode(newCode);
+        setHasUnsavedChanges(true);
+        if (caret != null) {
+            setTimeout(() => {
+                const textarea = textareaRef.current;
+                if (!textarea) return;
+                if (focus) textarea.focus();
+                textarea.selectionStart = textarea.selectionEnd = caret;
+            }, 0);
+        }
+    };
     const lineNumbersRef = useRef(null);
 
     // 默认HTML模板 - 简单空白页面
@@ -142,15 +164,8 @@ const HtmlEditor = ({
             const textarea = textareaRef.current;
             const start = textarea.selectionStart;
             const end = textarea.selectionEnd;
-            const newCode = code.substring(0, start) + tag + code.substring(end);
-            setCode(newCode);
-            setHasUnsavedChanges(true);
-
-            // 设置光标位置到插入内容之后
-            setTimeout(() => {
-                textarea.focus();
-                textarea.selectionStart = textarea.selectionEnd = start + tag.length;
-            }, 0);
+            // 光标放到插入内容之后
+            applyEdit(code.substring(0, start) + tag + code.substring(end), start + tag.length);
         }
     };
 
@@ -333,9 +348,41 @@ const HtmlEditor = ({
     // 更新代码
     const handleCodeChange = (e) => {
         const newCode = e.target.value;
+        // 连续打字在撤销记录中合并为一步
+        history.record(code, 'typing');
         setCode(newCode);
         setHasUnsavedChanges(true);
     };
+
+    // 撤销 / 重做：恢复代码并把光标放到改动处
+    const restoreFromHistory = (target) => {
+        if (target == null) return;
+        const caret = changedCaret(code, target);
+        setCode(target);
+        setHasUnsavedChanges(true);
+        setTimeout(() => {
+            const textarea = textareaRef.current;
+            if (!textarea) return;
+            textarea.focus();
+            textarea.selectionStart = textarea.selectionEnd = caret;
+        }, 0);
+    };
+    const handleUndo = () => { if (!readOnly) restoreFromHistory(history.undo(code)); };
+    const handleRedo = () => { if (!readOnly) restoreFromHistory(history.redo(code)); };
+
+    // 右键菜单或浏览器菜单里的“撤销 / 重做”也走编辑器自己的记录
+    const historyHandlersRef = useRef({});
+    historyHandlersRef.current = { handleUndo, handleRedo };
+    useEffect(() => {
+        const textarea = textareaRef.current;
+        if (!textarea) return undefined;
+        const onBeforeInput = (e) => {
+            if (e.inputType === 'historyUndo') { e.preventDefault(); historyHandlersRef.current.handleUndo(); }
+            if (e.inputType === 'historyRedo') { e.preventDefault(); historyHandlersRef.current.handleRedo(); }
+        };
+        textarea.addEventListener('beforeinput', onBeforeInput);
+        return () => textarea.removeEventListener('beforeinput', onBeforeInput);
+    }, [loading]);
 
     // 代码变化（输入、插入标签、应用模板等）都通知外部
     const onChangeRef = useRef(onChange);
@@ -361,12 +408,18 @@ const HtmlEditor = ({
 
     // iframe 内容现在通过 srcdoc 属性设置，不需要 useEffect
 
-    // 初始化代码
+    // 外部传入新的代码（如网页加载完成）时更新编辑器。
+    // 有未保存的修改时不覆盖：保存后外部会传回刚保存的代码，此时学生可能已经又输入了新内容
+    const hasUnsavedRef = useRef(hasUnsavedChanges);
+    hasUnsavedRef.current = hasUnsavedChanges;
     useEffect(() => {
-        if (initialCode) {
-            setCode(initialCode);
-        }
-    }, [initialCode]);
+        if (!initialCode || hasUnsavedRef.current) return;
+        setCode(current => {
+            if (current === initialCode) return current;
+            history.reset();
+            return initialCode;
+        });
+    }, [initialCode, history.reset]);
 
     // 保存；silent 用于自动保存，成功时不提示
     const codeRef = useRef(code);
@@ -499,8 +552,7 @@ const HtmlEditor = ({
     // 应用模板
     const applyTemplate = (templateKey) => {
         if (templates[templateKey]) {
-            setCode(templates[templateKey].code);
-            setHasUnsavedChanges(true);
+            applyEdit(templates[templateKey].code);
             setShowTemplateModal(false);
             antMessage.success(`已应用模板: ${templates[templateKey].name}`);
         }
@@ -513,14 +565,18 @@ const HtmlEditor = ({
             const textarea = e.target;
             const start = textarea.selectionStart;
             const end = textarea.selectionEnd;
-            const newCode = code.substring(0, start) + '    ' + code.substring(end);
-            setCode(newCode);
-            setHasUnsavedChanges(true);
+            applyEdit(code.substring(0, start) + '    ' + code.substring(end), start + 4, false);
+            return;
+        }
 
-            // 设置光标位置
-            setTimeout(() => {
-                textarea.selectionStart = textarea.selectionEnd = start + 4;
-            }, 0);
+        // 撤销 Ctrl+Z；重做 Ctrl+Y 或 Ctrl+Shift+Z（输入法选字时不处理）
+        const ctrl = e.ctrlKey || e.metaKey;
+        const key = (e.key || '').toLowerCase();
+        if (ctrl && !e.altKey && !e.nativeEvent.isComposing && (key === 'z' || key === 'y')) {
+            e.preventDefault();
+            if (key === 'z' && !e.shiftKey) handleUndo();
+            else handleRedo();
+            return;
         }
 
         // Ctrl+S 保存
@@ -765,6 +821,20 @@ const HtmlEditor = ({
                     {/* 合并的工具栏 - 包含标题和快捷标签 */}
                     <div className="code-panel-header">
                         <span className="panel-title"><CodeOutlined /> 代码</span>
+                        {!readOnly && (
+                            <span className="history-btns">
+                                <Tooltip title="撤销（Ctrl+Z）">
+                                    <button type="button" className="history-btn" onClick={handleUndo} disabled={!history.canUndo} aria-label="撤销">
+                                        <UndoOutlined />
+                                    </button>
+                                </Tooltip>
+                                <Tooltip title="重做（Ctrl+Y）">
+                                    <button type="button" className="history-btn" onClick={handleRedo} disabled={!history.canRedo} aria-label="重做">
+                                        <RedoOutlined />
+                                    </button>
+                                </Tooltip>
+                            </span>
+                        )}
                         <div className="quick-tags-inline">
                             {quickTags.map((item, index) => (
                                 <button
@@ -1007,17 +1077,8 @@ const HtmlEditor = ({
                     <Button
                         size="small"
                         disabled={readOnly}
-                        onClick={() => Modal.confirm({
-                            title: '重置代码',
-                            content: '编辑器中的代码将替换为空白网页模板，当前代码会丢失。确定吗？',
-                            okText: '重置',
-                            cancelText: '取消',
-                            onOk: () => {
-                                // 替换全部代码（之前是插入到光标处，多点几次会重复出现多份模板）
-                                setCode(getDefaultTemplate());
-                                setHasUnsavedChanges(true);
-                            }
-                        })}
+                        // 直接替换全部代码（课时活动中为老师设置的初始代码，否则为空白网页模板）；误点可以撤销
+                        onClick={() => applyEdit(resetCode || getDefaultTemplate())}
                     >
                         重置代码
                     </Button>

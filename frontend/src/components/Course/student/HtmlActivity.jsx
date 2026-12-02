@@ -193,6 +193,7 @@ const HtmlActivity = ({ lessonId, activity, submission, readOnlySubmit = false, 
                 key={`${activityId}-${editorKey}`}
                 projectId={project?._id}
                 ensureProjectId={ensureProjectId}
+                resetCode={activity.htmlSettings?.starterCode || undefined}
                 initialCode={initialCode}
                 title={activity.title || 'HTML 网页'}
                 onChange={code => { latestCode.current = code; }}
