@@ -72,3 +72,15 @@ test('得分率：10 分制换算成百分比，测验用正确率，打字和�
   assert.equal(progress.s1.a1.percent, 50);
   assert.equal(progress.s1.a2.percent, null);
 });
+
+test('打字带上活动的目标速度，没设置时按 30 字/分', () => {
+  const rows = [{ userId: 's1', activityId: 'a1', speed: 28, accuracy: 95 }, { userId: 's2', activityId: 'a2', speed: 45, accuracy: 95 }];
+  const progress = summarize(
+    [{ _id: 'a1', type: 'typing' }, { _id: 'a2', type: 'typing', typingSettings: { targetSpeed: 50 } }],
+    { typing: q('userId', 'activityId', rows) }
+  );
+  assert.equal(progress.s1.a1.targetSpeed, 30);
+  assert.match(progress.s1.a1.detail, /目标 30，未达标/);
+  assert.equal(progress.s2.a2.targetSpeed, 50);
+  assert.equal(progress.s2.a2.percent, null);
+});

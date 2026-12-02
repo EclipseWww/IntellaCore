@@ -15,7 +15,7 @@ const activityList = lesson => (lesson.activities || [])
 
 async function loadLesson(lessonId) {
   if (!mongoose.isValidObjectId(lessonId)) return null;
-  return Lesson.findById(lessonId).select('course activities._id activities.title activities.type activities.requireSubmission activities.isPublished').lean();
+  return Lesson.findById(lessonId).select('course activities._id activities.title activities.type activities.requireSubmission activities.isPublished activities.typingSettings.targetSpeed').lean();
 }
 
 // 教师：某个班级在这节课的完成情况（任教该班级或维护该课程的教师、管理员）

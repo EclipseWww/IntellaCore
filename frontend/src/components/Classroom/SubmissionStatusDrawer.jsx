@@ -14,9 +14,13 @@ const SCORE_LEVELS = [
   { min: 40, color: 'warning', label: '40%–59%' },
   { min: 0, color: 'error', label: '40% 以下' }
 ];
-const colorOf = entry => (entry.percent != null
-  ? SCORE_LEVELS.find(level => entry.percent >= level.min).color
-  : STATE_COLORS[entry.state] || 'default');
+// 打字按平均速度是否达到活动的目标速度（没设置时 30 字/分）：达标绿色，达到目标的 2/3 橙色，更低红色
+const typingColor = (speed, target) => (speed >= target ? 'success' : speed >= target * 2 / 3 ? 'warning' : 'error');
+const colorOf = entry => {
+  if (entry.targetSpeed != null && entry.score != null) return typingColor(entry.score, entry.targetSpeed);
+  if (entry.percent != null) return SCORE_LEVELS.find(level => entry.percent >= level.min).color;
+  return STATE_COLORS[entry.state] || 'default';
+};
 // 排序：已批阅/已提交按分数，其次已保存，未完成在最后
 const sortValue = entry => (!entry ? -3 : entry.done ? (entry.score ?? -1) : -2);
 
@@ -101,12 +105,19 @@ const SubmissionStatusDrawer = ({
       <div style={{ textAlign: 'center', padding: '20px' }}>加载中...</div>
     ) : currentLesson ? (
       <>
-      <Space size={4} wrap style={{ marginBottom: 8, fontSize: 12 }}>
+      <Space size={4} wrap style={{ marginBottom: 4, fontSize: 12, display: 'flex' }}>
         <Text type="secondary" style={{ fontSize: 12 }}>得分率：</Text>
         {SCORE_LEVELS.map(level => <Tag key={level.min} color={level.color} style={{ marginRight: 0 }}>{level.label}</Tag>)}
         <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>未评分：</Text>
-        <Tag color="purple" style={{ marginRight: 0 }}>已提交 / 打字速度</Tag>
+        <Tag color="purple" style={{ marginRight: 0 }}>已提交</Tag>
         <Tag color="default" style={{ marginRight: 0 }}>进行中 / 未完成</Tag>
+      </Space>
+      <Space size={4} wrap style={{ marginBottom: 8, fontSize: 12, display: 'flex' }}>
+        <Text type="secondary" style={{ fontSize: 12 }}>打字速度：</Text>
+        <Tag color="success" style={{ marginRight: 0 }}>达到目标速度</Tag>
+        <Tag color="warning" style={{ marginRight: 0 }}>达到目标的 2/3</Tag>
+        <Tag color="error" style={{ marginRight: 0 }}>更低</Tag>
+        <Text type="secondary" style={{ fontSize: 12 }}>（目标为活动设置的速度，未设置时 30 字/分）</Text>
       </Space>
       <Table
         columns={columns}

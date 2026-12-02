@@ -9,6 +9,7 @@
  *     done:   是否算作完成
  *     score:  数字或 null（作业、流程图、表格、Python、填空为 0-10 分；测验为正确率；打字为平均速度）
  *     percent: 得分率 0-100 或 null（10 分制换算成百分比，测验即正确率；打字、未评分为 null），教师端按它给分数上色
+ *     targetSpeed: 仅打字：活动的目标速度（没设置时 30 字/分），教师端按是否达到目标给速度上色
  *     text:   表格里显示的简短文字，如“已批阅: 8”“85%”“62字/分”
  *     detail: 悬停说明
  *     at:     最近一次提交 / 保存时间
@@ -32,6 +33,13 @@ function sourceOf(activity) {
   if (OWN_COLLECTION_TYPES.has(activity.type)) return activity.type;
   return activity.requireSubmission || activity.type === 'html' ? 'assignment' : null;
 }
+
+// 打字达标速度：活动设置的目标速度，没有设置时 30 字/分钟（与打字练习页默认值一致）
+const DEFAULT_TYPING_TARGET = 30;
+const typingTarget = activity => {
+  const target = Number(activity && activity.typingSettings && activity.typingSettings.targetSpeed);
+  return target > 0 ? target : DEFAULT_TYPING_TARGET;
+};
 
 const gradedEntry = (score, at, extra = {}) => ({
   state: 'graded', done: true, score, text: `已批阅: ${score ?? '-'}`, detail: at ? `提交时间: ${time(at)}` : '', at, ...extra
@@ -63,12 +71,17 @@ const SUMMARIZERS = {
       at: r.submitTime
     };
   },
-  typing(records) {
+  typing(records, activity) {
     const count = records.length;
     const speed = Math.round(records.reduce((s, r) => s + (r.speed || 0), 0) / count);
     const accuracy = Math.round(records.reduce((s, r) => s + (r.accuracy || 0), 0) / count);
     const at = records.reduce((a, r) => (later(a, r.endTime) ? a : r.endTime), null);
-    return { state: 'submitted', done: true, score: speed, text: `${speed}字/分`, detail: `${count} 次练习，平均速度 ${speed}字/分钟，准确率 ${accuracy}%`, at };
+    const targetSpeed = typingTarget(activity);
+    return {
+      state: 'submitted', done: true, score: speed, text: `${speed}字/分`, targetSpeed,
+      detail: `${count} 次练习，平均速度 ${speed}字/分钟（目标 ${targetSpeed}，${speed >= targetSpeed ? '已达标' : '未达标'}），准确率 ${accuracy}%`,
+      at
+    };
   },
   // 流程图、表格打开时就会建立草稿，提交（表格保存）后才算完成
   flowchart: records => savedOrSubmitted(records),
@@ -126,7 +139,7 @@ function summarize(activities, recordsBySource) {
       groups.get(sid).push(row);
     }
     for (const [sid, rows] of groups) {
-      const entry = SUMMARIZERS[source](rows);
+      const entry = SUMMARIZERS[source](rows, activity);
       entry.percent = percentOf(source, entry.score);
       (progress[sid] = progress[sid] || {})[str(activity._id)] = entry;
     }
