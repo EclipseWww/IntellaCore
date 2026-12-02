@@ -139,6 +139,8 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/review', reviewRoutes);
 app.use('/api/settings', settingRoutes);
 app.use('/api/course-units', courseUnitRoutes);
+// HTML 作品中不需要登录的地址（素材文件、作品列表）：必须在下面挂在 /api 上、对所有请求要求登录的路由之前
+app.use('/api/html-projects', htmlProjectRoutes.publicRouter);
 app.use('/api', assignmentRoutes);
 app.use('/api/achievements', auth, ensureAchievement, achievementRoutes);
 // 登录请求路由 - 必须在 resourceRoutes 之前，因为 resourceRoutes 使用 router.use(auth) 全局中间件
@@ -253,5 +255,10 @@ const startServer = async () => {
   }
 };
 
-// 启动服务器
-startServer();
+// 启动服务器。测试设置 APP_NO_START=1 后只加载路由、导出 app，不连数据库也不监听端口
+// （不用 require.main 判断：PM2 等进程管理器用 require 加载脚本，会误判为不启动）
+if (process.env.APP_NO_START !== '1') {
+  startServer();
+}
+
+module.exports = app;

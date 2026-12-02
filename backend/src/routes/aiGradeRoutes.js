@@ -3,9 +3,9 @@ const router = express.Router();
 const auth = require('../middleware/auth');
 const aiGradeController = require('../controllers/aiGradeController');
 
-// 所有路由都需要认证
 const roleCheck = require('../middleware/roleCheck');
-router.use(auth);
+// 每个路由各自要求登录。不要在这里写 router.use(auth)：本路由挂在 /api 根上，
+// router.use 会让之后挂载的所有 /api 接口都要求登录（包括本应公开的接口）
 
 /**
  * @swagger
@@ -48,6 +48,6 @@ router.use(auth);
  *         description: 服务器错误
  */
 // AI 评阅会改写成绩与积分并消耗 AI 额度，仅教师/管理员可发起
-router.post('/submissions/:submissionId/ai-grade', roleCheck(['teacher', 'admin']), aiGradeController.requestGrade);
+router.post('/submissions/:submissionId/ai-grade', auth, roleCheck(['teacher', 'admin']), aiGradeController.requestGrade);
 
 module.exports = router; 

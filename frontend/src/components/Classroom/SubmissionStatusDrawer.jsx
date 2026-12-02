@@ -5,8 +5,18 @@ import { isTrackedActivity, getActivityShortLabel } from '../../utils/activityTy
 
 const { Text } = Typography;
 
-// 完成状态对应的标签颜色
-const STATE_COLORS = { graded: 'success', submitted: 'processing', saved: 'warning' };
+// 没有得分时按完成状态上色：已批阅、已提交、进行中
+const STATE_COLORS = { graded: 'success', submitted: 'purple', saved: 'default' };
+// 有得分时按得分率上色（10 分制换算成百分比，测验为正确率）
+const SCORE_LEVELS = [
+  { min: 80, color: 'success', label: '80% 以上' },
+  { min: 60, color: 'processing', label: '60%–79%' },
+  { min: 40, color: 'warning', label: '40%–59%' },
+  { min: 0, color: 'error', label: '40% 以下' }
+];
+const colorOf = entry => (entry.percent != null
+  ? SCORE_LEVELS.find(level => entry.percent >= level.min).color
+  : STATE_COLORS[entry.state] || 'default');
 // 排序：已批阅/已提交按分数，其次已保存，未完成在最后
 const sortValue = entry => (!entry ? -3 : entry.done ? (entry.score ?? -1) : -2);
 
@@ -56,7 +66,7 @@ const SubmissionStatusDrawer = ({
         if (!entry) return <Tag color="default">未完成</Tag>;
         return (
           <Tooltip title={entry.detail}>
-            <Tag color={STATE_COLORS[entry.state] || 'default'}>{entry.text}</Tag>
+            <Tag color={colorOf(entry)}>{entry.text}</Tag>
           </Tooltip>
         );
       }
@@ -90,6 +100,14 @@ const SubmissionStatusDrawer = ({
     {loading ? (
       <div style={{ textAlign: 'center', padding: '20px' }}>加载中...</div>
     ) : currentLesson ? (
+      <>
+      <Space size={4} wrap style={{ marginBottom: 8, fontSize: 12 }}>
+        <Text type="secondary" style={{ fontSize: 12 }}>得分率：</Text>
+        {SCORE_LEVELS.map(level => <Tag key={level.min} color={level.color} style={{ marginRight: 0 }}>{level.label}</Tag>)}
+        <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>未评分：</Text>
+        <Tag color="purple" style={{ marginRight: 0 }}>已提交 / 打字速度</Tag>
+        <Tag color="default" style={{ marginRight: 0 }}>进行中 / 未完成</Tag>
+      </Space>
       <Table
         columns={columns}
         dataSource={dataSource}
@@ -99,6 +117,7 @@ const SubmissionStatusDrawer = ({
         locale={{ emptyText: '当前课时没有需要提交的作业' }}
         style={{ flex: 1 }}
       />
+      </>
     ) : (
       <div style={{ textAlign: 'center', padding: '20px' }}>
         请先选择课时

@@ -8,6 +8,7 @@
  *     state:  'saved' | 'submitted' | 'graded'   // 没有记录的活动不出现
  *     done:   是否算作完成
  *     score:  数字或 null（作业、流程图、表格、Python、填空为 0-10 分；测验为正确率；打字为平均速度）
+ *     percent: 得分率 0-100 或 null（10 分制换算成百分比，测验即正确率；打字、未评分为 null），教师端按它给分数上色
  *     text:   表格里显示的简短文字，如“已批阅: 8”“85%”“62字/分”
  *     detail: 悬停说明
  *     at:     最近一次提交 / 保存时间
@@ -90,6 +91,13 @@ const SUMMARIZERS = {
   }
 };
 
+/** 得分率：10 分制换算成百分比，测验本身就是正确率；打字速度不是得分，返回 null */
+function percentOf(source, score) {
+  if (score == null || !Number.isFinite(Number(score)) || source === 'typing') return null;
+  const percent = source === 'quiz' ? Number(score) : Number(score) * 10;
+  return Math.max(0, Math.min(100, Math.round(percent)));
+}
+
 // 各类型的查询：集合、学生字段、课时字段、活动字段、需要的字段与额外条件
 function queries() {
   return {
@@ -118,7 +126,9 @@ function summarize(activities, recordsBySource) {
       groups.get(sid).push(row);
     }
     for (const [sid, rows] of groups) {
-      (progress[sid] = progress[sid] || {})[str(activity._id)] = SUMMARIZERS[source](rows);
+      const entry = SUMMARIZERS[source](rows);
+      entry.percent = percentOf(source, entry.score);
+      (progress[sid] = progress[sid] || {})[str(activity._id)] = entry;
     }
   }
   return progress;
@@ -152,4 +162,4 @@ async function lessonProgress(lesson, studentIds) {
   return summarize(activities, recordsBySource);
 }
 
-module.exports = { sourceOf, summarize, lessonProgress, SUMMARIZERS };
+module.exports = { sourceOf, summarize, lessonProgress, SUMMARIZERS, percentOf };

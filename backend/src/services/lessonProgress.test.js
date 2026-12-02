@@ -55,3 +55,20 @@ test('各类型汇总为统一结构', () => {
   assert.equal(progress.s2.a4.done, false);
   assert.equal(progress.s3.a4.score, 6, '没有标准答案的填空按教师加分计分');
 });
+
+test('得分率：10 分制换算成百分比，测验用正确率，打字和未评分为空', () => {
+  const { percentOf } = require('./lessonProgress');
+  assert.equal(percentOf('assignment', 8), 80);
+  assert.equal(percentOf('python', 6.5), 65);
+  assert.equal(percentOf('fillblank', 0), 0);
+  assert.equal(percentOf('quiz', 75), 75);
+  assert.equal(percentOf('typing', 60), null);
+  assert.equal(percentOf('flowchart', null), null);
+  assert.equal(percentOf('assignment', 12), 100);
+  const progress = summarize([{ _id: 'a1', type: 'html' }, { _id: 'a2', type: 'typing' }], {
+    assignment: q('student', 'activity', [{ student: 's1', activity: 'a1', status: 'graded', grade: { score: 5 }, submittedAt: '2026-12-01T01:00:00Z' }]),
+    typing: q('userId', 'activityId', [{ userId: 's1', activityId: 'a2', speed: 40, accuracy: 90 }])
+  });
+  assert.equal(progress.s1.a1.percent, 50);
+  assert.equal(progress.s1.a2.percent, null);
+});

@@ -17,15 +17,22 @@ function receiveAsset(req, res, next) {
     });
 }
 
+/**
+ * 不需要登录的地址单独放在 publicRouter，在 app.js 中挂到 /api 下其他路由之前：
+ * resourceRoutes、aiGradeRoutes 挂在 /api 上并对之后的所有 /api 请求要求登录，
+ * 放在它们后面时 <img>、<video> 读取素材（带不上登录信息）会被拒绝（“请先登录”）。
+ */
+const publicRouter = express.Router();
+
 // 作品列表：未登录只看到“所有人可见”的作品；带了登录信息时按查看者的班级和年级过滤
 const optionalAuth = (req, res, next) => (req.header('Authorization') || req.query.token ? auth(req, res, next) : next());
-router.get('/published', optionalAuth, htmlProjectController.getPublishedProjects);
+publicRouter.get('/published', optionalAuth, htmlProjectController.getPublishedProjects);
+
+// 网页中引用的素材文件：<img>、<video> 请求带不上登录信息，不需要登录
+publicRouter.get('/:id/files/:name', htmlAssetController.serveAsset);
 
 // View a published project (public) - MOVED to protected to allow creator access
 // router.get('/published/:id', htmlProjectController.viewPublishedProject);
-
-// 网页中引用的素材文件：<img>、<video> 请求带不上登录信息，不需要登录
-router.get('/:id/files/:name', htmlAssetController.serveAsset);
 
 // Protected routes (auth required)
 router.use(auth);
@@ -77,4 +84,5 @@ router.put('/:id/teacher-publish', htmlProjectController.teacherPublishProject);
 router.get('/assignment/:lessonId/:activityId', roleCheck(['teacher', 'admin']), htmlProjectController.getProjectsByLesson);
 
 module.exports = router;
+module.exports.publicRouter = publicRouter;
 

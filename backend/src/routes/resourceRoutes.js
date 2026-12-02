@@ -57,8 +57,8 @@ const upload = multer({
   }
 });
 
-// 所有路由都需要认证
-router.use(auth);
+// 每个路由各自要求登录。不要在这里写 router.use(auth)：本路由挂在 /api 根上，
+// router.use 会让之后挂载的所有 /api 接口都要求登录（包括本应公开的接口）
 
 /**
  * @swagger
@@ -143,6 +143,7 @@ router.use(auth);
  */
 router.post(
   '/courses/:courseId/units/:unitId/lessons/:lessonId/activities/resources',
+  auth,
   teacherOnly,
   requireCourseMaintainer,
   upload.single('file'),
@@ -236,6 +237,7 @@ router.get('/resources/:filename', auth, resourceController.downloadResource);
  */
 router.delete(
   '/courses/:courseId/units/:unitId/lessons/:lessonId/resources/:filename',
+  auth,
   teacherOnly,
   requireCourseMaintainer,
   resourceController.deleteResource
