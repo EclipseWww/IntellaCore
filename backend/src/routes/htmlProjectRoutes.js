@@ -2,17 +2,38 @@ const express = require('express');
 const router = express.Router();
 const auth = require('../middleware/auth');
 const roleCheck = require('../middleware/roleCheck');
+const multer = require('multer');
 const htmlProjectController = require('../controllers/htmlProjectController');
+const htmlAssetController = require('../controllers/htmlAssetController');
+const { MAX_UPLOAD_BYTES } = require('../services/htmlAssets');
 
-// Public routes (no auth required)
-// Get all published projects
-router.get('/published', htmlProjectController.getPublishedProjects);
+// 素材先放内存，按文件内容判断类型后再写盘
+const assetUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+function receiveAsset(req, res, next) {
+    assetUpload.single('file')(req, res, (err) => {
+        if (!err) return next();
+        const message = err.code === 'LIMIT_FILE_SIZE' ? `文件不能超过 ${MAX_UPLOAD_BYTES / 1024 / 1024}MB` : '上传失败';
+        res.status(400).json({ success: false, message });
+    });
+}
+
+// 作品列表：未登录只看到“所有人可见”的作品；带了登录信息时按查看者的班级和年级过滤
+const optionalAuth = (req, res, next) => (req.header('Authorization') || req.query.token ? auth(req, res, next) : next());
+router.get('/published', optionalAuth, htmlProjectController.getPublishedProjects);
 
 // View a published project (public) - MOVED to protected to allow creator access
 // router.get('/published/:id', htmlProjectController.viewPublishedProject);
 
+// 网页中引用的素材文件：<img>、<video> 请求带不上登录信息，不需要登录
+router.get('/:id/files/:name', htmlAssetController.serveAsset);
+
 // Protected routes (auth required)
 router.use(auth);
+
+// 网页素材：列表、上传、删除（只能管理自己的网页）
+router.get('/:id/assets', htmlAssetController.listAssets);
+router.post('/:id/assets', receiveAsset, htmlAssetController.uploadAsset);
+router.delete('/:id/assets/:name', htmlAssetController.deleteAsset);
 
 // View a published project (or own unpublished project)
 router.get('/published/:id', htmlProjectController.viewPublishedProject);
@@ -37,6 +58,9 @@ router.put('/:id/publish', htmlProjectController.publishProject);
 
 // Unpublish a project
 router.put('/:id/unpublish', htmlProjectController.unpublishProject);
+
+// 修改已发布作品的可见范围
+router.put('/:id/publish-scope', htmlProjectController.changePublishScope);
 
 // 课时页面中的 HTML 活动：获取 / 保存当前学生在该活动里的网页
 router.get('/activity/:lessonId/:activityId', htmlProjectController.getActivityProject);

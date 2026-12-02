@@ -10,6 +10,7 @@ import {
 } from '@ant-design/icons';
 import * as htmlProjectAPI from '../../services/htmlProjectAPI';
 import { buildPreviewDoc } from '../../components/HtmlEditor/previewDoc';
+import { SCOPE_LABEL, SCOPE_COLOR, scopeOf } from '../../components/HtmlEditor/PublishScopeModal';
 import './HtmlGallery.css';
 
 const { Header, Content } = Layout;
@@ -124,7 +125,7 @@ const HtmlGallery = () => {
                 <Content className="gallery-content view-content">
                     <iframe
                         ref={previewRef}
-                        srcDoc={buildPreviewDoc(viewProject.code)}
+                        srcDoc={buildPreviewDoc(viewProject.code, viewProject._id)}
                         title={viewProject.name}
                         className="project-preview-iframe"
                         sandbox="allow-scripts allow-modals allow-forms allow-popups"
@@ -178,7 +179,7 @@ const HtmlGallery = () => {
                                         cover={
                                             <div className="card-preview">
                                                 <iframe
-                                                    srcDoc={project.code || '<html><body><h1>预览</h1></body></html>'}
+                                                    srcDoc={buildPreviewDoc(project.code || '<h1>预览</h1>', project._id)}
                                                     title={project.name}
                                                     className="preview-thumbnail"
                                                     sandbox="allow-scripts"
@@ -204,6 +205,9 @@ const HtmlGallery = () => {
                                                         <Text type="secondary">
                                                             {project.viewCount || 0} 次浏览
                                                         </Text>
+                                                        <Tag color={SCOPE_COLOR[scopeOf(project)]} style={{ marginLeft: 4 }}>
+                                                            {SCOPE_LABEL[scopeOf(project)]}
+                                                        </Tag>
                                                     </Space>
                                                 </Space>
                                             }

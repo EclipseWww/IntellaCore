@@ -5,9 +5,52 @@ const { detectGameCopy, isGameCopyCached, COPY_MESSAGE } = require('../services/
 const logger = require('../utils/logger');
 const roster = require('../services/classRoster');
 const teachingAccess = require('../services/teachingAccess');
+const htmlAssets = require('../services/htmlAssets');
+const publishScope = require('../services/htmlPublishScope');
 
 const MAX_CODE_LENGTH = 512 * 1024;
 const isStaff = user => user && (user.role === 'teacher' || user.role === 'admin');
+
+/** 检查代码；不合格时返回错误提示 */
+function codeError(code) {
+    if (typeof code !== 'string') return '代码格式不正确';
+    if (code.length > MAX_CODE_LENGTH) return '代码过长';
+    return null;
+}
+
+// 保存时带上编辑开始时的版本号（baseRevision）就只在版本号没变时保存；旧网页没有 revision 字段，按 0 算
+const hasBaseRevision = value => Number.isInteger(value) && value >= 0;
+const revisionFilter = base => (base === 0
+    ? { $or: [{ revision: 0 }, { revision: { $exists: false } }] }
+    : { revision: base });
+
+const CONFLICT_MESSAGE = '这个网页已经在别的窗口或电脑上修改过';
+const sendConflict = (res, project) => res.status(409).json({
+    success: false,
+    code: 'REVISION_CONFLICT',
+    message: CONFLICT_MESSAGE,
+    data: { _id: project._id, code: project.code, revision: project.revision || 0, updatedAt: project.updatedAt }
+});
+
+/**
+ * 保存代码并把版本号加 1。版本号不一致时返回 { conflict: 最新的网页 }，网页不存在返回 {}。
+ * 已发布的网页改成了游戏中心的游戏代码：照常保存，但取消发布。
+ */
+async function saveCode(filter, code, baseRevision, extraSet = {}) {
+    const query = hasBaseRevision(baseRevision) ? { $and: [filter, revisionFilter(baseRevision)] } : filter;
+    const project = await HtmlProject.findOneAndUpdate(query, { $set: { ...extraSet, code }, $inc: { revision: 1 } }, { new: true });
+    if (!project) {
+        const current = query === filter ? null : await HtmlProject.findOne(filter);
+        return current ? { conflict: current } : {};
+    }
+    let unpublished = false;
+    if (project.isPublished && detectGameCopy(code)) {
+        project.isPublished = false;
+        await HtmlProject.updateOne({ _id: project._id }, { $set: { isPublished: false } });
+        unpublished = true;
+    }
+    return { project, unpublished };
+}
 
 /** 这位教师任教班级的全部学生 ID（字符串集合） */
 async function taughtStudentIdSet(user) {
@@ -70,30 +113,28 @@ exports.getActivityProject = async (req, res) => {
 exports.saveActivityProject = async (req, res) => {
     try {
         const { lessonId, activityId } = req.params;
-        const { code } = req.body;
-        if (typeof code !== 'string') return res.status(400).json({ success: false, message: '代码格式不正确' });
-        if (code.length > MAX_CODE_LENGTH) return res.status(400).json({ success: false, message: '代码过长' });
+        const { code, baseRevision } = req.body;
+        const invalid = codeError(code);
+        if (invalid) return res.status(400).json({ success: false, message: invalid });
 
         const { lesson, activity, error } = await findHtmlActivity(lessonId, activityId);
         if (error) return res.status(error[0]).json({ success: false, message: error[1] });
 
-        let project = await findActivityProject(req.user.id, lessonId, activityId);
-        if (project) {
-            project.code = code;
-        } else {
-            project = new HtmlProject({
+        const existing = await findActivityProject(req.user.id, lessonId, activityId);
+        if (!existing) {
+            const project = new HtmlProject({
                 name: activity.title || 'HTML活动',
                 code,
                 creator: req.user.id,
                 linkedAssignment: { course: lesson.course, unit: lesson.unit, lesson: lesson._id, activityId: String(activity._id) }
             });
+            await project.save();
+            return res.json({ success: true, data: project });
         }
-        let unpublished = false;
-        if (project.isPublished && detectGameCopy(code)) {
-            project.isPublished = false;
-            unpublished = true;
-        }
-        await project.save();
+
+        const { project, unpublished, conflict } = await saveCode({ _id: existing._id, creator: req.user.id }, code, baseRevision);
+        if (conflict) return sendConflict(res, conflict);
+        if (!project) return res.status(404).json({ success: false, message: '网页不存在' });
         res.json({ success: true, data: project, ...(unpublished && { unpublished, message: COPY_MESSAGE + '已自动取消发布。' }) });
     } catch (error) {
         logger.error('Save activity HTML project error:', error);
@@ -134,7 +175,7 @@ exports.getProjects = async (req, res) => {
     try {
         const projects = await HtmlProject.find({ creator: req.user.id })
             .sort({ updatedAt: -1 })
-            .select('name description thumbnail isPublished publishedAt viewCount linkedAssignment createdAt updatedAt');
+            .select('name description thumbnail isPublished publishScope publishedAt viewCount linkedAssignment createdAt updatedAt');
 
         res.json({
             success: true,
@@ -179,39 +220,28 @@ exports.getProject = async (req, res) => {
     }
 };
 
-// Update a project
+// Update a project：带代码时版本号加 1，并按 baseRevision 检查是否被别处改过
 exports.updateProject = async (req, res) => {
     try {
-        const { name, code, description } = req.body;
+        const { name, code, description, baseRevision } = req.body;
+        const filter = { _id: req.params.id, creator: req.user.id };
+        const fields = {
+            ...(name && { name }),
+            ...(description !== undefined && { description })
+        };
 
-        const project = await HtmlProject.findOneAndUpdate(
-            { _id: req.params.id, creator: req.user.id },
-            {
-                ...(name && { name }),
-                ...(code !== undefined && { code }),
-                ...(description !== undefined && { description })
-            },
-            { new: true }
-        );
-
-        if (!project) {
-            return res.status(404).json({
-                success: false,
-                message: '项目不存在'
-            });
+        if (code === undefined) {
+            const project = await HtmlProject.findOneAndUpdate(filter, fields, { new: true });
+            if (!project) return res.status(404).json({ success: false, message: '项目不存在' });
+            return res.json({ success: true, data: project });
         }
 
-        // 已发布的作品改成了游戏中心的游戏代码：照常保存，但取消发布
-        if (project.isPublished && code !== undefined && detectGameCopy(project.code)) {
-            project.isPublished = false;
-            await project.save();
-            return res.json({ success: true, data: project, unpublished: true, message: COPY_MESSAGE + '已自动取消发布。' });
-        }
-
-        res.json({
-            success: true,
-            data: project
-        });
+        const invalid = codeError(code);
+        if (invalid) return res.status(400).json({ success: false, message: invalid });
+        const { project, unpublished, conflict } = await saveCode(filter, code, baseRevision, fields);
+        if (conflict) return sendConflict(res, conflict);
+        if (!project) return res.status(404).json({ success: false, message: '项目不存在' });
+        res.json({ success: true, data: project, ...(unpublished && { unpublished, message: COPY_MESSAGE + '已自动取消发布。' }) });
     } catch (error) {
         logger.error('Update HTML project error:', error);
         res.status(500).json({
@@ -235,6 +265,8 @@ exports.deleteProject = async (req, res) => {
             });
         }
         await HtmlProject.deleteOne({ _id: project._id });
+        await htmlAssets.removeProjectAssets(project._id)
+            .catch(err => logger.error('Remove HTML assets error:', err));
 
         res.json({
             success: true,
@@ -276,6 +308,15 @@ exports.publishProject = async (req, res) => {
             return res.status(400).json({ success: false, message: COPY_MESSAGE, code: 'GAME_COPY' });
         }
 
+        // 发布范围（本班、本年级、所有人）在扣积分之前检查；不传时按所有人可见（与以前一致）
+        let scopeFields;
+        try {
+            scopeFields = await publishScope.publishFields(req.user.id, req.body?.scope || 'all');
+        } catch (error) {
+            if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+            throw error;
+        }
+
         // 3. Check and deduct points (500 pts)
         const Achievement = require('../models/Achievement');
         const POINT_COST = 500;
@@ -302,7 +343,8 @@ exports.publishProject = async (req, res) => {
             { _id: req.params.id, creator: req.user.id },
             {
                 isPublished: true,
-                publishedAt: new Date()
+                publishedAt: new Date(),
+                ...scopeFields
             },
             { new: true }
         );
@@ -317,7 +359,7 @@ exports.publishProject = async (req, res) => {
         res.json({
             success: true,
             data: project,
-            message: `发布成功！已消耗 ${POINT_COST} 积分`
+            message: `发布成功（${publishScope.SCOPE_LABEL[project.publishScope]}）！已消耗 ${POINT_COST} 积分`
         });
     } catch (error) {
         logger.error('Publish HTML project error:', error);
@@ -376,8 +418,14 @@ exports.teacherPublishProject = async (req, res) => {
         }
 
         if (project) {
-            project.isPublished = true;
-            project.publishedAt = new Date();
+            let scopeFields;
+            try {
+                scopeFields = await publishScope.publishFields(project.creator, req.body?.scope || 'all');
+            } catch (error) {
+                if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+                throw error;
+            }
+            Object.assign(project, scopeFields, { isPublished: true, publishedAt: new Date() });
             await project.save();
         }
 
@@ -452,7 +500,9 @@ exports.getPublishedProjects = async (req, res) => {
     try {
         const { page = 1, limit = 20 } = req.query;
 
-        const projects = await HtmlProject.find({ isPublished: true })
+        // 学生只看到所有人可见、本班可见（同一行政班）、本年级可见（同一入学年份）的作品和自己的作品
+        const filter = { isPublished: true, ...await publishScope.visibilityFilter(req.user) };
+        const projects = await HtmlProject.find(filter)
             .populate({
                 path: 'creator',
                 select: 'name avatar grade classId',
@@ -461,9 +511,10 @@ exports.getPublishedProjects = async (req, res) => {
             .sort({ publishedAt: -1 })
             .skip((page - 1) * limit)
             .limit(parseInt(limit))
-            .select('name description thumbnail viewCount creator publishedAt isPublished code updatedAt');
+            .select('name description thumbnail viewCount creator publishedAt isPublished publishScope publishClass code updatedAt')
+            .populate('publishClass', 'name grade');
 
-        const total = await HtmlProject.countDocuments({ isPublished: true });
+        const total = await HtmlProject.countDocuments(filter);
 
         res.json({
             success: true,
@@ -489,10 +540,11 @@ exports.getPublishedProjects = async (req, res) => {
 exports.viewPublishedProject = async (req, res) => {
     try {
         // Build query: Published OR Created by requester
+        // 已发布且在查看者的可见范围内，或者是自己的作品
         const query = {
             _id: req.params.id,
             $or: [
-                { isPublished: true },
+                { isPublished: true, ...await publishScope.visibilityFilter(req.user) },
                 { creator: req.user ? req.user.id : null }
             ]
         };
@@ -506,7 +558,7 @@ exports.viewPublishedProject = async (req, res) => {
         if (!project) {
             return res.status(404).json({
                 success: false,
-                message: '作品不存在或未发布'
+                message: '作品不存在、未发布或不在你的可见范围内'
             });
         }
 
@@ -526,6 +578,25 @@ exports.viewPublishedProject = async (req, res) => {
             message: '查看作品失败',
             error: error.message
         });
+    }
+};
+
+// 修改已发布作品的可见范围（不再扣积分）：学生改自己的，教师可改自己能管理的学生作品
+exports.changePublishScope = async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ success: false, message: '作品不存在' });
+        let project = await HtmlProject.findOne({ _id: req.params.id, creator: req.user.id });
+        if (!project && isStaff(req.user)) project = await findManageableProject(req.user, req.params.id);
+        if (!project) return res.status(404).json({ success: false, message: '作品不存在或无权操作' });
+        if (!project.isPublished) return res.status(400).json({ success: false, message: '作品还没有发布' });
+
+        Object.assign(project, await publishScope.publishFields(project.creator, req.body?.scope));
+        await project.save();
+        res.json({ success: true, data: project, message: `已改为${publishScope.SCOPE_LABEL[project.publishScope]}` });
+    } catch (error) {
+        if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+        logger.error('Change publish scope error:', error);
+        res.status(500).json({ success: false, message: '修改发布范围失败' });
     }
 };
 

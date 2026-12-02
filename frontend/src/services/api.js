@@ -1217,6 +1217,12 @@ export const quizAPI = {
       }
     },
 
+    // 题目的修改记录（修改人、时间、修改内容）
+    getChanges: async (questionId) => {
+      const response = await api.get(`/quiz/questions/${questionId}/changes`);
+      return response.data;
+    },
+
     // 获取已删除的题目列表（回收站）
     getDeleted: async (params = {}) => {
       try {

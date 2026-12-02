@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Card, Table, Button, Space, Tag, message, Popconfirm, Input, Select, Row, Col, Modal, Empty } from 'antd';
 import { DeleteOutlined, UndoOutlined, EyeOutlined, ReloadOutlined, CodeOutlined, FullscreenOutlined } from '@ant-design/icons';
 import htmlProjectAPI from '../../services/htmlProjectAPI';
+import { buildPreviewDoc } from '../../components/HtmlEditor/previewDoc';
+import { SCOPE_LABEL, scopeOf } from '../../components/HtmlEditor/PublishScopeModal';
 
 const { Search } = Input;
 
@@ -52,6 +54,19 @@ const TeacherHtmlGallery = () => {
         } catch (error) {
             console.error('取消发布失败:', error);
             message.error('取消发布失败');
+        }
+    };
+
+    // 修改可见范围：只能改自己任教学生或自己课程中的作品
+    const handleScopeChange = async (project, scope) => {
+        try {
+            const response = await htmlProjectAPI.changePublishScope(project._id, scope);
+            if (response.success) {
+                message.success(response.message);
+                setProjects(list => list.map(p => (p._id === project._id ? { ...p, publishScope: response.data.publishScope } : p)));
+            }
+        } catch (error) {
+            message.error(error.response?.data?.message || '修改可见范围失败');
         }
     };
 
@@ -123,6 +138,20 @@ const TeacherHtmlGallery = () => {
             dataIndex: 'creator',
             key: 'class',
             render: (creator) => formatClassName(creator)
+        },
+        {
+            title: '可见范围',
+            key: 'publishScope',
+            width: 130,
+            render: (_, record) => (
+                <Select
+                    size="small"
+                    value={scopeOf(record)}
+                    style={{ width: 110 }}
+                    onChange={scope => handleScopeChange(record, scope)}
+                    options={Object.entries(SCOPE_LABEL).map(([value, label]) => ({ value, label }))}
+                />
+            )
         },
         {
             title: '发布时间',
@@ -233,7 +262,7 @@ const TeacherHtmlGallery = () => {
                         </pre>
                     ) : (
                         <iframe
-                            srcDoc={previewProject.code}
+                            srcDoc={buildPreviewDoc(previewProject.code, previewProject._id)}
                             style={{ width: '100%', height: '100%', border: 'none', background: '#fff' }}
                             title="Preview"
                             sandbox="allow-scripts"

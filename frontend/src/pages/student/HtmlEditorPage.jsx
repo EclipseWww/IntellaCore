@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Layout, Button, Space, message, Modal, Input, Spin, Card, Row, Col, Empty, Typography, Tooltip, Select, Tag } from 'antd';
 import {
@@ -15,6 +15,8 @@ import {
 import HtmlEditor from '../../components/HtmlEditor';
 import * as htmlProjectAPI from '../../services/htmlProjectAPI';
 import api from '../../services/api';
+import PublishScopeModal, { SCOPE_LABEL, SCOPE_COLOR, scopeOf } from '../../components/HtmlEditor/PublishScopeModal';
+import { isRevisionConflict, conflictLatest, askConflictResolution, handledError } from '../../components/HtmlEditor/saveConflict';
 import './HtmlEditorPage.css';
 
 const { Header, Content } = Layout;
@@ -29,6 +31,9 @@ const HtmlEditorPage = () => {
     const [loading, setLoading] = useState(true);
     const [editingName, setEditingName] = useState(false);
     const [projectName, setProjectName] = useState('');
+    // 编辑基于的版本号，保存时交给服务器检查是否被别处改过；载入最新版本时换 key 让编辑器重新加载
+    const revisionRef = useRef(0);
+    const [editorKey, setEditorKey] = useState(0);
 
     // 作业关联相关状态
     const [showAssignmentModal, setShowAssignmentModal] = useState(false);
@@ -58,6 +63,7 @@ const HtmlEditorPage = () => {
             if (result.success) {
                 setCurrentProject(result.data);
                 setProjectName(result.data.name);
+                revisionRef.current = result.data.revision || 0;
             }
         } catch (error) {
             console.error('加载项目失败:', error);
@@ -106,15 +112,27 @@ const HtmlEditorPage = () => {
         try {
             const result = await htmlProjectAPI.updateProject(currentProject._id, {
                 code,
-                name: projectName || currentProject.name
+                name: projectName || currentProject.name,
+                baseRevision: revisionRef.current
             });
             if (result.success) {
+                revisionRef.current = result.data.revision || 0;
                 setCurrentProject(result.data);
+                if (result.unpublished) message.warning(result.message);
                 fetchProjects();
             }
         } catch (error) {
-            console.error('保存失败:', error);
-            throw error;
+            if (!isRevisionConflict(error)) {
+                console.error('保存失败:', error);
+                throw error;
+            }
+            // 别的窗口或电脑上保存过：让学生选择覆盖还是载入最新版本
+            const latest = conflictLatest(error);
+            revisionRef.current = latest?.revision || 0;
+            if (await askConflictResolution() === 'overwrite') return handleSave(code);
+            setCurrentProject(prev => ({ ...prev, code: latest.code, revision: latest.revision }));
+            setEditorKey(k => k + 1);
+            throw handledError();
         }
     };
 
@@ -165,51 +183,42 @@ const HtmlEditorPage = () => {
         }
     };
 
-    // 发布/取消发布
-    const handlePublish = async () => {
-        if (!currentProject) return;
+    // 发布 / 修改发布范围 / 取消发布：都在发布设置弹窗里完成
+    const [publishModalOpen, setPublishModalOpen] = useState(false);
+    const handlePublish = () => {
+        if (currentProject) setPublishModalOpen(true);
+    };
 
-        // 如果是取消发布，直接执行
-        if (currentProject.isPublished) {
-            try {
-                const result = await htmlProjectAPI.unpublishProject(currentProject._id);
-                if (result.success) {
-                    setCurrentProject(result.data);
-                    message.success(result.message);
-                }
-            } catch (error) {
-                message.error('操作失败');
+    const showError = (error, fallback) => message.error(error.response?.data?.message || fallback);
+
+    const handlePublishConfirm = async (scope) => {
+        try {
+            const result = currentProject.isPublished
+                ? await htmlProjectAPI.changePublishScope(currentProject._id, scope)
+                : await htmlProjectAPI.publishProject(currentProject._id, scope);
+            if (result.success) {
+                setCurrentProject(prev => ({ ...prev, ...result.data, code: prev.code }));
+                message.success(result.message);
+                setPublishModalOpen(false);
+                fetchProjects();
             }
-            return;
+        } catch (error) {
+            showError(error, '发布失败');
         }
+    };
 
-        // 如果是发布，显示积分确认
-        Modal.confirm({
-            title: '发布作品确认',
-            content: (
-                <div>
-                    <p>发布作品将消耗 <span style={{ color: '#ff4d4f', fontWeight: 'bold' }}>500</span> 积分。</p>
-                    <p>每个人最多只能发布 2 个作品。</p>
-                    <p>确定要发布吗？</p>
-                </div>
-            ),
-            onOk: async () => {
-                try {
-                    const result = await htmlProjectAPI.publishProject(currentProject._id);
-                    if (result.success) {
-                        setCurrentProject(result.data);
-                        message.success(result.message);
-                    }
-                } catch (error) {
-                    // 处理后端返回的错误消息
-                    if (error.response && error.response.data) {
-                        message.error(error.response.data.message);
-                    } else {
-                        message.error('发布失败');
-                    }
-                }
+    const handleUnpublish = async () => {
+        try {
+            const result = await htmlProjectAPI.unpublishProject(currentProject._id);
+            if (result.success) {
+                setCurrentProject(prev => ({ ...prev, isPublished: false }));
+                message.success(result.message);
+                setPublishModalOpen(false);
+                fetchProjects();
             }
-        });
+        } catch (error) {
+            showError(error, '操作失败');
+        }
     };
 
     // 打开作业关联弹窗 - 直接加载所有 HTML 活动
@@ -344,9 +353,12 @@ const HtmlEditorPage = () => {
                                                         {new Date(project.updatedAt).toLocaleDateString()}
                                                     </Text>
                                                     {project.isPublished && (
-                                                        <Tag color="green" size="small">
-                                                            <EyeOutlined /> {project.viewCount || 0}
-                                                        </Tag>
+                                                        <>
+                                                            <Tag color={SCOPE_COLOR[scopeOf(project)]}>{SCOPE_LABEL[scopeOf(project)]}</Tag>
+                                                            <Tag color="green">
+                                                                <EyeOutlined /> {project.viewCount || 0}
+                                                            </Tag>
+                                                        </>
                                                     )}
                                                 </div>
                                             </div>
@@ -385,6 +397,8 @@ const HtmlEditorPage = () => {
             <Content className="html-editor-content editor-content no-header">
                 {currentProject && (
                     <HtmlEditor
+                        key={`${currentProject._id}-${editorKey}`}
+                        projectId={currentProject._id}
                         initialCode={currentProject.code}
                         onSave={handleSave}
                         title={projectName}
@@ -397,12 +411,25 @@ const HtmlEditorPage = () => {
                         setEditingTitle={setEditingName}
                         onPublish={handlePublish}
                         isPublished={currentProject.isPublished}
+                        publishedText={currentProject.isPublished ? `已发布 · ${SCOPE_LABEL[scopeOf(currentProject)]}` : undefined}
                         onLinkAssignment={handleOpenAssignmentModal}
                         linkedAssignment={currentProject.linkedAssignment}
                         onReturnToLesson={handleReturnToLesson}
                     />
                 )}
             </Content>
+
+            {currentProject && (
+                <PublishScopeModal
+                    open={publishModalOpen}
+                    mode={currentProject.isPublished ? 'change' : 'publish'}
+                    initialScope={currentProject.isPublished ? scopeOf(currentProject) : 'class'}
+                    pointCost={500}
+                    onConfirm={handlePublishConfirm}
+                    onUnpublish={handleUnpublish}
+                    onCancel={() => setPublishModalOpen(false)}
+                />
+            )}
 
             {/* 作业关联弹窗 */}
             <Modal

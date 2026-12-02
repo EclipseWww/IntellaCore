@@ -18,11 +18,13 @@ import {
     GlobalOutlined,
 
     UserOutlined,
-    BookOutlined
+    BookOutlined,
+    PictureOutlined
 } from '@ant-design/icons';
 import htmlProjectAPI from '../../services/htmlProjectAPI';
 import { htmlTutorials } from './HtmlTutorials';
 import { buildPreviewDoc } from './previewDoc';
+import AssetPanel from './AssetPanel';
 
 // 预览地址栏显示网页的 <title>
 const pageTitleOf = (code = '') => {
@@ -58,6 +60,8 @@ const HtmlEditor = ({
     // 发布和作业相关
     onPublish,
     isPublished = false,
+    // 已发布时按钮上的文字（如“已发布 · 本班可见”）
+    publishedText,
     onLinkAssignment,
     linkedAssignment,
     onReturnToLesson,
@@ -66,7 +70,10 @@ const HtmlEditor = ({
     sidePanelTitle = '练习提示',
     extraActions,
     // 停止输入几秒后自动保存（不弹“保存成功”）
-    autoSave = false
+    autoSave = false,
+    // 网页 ID：预览时用来找素材；课时活动里还没保存过时为空，上传素材前用 ensureProjectId 先保存
+    projectId,
+    ensureProjectId
 }) => {
     const [code, setCode] = useState(initialCode || getDefaultTemplate());
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -81,6 +88,8 @@ const HtmlEditor = ({
 
     const [showTemplateModal, setShowTemplateModal] = useState(false);
     const [showTutorial, setShowTutorial] = useState(false);
+    const [showAssets, setShowAssets] = useState(false);
+    const canUseAssets = !!(projectId || ensureProjectId);
 
     // 链接插入相关状态
     const [showLinkModal, setShowLinkModal] = useState(false);
@@ -374,6 +383,8 @@ const HtmlEditor = ({
             if (codeRef.current === saving) setHasUnsavedChanges(false);
             if (!silent) antMessage.success('保存成功');
         } catch (error) {
+            // 保存冲突等已由外部弹窗处理的错误不再提示
+            if (error?.handled) return;
             console.error('HtmlEditor: Save error:', error);
             antMessage.error(silent ? '自动保存失败，请点击保存重试' : '保存失败');
         } finally {
@@ -679,6 +690,16 @@ const HtmlEditor = ({
                                 插入链接
                             </Button>
                         </Tooltip>
+                        {canUseAssets && (
+                            <Tooltip title="上传图片、视频、音频，在网页中使用">
+                                <Button
+                                    icon={<PictureOutlined />}
+                                    onClick={() => setShowAssets(true)}
+                                >
+                                    素材
+                                </Button>
+                            </Tooltip>
+                        )}
                     </Space>
                 </div>
                 <div className="toolbar-right">
@@ -713,14 +734,14 @@ const HtmlEditor = ({
                             </Tooltip>
                         )}
                         {onPublish && (
-                            <Tooltip title={isPublished ? '已发布，其他同学可以看到' : '发布后其他同学可以看到'}>
+                            <Tooltip title={isPublished ? '点击修改可见范围或取消发布' : '发布后其他同学可以在作品展示中看到'}>
                                 <Button
                                     icon={<CloudUploadOutlined />}
                                     onClick={onPublish}
                                     type={isPublished ? 'default' : 'primary'}
                                     ghost={isPublished}
                                 >
-                                    {isPublished ? '已发布' : '发布'}
+                                    {isPublished ? (publishedText || '已发布') : '发布'}
                                 </Button>
                             </Tooltip>
                         )}
@@ -817,7 +838,7 @@ const HtmlEditor = ({
                                 key={previewKey}
                                 title="HTML Preview"
                                 className="preview-iframe"
-                                srcDoc={buildPreviewDoc(code)}
+                                srcDoc={buildPreviewDoc(code, projectId)}
                                 sandbox="allow-scripts allow-modals allow-forms allow-popups" // 新窗口链接由父窗口打开
                             />
                             {(isDragging || isDraggingRow) && <div className="preview-drag-shield" />}
@@ -948,6 +969,26 @@ const HtmlEditor = ({
                     ]}
                 />
             </Modal>
+
+            {/* 素材抽屉：不遮挡编辑器，可以一边看素材一边写代码 */}
+            {canUseAssets && (
+                <Drawer
+                    title={<Space><PictureOutlined /><span>网页素材</span></Space>}
+                    placement="right"
+                    width={380}
+                    mask={false}
+                    onClose={() => setShowAssets(false)}
+                    open={showAssets}
+                >
+                    <AssetPanel
+                        projectId={projectId}
+                        ensureProjectId={ensureProjectId}
+                        readOnly={readOnly}
+                        onInsert={insertTag}
+                        onChanged={refreshPreview}
+                    />
+                </Drawer>
+            )}
 
             {/* 教程抽屉 */}
             <Drawer

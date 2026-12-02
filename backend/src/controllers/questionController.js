@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Question = require('../models/Question');
 const { getOpenAIClient, getAIModel } = require('../config/ai');
 const logger = require('../utils/logger');
@@ -11,6 +12,7 @@ const fsMkdir = promisify(fs.mkdir);
 
 // 版本控制服务
 const questionVersionService = require('../services/questionVersionService');
+const questionChangeLog = require('../services/questionChangeLog');
 const { escapeRegex } = require('../utils/escapeRegex');
 
 // 媒体文件根目录
@@ -236,6 +238,8 @@ exports.createQuestion = async (req, res) => {
       }
     }
 
+    await questionChangeLog.record(question._id, 'create', req.user, { version: question.version ?? 1 });
+
     logger.info('题目创建成功', { id: question._id });
     res.status(201).json({ success: true, data: question });
   } catch (error) {
@@ -275,6 +279,7 @@ exports.getQuestions = async (req, res) => {
 
     const questions = await Question.find(query)
       .populate('createdBy', 'name')
+      .populate('updatedBy', 'name')
       .sort('-createdAt');
 
     // 规范化数据（懒迁移）
@@ -298,7 +303,8 @@ exports.getQuestion = async (req, res) => {
     logger.info('获取题目详情', { id: req.params.id });
 
     const question = await Question.findById(req.params.id)
-      .populate('createdBy', 'name');
+      .populate('createdBy', 'name')
+      .populate('updatedBy', 'name');
 
     if (!question) {
       logger.warn('题目不存在', { id: req.params.id });
@@ -357,6 +363,38 @@ exports.getQuestionVersionHistory = async (req, res) => {
       message: '获取题目版本历史失败',
       error: error.message
     });
+  }
+};
+
+// 题目的修改记录：谁在什么时候创建、修改、删除、还原，修改了哪些内容
+exports.getQuestionChanges = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ success: false, message: '题目不存在' });
+    const question = await Question.findById(id)
+      .select('createdBy createdAt updatedBy updatedAt version deletedAt')
+      .populate('createdBy', 'name')
+      .populate('updatedBy', 'name');
+    if (!question) return res.status(404).json({ success: false, message: '题目不存在' });
+
+    const changes = await questionChangeLog.listFor(id);
+    res.status(200).json({
+      success: true,
+      data: {
+        // 加入修改记录之前创建的题目没有“创建”记录，前端用这里的创建人和时间补上
+        question: {
+          createdBy: question.createdBy,
+          createdAt: question.createdAt,
+          updatedBy: question.updatedBy,
+          updatedAt: question.updatedAt,
+          version: question.version ?? 1
+        },
+        changes
+      }
+    });
+  } catch (error) {
+    logger.error('获取题目修改记录失败', { error: error.message });
+    res.status(500).json({ success: false, message: '获取题目修改记录失败' });
   }
 };
 
@@ -420,8 +458,10 @@ exports.updateQuestion = async (req, res) => {
       addedOptionsCount: options.length - preservedIds
     });
 
-    // 构建更新数据
-    const updateData = { title, content, type, options, explanation, tags };
+    // 构建更新数据（记下最后修改人）
+    const updateData = { title, content, type, options, explanation, tags, updatedBy: req.user._id || req.user.id };
+    // 修改前的内容，用于生成修改记录
+    const before = question.toObject();
 
     // 如果是量表题目，添加量表相关字段
     if (type === 'PSYCHOLOGICAL_SCALE') {
@@ -443,6 +483,17 @@ exports.updateQuestion = async (req, res) => {
       updateData,
       updateMode
     );
+
+    // 修改记录：另存为新题目时，原题记一条“另存为”，新题记一条“创建”；否则记下改动的字段
+    const changes = questionChangeLog.diffQuestion(before, result.question);
+    const usedByQuizzes = result.references && result.references.quizCount > 0;
+    const modeForLog = usedByQuizzes ? updateMode : null;
+    if (result.originalQuestion) {
+      await questionChangeLog.record(question._id, 'copy', req.user, { version: question.version ?? 1, updateMode: modeForLog, relatedQuestion: result.question._id });
+      await questionChangeLog.record(result.question._id, 'create', req.user, { version: 1, updateMode: modeForLog, relatedQuestion: question._id, changes });
+    } else if (changes.length) {
+      await questionChangeLog.record(question._id, 'update', req.user, { version: result.question.version ?? 1, updateMode: modeForLog, changes });
+    }
 
     logger.info('题目更新成功', {
       id: result.question._id,
@@ -484,6 +535,15 @@ exports.deleteQuestion = async (req, res) => {
 
     // 使用版本控制服务的软删除功能
     const result = await questionVersionService.softDeleteQuestion(req.params.id);
+
+    if (result.softDeleted) {
+      await questionChangeLog.record(question._id, 'delete', req.user, {
+        version: question.version ?? 1,
+        note: `被 ${result.references.quizCount} 个测验使用，已移到回收站`
+      });
+    } else {
+      await questionChangeLog.removeFor(question._id);
+    }
 
     // 如果是硬删除（无引用），同时删除媒体文件
     if (!result.softDeleted) {
@@ -751,6 +811,7 @@ exports.restoreQuestion = async (req, res) => {
     // 清除删除标记
     question.deletedAt = null;
     await question.save();
+    await questionChangeLog.record(question._id, 'restore', req.user, { version: question.version ?? 1 });
 
     logger.info('题目还原成功', { id });
 
@@ -806,8 +867,9 @@ exports.permanentDeleteQuestion = async (req, res) => {
       logger.error('删除题目媒体文件夹失败', { error: mediaError.message, id });
     }
 
-    // 硬删除题目
+    // 硬删除题目及其修改记录
     await Question.findByIdAndDelete(id);
+    await questionChangeLog.removeFor(id);
 
     logger.info('题目永久删除成功', { id });
 

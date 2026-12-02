@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Card, Space, Tag, Button, Empty, message, Popconfirm, Row, Col, Radio, Input, Divider, InputNumber, Tooltip } from 'antd';
 import { DeleteOutlined, UndoOutlined, SaveOutlined, LeftOutlined, RightOutlined, CodeOutlined, EyeOutlined, CheckOutlined } from '@ant-design/icons';
 import htmlProjectAPI from '../../../../services/htmlProjectAPI';
+import { buildPreviewDoc } from '../../../../components/HtmlEditor/previewDoc';
+import PublishScopeModal, { SCOPE_LABEL, scopeOf } from '../../../../components/HtmlEditor/PublishScopeModal';
 import { courseManagementAPI } from '../../../../services/api';
 
 const { TextArea } = Input;
@@ -84,17 +86,22 @@ const HtmlReview = ({
         }
     };
 
-    const handlePublish = async () => {
+    // 教师发布（不扣积分）或修改已发布作品的可见范围
+    const [publishModalOpen, setPublishModalOpen] = useState(false);
+    const handlePublishConfirm = async (scope) => {
         if (!currentProject) return;
         try {
-            const response = await htmlProjectAPI.teacherPublishProject(currentProject._id);
+            const response = currentProject.isPublished
+                ? await htmlProjectAPI.changePublishScope(currentProject._id, scope)
+                : await htmlProjectAPI.teacherPublishProject(currentProject._id, scope);
             if (response.success) {
-                message.success('发布成功（无积分消耗）');
+                message.success(currentProject.isPublished ? response.message : `发布成功（${SCOPE_LABEL[scope]}，无积分消耗）`);
+                setPublishModalOpen(false);
                 onRefresh();
             }
         } catch (error) {
             console.error('发布失败:', error);
-            message.error('发布失败');
+            message.error(error.response?.data?.message || '发布失败');
         }
     };
 
@@ -254,7 +261,7 @@ const HtmlReview = ({
                             </pre>
                         ) : (
                             <iframe
-                                srcDoc={projectCode}
+                                srcDoc={buildPreviewDoc(projectCode, currentProject?._id)}
                                 style={{ width: '100%', height: '100%', border: 'none', background: '#fff' }}
                                 title="Project Preview"
                                 sandbox="allow-scripts"
@@ -280,19 +287,29 @@ const HtmlReview = ({
                                     <div style={{ fontSize: 13, color: '#888', marginBottom: 8 }}>作品管理:</div>
                                     <Space wrap>
                                         {currentProject.isPublished ? (
-                                            <Popconfirm title="确定取消发布?" onConfirm={handleUnpublish}>
-                                                <Button size="small" icon={<UndoOutlined />}>取消发布</Button>
-                                            </Popconfirm>
+                                            <>
+                                                <Button size="small" onClick={() => setPublishModalOpen(true)}>
+                                                    {SCOPE_LABEL[scopeOf(currentProject)]}
+                                                </Button>
+                                                <Popconfirm title="确定取消发布?" onConfirm={handleUnpublish}>
+                                                    <Button size="small" icon={<UndoOutlined />}>取消发布</Button>
+                                                </Popconfirm>
+                                            </>
                                         ) : (
-                                            <Popconfirm title="确定发布此作品？（无积分消耗）" onConfirm={handlePublish}>
-                                                <Button size="small" type="primary" icon={<CheckOutlined />}>发布</Button>
-                                            </Popconfirm>
+                                            <Button size="small" type="primary" icon={<CheckOutlined />} onClick={() => setPublishModalOpen(true)}>发布</Button>
                                         )}
                                         <Popconfirm title="确定删除?" onConfirm={handleDelete} okButtonProps={{ danger: true }}>
                                             <Button size="small" icon={<DeleteOutlined />} danger type="dashed">删除作品</Button>
                                         </Popconfirm>
                                     </Space>
                                     <Divider style={{ margin: '12px 0' }} />
+                                    <PublishScopeModal
+                                        open={publishModalOpen}
+                                        mode={currentProject.isPublished ? 'change' : 'publish'}
+                                        initialScope={currentProject.isPublished ? scopeOf(currentProject) : 'class'}
+                                        onConfirm={handlePublishConfirm}
+                                        onCancel={() => setPublishModalOpen(false)}
+                                    />
                                 </div>
                             )}
 

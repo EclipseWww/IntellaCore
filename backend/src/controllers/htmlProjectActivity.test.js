@@ -4,7 +4,7 @@ const { load, response } = require('../testing/reviewTestSupport');
 
 // 课时中的 HTML 活动：保存（第一次创建并关联到活动）、提交（课程/单元以课时为准）、教师列表只含已提交的网页
 function setup({ existing = null, activityType = 'html', byId = null, maintains = false, taughtStudents = [] } = {}) {
-  const calls = { created: [], findQueries: [], submissions: [], teacherQuery: null, deleted: [] };
+  const calls = { created: [], findQueries: [], submissions: [], teacherQuery: null, deleted: [], updateQueries: [], removedAssets: [] };
   const lesson = { _id: 'lesson', course: 'realCourse', unit: 'realUnit', activities: [{ _id: 'act', type: activityType, title: '我的主页' }] };
 
   function HtmlProject(doc) {
@@ -19,6 +19,23 @@ function setup({ existing = null, activityType = 'html', byId = null, maintains 
     return result;
   };
   HtmlProject.findById = async () => byId;
+  // 只支持本测试用到的条件：_id、creator，以及 $and 里的版本号
+  HtmlProject.findOneAndUpdate = async (query, update) => {
+    calls.updateQueries.push(query);
+    if (!existing) return null;
+    const conditions = query.$and || [query];
+    const matches = conditions.every(c => {
+      if (c.creator && String(c.creator) !== String(existing.creator)) return false;
+      if (c.revision !== undefined && c.revision !== (existing.revision || 0)) return false;
+      if (c.$or && !c.$or.some(o => (o.revision === 0 && !existing.revision) || (o.revision && o.revision.$exists === false && existing.revision === undefined))) return false;
+      return true;
+    });
+    if (!matches) return null;
+    Object.assign(existing, update.$set || update);
+    if (update.$inc) existing.revision = (existing.revision || 0) + update.$inc.revision;
+    return existing;
+  };
+  HtmlProject.updateOne = async () => ({});
   HtmlProject.deleteOne = async (q) => { calls.deleted.push(q); };
   HtmlProject.find = (query) => {
     calls.teacherQuery = query;
@@ -37,6 +54,8 @@ function setup({ existing = null, activityType = 'html', byId = null, maintains 
     '../models/HtmlProject': HtmlProject,
     '../models/Lesson': { findById: () => ({ select: async () => lesson }) },
     '../models/AssignmentSubmission': AssignmentSubmission,
+    '../services/htmlPublishScope': { SCOPE_LABEL: {}, publishFields: async () => ({}), visibilityFilter: async () => ({}) },
+    '../services/htmlAssets': { removeProjectAssets: async id => { calls.removedAssets.push(id); } },
     '../services/gameCopyGuard': { detectGameCopy: () => false, isGameCopyCached: () => false, COPY_MESSAGE: '' },
     '../services/classRoster': { rosterIdSet: async () => new Set(taughtStudents) },
     '../services/teachingAccess': {
@@ -75,7 +94,38 @@ test('再次保存时更新同一个网页', async () => {
   assert.equal(res.statusCode, 200);
   assert.equal(calls.created.length, 0);
   assert.equal(existing.code, 'new');
+  assert.equal(existing.revision, 1);
   assert.equal(calls.findQueries[0].creator, 'stu');
+});
+
+test('版本号与服务器一致时保存，不一致时返回 409 和最新代码', async () => {
+  const existing = { _id: 'p1', creator: 'stu', code: 'v3', revision: 3, linkedAssignment: { activityId: 'act' } };
+  const { call } = setup({ existing });
+  const stale = await call('saveActivityProject', { body: { code: 'mine', baseRevision: 2 } });
+  assert.equal(stale.statusCode, 409);
+  assert.equal(stale.body.code, 'REVISION_CONFLICT');
+  assert.equal(stale.body.data.code, 'v3');
+  assert.equal(existing.code, 'v3');
+  const fresh = await call('saveActivityProject', { body: { code: 'mine', baseRevision: 3 } });
+  assert.equal(fresh.statusCode, 200);
+  assert.equal(existing.code, 'mine');
+  assert.equal(existing.revision, 4);
+});
+
+test('没有版本号字段的旧网页按 0 算', async () => {
+  const existing = { _id: 'p1', creator: 'stu', code: 'old', linkedAssignment: { activityId: 'act' } };
+  const { call } = setup({ existing });
+  assert.equal((await call('saveActivityProject', { body: { code: 'new', baseRevision: 0 } })).statusCode, 200);
+  assert.equal(existing.revision, 1);
+});
+
+test('“我的网页”保存代码同样检查版本号，只改名字不检查', async () => {
+  const existing = { _id: 'p1', creator: 'stu', code: 'v1', revision: 1 };
+  const { call } = setup({ existing });
+  assert.equal((await call('updateProject', { params: { id: 'p1' }, body: { code: 'x', baseRevision: 0 } })).statusCode, 409);
+  assert.equal((await call('updateProject', { params: { id: 'p1' }, body: { name: '新名字', baseRevision: 0 } })).statusCode, 200);
+  assert.equal(existing.name, '新名字');
+  assert.equal(existing.revision, 1);
 });
 
 test('不是 HTML 活动或代码格式不对时拒绝保存', async () => {
@@ -127,6 +177,7 @@ test('教师可以删除自己任教学生的网页，学生可以删除自己�
   assert.equal(teacher.calls.deleted.length, 1);
   const student = setup({ existing: { _id: 'p2', creator: 'stu' } });
   assert.equal((await student.call('deleteProject', { params: { id: 'p2' } })).statusCode, 200);
+  assert.deepEqual(student.calls.removedAssets, ['p2']);
 });
 
 test('教师不能取消发布或发布无权管理的网页', async () => {

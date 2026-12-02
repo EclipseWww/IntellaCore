@@ -5,6 +5,7 @@ import HtmlEditor from '../../HtmlEditor';
 import MarkdownRenderer from '../../shared/MarkdownRenderer';
 import htmlProjectAPI from '../../../services/htmlProjectAPI';
 import { getActivityInstructions } from '../../../utils/activityTypes';
+import { isRevisionConflict, conflictLatest, askConflictResolution, handledError } from '../../HtmlEditor/saveConflict';
 
 const DEFAULT_CODE = `<!DOCTYPE html>
 <html>
@@ -32,6 +33,12 @@ const HtmlActivity = ({ lessonId, activity, submission, readOnlySubmit = false, 
     const [initialCode, setInitialCode] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const latestCode = useRef('');
+    // 编辑基于的版本号，保存时交给服务器检查是否被别处改过
+    const revisionRef = useRef(0);
+    const projectRef = useRef(null);
+    projectRef.current = project;
+    // 载入最新版本时换 key，让编辑器重新加载代码
+    const [editorKey, setEditorKey] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
@@ -44,6 +51,7 @@ const HtmlActivity = ({ lessonId, activity, submission, readOnlySubmit = false, 
                 setProject(existing);
                 setInitialCode(code);
                 latestCode.current = code;
+                revisionRef.current = existing?.revision || 0;
             })
             .catch(error => {
                 console.error('获取HTML活动网页失败:', error);
@@ -62,8 +70,23 @@ const HtmlActivity = ({ lessonId, activity, submission, readOnlySubmit = false, 
     const saveChain = useRef(Promise.resolve());
     const save = useCallback((code) => {
         const run = async () => {
-            const result = await htmlProjectAPI.saveActivityProject(lessonId, activityId, code);
+            let result;
+            try {
+                result = await htmlProjectAPI.saveActivityProject(lessonId, activityId, code, revisionRef.current);
+            } catch (error) {
+                if (!isRevisionConflict(error)) throw error;
+                // 别的窗口或电脑上保存过：让学生选择覆盖还是载入最新版本
+                const latest = conflictLatest(error);
+                revisionRef.current = latest?.revision || 0;
+                if (await askConflictResolution() === 'overwrite') return run();
+                setProject(prev => ({ ...(prev || { _id: latest._id }), code: latest.code, revision: latest.revision }));
+                setInitialCode(latest.code);
+                latestCode.current = latest.code;
+                setEditorKey(k => k + 1);
+                throw handledError();
+            }
             if (!result?.success) throw new Error(result?.message || '保存失败');
+            revisionRef.current = result.data.revision || 0;
             setProject(result.data);
             if (result.unpublished) message.warning(result.message);
             return result.data;
@@ -84,12 +107,19 @@ const HtmlActivity = ({ lessonId, activity, submission, readOnlySubmit = false, 
             message.success('作业提交成功！');
             onSubmitSuccess && onSubmitSuccess();
         } catch (error) {
+            if (error.handled) {
+                message.info('已载入最新版本，请检查后再提交');
+                return;
+            }
             console.error('提交HTML作业失败:', error);
             message.error(error.response?.data?.message || '提交失败，请稍后重试');
         } finally {
             setSubmitting(false);
         }
     };
+
+    // 上传素材需要网页 ID：还没保存过就先保存一次
+    const ensureProjectId = async () => projectRef.current?._id || (await save(latestCode.current))._id;
 
     if (loading) {
         return (
@@ -160,7 +190,9 @@ const HtmlActivity = ({ lessonId, activity, submission, readOnlySubmit = false, 
     return (
         <div style={{ height: 'calc(100vh - 70px)', minHeight: 520 }}>
             <HtmlEditor
-                key={activityId}
+                key={`${activityId}-${editorKey}`}
+                projectId={project?._id}
+                ensureProjectId={ensureProjectId}
                 initialCode={initialCode}
                 title={activity.title || 'HTML 网页'}
                 onChange={code => { latestCode.current = code; }}

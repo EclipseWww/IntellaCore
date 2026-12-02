@@ -76,6 +76,12 @@ const questionSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
+  // 最后修改人（修改过程见 QuestionChange 修改记录）
+  updatedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
 
   // ========== 版本控制字段 ==========
   // 题目版本号（每次修改+1）

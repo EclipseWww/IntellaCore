@@ -322,6 +322,11 @@ router
   .route('/questions/:id/versions')
   .get(auth, roleCheck(['teacher']), questionController.getQuestionVersionHistory);
 
+// 题目的修改记录（修改人、时间、修改内容）
+router
+  .route('/questions/:id/changes')
+  .get(auth, roleCheck(['teacher', 'admin']), questionController.getQuestionChanges);
+
 /**
  * @swagger
  * /quiz/questions/{id}/restore:

@@ -4,6 +4,7 @@ import { PlusOutlined, MinusCircleOutlined, RobotOutlined, LoadingOutlined, Ques
 import { quizAPI, mediaAPI, questionAnalyticsAPI } from '../../../services/api';
 import ReactMarkdown from 'react-markdown';
 import MarkdownEditor from '../../../components/shared/MarkdownEditor';
+import QuestionChangeHistory, { formatTime } from './QuestionChangeHistory';
 
 // 添加题目选项中图片的CSS样式
 const optionImageStyle = `
@@ -65,6 +66,12 @@ const QuestionBank = () => {
   const [publicMedias, setPublicMedias] = useState([]);
   const [loadingMedias, setLoadingMedias] = useState(false);
   const [selectedTab, setSelectedTab] = useState('edit');
+  // 保存题目后刷新修改记录
+  const [historyRefresh, setHistoryRefresh] = useState(0);
+  // 新建题目（没有选中题目）时离开“修改记录”页
+  useEffect(() => {
+    if (!selectedQuestion && selectedTab === 'history') setSelectedTab('edit');
+  }, [selectedQuestion, selectedTab]);
   const [draftId, setDraftId] = useState('');
 
   // AI 解析相关状态
@@ -477,7 +484,11 @@ const QuestionBank = () => {
           message.success('题目更新成功');
         }
 
-        fetchQuestions();
+        // 刷新列表，并用最新数据更新当前题目（最后修改人、版本号）
+        const list = await fetchQuestions();
+        const fresh = (list || []).find(q => q._id === selectedQuestion._id);
+        if (fresh) setSelectedQuestion(fresh);
+        setHistoryRefresh(n => n + 1);
         setQuestionReferences(null);
       } else {
         // 创建新题目时，传递当前的draftId以便后端可以处理关联的媒体文件
@@ -727,6 +738,46 @@ const QuestionBank = () => {
   const endIndex = startIndex + pageSize;
   const paginatedQuestions = filteredQuestions.slice(startIndex, endIndex);
 
+  // 选中题目并把内容填入编辑表单
+  const selectQuestionItem = (item) => {
+    setSelectedQuestion(item);
+    fetchQuestionReferences(item._id);
+    const tags = Array.isArray(item.tags) ? item.tags : [];
+    setCurrentTags(tags);
+    form.setFieldsValue({
+      ...item,
+      options: item.options?.map(opt => ({
+        _id: opt._id,
+        content: opt.content,
+        value: opt.value,
+        isCorrect: opt.isCorrect
+      })),
+      correctAnswer: selectedType === 'TRUE_FALSE' ?
+        (item.options?.[0]?.isCorrect ? true : false) :
+        item.options?.findIndex(opt => opt.isCorrect),
+      difficulty: item.difficulty || 5,
+      tags: tags,
+      scaleLabels: Array.isArray(item.scaleLabels) ? item.scaleLabels.join('\n') : item.scaleLabels
+    });
+  };
+
+  // 从修改记录打开相关题目（另存为的新题目或原题）
+  const openQuestionById = (id) => {
+    const target = questions.find(q => q._id === String(id));
+    if (!target) {
+      message.info('该题目已删除或不在当前题库列表中');
+      return;
+    }
+    if (target.type !== selectedType) {
+      message.info('该题目属于其他题型，请切换题型后查找');
+      return;
+    }
+    const index = filteredQuestions.findIndex(q => q._id === target._id);
+    if (index >= 0) setCurrentPage(Math.floor(index / pageSize) + 1);
+    selectQuestionItem(target);
+    setSelectedTab('edit');
+  };
+
   // 快速跳转到指定题号
   const handleJumpToQuestion = () => {
     const questionNumber = parseInt(jumpValue);
@@ -813,6 +864,18 @@ const QuestionBank = () => {
                       <Tag color="blue" style={{ marginLeft: 8 }}>v{selectedQuestion.version ?? 1}</Tag>
                     </Tooltip>
                   </span>
+                </Space>
+              </div>
+            )}
+            {selectedQuestion && (
+              <div style={{ marginBottom: 12, fontSize: 12, color: '#8c8c8c' }}>
+                <Space size={12} wrap>
+                  <span>创建：{selectedQuestion.createdBy?.name || '未知'}，{formatTime(selectedQuestion.createdAt)}</span>
+                  {selectedQuestion.updatedBy?.name && (
+                    <span>最后修改：{selectedQuestion.updatedBy.name}，{formatTime(selectedQuestion.updatedAt)}</span>
+                  )}
+                  <Tag style={{ marginRight: 0 }}>v{selectedQuestion.version ?? 1}</Tag>
+                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setSelectedTab('history')}>查看修改记录</Button>
                 </Space>
               </div>
             )}
@@ -1351,6 +1414,13 @@ const QuestionBank = () => {
           {publicMedias.length === 0 && !loadingMedias && (
             <Empty description="暂无媒体文件" image={Empty.PRESENTED_IMAGE_SIMPLE} />
           )}
+        </TabPane>
+        <TabPane tab="修改记录" key="history" disabled={!selectedQuestion}>
+          <QuestionChangeHistory
+            questionId={selectedQuestion?._id}
+            refreshKey={historyRefresh}
+            onOpenQuestion={openQuestionById}
+          />
         </TabPane>
       </Tabs>
     );
@@ -2070,28 +2140,7 @@ const QuestionBank = () => {
                   return (
                     <List.Item
                       key={item._id}
-                      onClick={() => {
-                        setSelectedQuestion(item);
-                        fetchQuestionReferences(item._id);
-                        const tags = Array.isArray(item.tags) ? item.tags : [];
-                        setCurrentTags(tags);
-                        const formData = {
-                          ...item,
-                          options: item.options?.map(opt => ({
-                            _id: opt._id,
-                            content: opt.content,
-                            value: opt.value,
-                            isCorrect: opt.isCorrect
-                          })),
-                          correctAnswer: selectedType === 'TRUE_FALSE' ?
-                            (item.options?.[0]?.isCorrect ? true : false) :
-                            item.options?.findIndex(opt => opt.isCorrect),
-                          difficulty: item.difficulty || 5,
-                          tags: tags,
-                          scaleLabels: Array.isArray(item.scaleLabels) ? item.scaleLabels.join('\n') : item.scaleLabels
-                        };
-                        form.setFieldsValue(formData);
-                      }}
+                      onClick={() => selectQuestionItem(item)}
                       style={{
                         padding: '12px',
                         cursor: 'pointer',
@@ -2123,6 +2172,11 @@ const QuestionBank = () => {
                           lineHeight: '1.4'
                         }}>
                           {snippet}
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#aaa', marginTop: '4px' }}>
+                          {item.updatedBy?.name
+                            ? `${item.updatedBy.name} 修改于 ${formatTime(item.updatedAt)}`
+                            : `${item.createdBy?.name || '未知'} 创建于 ${formatTime(item.createdAt)}`}
                         </div>
                       </div>
                     </List.Item>
