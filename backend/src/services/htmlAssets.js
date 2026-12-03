@@ -16,7 +16,10 @@ const LIMITS = {
     video: 30 * MB,
     // 每个网页的素材总量（含提交后删除、为保留作业而留下的文件）和素材个数
     projectBytes: 100 * MB,
-    projectFiles: 50
+    projectFiles: 50,
+    // 教师给一个 HTML 活动上传的公共素材（会计入每个学生的素材额度）
+    activityBytes: 50 * MB,
+    activityFiles: 25
 };
 const MAX_UPLOAD_BYTES = Math.max(LIMITS.image, LIMITS.audio, LIMITS.video);
 const KIND_LABEL = { image: '图片', audio: '音频', video: '视频' };
@@ -78,14 +81,25 @@ function uniqueName(name, takenNames) {
 const projectDir = projectId => path.join(ASSET_ROOT, String(projectId));
 const storedNameFor = type => `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${type.exts[0]}`;
 
-async function writeAsset(projectId, storedName, buffer) {
-    await fs.mkdir(projectDir(projectId), { recursive: true });
-    await fs.writeFile(path.join(projectDir(projectId), storedName), buffer);
+// 教师给 HTML 活动上传的公共素材：uploads/html-assets/activity/<课时ID>/<活动ID>/
+// 目录名只接受 24 位十六进制 ID，防止拼出其他路径
+const HEX_ID = /^[a-f0-9]{24}$/i;
+function activityDir(lessonId, activityId) {
+    if (!HEX_ID.test(String(lessonId)) || !HEX_ID.test(String(activityId))) throw new Error('invalid activity asset dir');
+    return path.join(ASSET_ROOT, 'activity', String(lessonId), String(activityId));
 }
 
-async function removeAsset(projectId, storedName) {
-    await fs.rm(path.join(projectDir(projectId), storedName), { force: true });
+async function writeAssetIn(dir, storedName, buffer) {
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, storedName), buffer);
 }
+
+async function removeAssetIn(dir, storedName) {
+    await fs.rm(path.join(dir, storedName), { force: true });
+}
+
+const writeAsset = (projectId, storedName, buffer) => writeAssetIn(projectDir(projectId), storedName, buffer);
+const removeAsset = (projectId, storedName) => removeAssetIn(projectDir(projectId), storedName);
 
 async function removeProjectAssets(projectId) {
     await fs.rm(projectDir(projectId), { recursive: true, force: true });
@@ -108,7 +122,10 @@ module.exports = {
     assetNameFor,
     uniqueName,
     projectDir,
+    activityDir,
     storedNameFor,
+    writeAssetIn,
+    removeAssetIn,
     writeAsset,
     removeAsset,
     removeProjectAssets,

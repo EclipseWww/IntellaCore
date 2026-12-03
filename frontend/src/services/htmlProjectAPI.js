@@ -85,10 +85,10 @@ export const listAssets = async (projectId) => {
     return response.data;
 };
 
-export const uploadAsset = async (projectId, file, onProgress) => {
+const postFile = async (url, file, onProgress) => {
     const formData = new FormData();
     formData.append('file', file);
-    const response = await api.post(`/html-projects/${projectId}/assets`, formData, {
+    const response = await api.post(url, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
         timeout: 5 * 60 * 1000,
         onUploadProgress: onProgress
@@ -98,6 +98,8 @@ export const uploadAsset = async (projectId, file, onProgress) => {
     return response.data;
 };
 
+export const uploadAsset = (projectId, file, onProgress) => postFile(`/html-projects/${projectId}/assets`, file, onProgress);
+
 export const deleteAsset = async (projectId, name) => {
     const response = await api.delete(`/html-projects/${projectId}/assets/${encodeURIComponent(name)}`);
     return response.data;
@@ -105,6 +107,20 @@ export const deleteAsset = async (projectId, name) => {
 
 /** 网页素材所在的地址（预览时作为 <base>，网页里写素材名即可引用） */
 export const assetBaseUrl = projectId => `${API_BASE_URL || window.location.origin}/api/html-projects/${projectId}/files/`;
+
+// 教师给 HTML 活动上传的公共素材：显示在该活动每个学生的素材库中，计入学生的素材额度
+const activityAssetPath = (lessonId, activityId) => `/html-projects/activity/${lessonId}/${activityId}/assets`;
+export const listActivityAssets = async (lessonId, activityId) => {
+    const response = await api.get(activityAssetPath(lessonId, activityId));
+    return response.data;
+};
+export const uploadActivityAsset = (lessonId, activityId, file, onProgress) => postFile(activityAssetPath(lessonId, activityId), file, onProgress);
+export const deleteActivityAsset = async (lessonId, activityId, name) => {
+    const response = await api.delete(`${activityAssetPath(lessonId, activityId)}/${encodeURIComponent(name)}`);
+    return response.data;
+};
+/** 活动公共素材的地址（学生还没保存网页时，预览用它作为 <base>） */
+export const activityAssetBaseUrl = (lessonId, activityId) => `${API_BASE_URL || window.location.origin}/api/html-projects/activity-files/${lessonId}/${activityId}/`;
 
 // Teacher: Get projects by lesson/activity
 export const getProjectsByLesson = async (lessonId, activityId) => {
@@ -148,6 +164,10 @@ export default {
     uploadAsset,
     deleteAsset,
     assetBaseUrl,
+    listActivityAssets,
+    uploadActivityAsset,
+    deleteActivityAsset,
+    activityAssetBaseUrl,
     getProjectsByLesson,
     teacherDeleteProject,
     teacherUnpublishProject,

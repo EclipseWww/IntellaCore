@@ -605,6 +605,28 @@
     color: #262626;
 }
 
+/* 检查元素按钮：开启时高亮 */
+.browser-refresh.inspect-toggle.active {
+    background: #1677ff;
+    color: #fff;
+}
+
+.inspect-badge {
+    flex-shrink: 0;
+    padding: 0 6px;
+    border-radius: 3px;
+    background: #e6f4ff;
+    color: #1677ff;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.inspect-badge.hidden-el {
+    background: #fff7e6;
+    color: #d46b08;
+}
+
 /* 练习提示面板 */
 .side-panel-section {
     border: 1px solid #dfe3ea;
@@ -729,6 +751,23 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-weight: normal;
+}
+
+.asset-panel .asset-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.asset-panel .asset-title .asset-name {
+    max-width: 110px;
+}
+
+.asset-panel .asset-shared-tag {
+    margin: 0;
+    font-size: 12px;
+    line-height: 18px;
+    padding: 0 4px;
 }
 
 /* 代码面板标题旁的撤销 / 重做按钮 */

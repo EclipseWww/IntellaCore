@@ -21,6 +21,7 @@ import {
   MinusCircleOutlined
 } from '@ant-design/icons';
 import MarkdownEditor from '../../../../components/shared/MarkdownEditor';
+import AssetPanel from '../../../../components/HtmlEditor/AssetPanel';
 
 
 
@@ -368,7 +369,11 @@ const SpreadsheetSettings = ({ spreadsheets }) => {
     );
 };
 
-const HtmlSettings = () => {
+const HtmlSettings = ({ lessonId, savedActivity }) => {
+    // 公共素材按活动保存：活动保存为 HTML 网页类型后才能上传
+    const assetActivity = lessonId && savedActivity?._id && savedActivity.type === 'html'
+      ? { lessonId, activityId: savedActivity._id }
+      : null;
     return (
       <Card
         title="HTML网页设置"
@@ -388,6 +393,16 @@ const HtmlSettings = () => {
           />
         </Form.Item>
 
+        <Form.Item label="公共素材（可选）" extra="给学生准备的图片、视频、音频，显示在每个学生的素材库中">
+          {assetActivity ? (
+            <div style={{ maxWidth: 520, padding: 12, border: '1px solid #f0f0f0', borderRadius: 8 }}>
+              <AssetPanel activity={assetActivity} manageActivity />
+            </div>
+          ) : (
+            <Alert type="warning" showIcon message="请先保存活动，保存后可在这里上传公共素材" />
+          )}
+        </Form.Item>
+
         <Alert
           type="info"
           message="HTML网页活动说明"
@@ -396,6 +411,7 @@ const HtmlSettings = () => {
               <li>学生在课时页面中直接编写网页：左侧是代码编辑器，右侧上方是实时预览，右侧下方是练习提示</li>
               <li>学生的代码会自动保存，点击“提交作业”后可在作业批阅中查看和评分</li>
               <li>批阅时看到的是学生提交时的网页；学生之后修改需要重新提交</li>
+              <li>公共素材计入每个学生的素材额度；删除后学生不能再使用，已提交的作业仍能显示</li>
             </ul>
           }
           style={{ marginTop: 16 }}

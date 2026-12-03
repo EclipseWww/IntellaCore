@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Button, Space, message as antMessage, Tooltip, Select, Modal, Input, Tabs, List, Card, Tag, Spin, Drawer, Collapse, Typography } from 'antd';
 import {
     SaveOutlined,
@@ -21,11 +21,13 @@ import {
     BookOutlined,
     PictureOutlined,
     UndoOutlined,
-    RedoOutlined
+    RedoOutlined,
+    AimOutlined
 } from '@ant-design/icons';
 import htmlProjectAPI from '../../services/htmlProjectAPI';
 import { htmlTutorials } from './HtmlTutorials';
 import { buildPreviewDoc } from './previewDoc';
+import { mapElements, elementAt, INSPECTOR_SCRIPT } from './sourceMap';
 import AssetPanel from './AssetPanel';
 import useUndoHistory, { changedCaret } from './useUndoHistory';
 
@@ -77,6 +79,8 @@ const HtmlEditor = ({
     // 网页 ID：预览时用来找素材；课时活动里还没保存过时为空，上传素材前用 ensureProjectId 先保存
     projectId,
     ensureProjectId,
+    // 课时中的 HTML 活动 { lessonId, activityId }：素材库中显示老师提供的公共素材
+    assetActivity,
     // “重置代码”恢复成的代码：课时活动传入教师设置的初始代码；不传时用空白网页模板
     resetCode
 }) => {
@@ -549,6 +553,88 @@ const HtmlEditor = ({
         return () => window.removeEventListener('message', handleMessage);
     }, []);
 
+    /* ---------- 检查元素：代码和预览中的元素互相对应 ---------- */
+    // 预览用的代码在每个开始标签上加了序号（只在预览里，不改学生的代码）
+    const sourceMap = useMemo(() => mapElements(code), [code]);
+    const fallbackAssetBase = assetActivity ? htmlProjectAPI.activityAssetBaseUrl(assetActivity.lessonId, assetActivity.activityId) : undefined;
+    const previewDoc = useMemo(
+        () => buildPreviewDoc(sourceMap.instrumented, projectId, fallbackAssetBase, INSPECTOR_SCRIPT),
+        [sourceMap, projectId, fallbackAssetBase]
+    );
+    // 检查模式：在预览中点元素，代码中选中对应的代码
+    const [inspecting, setInspecting] = useState(false);
+    // 代码中选中的元素：{ name, visible }
+    const [inspectInfo, setInspectInfo] = useState(null);
+    const inspectStateRef = useRef({});
+    inspectStateRef.current = { sourceMap, inspecting, code };
+
+    const postToPreview = (msg) => {
+        const win = iframeRef.current && iframeRef.current.contentWindow;
+        if (win) win.postMessage(msg, '*');
+    };
+
+    /** 按代码中的选区在预览里标出对应元素：选中了内容时总是标出；检查模式下光标所在的元素也标出 */
+    const highlightFromSelection = (scroll = true) => {
+        const textarea = textareaRef.current;
+        if (!textarea) return;
+        const { selectionStart, selectionEnd } = textarea;
+        const { sourceMap: map, inspecting: on } = inspectStateRef.current;
+        const id = selectionStart === selectionEnd && !on ? -1 : elementAt(map.elements, selectionStart, selectionEnd);
+        postToPreview({ type: 'IC_HIGHLIGHT', id, scroll });
+        setInspectInfo(prev => {
+            if (id < 0) return null;
+            const name = map.elements[id].name;
+            return prev && prev.id === id && prev.name === name ? prev : { id, name, visible: true };
+        });
+    };
+
+    /** 在代码中选中第 id 个元素（从开始标签到结束标签），并滚动到那里 */
+    const selectElementCode = (id) => {
+        const { sourceMap: map, code: current } = inspectStateRef.current;
+        const element = map.elements[id];
+        const textarea = textareaRef.current;
+        if (!element || !textarea) return;
+        textarea.focus({ preventScroll: true });
+        textarea.setSelectionRange(element.start, element.end);
+        const line = current.slice(0, element.start).split('\n').length - 1;
+        const lineHeight = parseFloat(window.getComputedStyle(textarea).lineHeight) || 22;
+        const paddingTop = parseFloat(window.getComputedStyle(textarea).paddingTop) || 0;
+        textarea.scrollTop = Math.max(0, paddingTop + line * lineHeight - textarea.clientHeight / 3);
+        textarea.scrollLeft = 0;
+        setInspectInfo({ id, name: element.name, visible: true });
+    };
+
+    useEffect(() => {
+        const handleMessage = (event) => {
+            if (!iframeRef.current || event.source !== iframeRef.current.contentWindow || !event.data) return;
+            const { type, id } = event.data;
+            if (type === 'IC_PICK' && Number.isInteger(id)) selectElementCode(id);
+            if (type === 'IC_EXIT') setInspecting(false);
+            if (type === 'IC_INFO') setInspectInfo(prev => (prev && prev.id === id ? { ...prev, visible: !!event.data.visible } : prev));
+        };
+        window.addEventListener('message', handleMessage);
+        return () => window.removeEventListener('message', handleMessage);
+    }, []);
+
+    // 检查模式下按 Esc 退出（在预览中点元素不会把焦点移进预览，按键在编辑器页面上）
+    useEffect(() => {
+        if (!inspecting) return undefined;
+        const onKey = (e) => { if (e.key === 'Escape') setInspecting(false); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [inspecting]);
+
+    useEffect(() => {
+        postToPreview({ type: 'IC_INSPECT', on: inspecting });
+        highlightFromSelection(false);
+    }, [inspecting]);
+
+    // 预览重新载入后（改了代码、刷新）恢复检查模式和标出的元素
+    const handlePreviewLoad = () => {
+        postToPreview({ type: 'IC_INSPECT', on: inspectStateRef.current.inspecting });
+        highlightFromSelection(false);
+    };
+
     // 应用模板
     const applyTemplate = (templateKey) => {
         if (templates[templateKey]) {
@@ -863,6 +949,7 @@ const HtmlEditor = ({
                             onChange={handleCodeChange}
                             onKeyDown={handleKeyDown}
                             onScroll={handleScroll}
+                            onSelect={() => highlightFromSelection()}
                             readOnly={readOnly}
                             spellCheck={false}
                             placeholder="在此输入 HTML 代码..."
@@ -894,8 +981,26 @@ const HtmlEditor = ({
                             </span>
                             <div className="browser-address" title="实时预览：修改代码后自动刷新">
                                 <EyeOutlined />
-                                <span className="browser-address-text">{pageTitleOf(code) || '实时预览'}</span>
+                                <span className="browser-address-text">
+                                    {inspecting && !inspectInfo ? '点击预览中的元素，查看它的代码（按 Esc 退出）' : (pageTitleOf(code) || '实时预览')}
+                                </span>
+                                {inspectInfo && (
+                                    <span className={`inspect-badge ${inspectInfo.visible ? '' : 'hidden-el'}`}>
+                                        &lt;{inspectInfo.name}&gt;{inspectInfo.visible ? '' : ' 在网页中看不到'}
+                                    </span>
+                                )}
                             </div>
+                            <Tooltip title={inspecting ? '退出检查（Esc）' : '检查元素：点击预览中的元素，代码中选中对应的代码；在代码中选中内容，预览中标出对应的元素'}>
+                                <button
+                                    type="button"
+                                    className={`browser-refresh inspect-toggle ${inspecting ? 'active' : ''}`}
+                                    aria-label="检查元素"
+                                    aria-pressed={inspecting}
+                                    onClick={() => setInspecting(on => !on)}
+                                >
+                                    <AimOutlined />
+                                </button>
+                            </Tooltip>
                             <Tooltip title="刷新预览">
                                 <button type="button" className="browser-refresh" onClick={refreshPreview}>
                                     <PlayCircleOutlined />
@@ -908,7 +1013,8 @@ const HtmlEditor = ({
                                 key={previewKey}
                                 title="HTML Preview"
                                 className="preview-iframe"
-                                srcDoc={buildPreviewDoc(code, projectId)}
+                                srcDoc={previewDoc}
+                                onLoad={handlePreviewLoad}
                                 sandbox="allow-scripts allow-modals allow-forms allow-popups" // 新窗口链接由父窗口打开
                             />
                             {(isDragging || isDraggingRow) && <div className="preview-drag-shield" />}
@@ -1053,6 +1159,7 @@ const HtmlEditor = ({
                     <AssetPanel
                         projectId={projectId}
                         ensureProjectId={ensureProjectId}
+                        activity={assetActivity}
                         readOnly={readOnly}
                         onInsert={insertTag}
                         onChanged={refreshPreview}

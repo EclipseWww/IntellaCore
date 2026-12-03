@@ -24,8 +24,12 @@ document.addEventListener('click', function (e) {
 });
 </script>`;
 
-export function buildPreviewDoc(code = '', projectId) {
-    const inject = previewInject(projectId ? assetBaseUrl(projectId) : `${window.location.origin}/`);
+/**
+ * fallbackBase：没有网页 ID 时用的素材地址（课时活动里还没保存过时，指向老师提供的活动公共素材）
+ * extraHead：额外放进 <head> 的内容（编辑器的“检查元素”脚本）
+ */
+export function buildPreviewDoc(code = '', projectId, fallbackBase, extraHead = '') {
+    const inject = previewInject(projectId ? assetBaseUrl(projectId) : (fallbackBase || `${window.location.origin}/`)) + extraHead;
     if (/<head(\s[^>]*)?>/i.test(code)) return code.replace(/<head(\s[^>]*)?>/i, match => `${match}\n${inject}`);
     if (/<html(\s[^>]*)?>/i.test(code)) return code.replace(/<html(\s[^>]*)?>/i, match => `${match}<head>${inject}</head>`);
     return `<!DOCTYPE html><html><head><meta charset="UTF-8">${inject}</head><body>${code}</body></html>`;

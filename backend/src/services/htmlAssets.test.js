@@ -48,3 +48,10 @@ test('按名字找素材时优先未删除的，否则用最近删除的', () =>
     assert.equal(assets.findAssetByName(list, 'a.png').storedName, 'live');
     assert.equal(assets.findAssetByName(list, 'b.png'), null);
 });
+
+test('活动公共素材目录只接受 24 位十六进制 ID', () => {
+    const dir = assets.activityDir('6b11286c98d0610c62bda896', '6b11286c98d0610c62bda897');
+    assert.ok(dir.endsWith(require('path').join('html-assets', 'activity', '6b11286c98d0610c62bda896', '6b11286c98d0610c62bda897')));
+    assert.throws(() => assets.activityDir('../../../../etc', '6b11286c98d0610c62bda897'));
+    assert.throws(() => assets.activityDir('6b11286c98d0610c62bda896', 'aaaaaaaaaaaa'));
+});

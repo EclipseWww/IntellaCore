@@ -1370,6 +1370,8 @@ const LessonEdit = () => {
                           quizzes={quizzes}
                           spreadsheets={spreadsheets}
                           typingTexts={typingTexts}
+                          lessonId={lessonId}
+                          savedActivity={activities[selectedActivityIndex]}
                         />
 
                         {/* 练习：文件提交与自动评分设置 */}

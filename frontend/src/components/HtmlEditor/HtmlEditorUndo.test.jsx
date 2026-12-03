@@ -144,3 +144,51 @@ test('重置代码：没有教师模板时恢复为空白网页模板', async ()
     await clickReset();
     expect(textarea().value).toContain('<h1>Hello World</h1>');
 });
+
+describe('检查元素', () => {
+    const CODE = '<body>\n<h1>标题</h1>\n<p>段落</p>\n</body>';
+    const iframe = () => container.querySelector('iframe');
+    const fromPreview = async data => {
+        await act(async () => {
+            window.dispatchEvent(new MessageEvent('message', { data, source: iframe().contentWindow }));
+        });
+    };
+
+    test('预览中只给元素加序号，学生的代码不变', async () => {
+        await render({ initialCode: CODE });
+        expect(iframe().getAttribute('srcdoc')).toContain('<h1 data-ic="1">');
+        expect(textarea().value).toBe(CODE);
+    });
+
+    test('在预览中点了元素，代码中选中对应的代码', async () => {
+        await render({ initialCode: CODE });
+        await fromPreview({ type: 'IC_PICK', id: 2 });
+        const { selectionStart, selectionEnd, value } = textarea();
+        expect(value.slice(selectionStart, selectionEnd)).toBe('<p>段落</p>');
+        expect(container.querySelector('.inspect-badge').textContent).toBe('<p>');
+    });
+
+    test('在代码中选中内容，通知预览标出对应元素；检查按钮可开关', async () => {
+        await render({ initialCode: CODE });
+        const posted = jest.spyOn(iframe().contentWindow, 'postMessage');
+        const start = CODE.indexOf('标题');
+        textarea().setSelectionRange(start, start + 2);
+        await act(async () => { Simulate.select(textarea()); });
+        expect(posted).toHaveBeenCalledWith({ type: 'IC_HIGHLIGHT', id: 1, scroll: true }, '*');
+
+        const toggle = container.querySelector('button[aria-label="检查元素"]');
+        await act(async () => { toggle.click(); });
+        expect(posted).toHaveBeenCalledWith({ type: 'IC_INSPECT', on: true }, '*');
+        await fromPreview({ type: 'IC_EXIT' });
+        expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    });
+});
+
+test('检查模式下按 Esc 退出', async () => {
+    await render();
+    const toggle = container.querySelector('button[aria-label="检查元素"]');
+    await act(async () => { toggle.click(); });
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+});

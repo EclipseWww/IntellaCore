@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Button, Spin, Alert, Tag, Tooltip, message } from 'antd';
 import { SendOutlined, ExportOutlined } from '@ant-design/icons';
 import HtmlEditor from '../../HtmlEditor';
@@ -28,6 +28,7 @@ const formatTime = value => (value ? new Date(value).toLocaleString('zh-CN', { h
  */
 const HtmlActivity = ({ lessonId, activity, submission, readOnlySubmit = false, onSubmitSuccess }) => {
     const activityId = activity._id;
+    const assetActivity = useMemo(() => ({ lessonId, activityId }), [lessonId, activityId]);
     const [loading, setLoading] = useState(true);
     const [project, setProject] = useState(null);
     const [initialCode, setInitialCode] = useState('');
@@ -192,6 +193,7 @@ const HtmlActivity = ({ lessonId, activity, submission, readOnlySubmit = false, 
             <HtmlEditor
                 key={`${activityId}-${editorKey}`}
                 projectId={project?._id}
+                assetActivity={assetActivity}
                 ensureProjectId={ensureProjectId}
                 resetCode={activity.htmlSettings?.starterCode || undefined}
                 initialCode={initialCode}

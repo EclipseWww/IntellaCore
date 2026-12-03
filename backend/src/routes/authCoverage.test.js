@@ -26,6 +26,7 @@ const PUBLIC = new Set([
   'GET /api/classes/:classId/students',
   'GET /api/html-projects/published',
   'GET /api/html-projects/:id/files/:name',
+  'GET /api/html-projects/activity-files/:lessonId/:activityId/:name',
   'POST /api/login-requests/request',
   'GET /api/login-requests/status/:id',
   'GET /api/games/cover/:gameId',

@@ -30,6 +30,8 @@ publicRouter.get('/published', optionalAuth, htmlProjectController.getPublishedP
 
 // 网页中引用的素材文件：<img>、<video> 请求带不上登录信息，不需要登录
 publicRouter.get('/:id/files/:name', htmlAssetController.serveAsset);
+// 学生还没保存网页时，预览中引用的 HTML 活动公共素材
+publicRouter.get('/activity-files/:lessonId/:activityId/:name', htmlAssetController.serveActivityAsset);
 
 // View a published project (public) - MOVED to protected to allow creator access
 // router.get('/published/:id', htmlProjectController.viewPublishedProject);
@@ -72,6 +74,11 @@ router.put('/:id/publish-scope', htmlProjectController.changePublishScope);
 // 课时页面中的 HTML 活动：获取 / 保存当前学生在该活动里的网页
 router.get('/activity/:lessonId/:activityId', htmlProjectController.getActivityProject);
 router.put('/activity/:lessonId/:activityId', htmlProjectController.saveActivityProject);
+
+// HTML 活动的公共素材：所有人可查看列表，课程的老师可上传、删除
+router.get('/activity/:lessonId/:activityId/assets', htmlAssetController.listActivityAssets);
+router.post('/activity/:lessonId/:activityId/assets', roleCheck(['teacher', 'admin']), receiveAsset, htmlAssetController.uploadActivityAsset);
+router.delete('/activity/:lessonId/:activityId/assets/:name', roleCheck(['teacher', 'admin']), htmlAssetController.deleteActivityAsset);
 
 // Link project to assignment
 router.put('/:id/link-assignment', htmlProjectController.linkAssignment);
