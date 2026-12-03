@@ -48,3 +48,16 @@ test('选区对应包含它的最内层元素；看不见的元素不标出', ()
     expect(elementAt(elements, at('t</title>'))).toBe(-1);
     expect(elementAt(elements, 0)).toBe(-1);
 });
+
+test('选区两端多选了空格、换行时，仍然对应选中的元素而不是外层元素', () => {
+    const code = '<div class="content">\n    <p>文字</p>\n    <button class="btn">点击我</button>\n    <button class="btn">我是按钮</button>\n</div>';
+    const { elements } = mapElements(code);
+    const s = code.indexOf('<button');
+    const e = code.indexOf('</button>') + '</button>'.length;
+    expect(elements[elementAt(elements, s - 4, e + 1, code)].name).toBe('button');
+    expect(elementAt(elements, s - 4, e + 1, code)).toBe(elementAt(elements, s, e, code));
+    // 选中两个按钮时对应外层的 div
+    expect(elements[elementAt(elements, s, code.lastIndexOf('</button>') + 9, code)].name).toBe('div');
+    // 只选中空白时不标出
+    expect(elementAt(elements, s - 4, s, code)).toBe(-1);
+});

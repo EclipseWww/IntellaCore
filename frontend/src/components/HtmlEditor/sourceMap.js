@@ -131,10 +131,16 @@ export function mapElements(code = '') {
 }
 
 /**
- * 代码中选中的范围对应的元素序号：包含整个选区的最内层元素；
+ * 代码中选中的范围对应的元素序号：包含整个选区（不算两端的空白）的最内层元素；
  * 只是光标（没有选中内容）时取光标所在的元素。看不见的元素（head、script 等）返回 -1。
  */
-export function elementAt(elements, selStart, selEnd = selStart) {
+export function elementAt(elements, selStart, selEnd = selStart, code = '') {
+    // 拖选时很容易多选到标签前后的空格、换行：去掉选区两端的空白再找，否则会找到外层元素
+    if (code && selEnd > selStart) {
+        while (selStart < selEnd && /\s/.test(code[selStart])) selStart += 1;
+        while (selEnd > selStart && /\s/.test(code[selEnd - 1])) selEnd -= 1;
+        if (selStart === selEnd) return -1;
+    }
     let found = -1;
     elements.forEach((element, index) => {
         const contains = selStart === selEnd

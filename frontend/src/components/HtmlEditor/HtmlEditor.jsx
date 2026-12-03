@@ -578,8 +578,8 @@ const HtmlEditor = ({
         const textarea = textareaRef.current;
         if (!textarea) return;
         const { selectionStart, selectionEnd } = textarea;
-        const { sourceMap: map, inspecting: on } = inspectStateRef.current;
-        const id = selectionStart === selectionEnd && !on ? -1 : elementAt(map.elements, selectionStart, selectionEnd);
+        const { sourceMap: map, inspecting: on, code: current } = inspectStateRef.current;
+        const id = selectionStart === selectionEnd && !on ? -1 : elementAt(map.elements, selectionStart, selectionEnd, current);
         postToPreview({ type: 'IC_HIGHLIGHT', id, scroll });
         setInspectInfo(prev => {
             if (id < 0) return null;
