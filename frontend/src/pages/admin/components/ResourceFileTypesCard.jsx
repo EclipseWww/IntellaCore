@@ -75,7 +75,6 @@ const ResourceFileTypesCard = () => {
     <Card
       title="教师可上传的学习资源类型"
       extra={info && <Tag color={info.customized ? 'blue' : 'default'}>{info.customized ? '已自定义' : '默认设置'}</Tag>}
-      style={{ marginBottom: 24 }}
     >
       <Paragraph type="secondary" style={{ marginBottom: 12 }}>
         教师在课时编辑页给活动上传“学习资源”时，只能选这些类型的文件。输入扩展名后按回车添加（如 pdf 或 .pdf），点标签上的 × 删除。

@@ -6,7 +6,8 @@ import ScheduleStatus from '../components/Schedule/ScheduleStatus';
 
 const { Header } = Layout;
 
-const TeacherHeader = ({ title = '教师工作台', collapsed = false }) => {
+// 教师工作台与管理员控制台共用的顶栏；管理员端不显示课表状态
+const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSchedule = true, fallbackName = '教师' }) => {
 
   const user = JSON.parse(localStorage.getItem('user'));
 
@@ -25,10 +26,10 @@ const TeacherHeader = ({ title = '教师工作台', collapsed = false }) => {
         <span className="teacher-module-title" aria-live="polite">{title}</span>
       </div>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center', padding: '0 16px' }}>
-        <ScheduleStatus />
+        {showSchedule && <ScheduleStatus />}
       </div>
       <Space>
-        <span className="teacher-account"><span className="teacher-avatar"><UserOutlined /></span> {user?.username || '教师'}</span>
+        <span className="teacher-account"><span className="teacher-avatar"><UserOutlined /></span> {user?.username || fallbackName}</span>
         <Button
           type="link"
           icon={<LogoutOutlined />}

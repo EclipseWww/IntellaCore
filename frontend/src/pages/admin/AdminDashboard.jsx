@@ -1,24 +1,76 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Layout, Card, Row, Col, Statistic, Table, Button, message, Modal, Form, Input, Select, Popconfirm, Space, Tabs, Checkbox, Alert, Spin, Typography, Tag, Upload } from 'antd';
-import { UserOutlined, TeamOutlined, BookOutlined, SafetyCertificateOutlined, EditOutlined, DeleteOutlined, ReloadOutlined, PlusOutlined, KeyOutlined, CloudDownloadOutlined, CloudUploadOutlined, DatabaseOutlined, ExclamationCircleOutlined, FileOutlined, HddOutlined, FolderOutlined, UploadOutlined, DownloadOutlined, CodeOutlined, InboxOutlined } from '@ant-design/icons';
+import { ConfigProvider, Layout, Menu, Row, Col, Table, Button, message, Modal, Form, Input, Select, Popconfirm, Space, Checkbox, Alert, Typography, Tag, Upload } from 'antd';
+import {
+  TeamOutlined, EditOutlined, DeleteOutlined, PlusOutlined, KeyOutlined, UploadOutlined, DownloadOutlined,
+  DashboardOutlined, UserOutlined, ApartmentOutlined, SettingOutlined, DatabaseOutlined, ToolOutlined
+} from '@ant-design/icons';
 import usePageTitle from '../../hooks/usePageTitle';
-import api, { backupAPI, getSystemStats, getSettings, updateSetting } from '../../services/api';
+import api from '../../services/api';
+import teacherTheme from '../../theme/teacherTheme';
+import '../teacher/TeacherDashboard.css';
+import './AdminDashboard.css';
+import TeacherHeader from '../../layouts/TeacherHeader';
 import ScheduleSettings from '../../components/Schedule/ScheduleSettings';
 import ScriptsTab from './components/ScriptsTab';
 import ArchiveTab from './components/ArchiveTab';
-import FileCleanupModal from './components/FileCleanupModal';
-import ResourceFileTypesCard from './components/ResourceFileTypesCard';
+import AdminOverview from './components/AdminOverview';
+import SystemSettingsPanel from './components/SystemSettingsPanel';
+import BackupPanel from './components/BackupPanel';
+import StoragePanel from './components/StoragePanel';
+import Logs from './Logs';
 import { formatClassName, classGroupKey, classGroupLabel, compareClassGroupKeys } from '../../utils/className';
 
-const { Header, Content } = Layout;
+const { Content, Sider } = Layout;
 const { Option } = Select;
-const { TabPane } = Tabs;
 const { Text } = Typography;
 
-const AdminDashboard = () => {
-  const [logoutPassword, setLogoutPassword] = useState('');
-  usePageTitle('管理员控制台');
+// 左侧菜单：按管理员的工作分组（账号 → 教学组织 → 系统设置 → 数据 → 运维）
+const MENU_ITEMS = [
+  { key: 'overview', icon: <DashboardOutlined />, label: '概览' },
+  {
+    key: 'users', icon: <UserOutlined />, label: '账号管理',
+    children: [
+      { key: 'students', label: '学生管理' },
+      { key: 'teachers', label: '教师管理' },
+    ],
+  },
+  {
+    key: 'org', icon: <ApartmentOutlined />, label: '教学组织',
+    children: [
+      { key: 'classes', label: '班级管理' },
+      { key: 'courses', label: '课程总览' },
+      { key: 'schedule', label: '课表设置' },
+    ],
+  },
+  { key: 'settings', icon: <SettingOutlined />, label: '系统设置' },
+  {
+    key: 'data', icon: <DatabaseOutlined />, label: '数据与存储',
+    children: [
+      { key: 'backup', label: '备份与恢复' },
+      { key: 'storage', label: '存储与清理' },
+      { key: 'archive', label: '归档管理' },
+    ],
+  },
+  {
+    key: 'ops', icon: <ToolOutlined />, label: '运维',
+    children: [
+      { key: 'scripts', label: '脚本运行' },
+      { key: 'logs', label: '系统日志' },
+    ],
+  },
+];
+const FLAT_MENU = MENU_ITEMS.flatMap(item => item.children || [item]);
+const MENU_KEYS = FLAT_MENU.map(item => item.key);
+const PARENT_OF = Object.fromEntries(MENU_ITEMS.flatMap(item => (item.children || []).map(child => [child.key, item.key])));
+// 旧版标签名（如 ?tab=system）兼容到新菜单
+const LEGACY_TAB = { system: 'settings' };
+const tabFromUrl = () => {
+  const tab = new URLSearchParams(window.location.search).get('tab');
+  const key = LEGACY_TAB[tab] || tab;
+  return MENU_KEYS.includes(key) ? key : 'overview';
+};
 
+const AdminDashboard = () => {
   const [loading, setLoading] = useState(false);
   const [overview, setOverview] = useState({});
   const [students, setStudents] = useState([]);
@@ -49,15 +101,6 @@ const AdminDashboard = () => {
   const [form] = Form.useForm();
   const [resetPasswordForm] = Form.useForm();
 
-  // 备份相关状态
-  const [backupLoading, setBackupLoading] = useState(false);
-  const [includeAssignments, setIncludeAssignments] = useState(true);
-  const fileInputRef = useRef(null);
-
-  // 备份列表相关状态
-  const [backupList, setBackupList] = useState([]);
-  const [backupListLoading, setBackupListLoading] = useState(false);
-
   // 教师班级分配相关状态
   const [teacherAssignModalVisible, setTeacherAssignModalVisible] = useState(false);
   const [teachersLoading, setTeachersLoading] = useState(false);
@@ -78,59 +121,39 @@ const AdminDashboard = () => {
   const [importStudentModalVisible, setImportStudentModalVisible] = useState(false);
   const [fileList, setFileList] = useState([]);
 
-  // 当前标签页（脚本运行、归档管理在切换到时刷新数据）
-  const [activeTab, setActiveTab] = useState('students');
 
-  // 文件清理相关状态
-  const [cleanupModalVisible, setCleanupModalVisible] = useState(false);
-  const [systemStats, setSystemStats] = useState(null);
-  const [systemStatsLoading, setSystemStatsLoading] = useState(false);
+  // 当前菜单（与 URL ?tab= 同步，刷新或前进后退时保持）
+  const [selectedKey, setSelectedKey] = useState(tabFromUrl);
+  const [openKeys, setOpenKeys] = useState(() => {
+    const parent = PARENT_OF[tabFromUrl()];
+    return parent ? [parent] : [];
+  });
+  const [collapsed, setCollapsed] = useState(false);
+  const currentTitle = FLAT_MENU.find(item => item.key === selectedKey)?.label || '管理员控制台';
+  // 标题随页面变化，切走系统日志等子页面后也能恢复
+  usePageTitle(selectedKey === 'overview' ? '管理员控制台' : `管理员控制台 - ${currentTitle}`);
 
-  // AI 配置状态
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiForm] = Form.useForm();
-
-  const fetchAISettings = async () => {
-    try {
-      setAiLoading(true);
-      const [baseUrl, apiKey, model, rag] = await Promise.all([
-        getSettings('ai.baseUrl').catch(() => null),
-        getSettings('ai.apiKey').catch(() => null),
-        getSettings('ai.model').catch(() => null), getSettings('rag.enabled').catch(() => null)
-      ]);
-      aiForm.setFieldsValue({
-        aiBaseUrl: baseUrl?.value || '',
-        aiApiKey: apiKey?.value || '',
-        aiModel: model?.value || '', ragEnabled: rag?.value === true
-      });
-    } catch (e) {
-      console.error(e);
-      message.error('获取AI设置失败');
-    } finally {
-      setAiLoading(false);
-    }
+  const navigateTo = (key) => {
+    if (!MENU_KEYS.includes(key)) return;
+    setSelectedKey(key);
+    const parent = PARENT_OF[key];
+    if (parent) setOpenKeys(keys => (keys.includes(parent) ? keys : [...keys, parent]));
+    const url = new URL(window.location);
+    url.searchParams.set('tab', key);
+    window.history.pushState({}, '', url);
+    window.scrollTo(0, 0);
   };
 
-  const saveAISettings = async (values) => {
-    try {
-      setAiLoading(true);
-      await Promise.all([
-        updateSetting('ai.baseUrl', values.aiBaseUrl),
-        updateSetting('ai.apiKey', values.aiApiKey),
-        updateSetting('ai.model', values.aiModel), updateSetting('rag.enabled', values.ragEnabled === true)
-      ]);
-      message.success('AI 设置已保存');
-    } catch (e) {
-      console.error(e);
-      message.error('保存AI设置失败');
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
-  // 初次加载自动拉取一次（避免首次进入为空）
   useEffect(() => {
-    fetchAISettings();
+    const onPopState = () => setSelectedKey(tabFromUrl());
+    const onResize = () => setCollapsed(window.innerWidth < 768);
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('resize', onResize);
+    onResize();
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('resize', onResize);
+    };
   }, []);
 
   // 获取系统概览
@@ -315,28 +338,12 @@ const AdminDashboard = () => {
     }
   };
 
-  // 获取系统统计
-  const fetchSystemStats = async () => {
-    try {
-      setSystemStatsLoading(true);
-      const data = await getSystemStats();
-      setSystemStats(data);
-    } catch (error) {
-      console.error('获取系统统计失败:', error);
-      message.error('获取系统统计失败');
-    } finally {
-      setSystemStatsLoading(false);
-    }
-  };
-
   useEffect(() => {
     fetchOverview();
     fetchStudents(); // 获取学生数据和分页
     fetchTeachersData(); // 获取教师数据
     fetchClasses();
     fetchCourses();
-    fetchSystemStats();
-    fetchBackupList();
     fetchAllStudentsForGrades(); // 获取所有学生的年级信息
   }, []);
 
@@ -393,162 +400,6 @@ const AdminDashboard = () => {
     } catch (error) {
       message.error(error.response?.data?.message || '重置密码失败');
     }
-  };
-
-  // 创建备份（后台异步执行，立即返回）
-  const handleCreateBackup = async () => {
-    try {
-      setBackupLoading(true);
-
-      const options = {
-        includeAssignments
-      };
-
-      const result = await backupAPI.createBackup(options);
-      message.success(result.message || '备份已开始生成，请稍后刷新列表查看');
-    } catch (error) {
-      console.error('创建备份失败:', error);
-      message.error(`创建备份失败: ${error.message}`);
-    } finally {
-      setBackupLoading(false);
-    }
-  };
-
-  // 下载备份
-  const handleDownloadBackup = async (filename) => {
-    try {
-      message.info('开始下载备份文件...');
-      const response = await backupAPI.downloadBackup(filename);
-      const blob = response.data;
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-      message.success('备份下载成功');
-    } catch (error) {
-      console.error('下载备份失败:', error);
-      message.error(`下载备份失败: ${error.message}`);
-    }
-  };
-
-  // 导入备份
-  const handleImportBackup = (file) => {
-    Modal.confirm({
-      title: '确认导入备份',
-      icon: <ExclamationCircleOutlined />,
-      content: (
-        <div>
-          <Alert
-            message="重要警告"
-            description="导入备份将覆盖当前系统中的所有数据，此操作不可撤销。确定要继续吗？"
-            type="warning"
-            showIcon
-            style={{ marginBottom: 16 }}
-          />
-          <p>将使用以下设置导入备份：</p>
-          <ul style={{ marginLeft: '20px', marginTop: '8px' }}>
-            <li>资源文件：<span style={{ fontWeight: 'bold', color: '#1890ff' }}>始终导入</span></li>
-            <li>作业文件：<span style={{ fontWeight: 'bold', color: includeAssignments ? '#52c41a' : '#f5222d' }}>{includeAssignments ? '导入' : '不导入'}</span></li>
-          </ul>
-        </div>
-      ),
-      onOk: async () => {
-        try {
-          setBackupLoading(true);
-          message.loading({ content: '正在上传备份文件...', key: 'importBackup', duration: 0 });
-
-          const formData = new FormData();
-          formData.append('backupFile', file);
-          formData.append('includeAssignments', includeAssignments.toString());
-
-          const onProgress = (percent) => {
-            message.loading({
-              content: `正在上传备份文件... ${percent}%`,
-              key: 'importBackup',
-              duration: 0
-            });
-          };
-
-          await backupAPI.importBackup(formData, onProgress);
-          message.success({ content: '备份导入成功！', key: 'importBackup' });
-
-          // 刷新数据
-          fetchOverview();
-          refreshUserTables(1);
-          fetchClasses();
-          fetchCourses();
-          fetchBackupList(); // 刷新备份列表
-        } catch (error) {
-          console.error('导入备份失败:', error);
-          message.error({ content: '导入备份失败', key: 'importBackup' });
-        } finally {
-          setBackupLoading(false);
-        }
-      },
-      width: 500
-    });
-  };
-
-  // 处理文件选择
-  const handleFileSelect = (event) => {
-    const file = event.target.files[0];
-    if (file) {
-      handleImportBackup(file);
-      event.target.value = null;
-    }
-  };
-
-  // 获取备份列表
-  const fetchBackupList = async () => {
-    try {
-      setBackupListLoading(true);
-      const response = await api.get('/backup/list');
-      setBackupList(response.data.backups || []);
-    } catch (error) {
-      console.error('获取备份列表失败:', error);
-      message.error('获取备份列表失败');
-    } finally {
-      setBackupListLoading(false);
-    }
-  };
-
-  // 删除备份
-  const handleDeleteBackup = async (filename) => {
-    try {
-      await api.delete(`/backup/${filename}`);
-      message.success('备份文件删除成功');
-      fetchBackupList(); // 刷新列表
-    } catch (error) {
-      console.error('删除备份失败:', error);
-      message.error('删除备份失败: ' + (error.response?.data?.message || error.message));
-    }
-  };
-
-  // 确认删除备份
-  const confirmDeleteBackup = (backup) => {
-    Modal.confirm({
-      title: '确认删除备份',
-      content: (
-        <div>
-          <p>确定要删除备份文件吗？</p>
-          <p><strong>文件名:</strong> {backup.name}</p>
-          <p><strong>大小:</strong> {backup.sizeFormatted}</p>
-          <p><strong>创建时间:</strong> {new Date(backup.createdAt).toLocaleString()}</p>
-          <p style={{ color: '#ff4d4f', marginTop: 16 }}>
-            <strong>注意：此操作不可撤销！</strong>
-          </p>
-        </div>
-      ),
-      okText: '确定删除',
-      cancelText: '取消',
-      okType: 'danger',
-      onOk: () => handleDeleteBackup(backup.name)
-    });
   };
 
   // 获取教师列表
@@ -775,858 +626,445 @@ const AdminDashboard = () => {
     }
   };
 
-  // 文件清理相关函数
-  const openCleanupModal = async () => {
-    try {
-      // 获取课程和班级数据（管理员可以看到所有数据）
-      const [courseResponse, classResponse] = await Promise.all([
-        api.get('/admin/courses'),
-        api.get('/admin/classes')
-      ]);
+  // 概览页与各页面共用的快捷操作
+  const openCreateUser = (role) => {
+    setEditingUser(null);
+    form.resetFields();
+    form.setFieldsValue({ role });
+    setUserModalVisible(true);
+  };
+  const openCreateClass = async () => {
+    await fetchTeachers();
+    setCreateClassModalVisible(true);
+  };
+  const refreshAll = () => {
+    fetchOverview();
+    refreshUserTables();
+    fetchClasses();
+    fetchCourses();
+  };
 
-      // 处理课程数据
-      const coursesData = courseResponse.data || [];
-      setCourses(coursesData.map(course => ({
-        _id: course._id,
-        title: course.title,
-        instructor: course.instructor
-      })));
+  const renderSection = (title, description, extra, children) => (
+    <div className="admin-section">
+      <div className="admin-page-head">
+        <div>
+          <h2 className="admin-page-title">{title}</h2>
+          {description && <div className="admin-muted">{description}</div>}
+        </div>
+        {extra && <Space wrap>{extra}</Space>}
+      </div>
+      {children}
+    </div>
+  );
 
-      // 处理班级数据
-      const classesData = classResponse.data || [];
-      const sortedClasses = classesData.sort((a, b) => {
-        if (a.grade === b.grade) {
-          return a.name - b.name;
-        }
-        return a.grade - b.grade;
-      });
-      setClasses(sortedClasses);
+  const renderStudents = () => renderSection(
+    '学生管理',
+    `共 ${overview.totalStudents ?? '—'} 名学生；学生密码可不设置，上课时免密码登录`,
+    [
+      <Button key="import" icon={<UploadOutlined />} onClick={() => setImportStudentModalVisible(true)}>批量导入</Button>,
+      <Button key="add" type="primary" icon={<PlusOutlined />} onClick={() => openCreateUser('student')}>新增学生</Button>,
+    ],
+    <>
+      <div style={{ marginBottom: 16 }}>
+        <Row gutter={16} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={8}>
+            <Select
+              placeholder="选择年级"
+              style={{ width: '100%' }}
+              value={selectedGrade}
+              onChange={handleGradeChange}
+              allowClear
+            >
+              {availableGrades.map(grade => (
+                <Option key={grade} value={grade}>{grade}级</Option>
+              ))}
+            </Select>
+          </Col>
+          <Col xs={24} sm={8}>
+            <Select
+              placeholder="选择班级"
+              style={{ width: '100%' }}
+              value={selectedClass}
+              onChange={handleClassChange}
+              allowClear
+              disabled={!selectedGrade}
+            >
+              {availableClassesForFilter
+                .filter(cls => !selectedGrade || cls.grade === selectedGrade)
+                .map(cls => (
+                  <Option key={cls._id} value={cls._id}>
+                    {cls.grade}级{cls.name}班
+                  </Option>
+                ))}
+            </Select>
+          </Col>
+          <Col xs={24} sm={8}>
+            <Input.Search
+              placeholder="搜索学号或姓名"
+              onSearch={(value) => handleFilterChange('search', value)}
+              allowClear
+            />
+          </Col>
+        </Row>
+      </div>
+      <Table
+        dataSource={students}
+        loading={loading}
+        rowKey="_id"
+        pagination={{
+          ...pagination,
+          showSizeChanger: true,
+          showQuickJumper: true,
+          showTotal: (total, range) => `第 ${range[0]}-${range[1]} 条/共 ${total} 条`,
+          onChange: (page, pageSize) => {
+            fetchStudents(page, pageSize);
+          },
+          onShowSizeChange: (current, size) => {
+            fetchStudents(1, size);
+          }
+        }}
+        columns={[
+          { title: '学号', dataIndex: 'username', key: 'username', width: 120 },
+          { title: '姓名', dataIndex: 'name', key: 'name', width: 100 },
+          {
+            title: '年级',
+            key: 'grade',
+            width: 80,
+            render: (_, record) => record.classId?.grade || '-'
+          },
+          {
+            title: '班级',
+            key: 'class',
+            width: 100,
+            render: (_, record) => record.classId ?
+              formatClassName(record.classId) : '-'
+          },
+          {
+            title: '座位号',
+            dataIndex: 'seatNumber',
+            key: 'seatNumber',
+            width: 80,
+            render: (seat) => seat || '-'
+          },
+          {
+            title: '性别',
+            dataIndex: 'gender',
+            key: 'gender',
+            width: 60,
+            render: (gender) => {
+              const genderMap = { male: '男', female: '女', other: '-' };
+              return genderMap[gender] || '-';
+            }
+          },
+          {
+            title: '创建时间',
+            dataIndex: 'createdAt',
+            key: 'createdAt',
+            width: 150,
+            render: (date) => new Date(date).toLocaleString()
+          },
+          {
+            title: '操作',
+            key: 'actions',
+            width: 200,
+            fixed: 'right',
+            render: (_, record) => (
+              <Space size="small">
+                <Button
+                  type="link"
+                  size="small"
+                  icon={<EditOutlined />}
+                  onClick={() => {
+                    setEditingUser(record);
+                    form.setFieldsValue({
+                      name: record.name,
+                      role: record.role,
+                      gender: record.gender,
+                      classId: record.classId?._id,
+                      seatNumber: record.seatNumber
+                    });
+                    setUserModalVisible(true);
+                  }}
+                >
+                  编辑
+                </Button>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={<KeyOutlined />}
+                  onClick={() => {
+                    setEditingUser(record);
+                    setResetPasswordModalVisible(true);
+                  }}
+                >
+                  重置密码
+                </Button>
+                <Popconfirm
+                  title="确定要删除这个学生吗？"
+                  onConfirm={() => handleDeleteUser(record._id)}
+                  okText="确定"
+                  cancelText="取消"
+                >
+                  <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+                    删除
+                  </Button>
+                </Popconfirm>
+              </Space>
+            )
+          }
+        ]}
+        scroll={{ x: 1200 }}
+      />
+    </>
+  );
 
-      setCleanupModalVisible(true);
-    } catch (error) {
-      console.error('加载数据失败:', error);
-      message.error('加载数据失败');
+  const renderTeachers = () => renderSection(
+    '教师管理',
+    '教师账号由管理员创建；负责班级在“班级管理”中分配',
+    [<Button key="add" type="primary" icon={<PlusOutlined />} onClick={() => openCreateUser('teacher')}>新增教师</Button>],
+    <>
+      <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Input.Search
+          placeholder="搜索工号或姓名"
+          style={{ width: 300 }}
+          onSearch={(value) => setTeacherSearch(value.trim())}
+          allowClear
+        />
+      </div>
+      <Table
+        dataSource={teacherSearch
+          ? teachers.filter(t => (t.username || '').includes(teacherSearch) || (t.name || '').includes(teacherSearch))
+          : teachers}
+        loading={loading}
+        rowKey="_id"
+        pagination={{
+          defaultPageSize: 10,
+          showSizeChanger: true,
+          showQuickJumper: true,
+          showTotal: (total, range) => `第 ${range[0]}-${range[1]} 条/共 ${total} 条`
+        }}
+        columns={[
+          { title: '工号', dataIndex: 'username', key: 'username', width: 120 },
+          { title: '姓名', dataIndex: 'name', key: 'name', width: 100 },
+          {
+            title: '负责班级',
+            key: 'classes',
+            width: 200,
+            render: (_, record) => {
+              const teacherClasses = classes.filter(cls => cls.teacher?._id === record._id);
+              return teacherClasses.length > 0 ?
+                teacherClasses.map(cls => formatClassName(cls)).join(', ') :
+                <Text type="secondary">未分配班级</Text>;
+            }
+          },
+          {
+            title: '创建时间',
+            dataIndex: 'createdAt',
+            key: 'createdAt',
+            width: 150,
+            render: (date) => new Date(date).toLocaleString()
+          },
+          {
+            title: '操作',
+            key: 'actions',
+            width: 200,
+            fixed: 'right',
+            render: (_, record) => (
+              <Space size="small">
+                <Button
+                  type="link"
+                  size="small"
+                  icon={<EditOutlined />}
+                  onClick={() => {
+                    setEditingUser(record);
+                    form.setFieldsValue({
+                      name: record.name,
+                      role: record.role,
+                      gender: record.gender
+                    });
+                    setUserModalVisible(true);
+                  }}
+                >
+                  编辑
+                </Button>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={<KeyOutlined />}
+                  onClick={() => {
+                    setEditingUser(record);
+                    setResetPasswordModalVisible(true);
+                  }}
+                >
+                  重置密码
+                </Button>
+                <Popconfirm
+                  title="确定要删除这个教师吗？"
+                  onConfirm={() => handleDeleteUser(record._id)}
+                  okText="确定"
+                  cancelText="取消"
+                >
+                  <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+                    删除
+                  </Button>
+                </Popconfirm>
+              </Space>
+            )
+          }
+        ]}
+        scroll={{ x: 1000 }}
+      />
+    </>
+  );
+
+  const renderClasses = () => renderSection(
+    '班级管理',
+    '新建班级、为班级分配任课教师；学生可通过 Excel 批量导入，不存在的班级会自动创建',
+    [
+      <Button key="batch" icon={<TeamOutlined />} onClick={openBatchAssignModal}>批量分配教师</Button>,
+      <Button key="import" icon={<UploadOutlined />} onClick={() => setImportStudentModalVisible(true)}>批量导入学生</Button>,
+      <Button key="add" type="primary" icon={<PlusOutlined />} onClick={openCreateClass}>新建班级</Button>,
+    ],
+    <>
+      <Table
+        dataSource={classes}
+        rowKey="_id"
+        columns={[
+          {
+            title: '班级名称',
+            dataIndex: 'name',
+            key: 'name',
+            render: (name, record) => formatClassName(record)
+          },
+          {
+            title: '任课教师',
+            dataIndex: 'teacher',
+            key: 'teacher',
+            filters: [{ text: '未分配', value: 'none' }],
+            onFilter: (value, record) => !record.teacher,
+            render: (teacher) => teacher?.name || (
+              <Text type="secondary">未分配</Text>
+            )
+          },
+          {
+            title: '学生数量',
+            dataIndex: 'studentCount',
+            key: 'studentCount'
+          },
+          {
+            title: '创建时间',
+            dataIndex: 'createdAt',
+            key: 'createdAt',
+            render: (date) => new Date(date).toLocaleString()
+          },
+          {
+            title: '操作',
+            key: 'actions',
+            render: (_, record) => (
+              <Space size="small">
+                <Button
+                  type="link"
+                  icon={<TeamOutlined />}
+                  onClick={() => openTeacherAssignModal(record)}
+                  size="small"
+                >
+                  分配教师
+                </Button>
+              </Space>
+            )
+          }
+        ]}
+      />
+    </>
+  );
+
+  const renderCourses = () => renderSection(
+    '课程总览',
+    '全校教师创建的课程（只读），课程内容由教师在教师工作台中维护',
+    null,
+    <>
+      <Table
+        dataSource={courses}
+        rowKey="_id"
+        columns={[
+          { title: '课程名称', dataIndex: 'title', key: 'title' },
+          { title: '描述', dataIndex: 'description', key: 'description', ellipsis: true },
+          { title: '任课教师', dataIndex: 'instructor', key: 'instructor', render: (instructor) => instructor?.name || '未分配' },
+          { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt', render: (date) => new Date(date).toLocaleString() }
+        ]}
+      />
+    </>
+  );
+
+  const getContent = () => {
+    switch (selectedKey) {
+      case 'students': return renderStudents();
+      case 'teachers': return renderTeachers();
+      case 'classes': return renderClasses();
+      case 'courses': return renderCourses();
+      case 'schedule': return renderSection('课表设置', '节次时间、上课日与自动上课规则，对所有教师生效', null, <ScheduleSettings />);
+      case 'settings': return renderSection('系统设置', 'AI 服务、教师可上传的文件类型与学生退出密码', null, <SystemSettingsPanel />);
+      case 'backup': return renderSection('备份与恢复', '备份全部账号、课程与文件；建议每周至少备份一次并下载到其他电脑保存', null, <BackupPanel onImported={() => { refreshAll(); refreshUserTables(1); }} />);
+      case 'storage': return renderSection('存储与清理', '上传目录占用情况与作业文件清理', null, <StoragePanel onCleaned={fetchOverview} />);
+      case 'archive': return renderSection('归档管理', '毕业或升年级时归档班级，归档后可恢复', null, <ArchiveTab active classes={classes} />);
+      case 'scripts': return renderSection('脚本运行', '升级后的数据修复与维护脚本', null, <ScriptsTab active />);
+      case 'logs': return <Logs embedded />;
+      default:
+        return (
+          <AdminOverview
+            overview={overview}
+            classes={classes}
+            teachers={teachers}
+            onNavigate={navigateTo}
+            onRefresh={refreshAll}
+            actions={{
+              addStudent: () => openCreateUser('student'),
+              addTeacher: () => openCreateUser('teacher'),
+              importStudents: () => setImportStudentModalVisible(true),
+              createClass: openCreateClass,
+            }}
+          />
+        );
     }
   };
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Header style={{ background: '#fff', padding: '0 24px', boxShadow: '0 1px 4px rgba(0,21,41,.08)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: '100%' }}>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 'bold' }}>
-            <SafetyCertificateOutlined style={{ marginRight: 8 }} />
-            系统管理员控制台
-          </h1>
-          <Space>
-            <Button
-              icon={<FileOutlined />}
-              onClick={() => {
-                window.location.href = '/admin/logs';
-              }}
-            >
-              系统日志
-            </Button>
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={() => {
-                fetchOverview();
-                refreshUserTables();
-                fetchClasses();
-              }}
-            >
-              刷新数据
-            </Button>
-            <Button
-              type="primary"
-              danger
-              icon={<SafetyCertificateOutlined />}
-              onClick={() => {
-                Modal.confirm({
-                  title: '确认退出',
-                  content: '您确定要退出管理员控制台吗？',
-                  okText: '确定退出',
-                  cancelText: '取消',
-                  onOk: () => {
-                    localStorage.removeItem('token');
-                    localStorage.removeItem('userInfo');
-                    window.location.href = '/login';
-                  }
-                });
-              }}
-            >
-              退出系统
-            </Button>
-          </Space>
-        </div>
-      </Header>
-
-      <Content style={{ padding: '24px' }}>
-
-
-        {/* 系统概览卡片 */}
-        <Row gutter={16} style={{ marginBottom: 24 }}>
-          <Col span={6}>
-            <Card>
-              <Statistic
-                title="总用户数"
-                value={overview.totalUsers || 0}
-                prefix={<UserOutlined />}
-                valueStyle={{ color: '#1890ff' }}
-              />
-            </Card>
-          </Col>
-          <Col span={6}>
-            <Card>
-              <Statistic
-                title="学生数量"
-                value={overview.totalStudents || 0}
-                prefix={<UserOutlined />}
-                valueStyle={{ color: '#52c41a' }}
-              />
-            </Card>
-          </Col>
-          <Col span={6}>
-            <Card>
-              <Statistic
-                title="教师数量"
-                value={overview.totalTeachers || 0}
-                prefix={<TeamOutlined />}
-                valueStyle={{ color: '#fa8c16' }}
-              />
-            </Card>
-          </Col>
-          <Col span={6}>
-            <Card>
-              <Statistic
-                title="班级数量"
-                value={overview.totalClasses || 0}
-                prefix={<BookOutlined />}
-                valueStyle={{ color: '#722ed1' }}
-              />
-            </Card>
-          </Col>
-        </Row>
-
-        {/* 管理功能标签页 */}
-        <Card>
-        <Tabs defaultActiveKey="students" onChange={(key) => {
-            setActiveTab(key);
-            if (key === 'system') {
-              fetchAISettings();
-            }
-          }}>
-            <TabPane tab="学生管理" key="students">
-              <div style={{ marginBottom: 16 }}>
-                <Row gutter={16} style={{ marginBottom: 16 }}>
-                  <Col span={6}>
-                    <Select
-                      placeholder="选择年级"
-                      style={{ width: '100%' }}
-                      value={selectedGrade}
-                      onChange={handleGradeChange}
-                      allowClear
-                    >
-                      {availableGrades.map(grade => (
-                        <Option key={grade} value={grade}>{grade}级</Option>
-                      ))}
-                    </Select>
-                  </Col>
-                  <Col span={6}>
-                    <Select
-                      placeholder="选择班级"
-                      style={{ width: '100%' }}
-                      value={selectedClass}
-                      onChange={handleClassChange}
-                      allowClear
-                      disabled={!selectedGrade}
-                    >
-                      {availableClassesForFilter
-                        .filter(cls => !selectedGrade || cls.grade === selectedGrade)
-                        .map(cls => (
-                          <Option key={cls._id} value={cls._id}>
-                            {cls.grade}级{cls.name}班
-                          </Option>
-                        ))}
-                    </Select>
-                  </Col>
-                  <Col span={6}>
-                    <Input.Search
-                      placeholder="搜索学号或姓名"
-                      onSearch={(value) => handleFilterChange('search', value)}
-                      allowClear
-                    />
-                  </Col>
-                  <Col span={6}>
-                    <Button
-                      type="primary"
-                      icon={<PlusOutlined />}
-                      onClick={() => {
-                        setEditingUser(null);
-                        form.setFieldsValue({ role: 'student' });
-                        setUserModalVisible(true);
-                      }}
-                    >
-                      新增学生
-                    </Button>
-                  </Col>
-                </Row>
-              </div>
-              <Table
-                dataSource={students}
-                loading={loading}
-                rowKey="_id"
-                pagination={{
-                  ...pagination,
-                  showSizeChanger: true,
-                  showQuickJumper: true,
-                  showTotal: (total, range) => `第 ${range[0]}-${range[1]} 条/共 ${total} 条`,
-                  onChange: (page, pageSize) => {
-                    fetchStudents(page, pageSize);
-                  },
-                  onShowSizeChange: (current, size) => {
-                    fetchStudents(1, size);
-                  }
-                }}
-                columns={[
-                  { title: '学号', dataIndex: 'username', key: 'username', width: 120 },
-                  { title: '姓名', dataIndex: 'name', key: 'name', width: 100 },
-                  {
-                    title: '年级',
-                    key: 'grade',
-                    width: 80,
-                    render: (_, record) => record.classId?.grade || '-'
-                  },
-                  {
-                    title: '班级',
-                    key: 'class',
-                    width: 100,
-                    render: (_, record) => record.classId ?
-                      formatClassName(record.classId) : '-'
-                  },
-                  {
-                    title: '座位号',
-                    dataIndex: 'seatNumber',
-                    key: 'seatNumber',
-                    width: 80,
-                    render: (seat) => seat || '-'
-                  },
-                  {
-                    title: '性别',
-                    dataIndex: 'gender',
-                    key: 'gender',
-                    width: 60,
-                    render: (gender) => {
-                      const genderMap = { male: '男', female: '女', other: '-' };
-                      return genderMap[gender] || '-';
-                    }
-                  },
-                  {
-                    title: '创建时间',
-                    dataIndex: 'createdAt',
-                    key: 'createdAt',
-                    width: 150,
-                    render: (date) => new Date(date).toLocaleString()
-                  },
-                  {
-                    title: '操作',
-                    key: 'actions',
-                    width: 200,
-                    fixed: 'right',
-                    render: (_, record) => (
-                      <Space size="small">
-                        <Button
-                          type="link"
-                          size="small"
-                          icon={<EditOutlined />}
-                          onClick={() => {
-                            setEditingUser(record);
-                            form.setFieldsValue({
-                              name: record.name,
-                              role: record.role,
-                              gender: record.gender,
-                              classId: record.classId?._id,
-                              seatNumber: record.seatNumber
-                            });
-                            setUserModalVisible(true);
-                          }}
-                        >
-                          编辑
-                        </Button>
-                        <Button
-                          type="link"
-                          size="small"
-                          icon={<KeyOutlined />}
-                          onClick={() => {
-                            setEditingUser(record);
-                            setResetPasswordModalVisible(true);
-                          }}
-                        >
-                          重置密码
-                        </Button>
-                        <Popconfirm
-                          title="确定要删除这个学生吗？"
-                          onConfirm={() => handleDeleteUser(record._id)}
-                          okText="确定"
-                          cancelText="取消"
-                        >
-                          <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-                            删除
-                          </Button>
-                        </Popconfirm>
-                      </Space>
-                    )
-                  }
-                ]}
-                scroll={{ x: 1200 }}
-              />
-            </TabPane>
-
-            <TabPane tab="教师管理" key="teachers">
-              <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Input.Search
-                  placeholder="搜索工号或姓名"
-                  style={{ width: 300 }}
-                  onSearch={(value) => setTeacherSearch(value.trim())}
-                  allowClear
-                />
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => {
-                    setEditingUser(null);
-                    form.setFieldsValue({ role: 'teacher' });
-                    setUserModalVisible(true);
-                  }}
-                >
-                  新增教师
-                </Button>
-              </div>
-              <Table
-                dataSource={teacherSearch
-                  ? teachers.filter(t => (t.username || '').includes(teacherSearch) || (t.name || '').includes(teacherSearch))
-                  : teachers}
-                loading={loading}
-                rowKey="_id"
-                pagination={{
-                  defaultPageSize: 10,
-                  showSizeChanger: true,
-                  showQuickJumper: true,
-                  showTotal: (total, range) => `第 ${range[0]}-${range[1]} 条/共 ${total} 条`
-                }}
-                columns={[
-                  { title: '工号', dataIndex: 'username', key: 'username', width: 120 },
-                  { title: '姓名', dataIndex: 'name', key: 'name', width: 100 },
-                  {
-                    title: '负责班级',
-                    key: 'classes',
-                    width: 200,
-                    render: (_, record) => {
-                      const teacherClasses = classes.filter(cls => cls.teacher?._id === record._id);
-                      return teacherClasses.length > 0 ?
-                        teacherClasses.map(cls => formatClassName(cls)).join(', ') :
-                        <Text type="secondary">未分配班级</Text>;
-                    }
-                  },
-                  {
-                    title: '创建时间',
-                    dataIndex: 'createdAt',
-                    key: 'createdAt',
-                    width: 150,
-                    render: (date) => new Date(date).toLocaleString()
-                  },
-                  {
-                    title: '操作',
-                    key: 'actions',
-                    width: 200,
-                    fixed: 'right',
-                    render: (_, record) => (
-                      <Space size="small">
-                        <Button
-                          type="link"
-                          size="small"
-                          icon={<EditOutlined />}
-                          onClick={() => {
-                            setEditingUser(record);
-                            form.setFieldsValue({
-                              name: record.name,
-                              role: record.role,
-                              gender: record.gender
-                            });
-                            setUserModalVisible(true);
-                          }}
-                        >
-                          编辑
-                        </Button>
-                        <Button
-                          type="link"
-                          size="small"
-                          icon={<KeyOutlined />}
-                          onClick={() => {
-                            setEditingUser(record);
-                            setResetPasswordModalVisible(true);
-                          }}
-                        >
-                          重置密码
-                        </Button>
-                        <Popconfirm
-                          title="确定要删除这个教师吗？"
-                          onConfirm={() => handleDeleteUser(record._id)}
-                          okText="确定"
-                          cancelText="取消"
-                        >
-                          <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-                            删除
-                          </Button>
-                        </Popconfirm>
-                      </Space>
-                    )
-                  }
-                ]}
-                scroll={{ x: 1000 }}
-              />
-            </TabPane>
-
-            <TabPane tab="班级管理" key="classes">
-              <div style={{ marginBottom: 16, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={async () => {
-                    await fetchTeachers();
-                    setCreateClassModalVisible(true);
-                  }}
-                >
-                  新建班级
-                </Button>
-                <Button
-                  icon={<TeamOutlined />}
-                  onClick={openBatchAssignModal}
-                >
-                  批量分配教师
-                </Button>
-                <Button
-                  icon={<UploadOutlined />}
-                  onClick={() => setImportStudentModalVisible(true)}
-                >
-                  批量导入学生
-                </Button>
-              </div>
-              <Table
-                dataSource={classes}
-                rowKey="_id"
-                columns={[
-                  {
-                    title: '班级名称',
-                    dataIndex: 'name',
-                    key: 'name',
-                    render: (name, record) => formatClassName(record)
-                  },
-                  {
-                    title: '任课教师',
-                    dataIndex: 'teacher',
-                    key: 'teacher',
-                    render: (teacher) => teacher?.name || (
-                      <Text type="secondary">未分配</Text>
-                    )
-                  },
-                  {
-                    title: '学生数量',
-                    dataIndex: 'studentCount',
-                    key: 'studentCount'
-                  },
-                  {
-                    title: '创建时间',
-                    dataIndex: 'createdAt',
-                    key: 'createdAt',
-                    render: (date) => new Date(date).toLocaleString()
-                  },
-                  {
-                    title: '操作',
-                    key: 'actions',
-                    render: (_, record) => (
-                      <Space size="small">
-                        <Button
-                          type="link"
-                          icon={<TeamOutlined />}
-                          onClick={() => openTeacherAssignModal(record)}
-                          size="small"
-                        >
-                          分配教师
-                        </Button>
-                      </Space>
-                    )
-                  }
-                ]}
-              />
-            </TabPane>
-
-            <TabPane tab="课程管理" key="courses">
-              <Table
-                dataSource={courses}
-                rowKey="_id"
-                columns={[
-                  { title: '课程名称', dataIndex: 'title', key: 'title' },
-                  { title: '描述', dataIndex: 'description', key: 'description', ellipsis: true },
-                  { title: '任课教师', dataIndex: 'instructor', key: 'instructor', render: (instructor) => instructor?.name || '未分配' },
-                  { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt', render: (date) => new Date(date).toLocaleString() }
-                ]}
-              />
-            </TabPane>
-
-            <TabPane tab="课表设置" key="schedule">
-              <ScheduleSettings />
-            </TabPane>
-
-            <TabPane tab="系统管理" key="system">
-              <Card title={<><SafetyCertificateOutlined /> AI 模型设置</>} style={{ marginBottom: 24 }}>
-                <Form
-                  form={aiForm}
-                  layout="vertical"
-                  onFinish={saveAISettings}
-                  initialValues={{ aiBaseUrl: '', aiApiKey: '', aiModel: '', ragEnabled: false }}
-                ><Form.Item name="ragEnabled" valuePropName="checked"><Checkbox>启用知识库智能助教（需配置外部 RAG，默认关闭；教师刷新后生效）</Checkbox></Form.Item>
-                  <Row gutter={16}>
-                    <Col span={10}>
-                      <Form.Item
-                        label="Base URL"
-                        name="aiBaseUrl"
-                        rules={[{ required: true, message: '请输入 Base URL' }]}
-                      >
-                        <Input placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" allowClear />
-                      </Form.Item>
-                    </Col>
-                    <Col span={8}>
-                      <Form.Item
-                        label="模型名称"
-                        name="aiModel"
-                        rules={[{ required: true, message: '请输入模型名称' }]}
-                      >
-                        <Input placeholder="gpt-4o-mini 或其他" allowClear />
-                      </Form.Item>
-                    </Col>
-                    <Col span={6}>
-                      <Form.Item label=" ">
-                        <Space>
-                          <Button onClick={fetchAISettings} loading={aiLoading} icon={<ReloadOutlined />}>刷新</Button>
-                          <Button type="primary" htmlType="submit" loading={aiLoading}>保存</Button>
-                        </Space>
-                      </Form.Item>
-                    </Col>
-                  </Row>
-                  <Row gutter={16}>
-                    <Col span={24}>
-                      <Form.Item
-                        label="API Key"
-                        name="aiApiKey"
-                        rules={[{ required: true, message: '请输入 API Key' }]}
-                      >
-                        <Input.Password placeholder="请输入 API Key" visibilityToggle allowClear />
-                      </Form.Item>
-                    </Col>
-                  </Row>
-                  <Alert type="info" showIcon style={{ marginTop: 8 }}
-                    message="保存后新配置将在约60秒内自动生效（服务端缓存）。" />
-                </Form>
-              </Card>
-        <ResourceFileTypesCard />
-        <Card title="学生退出密码" style={{ marginBottom: 24 }}>
-          <p>允许空密码和短密码；保存空密码后，学生无需输入密码即可确认退出。</p>
-          <Space><Input.Password placeholder="可留空，最多72个字符" maxLength={72} value={logoutPassword} onChange={e => setLogoutPassword(e.target.value)} />
-          <Button onClick={async () => { try { await updateSetting('studentLogoutPassword', logoutPassword); setLogoutPassword(''); message.success('退出密码已更新'); } catch { message.error('保存失败'); } }}>保存退出密码</Button></Space>
-        </Card>
-              <Card title={<><DatabaseOutlined /> 系统备份与恢复</>} style={{ marginBottom: 24 }}>
-                <Alert
-                  message="重要提示"
-                  description="系统备份包含所有用户数据、课程内容和文件。导入备份将完全覆盖当前系统数据，请谨慎操作。"
-                  type="info"
-                  showIcon
-                  style={{ marginBottom: 16 }}
-                />
-
-                <div style={{ marginBottom: 16 }}>
-                  <h4>备份选项：</h4>
-                  <Row>
-                    <Col span={24}>
-                      <Checkbox
-                        checked={includeAssignments}
-                        onChange={(e) => setIncludeAssignments(e.target.checked)}
-                        style={{ marginBottom: 8 }}
-                      >
-                        包含作业文件
-                      </Checkbox>
-                      <div style={{ fontSize: '12px', color: '#999', marginTop: '4px' }}>
-                        注意：数据库数据和资源文件将始终被包含在备份中
-                      </div>
-                    </Col>
-                  </Row>
-                </div>
-
-                <Space size="large">
-                  <Button
-                    type="primary"
-                    icon={<CloudDownloadOutlined />}
-                    onClick={handleCreateBackup}
-                    loading={backupLoading}
-                    size="large"
-                  >
-                    生成备份
-                  </Button>
-                  <Button
-                    icon={<CloudUploadOutlined />}
-                    onClick={() => fileInputRef.current?.click()}
-                    loading={backupLoading}
-                    size="large"
-                  >
-                    导入系统备份
-                  </Button>
-                </Space>
-
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  style={{ display: 'none' }}
-                  onChange={handleFileSelect}
-                  accept=".zip"
-                />
-
-                {/* 备份列表 */}
-                <div style={{ marginTop: 24 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                    <h4 style={{ margin: 0 }}>备份文件列表</h4>
-                    <Button
-                      icon={<ReloadOutlined />}
-                      onClick={fetchBackupList}
-                      loading={backupListLoading}
-                      size="small"
-                    >
-                      刷新
-                    </Button>
-                  </div>
-
-                  <Table
-                    dataSource={backupList}
-                    loading={backupListLoading}
-                    rowKey="name"
-                    size="small"
-                    pagination={false}
-                    scroll={{ y: 300 }}
-                    columns={[
-                      {
-                        title: '文件名',
-                        dataIndex: 'name',
-                        key: 'name',
-                        ellipsis: true,
-                        width: '40%'
-                      },
-                      {
-                        title: '文件大小',
-                        dataIndex: 'sizeFormatted',
-                        key: 'size',
-                        width: '15%'
-                      },
-                      {
-                        title: '创建时间',
-                        dataIndex: 'createdAt',
-                        key: 'createdAt',
-                        width: '25%',
-                        render: (date) => new Date(date).toLocaleString()
-                      },
-                      {
-                        title: '操作',
-                        key: 'actions',
-                        width: '20%',
-                        render: (_, backup) => (
-                          <Space size="small">
-                            <Button
-                              type="link"
-                              icon={<CloudDownloadOutlined />}
-                              onClick={() => handleDownloadBackup(backup.name)}
-                              size="small"
-                            >
-                              下载
-                            </Button>
-                            <Button
-                              type="link"
-                              danger
-                              icon={<DeleteOutlined />}
-                              onClick={() => confirmDeleteBackup(backup)}
-                              size="small"
-                            >
-                              删除
-                            </Button>
-                          </Space>
-                        )
-                      }
-                    ]}
-                    locale={{
-                      emptyText: backupListLoading ? '加载中...' : '暂无备份文件'
-                    }}
-                  />
-                </div>
-              </Card>
-
-              <Card title={<><FileOutlined /> 文件清理管理</>}>
-                <Alert
-                  message="文件清理功能"
-                  description="可以按条件清理旧的作业文件和PDF预览文件以释放磁盘空间。此操作不可逆，请谨慎使用。"
-                  type="warning"
-                  showIcon
-                  style={{ marginBottom: 16 }}
-                />
-
-                <Row gutter={16}>
-                  <Col span={8}>
-                    <Statistic
-                      title="系统总文件"
-                      value={systemStats?.uploadsStats?.totalFileCount || 0}
-                      prefix={<FileOutlined />}
-                    />
-                  </Col>
-                  <Col span={8}>
-                    <Statistic
-                      title="占用空间"
-                      value={systemStats?.uploadsStats?.totalSizeFormatted || '0 MB'}
-                      prefix={<HddOutlined />}
-                    />
-                  </Col>
-                  <Col span={8}>
-                    <Statistic
-                      title="文件夹"
-                      value={systemStats?.uploadsStats ? Object.keys(systemStats.uploadsStats.folders).length : 0}
-                      prefix={<FolderOutlined />}
-                    />
-                  </Col>
-                </Row>
-
-                {/* 按班级和课程分类显示 */}
-                <Row gutter={16} style={{ marginTop: 24 }}>
-                  <Col span={12}>
-                    <Card size="small" title={<><BookOutlined /> 按课程统计</>} style={{ height: 300, overflow: 'auto' }}>
-                      {systemStatsLoading ? (
-                        <div style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          height: '250px'
-                        }}>
-                          <Spin size="large" />
-                          <Text type="secondary" style={{ marginTop: 16 }}>
-                            正在统计文件信息，请稍候...
-                          </Text>
-                        </div>
-                      ) : systemStats?.fileStatsByClass?.courses && Object.keys(systemStats.fileStatsByClass.courses).length > 0 ? (
-                        Object.entries(systemStats.fileStatsByClass.courses).map(([courseTitle, stats]) => (
-                          <div key={courseTitle} style={{
-                            padding: '8px 0',
-                            borderBottom: '1px solid #f0f0f0',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center'
-                          }}>
-                            <div>
-                              <Text strong>{courseTitle}</Text>
-                              <br />
-                              <Text type="secondary" style={{ fontSize: '12px' }}>
-                                {stats.instructor || '未知教师'}
-                              </Text>
-                            </div>
-                            <div style={{ textAlign: 'right' }}>
-                              <div><Text>{stats.fileCount || 0} 个文件</Text></div>
-                              <div><Text type="secondary">{stats.sizeFormatted || '0 B'}</Text></div>
-                            </div>
-                          </div>
-                        ))
-                      ) : (
-                        <div style={{ textAlign: 'center', color: '#999', padding: '20px' }}>
-                          暂无课程数据
-                        </div>
-                      )}
-                    </Card>
-                  </Col>
-                  <Col span={12}>
-                    <Card size="small" title={<><TeamOutlined /> 按班级统计</>} style={{ height: 300, overflow: 'auto' }}>
-                      {systemStatsLoading ? (
-                        <div style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          height: '250px'
-                        }}>
-                          <Spin size="large" />
-                          <Text type="secondary" style={{ marginTop: 16 }}>
-                            正在统计文件信息，请稍候...
-                          </Text>
-                        </div>
-                      ) : systemStats?.fileStatsByClass?.classes && Object.keys(systemStats.fileStatsByClass.classes).length > 0 ? (
-                        Object.entries(systemStats.fileStatsByClass.classes).map(([className, stats]) => (
-                          <div key={className} style={{
-                            padding: '8px 0',
-                            borderBottom: '1px solid #f0f0f0',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center'
-                          }}>
-                            <div>
-                              <Text strong>{className}</Text>
-                              <br />
-                              <Text type="secondary" style={{ fontSize: '12px' }}>
-                                {stats.studentCount || 0} 名学生
-                              </Text>
-                            </div>
-                            <div style={{ textAlign: 'right' }}>
-                              <div><Text>{stats.fileCount || 0} 个文件</Text></div>
-                              <div><Text type="secondary">{stats.sizeFormatted || '0 B'}</Text></div>
-                            </div>
-                          </div>
-                        ))
-                      ) : (
-                        <div style={{ textAlign: 'center', color: '#999', padding: '20px' }}>
-                          暂无班级数据
-                        </div>
-                      )}
-                    </Card>
-                  </Col>
-                </Row>
-
-                <div style={{ marginTop: 16, textAlign: 'center' }}>
-                  <Space size="middle">
-                    <Button
-                      icon={<ReloadOutlined />}
-                      onClick={fetchSystemStats}
-                      loading={systemStatsLoading}
-                      size="large"
-                    >
-                      刷新统计
-                    </Button>
-                    <Button
-                      type="primary"
-                      danger
-                      icon={<DeleteOutlined />}
-                      onClick={openCleanupModal}
-                      size="large"
-                      disabled={systemStatsLoading}
-                    >
-                      文件清理
-                    </Button>
-                  </Space>
-                </div>
-              </Card>
-            </TabPane>
-
-            <TabPane tab={<><CodeOutlined /> 脚本运行</>} key="scripts">
-              <ScriptsTab active={activeTab === 'scripts'} />
-            </TabPane>
-
-            {/* 归档管理 Tab */}
-            <TabPane tab={<span><InboxOutlined /> 归档管理</span>} key="archive">
-              <ArchiveTab active={activeTab === 'archive'} classes={classes} />
-            </TabPane>
-
-          </Tabs>
-        </Card>
-      </Content>
+    <ConfigProvider theme={teacherTheme}>
+    <Layout className="teacher-workspace admin-workspace" style={{ minHeight: '100vh' }}>
+      <TeacherHeader collapsed={collapsed} title={currentTitle} showSchedule={false} fallbackName="管理员" />
+      <Layout style={{ paddingTop: 64 }}>
+        <Sider
+          width={224}
+          collapsible
+          collapsed={collapsed}
+          onCollapse={(value) => setCollapsed(value)}
+          className="custom-sider teacher-sider"
+          style={{
+            background: '#fff',
+            overflow: 'auto',
+            height: 'calc(100vh - 64px)',
+            position: 'fixed',
+            top: 64,
+            left: 0,
+            zIndex: 10
+          }}
+        >
+          <div className="teacher-nav-caption">{collapsed ? '管理' : '管理员控制台'}</div>
+          <Menu
+            mode="inline"
+            selectedKeys={[selectedKey]}
+            {...(collapsed ? {} : { openKeys, onOpenChange: setOpenKeys })}
+            style={{ borderRight: 0 }}
+            items={MENU_ITEMS}
+            onClick={({ key }) => navigateTo(key)}
+          />
+        </Sider>
+        <Layout style={{ marginLeft: collapsed ? 80 : 224, transition: 'margin-left 0.2s' }}>
+          <Content className="teacher-content" style={{ minHeight: 'calc(100vh - 64px)' }}>
+            <div className="teacher-page-surface">{getContent()}</div>
+          </Content>
+        </Layout>
+      </Layout>
 
       {/* 教师分配模态框 */}
       <Modal
@@ -2164,19 +1602,8 @@ const AdminDashboard = () => {
           </Form.Item>
         </Form>
       </Modal>
-
-      {/* 文件清理模态框 */}
-      <FileCleanupModal
-        open={cleanupModalVisible}
-        onClose={() => setCleanupModalVisible(false)}
-        courses={courses}
-        classes={classes}
-        onCleaned={() => {
-          fetchOverview();
-          fetchSystemStats();
-        }}
-      />
     </Layout>
+    </ConfigProvider>
   );
 };
 

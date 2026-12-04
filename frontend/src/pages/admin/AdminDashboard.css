@@ -1,0 +1,57 @@
+/* 管理员控制台：外框沿用教师工作台（TeacherDashboard.css），这里只放管理员页面内部的样式，配色取自 teacherTheme */
+.admin-workspace { --admin-accent: #326b59; --admin-accent-soft: #e8f0eb; --admin-text: #25352f; --admin-muted: #738078; --admin-warn: #b26a00; --admin-warn-soft: #fdf5e6; }
+
+.admin-muted { color: var(--admin-muted); font-size: 13px; }
+.admin-empty { color: var(--admin-muted); text-align: center; padding: 24px 0; }
+
+/* 页面标题行：左侧标题与说明，右侧主要操作 */
+.admin-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--teacher-line, #e3e8e3); }
+.admin-page-title { margin: 0 0 4px; color: var(--admin-text); font-size: 18px; font-weight: 600; line-height: 26px; }
+
+.admin-section-stack { display: flex; flex-direction: column; gap: 16px; }
+.admin-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+/* 关键数量 */
+.admin-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.admin-kpi-grid-compact { margin-bottom: 0; }
+.admin-kpi { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px; text-align: left; background: #fff; border: 1px solid var(--teacher-line, #e3e8e3); border-radius: 8px; font: inherit; color: inherit; }
+.admin-kpi-link { cursor: pointer; transition: border-color .15s, background-color .15s; }
+.admin-kpi-link:hover { border-color: #b9cfc2; background: #f7faf8; }
+.admin-kpi-label { color: var(--admin-muted); font-size: 13px; }
+.admin-kpi-value { color: var(--admin-text); font-size: 26px; font-weight: 600; line-height: 34px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-kpi-sub { color: var(--admin-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.admin-overview-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+
+/* 需要关注 */
+.admin-check { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 4px; text-align: left; background: none; border: 0; border-bottom: 1px solid #edf0ec; cursor: pointer; font: inherit; color: inherit; }
+.admin-check:last-child { border-bottom: 0; }
+.admin-check:hover .admin-check-title { color: var(--admin-accent); }
+.admin-check-icon { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; font-size: 16px; }
+.admin-check-icon.is-ok { color: var(--admin-accent); background: var(--admin-accent-soft); }
+.admin-check-icon.is-warn { color: var(--admin-warn); background: var(--admin-warn-soft); }
+.admin-check-icon.is-pending { background: #f3f5f3; }
+.admin-check-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.admin-check-title { color: var(--admin-text); font-weight: 500; }
+.admin-check-desc { color: var(--admin-muted); font-size: 13px; }
+.admin-check-arrow { color: #b4bdb7; font-size: 12px; }
+
+/* 常用操作 */
+.admin-quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.admin-quick { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left; background: #fff; border: 1px solid var(--teacher-line, #e3e8e3); border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px; color: #3d4b43; transition: border-color .15s, background-color .15s; }
+.admin-quick:hover { border-color: #b9cfc2; background: #f7faf8; color: var(--admin-accent); }
+.admin-quick-icon { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 6px; background: var(--admin-accent-soft); color: var(--admin-accent); }
+
+/* 存储统计列表 */
+.admin-stats-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #edf0ec; }
+.admin-stats-row:last-child { border-bottom: 0; }
+.admin-stats-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 260px; }
+
+.admin-workspace :is(.admin-kpi-link, .admin-check, .admin-quick):focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
+
+@media (max-width: 991px) {
+  .admin-overview-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-kpi-link, .admin-quick { transition: none; }
+}

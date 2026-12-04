@@ -9,8 +9,9 @@ const { Title, Text } = Typography;
 const { Option } = Select;
 const { Search } = Input;
 
-const Logs = () => {
-  usePageTitle('系统日志');
+// embedded：嵌入管理员控制台时不显示独立页面的标题栏和返回按钮
+const Logs = ({ embedded = false }) => {
+  usePageTitle(embedded ? '管理员控制台' : '系统日志');
   const navigate = useNavigate();
 
   const [loadingFiles, setLoadingFiles] = useState(false);
@@ -203,19 +204,28 @@ const Logs = () => {
   };
 
   return (
-    <div style={{ padding: 24, background: '#f5f5f5', minHeight: '100vh' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <Title level={3} style={{ margin: 0 }}>
-          <FileTextOutlined style={{ marginRight: 8 }} />
-          系统日志
-        </Title>
-        <Button
-          icon={<ArrowLeftOutlined />}
-          onClick={() => navigate('/admin')}
-        >
-          返回管理后台
-        </Button>
-      </div>
+    <div style={embedded ? undefined : { padding: 24, background: '#f5f5f5', minHeight: '100vh' }}>
+      {embedded ? (
+        <div className="admin-page-head">
+          <div>
+            <h2 className="admin-page-title">系统日志</h2>
+            <div className="admin-muted">服务端日志文件与最近日志，排查问题时使用</div>
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+          <Title level={3} style={{ margin: 0 }}>
+            <FileTextOutlined style={{ marginRight: 8 }} />
+            系统日志
+          </Title>
+          <Button
+            icon={<ArrowLeftOutlined />}
+            onClick={() => navigate('/admin?tab=logs')}
+          >
+            返回管理后台
+          </Button>
+        </div>
+      )}
 
       {/* 统计卡片 */}
       <Row gutter={16} style={{ marginBottom: 24 }}>
