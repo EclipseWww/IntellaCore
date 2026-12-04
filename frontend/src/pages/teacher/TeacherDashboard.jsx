@@ -1,6 +1,7 @@
 import { getSettings } from '../../services/api';
 import React, { useState, useEffect } from 'react';
 import { ConfigProvider, Layout, Menu } from 'antd';
+import teacherTheme from '../../theme/teacherTheme';
 import './TeacherDashboard.css';
 import TeacherHeader from '../../layouts/TeacherHeader';
 import PendingReviews from '../../components/Review/PendingReviews';
@@ -235,23 +236,7 @@ const TeacherDashboard = () => {
   };
 
   return (
-    <ConfigProvider theme={{
-      token: {
-        colorPrimary: '#326b59',
-        colorInfo: '#326b59',
-        colorInfoBg: '#f3f8f5',
-        colorInfoBorder: '#dce8df',
-        colorText: '#25352f',
-        colorTextSecondary: '#738078',
-        colorBorder: '#dce3de',
-        borderRadius: 6,
-      },
-      components: {
-        Menu: { itemSelectedBg: '#e8f0eb', itemSelectedColor: '#285b48', itemHeight: 42 },
-        Table: { headerBg: '#f5f7f5', rowHoverBg: '#f7faf8' },
-        Button: { primaryShadow: 'none' },
-      },
-    }}>
+    <ConfigProvider theme={teacherTheme}>
     <Layout className="teacher-workspace" style={{ minHeight: '100vh' }}>
       <TeacherHeader collapsed={collapsed} title={selectedKey === 'classroom' ? '课堂管理' : menuItems.flatMap(item => item.children || [item]).find(item => item.key === selectedKey)?.label || '教师工作台'} />
       <Layout style={{ paddingTop: 64 }}>

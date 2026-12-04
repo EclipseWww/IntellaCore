@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef, forwardRef, useImperativeHandle } from 'react';
 import MdEditor from 'react-markdown-editor-lite';
 import MarkdownIt from 'markdown-it';
 import 'react-markdown-editor-lite/lib/index.css';
 import './style.css';
+import editorHeight from './editorHeight';
 import { message, Modal, Slider, Form, InputNumber, Row, Col, Typography } from 'antd';
 import { useParams } from 'react-router-dom';
 import { mediaAPI, API_BASE_URL } from '../../../services/api';
@@ -18,17 +19,35 @@ const mdParser = new MarkdownIt({
  * Markdown编辑器组件
  * 替代原有的富文本编辑器
  */
-const MarkdownEditor = ({ 
+const MarkdownEditor = forwardRef(({ 
   value, 
   onChange, 
   placeholder, 
   height, 
+  minHeight,
+  maxHeight,
+  previewTransform,
   view = 'md-and-html', 
   mediaContext,
   fullToolbar = false 
-}) => {
+}, ref) => {
   const { courseId, unitId, lessonId } = useParams();
   const mdEditorRef = useRef(null);
+
+  // 给外部用：把选中的文字替换为 wrap(选中文字) 的结果（如“插入填空”）
+  useImperativeHandle(ref, () => ({
+    wrapSelection: (wrap) => {
+      const editor = mdEditorRef.current;
+      if (!editor) return;
+      const selected = editor.getSelection()?.text || '';
+      const replacement = wrap(selected);
+      editor.insertText(replacement, true);
+      editor.getMdElement?.()?.focus();
+    }
+  }), []);
+
+  // 设置了 minHeight/maxHeight 时高度随内容变化
+  const autoHeight = minHeight || maxHeight ? editorHeight(value, minHeight || 200, maxHeight || 600) : null;
   
   // 添加图片调整相关状态
   const [imageResizeModalVisible, setImageResizeModalVisible] = useState(false);
@@ -339,8 +358,8 @@ const MarkdownEditor = ({
       <MdEditor
         ref={mdEditorRef}
         value={value || ''}
-        style={{ height: height || '400px' }}
-        renderHTML={(text) => mdParser.render(text)}
+        style={{ height: autoHeight || height || '400px' }}
+        renderHTML={(text) => mdParser.render(previewTransform ? previewTransform(text) : text)}
         onChange={handleEditorChange}
         placeholder={placeholder}
         view={typeof view === 'string' ? 
@@ -447,6 +466,6 @@ const MarkdownEditor = ({
       </Modal>
     </div>
   );
-};
+});
 
 export default MarkdownEditor; 

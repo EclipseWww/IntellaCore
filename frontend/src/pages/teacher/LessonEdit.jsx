@@ -1,46 +1,55 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  Layout,
-  Card,
+  ConfigProvider,
   Form,
   Input,
   Button,
   message,
   Space,
-  Typography,
   Modal,
   Select,
   Row,
   Col,
   Tag,
   Empty,
-  Upload,
-  Tabs,
   Alert,
-  Tooltip
+  Tooltip,
+  Dropdown,
+  Breadcrumb,
+  Drawer,
+  Tabs,
+  Badge
 } from 'antd';
 import {
   ArrowLeftOutlined,
-  EditOutlined,
   DeleteOutlined,
   PlusOutlined,
-  UploadOutlined,
   DownloadOutlined,
-  VideoCameraOutlined
+  DownOutlined,
+  VideoCameraOutlined,
+  SaveOutlined,
+  EditOutlined,
+  PictureOutlined,
+  MoreOutlined,
+  CopyOutlined
 } from '@ant-design/icons';
+import { arrayMove } from '@dnd-kit/sortable';
 import ExcelGradingSettings from './components/ExcelGradingSettings';
 import OfficeGradingSettings from './components/OfficeGradingSettings';
 import { courseManagementAPI, API_BASE_URL, typingAPI, quizAPI, lessonAPI, mediaAPI } from '../../services/api';
-import { ACTIVITY_TYPES, LEGACY_ACTIVITY_TYPES, buildActivityFromForm, activityToFormValues, requiresFileSubmission, isReadingLike, SELF_INSTRUCTION_TYPES, getActivityDisplayColor, getActivityShortLabel } from '../../utils/activityTypes';
-import LessonSidebar from './components/lessonEdit/LessonSidebar';
+import { ACTIVITY_TYPES, LEGACY_ACTIVITY_TYPES, buildActivityFromForm, activityToFormValues, requiresFileSubmission, isReadingLike, SELF_INSTRUCTION_TYPES, getActivityDisplayColor, getActivityShortLabel, getActivityTypeLabel } from '../../utils/activityTypes';
+import ActivityList, { addActivityMenu } from './components/lessonEdit/ActivityList';
+import LessonInfoModal from './components/lessonEdit/LessonInfoModal';
 import ActivityTypeSettings from './components/lessonEdit/ActivityTypeSettings';
 import PracticeSubmissionSettings from './components/lessonEdit/PracticeSubmissionSettings';
 import ActivityResourcesCard from './components/lessonEdit/ActivityResourcesCard';
 import PublicMediaPanel from './components/lessonEdit/PublicMediaPanel';
 import ImageResizeModal from './components/lessonEdit/ImageResizeModal';
+import { activityKey, typeChangeWarning, newActivityDraft, duplicateActivity } from './components/lessonEdit/lessonEditHelpers';
 import MarkdownEditor from '../../components/shared/MarkdownEditor';
-
+import teacherTheme from '../../theme/teacherTheme';
+import './LessonEdit.css';
 
 // 活动说明在学生端的显示位置
 const instructionPlacement = (type) => {
@@ -48,44 +57,101 @@ const instructionPlacement = (type) => {
   if (SELF_INSTRUCTION_TYPES.has(type)) return '显示在学生作答区域的说明中，支持Markdown格式';
   return '显示在活动上方，支持Markdown格式';
 };
-const { Content } = Layout;
-const { Title } = Typography;
-const { TabPane } = Tabs;
+
+const EXPORT_MODES = [
+  { key: 'full', label: '完整包（含媒体）' },
+  { key: 'content', label: '内容包（不含媒体）' },
+  { key: 'media', label: '媒体包（单独迁移）' }
+];
 
 const normalizeOfficeRuleScores = (rules = []) => {
   const uniformTen = rules.length > 0 && rules.every(rule => Number(rule.score ?? 1) === 10);
   return rules.map(rule => ({ ...rule, score: uniformTen ? 1 : Number(rule.score ?? 1) }));
 };
 
+const copyText = (text, successMsg) => {
+  const textArea = document.createElement('textarea');
+  textArea.value = text;
+  document.body.appendChild(textArea);
+  textArea.select();
+  try {
+    if (document.execCommand('copy')) message.success(successMsg);
+    else message.error('复制失败');
+  } catch (err) {
+    message.error('复制失败');
+  }
+  document.body.removeChild(textArea);
+};
+
+// 活动类型下拉框：改类型会清除原类型已保存的设置时先确认
+const TypeSelect = ({ value, onChange, savedActivity }) => {
+  const handleChange = (next) => {
+    const warning = typeChangeWarning(savedActivity, value, next);
+    if (!warning) {
+      onChange(next);
+      return;
+    }
+    Modal.confirm({
+      title: '确定要改活动类型吗？',
+      content: warning,
+      okText: '改类型',
+      cancelText: '取消',
+      onOk: () => onChange(next)
+    });
+  };
+  return (
+    <Select value={value} onChange={handleChange} placeholder="请选择活动类型" optionLabelProp="label">
+      {/* 选项来自 utils/activityTypes.js：常用类型在前 */}
+      {[...ACTIVITY_TYPES.filter(t => t.common), ...ACTIVITY_TYPES.filter(t => !t.common)].map(type => (
+        <Select.Option key={type.value} value={type.value} label={type.label}>
+          <Tooltip title={type.description} placement="right">
+            <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+              <Tag color={type.color}>{type.label}</Tag>
+              <span>{type.summary}</span>
+            </div>
+          </Tooltip>
+        </Select.Option>
+      ))}
+      {/* 旧类型不能新建，只在当前活动就是该类型时显示，可改成其他类型 */}
+      {LEGACY_ACTIVITY_TYPES.filter(type => type.value === savedActivity?.type).map(type => (
+        <Select.Option key={type.value} value={type.value} label={type.label}>
+          <Tag color={type.color}>{type.label}</Tag>
+          <span>已停用，学生端按阅读显示</span>
+        </Select.Option>
+      ))}
+    </Select>
+  );
+};
+
 const LessonEdit = () => {
   const { courseId, unitId, lessonId } = useParams();
   const navigate = useNavigate();
-  const [form] = Form.useForm();
-  const [loading, setLoading] = useState(false);
+  const [lessonForm] = Form.useForm();
+  const [activityForm] = Form.useForm();
+  const [lesson, setLesson] = useState(null);
   const [course, setCourse] = useState(null);
   const [unit, setUnit] = useState(null);
-  const [lesson, setLesson] = useState(null);
   const [activities, setActivities] = useState([]);
-  const [activityForm] = Form.useForm();
-  const isEditing = !!lessonId;
-  const [submitting, setSubmitting] = useState(false);
+  const storageKey = `selectedActivityIndex-${lessonId}`;
+  const [selectedActivityIndex, setSelectedActivityIndex] = useState(() => parseInt(localStorage.getItem(storageKey), 10) || 0);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // 加 1 时用已保存的数据重新填写活动表单（保存、删除后）
+  const [formResetToken, setFormResetToken] = useState(0);
+  const [lessonInfoOpen, setLessonInfoOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [typingTexts, setTypingTexts] = useState([]);
-  const [selectedActivityIndex, setSelectedActivityIndex] = useState(0);
   const [quizzes, setQuizzes] = useState([]);
+  const [spreadsheets, setSpreadsheets] = useState([]);
   const [exporting, setExporting] = useState(false);
   const [missingMedia, setMissingMedia] = useState([]);
-  useEffect(() => {
-    if (!lessonId) return;
-    let active = true;
-    lessonAPI.mediaStatus(lessonId).then(result => { if (active) setMissingMedia(result.missing); }).catch(console.error);
-    return () => { active = false; };
-  }, [lessonId]);
   const [publicMedias, setPublicMedias] = useState([]);
   const [loadingMedias, setLoadingMedias] = useState(false);
-  const [selectedTab, setSelectedTab] = useState('content'); // 'content' 或 'public-media'
-  const [spreadsheets, setSpreadsheets] = useState([]); // 加载表格列表
+  const [quizDetails, setQuizDetails] = useState(null);
+  const [loadingQuizDetails, setLoadingQuizDetails] = useState(false);
+  const [regeneratingPptRules, setRegeneratingPptRules] = useState(false);
 
-  // 添加图片调整相关状态
+  // 图片调整（媒体库上传图片）
   const [imageResizeModalVisible, setImageResizeModalVisible] = useState(false);
   const [imageToResize, setImageToResize] = useState(null);
   const [previewImage, setPreviewImage] = useState('');
@@ -94,119 +160,159 @@ const LessonEdit = () => {
   const [imageHeight, setImageHeight] = useState(0);
   const [originalImageSize, setOriginalImageSize] = useState({ width: 0, height: 0 });
   const canvasRef = useRef(null);
-  const exportModeRef = useRef('full');
+
   // 课时内容版本：多位老师共同维护课程时，保存时带上，避免覆盖别人刚保存的修改
   const lessonVersionRef = useRef(undefined);
+  // 异步流程（保存后接着切换活动等）中读取最新的值
+  const activitiesRef = useRef(activities);
+  activitiesRef.current = activities;
+  const selectedIndexRef = useRef(selectedActivityIndex);
+  selectedIndexRef.current = selectedActivityIndex;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const savingRef = useRef(false);
+  const draftSeq = useRef(0);
 
-  const [quizDetails, setQuizDetails] = useState(null);
-  const [loadingQuizDetails, setLoadingQuizDetails] = useState(false);
-  const [regeneratingPptRules, setRegeneratingPptRules] = useState(false);
+  const currentActivity = activities[selectedActivityIndex];
+  const currentKey = activityKey(currentActivity);
+  const isDraft = !!currentActivity?._draft;
+  const unsaved = dirty || isDraft;
+  const watchedTitle = Form.useWatch('title', activityForm);
+  const watchedType = Form.useWatch('type', activityForm);
+  // 活动内容和活动设置分两个标签页：内容编辑框可以很高，设置不会堆在编辑框下面把页面拉长
+  const [editorTab, setEditorTab] = useState('content');
+  const [tabErrors, setTabErrors] = useState({});
 
-  useEffect(() => {
-    if (isEditing) {
-      fetchLessonDetails();
-      // 从localStorage恢复选中的活动索引
-      const savedIndex = localStorage.getItem(`selectedActivityIndex-${lessonId}`);
-      if (savedIndex !== null) {
-        setSelectedActivityIndex(parseInt(savedIndex));
-      }
-    } else {
-      fetchCourseAndUnit();
-    }
-    loadTypingTexts(); // 加载打字文本列表
-    loadQuizzes(); // 加载测验列表
-    loadSpreadsheets(); // 加载表格列表
-  }, [courseId, unitId, lessonId]);
-
-  // 添加加载媒体文件列表的useEffect
-  useEffect(() => {
-    if (isEditing && lessonId && selectedTab === 'public-media') {
-      loadPublicMedias();
-    }
-  }, [courseId, unitId, lessonId, selectedTab]);
-
-  // 添加一个新的 useEffect 来处理活动数据加载到表单
-  useEffect(() => {
-    if (activities.length > 0 && selectedActivityIndex < activities.length) {
-      const activity = activities[selectedActivityIndex];
-      console.log('[DEBUG] useEffect setting form for activity:', activity.title);
-
-      // 说明、AI 提示词兼容旧字段；旧的“练习”显示为“阅读 + 需要学生提交文件”
-      const formValues = activityToFormValues(activity);
-
-      // 先清空表单，避免上一个活动独有的设置（如练习提示）残留到当前活动并被一起保存
-      activityForm.resetFields();
-      activityForm.setFieldsValue(formValues);
-
-      // 如果是测验类型，加载测验详情
-      if (activity.type === 'quiz' && formValues.quizSettings?.quiz) {
-        handleQuizChange(formValues.quizSettings.quiz);
-      } else {
-        setQuizDetails(null);
-      }
-    }
-  }, [activities, selectedActivityIndex, activityForm]);
-
-  const fetchCourseAndUnit = async () => {
-    try {
-      const courseResponse = await courseManagementAPI.getCourse(courseId);
-      if (courseResponse.data.success) {
-        setCourse(courseResponse.data.data.course);
-      }
-
-      const unitsResponse = await courseManagementAPI.getUnits(courseId);
-      if (unitsResponse.data.success) {
-        const currentUnit = unitsResponse.data.data.find(u => u._id === unitId);
-        setUnit(currentUnit);
-      }
-    } catch (error) {
-      console.error('获取课程或单元信息失败:', error);
-      message.error('获取课程或单元信息失败');
-    }
+  const selectIndex = (index) => {
+    selectedIndexRef.current = index;
+    setSelectedActivityIndex(index);
+    localStorage.setItem(storageKey, String(index));
   };
 
-  const fetchLessonDetails = async () => {
+  const markDirty = () => {
+    if (dirtyRef.current) return;
+    dirtyRef.current = true;
+    setDirty(true);
+  };
+
+  const clearDirty = () => {
+    dirtyRef.current = false;
+    setDirty(false);
+  };
+
+  const hasUnsaved = () => dirtyRef.current || !!activitiesRef.current[selectedIndexRef.current]?._draft;
+
+  useEffect(() => {
+    let active = true;
+    lessonAPI.mediaStatus(lessonId).then(result => { if (active) setMissingMedia(result.missing); }).catch(console.error);
+    return () => { active = false; };
+  }, [lessonId]);
+
+  useEffect(() => {
+    fetchLessonDetails();
+    loadTypingTexts();
+    loadQuizzes();
+    loadSpreadsheets();
+  }, [courseId, unitId, lessonId]);
+
+  useEffect(() => {
+    if (mediaOpen) loadPublicMedias();
+  }, [mediaOpen]);
+
+  // 切换活动、保存或删除后，用已保存的数据填写活动表单。
+  // 只看当前活动是哪一个，不看活动列表本身：上传资源、改批阅得分点等更新列表时不会冲掉正在编辑的内容。
+  useEffect(() => {
+    const activity = activitiesRef.current[selectedIndexRef.current];
+    activityForm.resetFields();
+    clearDirty();
+    if (!activity) {
+      setQuizDetails(null);
+      return undefined;
+    }
+    const formValues = activityToFormValues(activity);
+    activityForm.setFieldsValue(formValues);
+    // 阅读、练习先看内容；其他类型主要是设置，先看设置
+    setEditorTab(isReadingLike(activity.type) ? 'content' : 'settings');
+    setTabErrors({});
+    if (activity.type === 'quiz' && formValues.quizSettings?.quiz) handleQuizChange(formValues.quizSettings.quiz);
+    else setQuizDetails(null);
+    if (!activity._draft) return undefined;
+    // 新建的活动：光标放到标题里，方便直接改名
+    const timer = setTimeout(() => {
+      const input = document.getElementById('activity_title');
+      input?.focus();
+      input?.select();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [currentKey, formResetToken]);
+
+  // 有未保存的修改时，关闭或刷新页面前提醒
+  useEffect(() => {
+    if (!unsaved) return undefined;
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  // Ctrl+S（Mac 上 ⌘+S）保存
+  const saveAllRef = useRef(null);
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        saveAllRef.current?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  /** 载入课时。selectIndex 指定要选中的活动，否则尽量保持选中原来的活动。返回新的活动列表 */
+  const fetchLessonDetails = async ({ selectIndex: wanted } = {}) => {
     try {
       const response = await courseManagementAPI.getLesson(courseId, unitId, lessonId);
-      if (response.success) {
-        const lessonData = response.data;
-        setLesson(lessonData);
-        lessonVersionRef.current = lessonData.contentVersion;
-        setCourse(lessonData.course);
-        setUnit(lessonData.unit);
-
-        // 保存当前选中的活动ID，用于在重新加载后找回对应活动
-        const currentActivityId = activities[selectedActivityIndex]?._id;
-
-        // 更新活动列表
-        setActivities((lessonData.activities || []).map(activity => {
-          const normalized = { ...activity };
-          for (const key of ['pptGradingSettings', 'excelGradingSettings']) {
-            if (activity[key]) normalized[key] = { ...activity[key], rules: normalizeOfficeRuleScores(activity[key].rules || []) };
-          }
-          return normalized;
-        }));
-
-        // 如果有当前选中的活动，尝试在新的活动列表中找到对应的活动
-        if (currentActivityId && lessonData.activities?.length > 0) {
-          const newIndex = lessonData.activities.findIndex(a => a._id === currentActivityId);
-          if (newIndex !== -1) {
-            setSelectedActivityIndex(newIndex);
-            localStorage.setItem(`selectedActivityIndex-${lessonId}`, newIndex.toString());
-          }
-        }
-
-        form.setFieldsValue({
-          title: lessonData.title,
-          description: lessonData.description,
-          objectives: lessonData.objectives || []
-        });
-      } else {
+      if (!response.success) {
         message.error('获取课时详情失败');
+        return null;
       }
+      const lessonData = response.data;
+      setLesson(lessonData);
+      lessonVersionRef.current = lessonData.contentVersion;
+      setCourse(lessonData.course);
+      setUnit(lessonData.unit);
+
+      const list = (lessonData.activities || []).map(activity => {
+        const normalized = { ...activity };
+        for (const key of ['pptGradingSettings', 'excelGradingSettings']) {
+          if (activity[key]) normalized[key] = { ...activity[key], rules: normalizeOfficeRuleScores(activity[key].rules || []) };
+        }
+        return normalized;
+      });
+
+      let index = wanted;
+      if (index === undefined) {
+        const currentId = activitiesRef.current[selectedIndexRef.current]?._id;
+        const found = currentId ? list.findIndex(a => a._id === currentId) : -1;
+        index = found !== -1 ? found : selectedIndexRef.current;
+      }
+      index = Math.max(0, Math.min(index, list.length - 1));
+      activitiesRef.current = list;
+      setActivities(list);
+      selectIndex(index);
+
+      lessonForm.setFieldsValue({
+        title: lessonData.title,
+        description: lessonData.description,
+        objectives: lessonData.objectives || []
+      });
+      return list;
     } catch (error) {
       console.error('获取课时详情失败:', error);
       message.error('获取课时详情失败');
+      return null;
     }
   };
 
@@ -227,123 +333,194 @@ const LessonEdit = () => {
           content: `${error.response.data.message}。刷新后会载入最新内容，你这次没有保存成功的修改需要重新操作。`,
           okText: '刷新',
           cancelText: '暂不刷新',
-          onOk: () => fetchLessonDetails()
+          onOk: async () => {
+            await fetchLessonDetails();
+            setFormResetToken(token => token + 1);
+          }
         });
       }
       throw error;
     }
   };
 
-  const handleSubmit = async (values) => {
-    try {
-      setLoading(true);
-      const lessonData = {
-        ...values,
-        activities
-      };
+  /** 只保存活动列表（排序、删除、复制），课时信息用已保存的 */
+  const saveActivityList = (list) => saveLesson({
+    title: lesson?.title,
+    description: lesson?.description,
+    objectives: lesson?.objectives || [],
+    activities: list
+  });
 
-      await saveLesson(lessonData);
-      message.success('课时更新成功');
+  /** 保存：课时信息和当前活动一起保存。成功时返回新的活动列表，失败返回 false */
+  const saveAll = async () => {
+    if (savingRef.current) return false;
+    let info;
+    try {
+      info = await lessonForm.validateFields();
     } catch (error) {
-      if (error.lessonConflict) return;
-      console.error('保存课时失败:', error);
-      message.error('保存课时失败');
+      setLessonInfoOpen(true);
+      message.error('请填写课时标题');
+      return false;
+    }
+    const list = activitiesRef.current;
+    const index = selectedIndexRef.current;
+    const current = list[index];
+    let next = list;
+    if (current && hasUnsaved()) {
+      let values;
+      try {
+        values = await activityForm.validateFields();
+      } catch (error) {
+        const errors = (error.errorFields || []).flatMap(field => field.errors);
+        message.error(errors.length ? `请先完善：${[...new Set(errors)].join('、')}` : '请检查必填项');
+        // 切到有错误的标签页（标题、类型在标签页上方）
+        const fieldTab = name => (name[0] === 'content' ? 'content' : ['title', 'type'].includes(name[0]) ? null : 'settings');
+        const errorTabs = {};
+        (error.errorFields || []).forEach(field => { const tab = fieldTab(field.name); if (tab) errorTabs[tab] = true; });
+        setTabErrors(errorTabs);
+        const first = error.errorFields?.[0];
+        if (first) {
+          const tab = fieldTab(first.name);
+          if (tab) setEditorTab(tab);
+          setTimeout(() => activityForm.scrollToField(first.name, { block: 'center' }), 50);
+        }
+        return false;
+      }
+      // 各类型只保存自己用到的设置，说明统一保存在 content（见 utils/activityTypes.js）
+      next = list.map((activity, i) => (i === index ? buildActivityFromForm(values, activity) : activity));
+    }
+
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await saveLesson({ ...info, activities: next });
+      clearDirty();
+      setTabErrors({});
+      const fresh = await fetchLessonDetails({ selectIndex: index });
+      setFormResetToken(token => token + 1);
+      message.success('已保存');
+      return fresh || false;
+    } catch (error) {
+      if (!error.lessonConflict) {
+        console.error('保存失败:', error);
+        message.error('保存失败：' + (error.response?.data?.message || error.message));
+      }
+      return false;
     } finally {
-      setLoading(false);
+      savingRef.current = false;
+      setSaving(false);
     }
   };
+  saveAllRef.current = saveAll;
 
-  const handleAddActivity = () => {
-    // 创建一个新的空活动
-    const newActivity = {
-      title: '新活动',
-      type: 'reading',
-      content: '',
-      requireSubmission: false,
-      resources: []
-    };
+  /** 有未保存的修改时问老师：保存 / 不保存 / 取消 */
+  const askUnsaved = () => new Promise(resolve => {
+    const modal = Modal.confirm({
+      title: '当前活动有未保存的修改',
+      content: '要先保存吗？选择“不保存”，这些修改会丢失。',
+      okText: '保存',
+      cancelText: '取消',
+      onOk: () => resolve('save'),
+      onCancel: () => resolve('cancel'),
+      footer: (_, { OkBtn, CancelBtn }) => (
+        <>
+          <Button danger onClick={() => { modal.destroy(); resolve('discard'); }}>不保存</Button>
+          <CancelBtn />
+          <OkBtn />
+        </>
+      )
+    });
+  });
 
-    // 添加到活动列表
-    const newActivities = [...activities, newActivity];
+  /** 放弃修改：新建的活动直接去掉。返回新的活动列表 */
+  const discardChanges = () => {
+    const list = activitiesRef.current;
+    const index = selectedIndexRef.current;
+    clearDirty();
+    if (!list[index]?._draft) {
+      setFormResetToken(token => token + 1);
+      return list;
+    }
+    const next = list.filter((_, i) => i !== index);
+    activitiesRef.current = next;
+    setActivities(next);
+    selectIndex(Math.max(0, index - 1));
+    return next;
+  };
 
-    // 更新课时信息
-    saveLesson({
-      ...lesson,
-      activities: newActivities
-    }).then(() => {
-      // 重新获取课时详情
-      fetchLessonDetails().then(() => {
-        // 选中新添加的活动
-        const newIndex = newActivities.length - 1;
-        setSelectedActivityIndex(newIndex);
-        localStorage.setItem(`selectedActivityIndex-${lessonId}`, newIndex.toString());
+  /** 先处理未保存的修改再执行 action(最新的活动列表) */
+  const runGuarded = async (action) => {
+    if (!hasUnsaved()) return action(activitiesRef.current);
+    const choice = await askUnsaved();
+    if (choice === 'cancel') return undefined;
+    if (choice === 'save') {
+      const fresh = await saveAll();
+      return fresh ? action(fresh) : undefined;
+    }
+    return action(discardChanges());
+  };
 
-        // 重置表单
-        activityForm.resetFields();
-        activityForm.setFieldsValue({
-          ...newActivity,
-          requireSubmission: false,
-          allowedFormats: [],
-          typingSettings: {
-            targetSpeed: 60,
-            targetAccuracy: 95,
-            timeLimit: 5,
-            allowOnce: false,
-          },
-          quizSettings: {
-            quiz: undefined,
-            timeLimit: 0,
-            randomizeQuestions: false,
-            randomizeOptions: false,
-            showAnswerAfterSubmit: false,
-            showScoreAfterSubmit: false,
-            allowMultipleAttempts: false,
-            maxAttempts: 1
-          }
-        });
-
-        message.success('活动添加成功');
-      });
-    }).catch(error => {
-      if (error.lessonConflict) return;
-      console.error('添加活动失败:', error);
-      message.error('添加活动失败');
+  const handleActivitySelect = (index) => {
+    if (index === selectedIndexRef.current) return;
+    const key = activityKey(activitiesRef.current[index]);
+    runGuarded(list => {
+      const target = list.findIndex(a => activityKey(a) === key);
+      if (target !== -1) selectIndex(target);
     });
   };
 
-  const handleEditActivity = (activity, index) => {
-    // 选中要编辑的活动
-    setSelectedActivityIndex(index);
-    localStorage.setItem(`selectedActivityIndex-${lessonId}`, index.toString());
-
-    // 加载活动数据到表单
-    activityForm.setFieldsValue(activityToFormValues(activity));
-
-    message.info('请在右侧编辑活动内容');
+  // 添加活动：先选类型，插在当前活动后面；保存后才写入课时
+  const handleAddActivity = (type) => {
+    runGuarded(list => {
+      const draft = newActivityDraft(type, `draft-${++draftSeq.current}`);
+      const at = list.length ? Math.min(selectedIndexRef.current + 1, list.length) : 0;
+      const next = [...list.slice(0, at), draft, ...list.slice(at)];
+      activitiesRef.current = next;
+      setActivities(next);
+      selectIndex(at);
+    });
   };
 
-  const handleDeleteActivity = async (index) => {
-    const activity = activities[index];
-    const hasResources = activity.resources && activity.resources.length > 0;
+  const handleDuplicateActivity = () => {
+    runGuarded(async list => {
+      const index = selectedIndexRef.current;
+      const source = list[index];
+      if (!source || source._draft) return;
+      const { _key, ...copy } = duplicateActivity(source);
+      const next = [...list.slice(0, index + 1), copy, ...list.slice(index + 1)];
+      try {
+        await saveActivityList(next);
+        await fetchLessonDetails({ selectIndex: index + 1 });
+        const notCopied = source.pptGradingSettings || source.excelGradingSettings || source.type === 'html';
+        message.success(notCopied ? '已复制活动（自动批阅文件、网页公共素材不会复制，需要重新上传）' : '已复制活动');
+      } catch (error) {
+        if (!error.lessonConflict) message.error('复制活动失败');
+      }
+    });
+  };
 
-    // 显示确认对话框
+  const handleDeleteActivity = () => {
+    const index = selectedIndexRef.current;
+    const activity = activitiesRef.current[index];
+    if (!activity) return;
+    if (activity._draft) {
+      discardChanges();
+      return;
+    }
+    const hasResources = activity.resources && activity.resources.length > 0;
     Modal.confirm({
-      title: '确认删除',
+      title: `删除活动“${activity.title}”？`,
       content: hasResources
-        ? `该活动包含 ${activity.resources.length} 个资源文件，删除活动将同时删除所有资源文件。确定要删除吗？`
-        : '确定要删除该活动吗？',
-      okText: '确定',
+        ? `该活动包含 ${activity.resources.length} 个学习资源，会一起删除。删除后不能恢复。`
+        : '删除后不能恢复。',
+      okText: '删除',
+      okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: async () => {
         try {
-          const newActivities = [...activities];
-          newActivities.splice(index, 1);
-
+          const newActivities = activitiesRef.current.filter((_, i) => i !== index);
           // 先保存课时（删除活动）。保存失败（如其他老师刚修改过这个课时）时不删除任何文件
-          await saveLesson({
-            ...lesson,
-            activities: newActivities
-          });
+          await saveActivityList(newActivities);
 
           // 保存成功后再删除该活动的资源文件；其他活动仍在使用的文件保留
           if (hasResources) {
@@ -356,26 +533,13 @@ const LessonEdit = () => {
                 await courseManagementAPI.deleteResource(courseId, unitId, lessonId, filename);
               } catch (error) {
                 console.error(`删除资源失败: ${filename}`, error);
-                // 继续删除其他资源；活动已经删除，残留的文件不影响使用
               }
             }
           }
-
-          // 调整选中的活动索引
-          if (newActivities.length === 0) {
-            setSelectedActivityIndex(0);
-            localStorage.removeItem(`selectedActivityIndex-${lessonId}`);
-          } else if (index >= newActivities.length) {
-            // 如果删除的是最后一个活动，选中新的最后一个活动
-            const newIndex = newActivities.length - 1;
-            setSelectedActivityIndex(newIndex);
-            localStorage.setItem(`selectedActivityIndex-${lessonId}`, newIndex.toString());
-          }
-          // 如果删除的是中间的活动，索引不变，自动指向下一个活动
-
-          // 重新获取课时详情以更新UI
-          await fetchLessonDetails();
-          message.success('活动删除成功');
+          clearDirty();
+          await fetchLessonDetails({ selectIndex: Math.min(index, newActivities.length - 1) });
+          setFormResetToken(token => token + 1);
+          message.success('活动已删除');
         } catch (error) {
           if (error.lessonConflict) return;
           console.error('删除活动失败:', error);
@@ -385,57 +549,34 @@ const LessonEdit = () => {
     });
   };
 
-
-
-  const handleActivitySubmit = async () => {
+  // 调整顺序：拖动或上下箭头。正在编辑的内容不受影响
+  const handleMoveActivity = async (from, to) => {
+    const list = activitiesRef.current;
+    if (from === to || to < 0 || to >= list.length || list.some(a => a._draft)) return;
+    const selectedKey = activityKey(list[selectedIndexRef.current]);
+    const next = arrayMove(list, from, to);
+    activitiesRef.current = next;
+    setActivities(next);
+    selectIndex(next.findIndex(a => activityKey(a) === selectedKey));
     try {
-      setSubmitting(true);
-      const values = await activityForm.validateFields();
-      const newActivities = [...activities];
-
-      // 构建活动数据：各类型只保存自己用到的设置，说明统一保存在 content（见 utils/activityTypes.js）
-      const activityData = buildActivityFromForm(values, activities[selectedActivityIndex]);
-
-      // 更新当前选中的活动
-      newActivities[selectedActivityIndex] = activityData;
-
-      // 更新课时信息
-      try {
-        await saveLesson({
-          ...lesson,
-          activities: newActivities
-        });
-
-        await fetchLessonDetails();
-        message.success('活动保存成功');
-      } catch (error) {
-        if (error.lessonConflict) return;
-        console.error('保存活动失败:', error);
-        message.error('保存活动失败: ' + error.message);
-      }
+      // 当前活动未保存的修改不在列表里，保存顺序不会带上它们，编辑框中的内容保留
+      await saveActivityList(next);
     } catch (error) {
-      console.error('表单验证失败:', error);
-      // 表单验证失败时显示消息提示
-      if (error.errorFields) {
-        const errorFields = error.errorFields.map(field => field.name[0]).join('、');
-        message.error(`请完善以下必填项: ${errorFields}`);
-      } else {
-        message.error('表单验证失败，请检查必填项');
-      }
-    } finally {
-      setSubmitting(false);
+      if (error.lessonConflict) return;
+      console.error('调整活动顺序失败:', error);
+      message.error('调整活动顺序失败');
+      fetchLessonDetails();
     }
   };
 
-  const handleUpload = async (file, activityIndex) => {
+  const handleUpload = async (file) => {
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('activityIndex', activityIndex);
-
+    formData.append('activityIndex', selectedIndexRef.current);
     try {
       const response = await courseManagementAPI.uploadActivityResource(courseId, unitId, lessonId, formData);
-      message.success('文件上传成功');
-      await fetchLessonDetails(); // 刷新数据
+      message.success(`已上传“${file.name}”`);
+      await fetchLessonDetails();
       return response;
     } catch (error) {
       message.error('文件上传失败');
@@ -443,15 +584,11 @@ const LessonEdit = () => {
     }
   };
 
-  const getCurrentActivity = () => activities[selectedActivityIndex] || {};
+  const getCurrentActivity = () => activitiesRef.current[selectedIndexRef.current] || {};
 
   const updateCurrentPptSettings = settings => {
-    const newActivities = [...activities];
-    newActivities[selectedActivityIndex] = {
-      ...newActivities[selectedActivityIndex],
-      pptGradingSettings: settings
-    };
-    setActivities(newActivities);
+    const index = selectedIndexRef.current;
+    setActivities(previous => previous.map((a, i) => (i === index ? { ...a, pptGradingSettings: settings } : a)));
   };
 
   const handlePptGradingUpload = async (file, fileRole) => {
@@ -477,17 +614,10 @@ const LessonEdit = () => {
   };
 
   const handlePptRuleChange = (index, patch) => {
-    const activity = getCurrentActivity();
-    const settings = activity.pptGradingSettings || {};
+    const settings = getCurrentActivity().pptGradingSettings || {};
     const rules = [...(settings.rules || [])];
-    rules[index] = {
-      ...rules[index],
-      ...patch
-    };
-    updateCurrentPptSettings({
-      ...settings,
-      rules
-    });
+    rules[index] = { ...rules[index], ...patch };
+    updateCurrentPptSettings({ ...settings, rules });
   };
 
   const handleSavePptGradingSettings = async () => {
@@ -535,6 +665,17 @@ const LessonEdit = () => {
     }
   };
 
+  const downloadBlob = (data, type, filename) => {
+    const url = window.URL.createObjectURL(new Blob([data], { type }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  };
+
   const handleDownloadPptGradingFile = async fileRole => {
     const activity = getCurrentActivity();
     if (!activity?._id) {
@@ -549,48 +690,21 @@ const LessonEdit = () => {
     }
     try {
       const response = await lessonAPI.downloadPptGradingFile(lessonId, activity._id, fileRole);
-      const blob = new Blob([response.data], {
-        type: response.headers['content-type'] || 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
-      });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileInfo.originalName || fileInfo.filename || `${fileRole}.pptx`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      downloadBlob(
+        response.data,
+        response.headers['content-type'] || 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        fileInfo.originalName || fileInfo.filename || `${fileRole}.pptx`
+      );
     } catch (error) {
       message.error(error.response?.data?.message || '下载失败');
     }
   };
 
   const updatePptRulesBatch = (indexes, patch) => {
-    const activity = getCurrentActivity();
-    const settings = activity.pptGradingSettings || {};
+    const settings = getCurrentActivity().pptGradingSettings || {};
     const indexSet = new Set(indexes);
-    const rules = (settings.rules || []).map((rule, index) => indexSet.has(index) ? {
-      ...rule,
-      ...patch
-    } : rule);
-    updateCurrentPptSettings({
-      ...settings,
-      rules
-    });
-  };
-
-  const togglePptRuleGroup = (group, enabled) => {
-    updatePptRulesBatch(group.items.map(item => item.index), {
-      enabled
-    });
-  };
-
-  const togglePptRuleTypeInGroup = (group, typeLabel) => {
-    const typeItems = group.items.filter(item => getPptRuleTypeLabel(item.type) === typeLabel);
-    const hasEnabled = typeItems.some(item => item.enabled !== false);
-    updatePptRulesBatch(typeItems.map(item => item.index), {
-      enabled: !hasEnabled
-    });
+    const rules = (settings.rules || []).map((rule, index) => (indexSet.has(index) ? { ...rule, ...patch } : rule));
+    updateCurrentPptSettings({ ...settings, rules });
   };
 
   const getPptRuleTypeLabel = type => {
@@ -619,6 +733,16 @@ const LessonEdit = () => {
     return labelMap[type] || type;
   };
 
+  const togglePptRuleGroup = (group, enabled) => {
+    updatePptRulesBatch(group.items.map(item => item.index), { enabled });
+  };
+
+  const togglePptRuleTypeInGroup = (group, typeLabel) => {
+    const typeItems = group.items.filter(item => getPptRuleTypeLabel(item.type) === typeLabel);
+    const hasEnabled = typeItems.some(item => item.enabled !== false);
+    updatePptRulesBatch(typeItems.map(item => item.index), { enabled: !hasEnabled });
+  };
+
   const getPptRuleGroupKey = rule => {
     if (rule.slideNumber) return `slide-${rule.slideNumber}`;
     if (rule.type === 'masterPicture' || rule.type === 'masterPictureSize') return 'master';
@@ -640,11 +764,7 @@ const LessonEdit = () => {
     rules.forEach((rule, index) => {
       const key = getPptRuleGroupKey(rule);
       if (!groupMap.has(key)) groupMap.set(key, []);
-      groupMap.get(key).push({
-        ...rule,
-        index,
-        key: rule.id || `${key}-${index}`
-      });
+      groupMap.get(key).push({ ...rule, index, key: rule.id || `${key}-${index}` });
     });
     return Array.from(groupMap.entries()).map(([key, items]) => {
       const enabledItems = items.filter(item => item.enabled !== false);
@@ -662,43 +782,14 @@ const LessonEdit = () => {
 
   const handleDeleteResource = async (record) => {
     try {
-      console.log('准备删除资源:', {
-        courseId,
-        unitId,
-        lessonId,
-        resourcePath: record.path
-      });
-
-      // 从完整路径中提取文件名
       const filename = record.path.split('/').pop();
-
-      // 删除资源
       await courseManagementAPI.deleteResource(courseId, unitId, lessonId, filename);
-      message.success('资源删除成功');
-      await fetchLessonDetails(); // 刷新数据
+      message.success('资源已删除');
+      await fetchLessonDetails();
     } catch (error) {
       console.error('删除资源失败:', error);
       message.error('删除资源失败: ' + (error.response?.data?.message || error.message));
     }
-  };
-
-  // 复制文本到剪贴板
-  const copyToClipboard = (text, successMsg = '已复制到剪贴板') => {
-    if (!text) {
-      message.error('内容为空，无法复制');
-      return;
-    }
-    const textArea = document.createElement('textarea');
-    textArea.value = text;
-    document.body.appendChild(textArea);
-    textArea.select();
-    try {
-      document.execCommand('copy');
-      message.success(successMsg);
-    } catch (err) {
-      message.error('复制失败');
-    }
-    document.body.removeChild(textArea);
   };
 
   const handleDownloadResource = async (record) => {
@@ -707,42 +798,21 @@ const LessonEdit = () => {
         message.error('资源路径无效');
         return;
       }
-
-      // 清理路径，移除前缀
       const cleanPath = record.path.replace('resources/', '');
-
-      const response = await fetch(
-        `${API_BASE_URL}/api/download/resource/${cleanPath}`,
-        {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          }
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error('下载失败');
-      }
-
+      const response = await fetch(`${API_BASE_URL}/api/download/resource/${cleanPath}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      });
+      if (!response.ok) throw new Error('下载失败');
       const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = record.originalName || record.filename; // 使用原始文件名
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-      message.success('资源下载成功');
+      downloadBlob(blob, blob.type, record.originalName || record.filename);
     } catch (error) {
       console.error('下载资源失败:', error);
       message.error('下载资源失败: ' + (error.response?.data?.message || error.message));
     }
   };
 
-  // 格式化文件大小
   const formatFileSize = (bytes) => {
-    if (bytes === 0) return '0 B';
+    if (!bytes) return '0 B';
     const k = 1024;
     const sizes = ['B', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
@@ -751,14 +821,12 @@ const LessonEdit = () => {
 
   const loadTypingTexts = async () => {
     try {
-      const data = await typingAPI.getTexts();
-      setTypingTexts(data);
+      setTypingTexts(await typingAPI.getTexts());
     } catch (error) {
       console.error('加载打字文本失败:', error);
     }
   };
 
-  // 加载测验列表
   const loadQuizzes = async () => {
     try {
       const response = await quizAPI.quizzes.getList();
@@ -769,297 +837,113 @@ const LessonEdit = () => {
     }
   };
 
-  // 加载表格列表
   const loadSpreadsheets = async () => {
     try {
-      // spreadsheetAPI has named exports, not a default export named spreadsheetAPI
       const { getSpreadsheets } = await import('../../services/spreadsheetAPI');
       const response = await getSpreadsheets();
-      if (response) {
-        // The API returns response.data directly based on file view?
-        // Line 11: const response = await api.get... return response.data
-        // So getSpreadsheets returns the data object.
-        // Let's assume response is the data or matches current usage.
-        // checking file content again: line 12 return response.data;
-        // usually api.get returns axios object. response.data is the payload.
-        // IF backend returns standard structure { success: true, data: [...] }
-        // Then response is that object.
-        setSpreadsheets(response.data || []);
-      }
+      if (response) setSpreadsheets(response.data || []);
     } catch (error) {
       console.error('加载表格列表失败:', error);
     }
   };
 
-  // 处理活动上移
-  const handleMoveUp = async (index) => {
-    if (index === 0) return;
-    const newActivities = [...activities];
-    const temp = newActivities[index];
-    newActivities[index] = newActivities[index - 1];
-    newActivities[index - 1] = temp;
-
-    try {
-      await saveLesson({
-        ...lesson,
-        activities: newActivities
-      });
-
-      // 如果当前选中的活动是被移动的活动，则更新选中索引
-      if (selectedActivityIndex === index) {
-        setSelectedActivityIndex(index - 1);
-        localStorage.setItem(`selectedActivityIndex-${lessonId}`, (index - 1).toString());
-      }
-      // 如果当前选中的活动是被交换的活动，则更新选中索引
-      else if (selectedActivityIndex === index - 1) {
-        setSelectedActivityIndex(index);
-        localStorage.setItem(`selectedActivityIndex-${lessonId}`, index.toString());
-      }
-
-      setActivities(newActivities);
-      message.success('活动顺序调整成功');
-    } catch (error) {
-      if (error.lessonConflict) return;
-      console.error('调整活动顺序失败:', error);
-      message.error('调整活动顺序失败');
-    }
-  };
-
-  // 处理活动下移
-  const handleMoveDown = async (index) => {
-    if (index === activities.length - 1) return;
-    const newActivities = [...activities];
-    const temp = newActivities[index];
-    newActivities[index] = newActivities[index + 1];
-    newActivities[index + 1] = temp;
-
-    try {
-      await saveLesson({
-        ...lesson,
-        activities: newActivities
-      });
-
-      // 如果当前选中的活动是被移动的活动，则更新选中索引
-      if (selectedActivityIndex === index) {
-        setSelectedActivityIndex(index + 1);
-        localStorage.setItem(`selectedActivityIndex-${lessonId}`, (index + 1).toString());
-      }
-      // 如果当前选中的活动是被交换的活动，则更新选中索引
-      else if (selectedActivityIndex === index + 1) {
-        setSelectedActivityIndex(index);
-        localStorage.setItem(`selectedActivityIndex-${lessonId}`, index.toString());
-      }
-
-      setActivities(newActivities);
-      message.success('活动顺序调整成功');
-    } catch (error) {
-      if (error.lessonConflict) return;
-      console.error('调整活动顺序失败:', error);
-      message.error('调整活动顺序失败');
-    }
-  };
-
-  // 处理课时导出
+  // 导出课时（导出的是已保存的内容）
   const handleExportLesson = async (mode = 'full') => {
+    setExporting(true);
+    message.loading({ content: '正在导出课时...', key: 'exportLesson', duration: 0 });
     try {
-      setExporting(true);
-      message.loading({ content: '正在导出课时...', key: 'exportLesson', duration: 0 });
-
-      // 直接使用浏览器下载功能
-      const token = localStorage.getItem('token');
-      const url = `${API_BASE_URL}/api/lessons/${lessonId}/export?mode=${mode}`;
-
-      // 创建一个隐藏的a标签来触发下载
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `lesson_${lesson.title || lessonId}_${mode}.zip`);
-      link.setAttribute('target', '_blank');
-
-      // 添加授权头
-      fetch(url, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      })
-        .then(response => {
-          if (!response.ok) {
-            throw new Error(`导出失败: ${response.status} ${response.statusText}`);
-          }
-          return response.blob();
-        })
-        .then(blob => {
-          const url = window.URL.createObjectURL(blob);
-          link.href = url;
-          document.body.appendChild(link);
-          link.click();
-          window.URL.revokeObjectURL(url);
-          document.body.removeChild(link);
-          message.success({ content: '课时导出成功', key: 'exportLesson' });
-        })
-        .catch(error => {
-          console.error('导出课时失败:', error);
-          message.error({ content: `导出课时失败: ${error.message}`, key: 'exportLesson' });
-        })
-        .finally(() => {
-          setExporting(false);
-        });
+      const response = await fetch(`${API_BASE_URL}/api/lessons/${lessonId}/export?mode=${mode}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      });
+      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      const blob = await response.blob();
+      downloadBlob(blob, blob.type, `lesson_${lesson?.title || lessonId}_${mode}.zip`);
+      message.success({ content: hasUnsaved() ? '课时已导出（未保存的修改不包含在内）' : '课时导出成功', key: 'exportLesson' });
     } catch (error) {
       console.error('导出课时失败:', error);
       message.error({ content: `导出课时失败: ${error.message}`, key: 'exportLesson' });
+    } finally {
       setExporting(false);
     }
   };
 
-  // 处理活动选择
-  const handleActivitySelect = (index) => {
-    setSelectedActivityIndex(index);
-    // 保存选中的活动索引到localStorage
-    localStorage.setItem(`selectedActivityIndex-${lessonId}`, index.toString());
+  const goBack = () => runGuarded(() => navigate(`/teacher?tab=course&course=${courseId}`));
 
-    // Form update is handled by useEffect when selectedActivityIndex changes
+  const saveLessonInfo = async () => {
+    if (await saveAll()) setLessonInfoOpen(false);
   };
 
-  // 加载公开媒体文件列表
+  const cancelLessonInfo = () => {
+    lessonForm.setFieldsValue({
+      title: lesson?.title,
+      description: lesson?.description,
+      objectives: lesson?.objectives || []
+    });
+    setLessonInfoOpen(false);
+  };
+
+  // 媒体库（本课时的公开图片和视频）
   const loadPublicMedias = async () => {
     if (!courseId || !unitId || !lessonId) return;
-
     try {
       setLoadingMedias(true);
       const response = await mediaAPI.getLessonMedias(courseId, unitId, lessonId);
-      if (response.success) {
-        setPublicMedias(response.data || []);
-      } else {
-        message.error('加载公开媒体文件列表失败');
-      }
+      if (response.success) setPublicMedias(response.data || []);
+      else message.error('加载媒体库失败');
     } catch (error) {
-      console.error('加载公开媒体文件列表失败:', error);
-      message.error('加载公开媒体文件列表失败: ' + (error.response?.data?.message || error.message));
+      console.error('加载媒体库失败:', error);
+      message.error('加载媒体库失败: ' + (error.response?.data?.message || error.message));
     } finally {
       setLoadingMedias(false);
     }
   };
 
-  // 处理删除公开媒体文件
   const handleDeletePublicMedia = async (media) => {
+    const kind = media.mediaType === 'video' ? '视频' : '图片';
     try {
-      const filename = media.filename;
-      const response = await mediaAPI.deleteMedia(courseId, unitId, lessonId, filename);
+      const response = await mediaAPI.deleteMedia(courseId, unitId, lessonId, media.filename);
       if (response.success) {
-        message.success(`${media.mediaType === 'video' ? '视频' : '图片'}删除成功`);
-        loadPublicMedias(); // 重新加载媒体文件列表
+        message.success(`${kind}已删除`);
+        loadPublicMedias();
       } else {
-        message.error(`删除${media.mediaType === 'video' ? '视频' : '图片'}失败`);
+        message.error(`删除${kind}失败`);
       }
     } catch (error) {
-      console.error(`删除${media.mediaType === 'video' ? '视频' : '图片'}失败:`, error);
-      message.error(`删除${media.mediaType === 'video' ? '视频' : '图片'}失败: ` + (error.response?.data?.message || error.message));
+      console.error(`删除${kind}失败:`, error);
+      message.error(`删除${kind}失败: ` + (error.response?.data?.message || error.message));
     }
   };
 
-  // 复制媒体URL到剪贴板
-  const copyMediaUrlToClipboard = (media) => {
-    const url = media.path; // 使用相对路径
-    // 创建临时文本区域
-    const textArea = document.createElement('textarea');
-    textArea.value = url;
-    document.body.appendChild(textArea);
-    textArea.select();
+  const copyMediaUrlToClipboard = (media) => copyText(media.path, '地址已复制');
 
-    try {
-      const successful = document.execCommand('copy');
-      if (successful) {
-        message.success('媒体文件URL已复制到剪贴板');
-      } else {
-        message.error('复制失败');
-      }
-    } catch (err) {
-      console.error('复制失败:', err);
-      message.error('复制失败');
-    }
+  // 视频用链接形式，学生端点击弹出视频播放框
+  const copyMarkdownMediaCode = (media) => copyText(
+    media.mediaType === 'video' ? `[点击播放视频](${media.path})` : `![${media.filename}](${media.path})`,
+    '插入代码已复制，粘贴到编辑器中即可'
+  );
 
-    document.body.removeChild(textArea);
-  };
+  const getMediaPreview = (record) => (record.mediaType === 'video' ? (
+    <div className="le-media-thumb le-media-thumb-video">
+      <VideoCameraOutlined />
+    </div>
+  ) : (
+    <div className="le-media-thumb">
+      <img src={record.path} alt={record.filename} />
+    </div>
+  ));
 
-  // 复制Markdown格式的媒体代码到剪贴板
-  const copyMarkdownMediaCode = (media) => {
-    const url = media.path; // 使用相对路径
-    let markdownCode;
-
-    if (media.mediaType === 'video') {
-      // 使用超链接样式，学生端点击将弹出视频预览模态框
-      markdownCode = `[点击播放视频](${url})`;
-    } else {
-      markdownCode = `![${media.filename}](${url})`;
-    }
-
-    // 创建临时文本区域
-    const textArea = document.createElement('textarea');
-    textArea.value = markdownCode;
-    document.body.appendChild(textArea);
-    textArea.select();
-
-    try {
-      const successful = document.execCommand('copy');
-      if (successful) {
-        message.success(`Markdown${media.mediaType === 'video' ? '视频' : '图片'}代码已复制到剪贴板`);
-      } else {
-        message.error('复制失败');
-      }
-    } catch (err) {
-      console.error('复制失败:', err);
-      message.error('复制失败');
-    }
-
-    document.body.removeChild(textArea);
-  };
-
-  // 表格切换
-  const handleTabChange = (activeKey) => {
-    setSelectedTab(activeKey);
-  };
-
-  // 获取媒体预览元素
-  const getMediaPreview = (record) => {
-    if (record.mediaType === 'video') {
-      return (
-        <div style={{ width: 50, height: 50, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f0f0f0' }}>
-          <VideoCameraOutlined style={{ fontSize: 24, color: '#1890ff' }} />
-        </div>
-      );
-    } else {
-      return (
-        <div style={{ width: 50, height: 50, overflow: 'hidden' }}>
-          <img
-            src={record.path}
-            alt={record.filename}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover'
-            }}
-          />
-        </div>
-      );
-    }
-  };
-
-  // 处理图片上传前的预览和调整
+  // 媒体库上传图片前先调整尺寸
   const handleImageBeforeUpload = (file) => {
-    // 检查文件类型
-    const isImage = file.type.startsWith('image/');
-    if (!isImage) {
+    if (!file.type.startsWith('image/')) {
       message.error('请选择图片文件');
       return false;
     }
-
-    // 创建图片的URL
     const reader = new FileReader();
     reader.readAsDataURL(file);
     reader.onload = () => {
       const img = new Image();
       img.src = reader.result;
       img.onload = () => {
-        // 设置原始尺寸
         setOriginalImageSize({ width: img.width, height: img.height });
         setImageWidth(img.width);
         setImageHeight(img.height);
@@ -1069,47 +953,29 @@ const LessonEdit = () => {
         setImageResizeModalVisible(true);
       };
     };
-    return false; // 阻止默认上传
+    return false;
   };
 
-  // 处理图片上传（调整后）
   const handleResizedImageUpload = async () => {
     if (!imageToResize || !canvasRef.current) return;
-
-    // 创建canvas绘制调整后的图片
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
-
-    // 设置canvas尺寸为调整后的尺寸
     canvas.width = imageWidth;
     canvas.height = imageHeight;
-
-    // 在canvas上绘制调整后的图片
     const img = new Image();
     img.src = previewImage;
-
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, imageWidth, imageHeight);
-
-    // 将canvas转换为Blob
     canvas.toBlob(async (blob) => {
-      // 创建文件对象
-      const resizedFile = new File([blob], imageToResize.name, {
-        type: imageToResize.type,
-        lastModified: Date.now()
-      });
-
-      // 创建FormData对象并添加调整后的图片
+      const resizedFile = new File([blob], imageToResize.name, { type: imageToResize.type, lastModified: Date.now() });
       const formData = new FormData();
       formData.append('media', resizedFile);
-
       try {
         setLoadingMedias(true);
         const response = await mediaAPI.uploadMedia(courseId, unitId, lessonId, formData);
-
         if (response.success) {
           message.success('图片上传成功');
-          loadPublicMedias(); // 刷新媒体列表
+          loadPublicMedias();
         } else {
           message.error('图片上传失败');
         }
@@ -1124,69 +990,49 @@ const LessonEdit = () => {
     }, imageToResize.type);
   };
 
-  // 处理图片比例变化
   const handleScaleChange = (value) => {
     setImageScale(value);
-    const newWidth = Math.round(originalImageSize.width * (value / 100));
-    const newHeight = Math.round(originalImageSize.height * (value / 100));
-    setImageWidth(newWidth);
-    setImageHeight(newHeight);
+    setImageWidth(Math.round(originalImageSize.width * (value / 100)));
+    setImageHeight(Math.round(originalImageSize.height * (value / 100)));
   };
 
-  // 处理宽度变化，保持宽高比
   const handleWidthChange = (value) => {
     setImageWidth(value);
-    const aspectRatio = originalImageSize.height / originalImageSize.width;
-    const newHeight = Math.round(value * aspectRatio);
-    setImageHeight(newHeight);
-    const newScale = (value / originalImageSize.width) * 100;
-    setImageScale(newScale);
+    setImageHeight(Math.round(value * (originalImageSize.height / originalImageSize.width)));
+    setImageScale((value / originalImageSize.width) * 100);
   };
 
-  // 处理高度变化，保持宽高比
   const handleHeightChange = (value) => {
     setImageHeight(value);
-    const aspectRatio = originalImageSize.width / originalImageSize.height;
-    const newWidth = Math.round(value * aspectRatio);
-    setImageWidth(newWidth);
-    const newScale = (value / originalImageSize.height) * 100;
-    setImageScale(newScale);
+    setImageWidth(Math.round(value * (originalImageSize.width / originalImageSize.height)));
+    setImageScale((value / originalImageSize.height) * 100);
   };
 
-  // 处理测验发布
+  // 发布 / 撤回测验
   const handlePublishQuiz = async (quizIdOrObj) => {
     const quizId = typeof quizIdOrObj === 'object' ? quizIdOrObj?._id : quizIdOrObj;
     if (!quizId) return;
-
     try {
       await quizAPI.quizzes.publish(quizId);
-      message.success('测验发布成功');
-
-      // 重新获取测验详情，更新状态展示
+      message.success('测验状态已更新');
       handleQuizChange(quizId);
+      loadQuizzes();
     } catch (error) {
       console.error('发布测验失败:', error);
       message.error('发布测验失败');
     }
   };
 
-  // 在表单字段值变化时的处理函数中添加加载测验详情的功能
   const handleQuizChange = async (quizIdOrObj) => {
     const quizId = typeof quizIdOrObj === 'object' ? quizIdOrObj?._id : quizIdOrObj;
-
     if (!quizId) {
       setQuizDetails(null);
       return;
     }
-
     try {
       setLoadingQuizDetails(true);
       const response = await quizAPI.quizzes.getById(quizId);
-      if (response.data && response.data._id) {
-        setQuizDetails(response.data);
-
-
-      }
+      if (response.data && response.data._id) setQuizDetails(response.data);
     } catch (error) {
       console.error('获取测验详情失败:', error);
       message.error('获取测验详情失败');
@@ -1195,282 +1041,342 @@ const LessonEdit = () => {
     }
   };
 
+  const changeToReading = () => {
+    activityForm.setFieldsValue({ type: 'reading' });
+    markDirty();
+  };
+
+  const moreMenu = {
+    items: [
+      { key: 'duplicate', icon: <CopyOutlined />, label: '复制活动', disabled: isDraft },
+      { type: 'divider' },
+      { key: 'delete', icon: <DeleteOutlined />, label: isDraft ? '放弃这个新活动' : '删除活动', danger: true }
+    ],
+    onClick: ({ key }) => {
+      if (key === 'duplicate') handleDuplicateActivity();
+      if (key === 'delete') handleDeleteActivity();
+    }
+  };
+
+  // 标签页名称随类型变化；表单还没填好时用已保存的类型
+  const tabType = watchedType || currentActivity?.type;
+  const resourceCount = currentActivity?.resources?.length || 0;
+  const contentTabLabel = tabType === 'practice' ? '练习要求' : isReadingLike(tabType) ? '阅读内容' : '活动说明';
+  const settingsTabLabel = tabType === 'practice'
+    ? '提交与批阅'
+    : isReadingLike(tabType)
+      ? `学习资源${resourceCount ? `（${resourceCount}）` : ''}`
+      : `${getActivityTypeLabel(tabType)}设置`;
+
+  const missingSize = (missingMedia.reduce((sum, item) => sum + item.size, 0) / 1024 / 1024).toFixed(1);
+
   return (
-    <Layout className="lesson-edit-layout">
-      <Content style={{ padding: '24px', backgroundColor: '#f0f2f5' }}>
-        <Card className="main-card" bordered={false}>
-          <div className="page-header" style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Space>
-              <Button
-                icon={<ArrowLeftOutlined />}
-                onClick={() => navigate(`/teacher?tab=course&course=${courseId}`)}
-              >
-                返回课程列表
-              </Button>
-              <Title level={4} style={{ margin: 0 }}>
-                {isEditing ? '编辑课时' : '创建课时'}
-              </Title>
-            </Space>
-            {isEditing && (
-              <Space>
-              <Select defaultValue="full" id="lesson-export-mode" style={{ width: 180 }} disabled={exporting}
-                options={[{ value: 'full', label: '完整包（含媒体）' }, { value: 'content', label: '内容包（不含媒体）' }, { value: 'media', label: '媒体包（单独迁移）' }]}
-                onChange={value => { exportModeRef.current = value; }} />
-              <Button
-                type="primary"
-                icon={<DownloadOutlined />}
-                onClick={() => handleExportLesson(exportModeRef.current)}
-                loading={exporting}
-              >
-                导出课时
-              </Button>
-              </Space>
-            )}
+    <ConfigProvider theme={teacherTheme}>
+      <div className="lesson-edit-page">
+        <header className="le-header">
+          <div className="le-header-left">
+            <Tooltip title="返回课程列表">
+              <Button icon={<ArrowLeftOutlined />} onClick={goBack} aria-label="返回课程列表" />
+            </Tooltip>
+            <div className="le-header-titles">
+              <Breadcrumb
+                className="le-breadcrumb"
+                items={[{ title: course?.title || '课程' }, { title: unit?.title || '单元' }]}
+              />
+              <h1 className="le-page-title">{lesson?.title || '课时'}</h1>
+            </div>
           </div>
+          <Space wrap>
+            <Button icon={<EditOutlined />} onClick={() => setLessonInfoOpen(true)}>课时信息</Button>
+            <Button icon={<PictureOutlined />} onClick={() => setMediaOpen(true)}>媒体库</Button>
+            <Dropdown
+              menu={{ items: EXPORT_MODES, onClick: ({ key }) => handleExportLesson(key) }}
+              disabled={exporting || !lesson}
+              trigger={['click']}
+            >
+              <Button icon={<DownloadOutlined />} loading={exporting}>
+                导出课时 <DownOutlined />
+              </Button>
+            </Dropdown>
+          </Space>
+        </header>
 
-          <Row gutter={24}>
-            {missingMedia.length > 0 && <Col span={24}><Alert type="warning" showIcon style={{ marginBottom: 16 }}
-              message={`缺少 ${missingMedia.length} 个媒体文件，共 ${(missingMedia.reduce((sum, item) => sum + item.size, 0) / 1024 / 1024).toFixed(1)} MB`}
-              description="请返回课程列表，在本单元的「导入课时」入口导入对应媒体包。系统会自动恢复引用，无需修改正文。" /></Col>}
-            <LessonSidebar
+        {missingMedia.length > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            className="le-missing-alert"
+            message={`缺少 ${missingMedia.length} 个媒体文件，共 ${missingSize} MB`}
+            description="在课程列表本单元的「导入课时」入口导入对应媒体包，系统会自动恢复引用，无需修改正文。"
+            action={<Button size="small" onClick={goBack}>去导入媒体包</Button>}
+          />
+        )}
+
+        <div className="le-body">
+          <aside className="le-aside">
+            <ActivityList
               activities={activities}
-              form={form}
-              handleActivitySelect={handleActivitySelect}
-              handleAddActivity={handleAddActivity}
-              handleMoveDown={handleMoveDown}
-              handleMoveUp={handleMoveUp}
-              handleSubmit={handleSubmit}
-              loading={loading}
-              selectedActivityIndex={selectedActivityIndex}
+              selectedIndex={selectedActivityIndex}
+              dirty={dirty}
+              quizzes={quizzes}
+              onSelect={handleActivitySelect}
+              onAdd={handleAddActivity}
+              onMove={handleMoveActivity}
             />
+          </aside>
 
-            {/* 右侧：活动详细内容 */}
-            <Col span={18}>
-              {activities.length > 0 ? (
-                <Card
-                  className="activity-details-card"
-                  title={
-                    <div style={{ display: 'flex', alignItems: 'center' }}>
-                      <Tag color={getActivityDisplayColor(activities[selectedActivityIndex])} style={{ marginRight: 8 }}>
-                        {getActivityShortLabel(activities[selectedActivityIndex])}
-                      </Tag>
-                      <span style={{ fontWeight: 'bold' }}>{activities[selectedActivityIndex]?.title || '活动详情'}</span>
-                    </div>
-                  }
-                  extra={
-                    <Space>
-                      <Upload
-                        customRequest={async ({ file }) => await handleUpload(file, selectedActivityIndex)}
-                        showUploadList={false}
-                      >
-                        <Button icon={<UploadOutlined />}>上传资源</Button>
-                      </Upload>
-                      <Button
-                        type="primary"
-                        icon={<EditOutlined />}
-                        onClick={() => handleActivitySubmit()}
-                      >
-                        保存活动
-                      </Button>
-                      <Button
-                        danger
-                        icon={<DeleteOutlined />}
-                        onClick={() => handleDeleteActivity(selectedActivityIndex)}
-                      >
-                        删除活动
-                      </Button>
-                    </Space>
-                  }
-                >
-                  <Tabs activeKey={selectedTab} style={{ marginTop: 8 }} onChange={handleTabChange}>
-                    <TabPane tab="活动内容" key="content">
-                      <Form
-                        form={activityForm}
-                        layout="vertical"
-                        initialValues={{
-                          type: 'reading',
-                          requireSubmission: false,
-                          allowedFormats: [],
-                          typingSettings: {
-                            targetSpeed: 60,
-                            targetAccuracy: 95,
-                            timeLimit: 5,
-                            allowOnce: false
-                          },
-                          quizSettings: {
-                            quiz: undefined
-                          }
-                        }}
-                      >
-                        <Row gutter={16}>
-                          <Col span={16}>
-                            <Form.Item
-                              name="title"
-                              label="活动标题"
-                              rules={[{ required: true, message: '请输入活动标题' }]}
-                            >
-                              <Input placeholder="请输入活动标题" />
-                            </Form.Item>
-                          </Col>
-                          <Col span={8}>
-                            <Form.Item
-                              name="type"
-                              label="活动类型"
-                              rules={[{ required: true, message: '请选择活动类型' }]}
-                            >
-                              <Select
-                                placeholder="请选择活动类型"
-                                optionLabelProp="label"
-                              >
-                                {/* 选项来自 utils/activityTypes.js：常用类型在前 */}
-                                {[...ACTIVITY_TYPES.filter(t => t.common), ...ACTIVITY_TYPES.filter(t => !t.common)].map(type => (
-                                  <Select.Option key={type.value} value={type.value} label={type.label}>
-                                    <Tooltip title={type.description} placement="right">
-                                      <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
-                                        <Tag color={type.color}>{type.label}</Tag>
-                                        <span>{type.summary}</span>
-                                      </div>
-                                    </Tooltip>
-                                  </Select.Option>
-                                ))}
-                                {/* 旧类型不能新建，只在当前活动就是该类型时显示，可改成其他类型 */}
-                                {LEGACY_ACTIVITY_TYPES.filter(type => type.value === activities[selectedActivityIndex]?.type).map(type => (
-                                  <Select.Option key={type.value} value={type.value} label={type.label}>
-                                    <Tag color={type.color}>{type.label}</Tag>
-                                    <span>已停用，学生端按阅读显示，建议改为“阅读”</span>
-                                  </Select.Option>
-                                ))}
-                              </Select>
-                            </Form.Item>
-                          </Col>
-                        </Row>
+          <main className="le-main">
+            {currentActivity ? (
+              <div className="le-editor">
+                <div className="le-editor-head">
+                  <div className="le-editor-heading">
+                    <Tag color={getActivityDisplayColor(currentActivity)}>{getActivityShortLabel(currentActivity)}</Tag>
+                    <span className="le-editor-title">{watchedTitle || currentActivity.title || '未命名活动'}</span>
+                    {isDraft && <Tag color="gold">新建，未保存</Tag>}
+                    {!isDraft && dirty && <Tag color="orange">未保存</Tag>}
+                  </div>
+                  <Space>
+                    <Tooltip title="Ctrl+S">
+                      <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={saveAll}>保存</Button>
+                    </Tooltip>
+                    <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
+                      <Button icon={<MoreOutlined />} aria-label="更多操作" />
+                    </Dropdown>
+                  </Space>
+                </div>
 
-                        {/* 活动说明：所有类型统一，学生端显示位置见下方提示 */}
-                        <Form.Item noStyle shouldUpdate={(prev, cur) => prev.type !== cur.type}>
-                          {({ getFieldValue }) => {
-                            const type = getFieldValue('type');
-                            const reading = isReadingLike(type);
-                            return (
-                              <Form.Item
-                                name="content"
-                                label={type === 'practice' ? '练习要求' : reading ? '阅读内容' : '活动说明'}
-                                extra={reading ? '显示给学生，支持Markdown，可插入图片和视频' : instructionPlacement(type)}
-                              >
-                                <MarkdownEditor placeholder={reading ? '请输入活动内容...' : '请输入活动说明（选填），支持Markdown格式'} height={reading ? '600px' : 240} />
-                              </Form.Item>
-                            );
-                          }}
-                        </Form.Item>
-
-                        <ActivityTypeSettings
-                          handlePublishQuiz={handlePublishQuiz}
-                          handleQuizChange={handleQuizChange}
-                          loadingQuizDetails={loadingQuizDetails}
-                          quizDetails={quizDetails}
-                          quizzes={quizzes}
-                          spreadsheets={spreadsheets}
-                          typingTexts={typingTexts}
-                          lessonId={lessonId}
-                          savedActivity={activities[selectedActivityIndex]}
-                        />
-
-                        {/* 练习：文件提交与自动评分设置 */}
-                        <PracticeSubmissionSettings />
-                                              <Form.Item
-                                                noStyle
-                                                shouldUpdate={(prevValues, currentValues) =>
-                                                  prevValues.type !== currentValues.type ||
-                                                  prevValues.allowedFormats !== currentValues.allowedFormats
-                                                }
-                                              >
-                                                {({ getFieldValue }) => {
-                                                  const fileSubmission = requiresFileSubmission({ type: getFieldValue('type') });
-                                                  const allowedFormats = getFieldValue('allowedFormats') || [];
-                                                  const isPptPractice = fileSubmission && allowedFormats.some(format => ['PPT', 'PPTX'].includes(format));
-                                                  if (fileSubmission && allowedFormats.some(format => ['XLS', 'XLSX'].includes(format))) return <ExcelGradingSettings lessonId={lessonId} activity={activities[selectedActivityIndex]} onChange={settings => setActivities(previous => previous.map((a,i) => i === selectedActivityIndex ? { ...a, excelGradingSettings: settings } : a))} />;
-                                                  if (!isPptPractice) return null;
-
-                                                  const pptSettings = activities[selectedActivityIndex]?.pptGradingSettings || {};
-                                                  const pptRules = pptSettings.rules || [];
-                                                  const pptRuleGroups = groupPptRules(pptRules);
-                                                  return <OfficeGradingSettings
-                                                    settings={pptSettings} groups={pptRuleGroups} accept=".pptx" busy={regeneratingPptRules}
-                                                    onUpload={handlePptGradingUpload} onDownload={handleDownloadPptGradingFile}
-                                                    onEnabledChange={enabled => updateCurrentPptSettings({ ...pptSettings, enabled })}
-                                                    onRegenerate={handleRegeneratePptRules} onSave={handleSavePptGradingSettings}
-                                                    onRuleChange={handlePptRuleChange} onGroupChange={togglePptRuleGroup}
-                                                    onTypeChange={togglePptRuleTypeInGroup} getTypeLabel={getPptRuleTypeLabel}
-                                                  />;
-                                                }}
-                          </Form.Item>
-                        <ActivityResourcesCard
-                          activities={activities}
-                          formatFileSize={formatFileSize}
-                          handleDeleteResource={handleDeleteResource}
-                          handleDownloadResource={handleDownloadResource}
-                          handleUpload={handleUpload}
-                          selectedActivityIndex={selectedActivityIndex}
-                        />
-                      </Form>
-                    </TabPane>
-                    <TabPane tab="公开媒体" key="public-media">
-                      <PublicMediaPanel
-                        copyMarkdownMediaCode={copyMarkdownMediaCode}
-                        copyMediaUrlToClipboard={copyMediaUrlToClipboard}
-                        courseId={courseId}
-                        formatFileSize={formatFileSize}
-                        getMediaPreview={getMediaPreview}
-                        handleDeletePublicMedia={handleDeletePublicMedia}
-                        handleImageBeforeUpload={handleImageBeforeUpload}
-                        lessonId={lessonId}
-                        loadPublicMedias={loadPublicMedias}
-                        loadingMedias={loadingMedias}
-                        publicMedias={publicMedias}
-                        setLoadingMedias={setLoadingMedias}
-                        unitId={unitId}
-                      />
-                    </TabPane>
-
-                  </Tabs>
-                </Card>
-              ) : (
-                <Card>
-                  <Empty
-                    description="请先添加活动"
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    style={{ margin: '100px 0' }}
+                <div className="le-editor-body">
+                  <Form
+                    form={activityForm}
+                    name="activity"
+                    layout="vertical"
+                    onValuesChange={changed => {
+                      markDirty();
+                      // 改了类型，转到设置页看新类型的设置
+                      if ('type' in changed) setEditorTab(isReadingLike(changed.type) ? 'content' : 'settings');
+                    }}
+                    initialValues={{
+                      type: 'reading',
+                      requireSubmission: false,
+                      allowedFormats: [],
+                      typingSettings: { targetSpeed: 60, targetAccuracy: 95, timeLimit: 5, allowOnce: false },
+                      quizSettings: { quiz: undefined }
+                    }}
                   >
-                    <Button
-                      type="primary"
-                      icon={<PlusOutlined />}
-                      onClick={handleAddActivity}
-                    >
-                      添加第一个活动
-                    </Button>
-                  </Empty>
-                </Card>
-              )}
-            </Col>
-          </Row>
-        </Card>
-      </Content>
+                    <Row gutter={16}>
+                      <Col span={16}>
+                        <Form.Item
+                          name="title"
+                          label="活动标题"
+                          rules={[{ required: true, message: '请输入活动标题' }]}
+                        >
+                          <Input placeholder="请输入活动标题" />
+                        </Form.Item>
+                      </Col>
+                      <Col span={8}>
+                        <Form.Item
+                          name="type"
+                          label="活动类型"
+                          rules={[{ required: true, message: '请选择活动类型' }]}
+                        >
+                          <TypeSelect savedActivity={currentActivity} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
 
-      {/* 图片尺寸调整对话框 */}
-      <ImageResizeModal
-        canvasRef={canvasRef}
-        handleHeightChange={handleHeightChange}
-        handleResizedImageUpload={handleResizedImageUpload}
-        handleScaleChange={handleScaleChange}
-        handleWidthChange={handleWidthChange}
-        imageHeight={imageHeight}
-        imageResizeModalVisible={imageResizeModalVisible}
-        imageScale={imageScale}
-        imageWidth={imageWidth}
-        originalImageSize={originalImageSize}
-        previewImage={previewImage}
-        setImageResizeModalVisible={setImageResizeModalVisible}
-      />
-    </Layout>
+                    <Form.Item noStyle shouldUpdate={(prev, cur) => prev.type !== cur.type}>
+                      {({ getFieldValue }) => {
+                        const type = getFieldValue('type');
+                        if (!LEGACY_ACTIVITY_TYPES.some(t => t.value === type)) return null;
+                        return (
+                          <Alert
+                            type="warning"
+                            showIcon
+                            className="le-legacy-alert"
+                            message={`“${getActivityTypeLabel(type)}”类型已停用，学生端按阅读显示，建议改为“阅读”。`}
+                            action={<Button size="small" onClick={changeToReading}>改为阅读</Button>}
+                          />
+                        );
+                      }}
+                    </Form.Item>
+
+                    <Tabs
+                      className="le-editor-tabs"
+                      activeKey={editorTab}
+                      onChange={setEditorTab}
+                      items={[
+                        {
+                          key: 'content',
+                          forceRender: true,
+                          label: <Badge dot={!!tabErrors.content} offset={[6, 0]}>{contentTabLabel}</Badge>,
+                          children: (
+                            <>
+                      {/* 活动说明：所有类型统一，学生端显示位置见编辑框下方的提示 */}
+                      <Form.Item noStyle shouldUpdate={(prev, cur) => prev.type !== cur.type}>
+                        {({ getFieldValue }) => {
+                          const type = getFieldValue('type');
+                          const reading = isReadingLike(type);
+                          return (
+                            <Form.Item
+                              name="content"
+                              extra={reading ? '显示给学生，支持Markdown，可插入图片和视频' : `选填，${instructionPlacement(type)}`}
+                            >
+                              <MarkdownEditor
+                                placeholder={reading ? '请输入活动内容...' : '请输入活动说明（选填），支持Markdown格式'}
+                                height="max(420px, calc(100vh - 180px))"
+                              />
+                            </Form.Item>
+                          );
+                        }}
+                      </Form.Item>
+                            </>
+                          )
+                        },
+                        {
+                          key: 'settings',
+                          forceRender: true,
+                          label: <Badge dot={!!tabErrors.settings} offset={[6, 0]}>{settingsTabLabel}</Badge>,
+                          children: (
+                            <>
+                      <ActivityTypeSettings
+                        handlePublishQuiz={handlePublishQuiz}
+                        handleQuizChange={handleQuizChange}
+                        loadingQuizDetails={loadingQuizDetails}
+                        quizDetails={quizDetails}
+                        quizzes={quizzes}
+                        spreadsheets={spreadsheets}
+                        typingTexts={typingTexts}
+                        lessonId={lessonId}
+                        savedActivity={currentActivity}
+                        markDirty={markDirty}
+                      />
+
+                      {/* 练习：文件提交与自动评分设置 */}
+                      <PracticeSubmissionSettings />
+                      <Form.Item
+                        noStyle
+                        shouldUpdate={(prevValues, currentValues) =>
+                          prevValues.type !== currentValues.type ||
+                          prevValues.allowedFormats !== currentValues.allowedFormats
+                        }
+                      >
+                        {({ getFieldValue }) => {
+                          const fileSubmission = requiresFileSubmission({ type: getFieldValue('type') });
+                          const allowedFormats = getFieldValue('allowedFormats') || [];
+                          if (fileSubmission && allowedFormats.some(format => ['XLS', 'XLSX'].includes(format))) {
+                            return (
+                              <ExcelGradingSettings
+                                lessonId={lessonId}
+                                activity={currentActivity}
+                                onChange={settings => {
+                                  const index = selectedIndexRef.current;
+                                  setActivities(previous => previous.map((a, i) => (i === index ? { ...a, excelGradingSettings: settings } : a)));
+                                }}
+                              />
+                            );
+                          }
+                          if (!fileSubmission || !allowedFormats.some(format => ['PPT', 'PPTX'].includes(format))) return null;
+                          const pptSettings = currentActivity.pptGradingSettings || {};
+                          return (
+                            <OfficeGradingSettings
+                              settings={pptSettings}
+                              groups={groupPptRules(pptSettings.rules || [])}
+                              accept=".pptx"
+                              busy={regeneratingPptRules}
+                              onUpload={handlePptGradingUpload}
+                              onDownload={handleDownloadPptGradingFile}
+                              onEnabledChange={enabled => updateCurrentPptSettings({ ...pptSettings, enabled })}
+                              onRegenerate={handleRegeneratePptRules}
+                              onSave={handleSavePptGradingSettings}
+                              onRuleChange={handlePptRuleChange}
+                              onGroupChange={togglePptRuleGroup}
+                              onTypeChange={togglePptRuleTypeInGroup}
+                              getTypeLabel={getPptRuleTypeLabel}
+                            />
+                          );
+                        }}
+                      </Form.Item>
+
+                      <ActivityResourcesCard
+                        activity={currentActivity}
+                        isDraft={isDraft}
+                        formatFileSize={formatFileSize}
+                        handleDeleteResource={handleDeleteResource}
+                        handleDownloadResource={handleDownloadResource}
+                        handleUpload={handleUpload}
+                      />
+                            </>
+                          )
+                        }
+                      ]}
+                    />
+                  </Form>
+                </div>
+              </div>
+            ) : (
+              <div className="le-editor le-editor-empty">
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={lesson ? '这个课时还没有活动，先选择要添加的活动类型' : '正在加载…'}
+                >
+                  {lesson && (
+                    <Dropdown menu={addActivityMenu(handleAddActivity)} trigger={['click']}>
+                      <Button type="primary" icon={<PlusOutlined />}>添加第一个活动 <DownOutlined /></Button>
+                    </Dropdown>
+                  )}
+                </Empty>
+              </div>
+            )}
+          </main>
+        </div>
+
+        <LessonInfoModal
+          open={lessonInfoOpen}
+          form={lessonForm}
+          saving={saving}
+          onSave={saveLessonInfo}
+          onCancel={cancelLessonInfo}
+        />
+
+        <Drawer
+          title="媒体库"
+          width={760}
+          open={mediaOpen}
+          onClose={() => setMediaOpen(false)}
+        >
+          <PublicMediaPanel
+            copyMarkdownMediaCode={copyMarkdownMediaCode}
+            copyMediaUrlToClipboard={copyMediaUrlToClipboard}
+            courseId={courseId}
+            formatFileSize={formatFileSize}
+            getMediaPreview={getMediaPreview}
+            handleDeletePublicMedia={handleDeletePublicMedia}
+            handleImageBeforeUpload={handleImageBeforeUpload}
+            lessonId={lessonId}
+            loadPublicMedias={loadPublicMedias}
+            loadingMedias={loadingMedias}
+            publicMedias={publicMedias}
+            setLoadingMedias={setLoadingMedias}
+            unitId={unitId}
+          />
+        </Drawer>
+
+        <ImageResizeModal
+          canvasRef={canvasRef}
+          handleHeightChange={handleHeightChange}
+          handleResizedImageUpload={handleResizedImageUpload}
+          handleScaleChange={handleScaleChange}
+          handleWidthChange={handleWidthChange}
+          imageHeight={imageHeight}
+          imageResizeModalVisible={imageResizeModalVisible}
+          imageScale={imageScale}
+          imageWidth={imageWidth}
+          originalImageSize={originalImageSize}
+          previewImage={previewImage}
+          setImageResizeModalVisible={setImageResizeModalVisible}
+        />
+      </div>
+    </ConfigProvider>
   );
 };
 

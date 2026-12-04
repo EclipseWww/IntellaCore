@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Button, Card, Col, Collapse, Divider, Empty, InputNumber, Row, Space, Switch, Table, Tag, Upload, message } from 'antd';
+import { Button, Col, Collapse, Divider, Empty, InputNumber, Row, Space, Switch, Table, Tag, Upload, message } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
+import { SettingsSection } from './lessonEdit/SettingsSection';
 
 function requirement(rule) {
   if (rule.expected?.property === 'imageHash') return '使用参考答案中的背景图片';
@@ -36,7 +37,7 @@ export default function OfficeGradingSettings({ settings, groups, accept, busy, 
     finally { setUploading(null); }
     return false;
   };
-  return <Card title="自动批阅设置" type="inner" style={{marginBottom:24}} extra={<Space><span>启用</span><Switch size="small" checked={settings.enabled===true} disabled={disabled} onChange={onEnabledChange} /></Space>}>
+  return <SettingsSection title="自动批阅设置" description="上传原始文件和参考答案后自动解析得分点。得分点的开关和分值改完后，点“保存批阅配置”。" extra={<Space><span>启用</span><Switch size="small" checked={settings.enabled===true} disabled={disabled} onChange={onEnabledChange} /></Space>}>
     <Row gutter={[16,16]}>
       {['original','reference'].map(role=>{
         const file=settings[role==='original'?'originalFile':'referenceFile'];
@@ -50,7 +51,7 @@ export default function OfficeGradingSettings({ settings, groups, accept, busy, 
     <Divider orientation="left" orientationMargin={0}>得分点</Divider>
     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:8,marginBottom:12}}>
       <span style={{color:'#666'}}>共 {rules.length} 个得分点，启用总分 {Number(enabledScore.toFixed(2))}</span>
-      <Space wrap><Button disabled={disabled || !settings.referenceFile || (requireOriginal && !settings.originalFile)} loading={pendingAction==='regenerate'} onClick={()=>runAction('regenerate',onRegenerate)}>重新解析得分点</Button><Button type="primary" disabled={disabled} loading={pendingAction==='save'} onClick={()=>runAction('save',onSave)}>保存配置</Button></Space>
+      <Space wrap><Button disabled={disabled || !settings.referenceFile || (requireOriginal && !settings.originalFile)} loading={pendingAction==='regenerate'} onClick={()=>runAction('regenerate',onRegenerate)}>重新解析得分点</Button><Button disabled={disabled} loading={pendingAction==='save'} onClick={()=>runAction('save',onSave)}>保存批阅配置</Button></Space>
     </div>
     {groups.length ? <Collapse size="small" defaultActiveKey={groups.slice(0,2).map(g=>g.key)}>
       {groups.map(group=><Collapse.Panel key={group.key} header={<div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
@@ -60,5 +61,5 @@ export default function OfficeGradingSettings({ settings, groups, accept, busy, 
         <Table size="small" rowKey={r=>r.id || r.key || r.index} columns={columns} dataSource={group.items} pagination={group.items.length>20?{pageSize:20}:false} scroll={{x:700}} expandable={{rowExpandable:r=>!!r.children?.length,expandedRowRender:r=><Table size="small" rowKey={(c,i)=>c.id || i} dataSource={r.children} pagination={{pageSize:10}} columns={[{title:'单元格／得分点',render:(_,c)=>c.address || c.title},{title:'属性／类型',render:(_,c)=>c.property || getTypeLabel(c.type,c)},{title:'要求',render:(_,c)=>requirement(c)}]} />}} />
       </Collapse.Panel>)}
     </Collapse>:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无得分点" />}
-  </Card>;
+  </SettingsSection>;
 }

@@ -54,12 +54,15 @@ const CodeEditor = ({
     onCursorLine,
     onRunShortcut,
     onSaveShortcut,
-    placeholderText
+    placeholderText,
+    language = 'python'
 }) => {
     const containerRef = useRef(null);
     const viewRef = useRef(null);
     const compartments = useRef({ font: new Compartment(), editable: new Compartment() });
     const callbacks = useRef({});
+    // 外部写入代码（加载、切换）时不触发 onChange，避免被当成用户修改
+    const syncing = useRef(false);
     callbacks.current = { onChange, onCursorLine, onRunShortcut, onSaveShortcut };
 
     useEffect(() => {
@@ -84,7 +87,7 @@ const CodeEditor = ({
                 extensions: [
                     shortcuts,
                     basicSetup,
-                    python(),
+                    ...(language === 'python' ? [python()] : []),
                     indentUnit.of('    '),
                     EditorState.tabSize.of(4),
                     oneDark,
@@ -92,9 +95,9 @@ const CodeEditor = ({
                     errorLineField,
                     font.of(fontTheme(fontSize)),
                     editable.of(editableExtensions(readOnly)),
-                    EditorView.contentAttributes.of({ 'aria-label': placeholderText || 'Python 代码编辑器' }),
+                    EditorView.contentAttributes.of({ 'aria-label': placeholderText || (language === 'python' ? 'Python 代码编辑器' : '代码编辑器') }),
                     EditorView.updateListener.of(update => {
-                        if (update.docChanged) callbacks.current.onChange?.(update.state.doc.toString());
+                        if (update.docChanged && !syncing.current) callbacks.current.onChange?.(update.state.doc.toString());
                         if (update.docChanged || update.selectionSet) {
                             const head = update.state.selection.main.head;
                             callbacks.current.onCursorLine?.(update.state.doc.lineAt(head).number);
@@ -117,7 +120,12 @@ const CodeEditor = ({
         if (!view) return;
         const current = view.state.doc.toString();
         if ((value || '') !== current) {
-            view.dispatch({ changes: { from: 0, to: current.length, insert: value || '' } });
+            syncing.current = true;
+            try {
+                view.dispatch({ changes: { from: 0, to: current.length, insert: value || '' } });
+            } finally {
+                syncing.current = false;
+            }
         }
     }, [value]);
 

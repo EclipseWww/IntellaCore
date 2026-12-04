@@ -5,24 +5,28 @@ import {
   Space,
   Typography,
   Table,
-  Empty,
   Upload,
+  Tooltip,
   Popconfirm
 } from 'antd';
 import {
   DeleteOutlined,
   UploadOutlined,
   CopyOutlined,
-  FileImageOutlined
+  ReloadOutlined
 } from '@ant-design/icons';
 import { mediaAPI } from '../../../../services/api';
 
 
-// 课时编辑：“公开媒体”标签页内容
+// 课时编辑：顶部“媒体库”抽屉的内容（本课时的公开图片和视频）
 const PublicMediaPanel = ({ copyMarkdownMediaCode, copyMediaUrlToClipboard, courseId, formatFileSize, getMediaPreview, handleDeletePublicMedia, handleImageBeforeUpload, lessonId, loadPublicMedias, loadingMedias, publicMedias, setLoadingMedias, unitId }) => (
   <>
-    <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between' }}>
-      <Space>
+    <Typography.Paragraph type="secondary">
+      这里的图片和视频属于整个课时，任何活动的正文都能用：点“复制插入代码”，再粘贴到编辑器里。
+      在编辑器里用图片按钮上传的图片也会出现在这里。
+    </Typography.Paragraph>
+    <div style={{ marginBottom: 16 }}>
+      <Space wrap>
         <Upload
           customRequest={() => { }}
           beforeUpload={handleImageBeforeUpload}
@@ -67,19 +71,14 @@ const PublicMediaPanel = ({ copyMarkdownMediaCode, copyMediaUrlToClipboard, cour
             上传视频
           </Button>
         </Upload>
-        <Button
-          onClick={loadPublicMedias}
-          icon={<FileImageOutlined />}
-        >
-          刷新媒体列表
-        </Button>
+        <Tooltip title="刷新">
+          <Button onClick={loadPublicMedias} icon={<ReloadOutlined />} aria-label="刷新" />
+        </Tooltip>
       </Space>
-      <Typography.Text type="secondary">
-        公开媒体可以在所有活动中通过Markdown引用
-      </Typography.Text>
     </div>
     <Table
       loading={loadingMedias}
+      locale={{ emptyText: '还没有图片和视频' }}
       dataSource={publicMedias.map(media => ({ ...media, key: media.path }))}
       columns={[
         {
@@ -100,7 +99,6 @@ const PublicMediaPanel = ({ copyMarkdownMediaCode, copyMediaUrlToClipboard, cour
           dataIndex: 'filename',
           key: 'filename',
           ellipsis: true,
-          width: '30%'
         },
         {
           title: '大小',
@@ -112,25 +110,23 @@ const PublicMediaPanel = ({ copyMarkdownMediaCode, copyMediaUrlToClipboard, cour
         {
           title: '操作',
           key: 'action',
-          width: 180,
+          width: 240,
           render: (_, record) => (
-            <Space size="small">
+            <Space size={0}>
               <Button
                 type="link"
                 size="small"
                 icon={<CopyOutlined />}
                 onClick={() => copyMediaUrlToClipboard(record)}
-                title="复制URL"
               >
-                URL
+                复制地址
               </Button>
               <Button
                 type="link"
                 size="small"
                 onClick={() => copyMarkdownMediaCode(record)}
-                title="复制Markdown"
               >
-                MD
+                复制插入代码
               </Button>
               <Popconfirm
                 title={`确定要删除这${record.mediaType === 'video' ? '个视频' : '张图片'}吗？`}
@@ -154,9 +150,6 @@ const PublicMediaPanel = ({ copyMarkdownMediaCode, copyMediaUrlToClipboard, cour
       size="small"
       scroll={{ x: 'max-content' }}
     />
-    {publicMedias.length === 0 && !loadingMedias && (
-      <Empty description="暂无公开媒体文件" image={Empty.PRESENTED_IMAGE_SIMPLE} />
-    )}
   </>
 );
 
