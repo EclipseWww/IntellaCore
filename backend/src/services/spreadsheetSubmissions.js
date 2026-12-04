@@ -41,11 +41,20 @@ async function getOrCreateStudentSubmission({ userId, lessonId, activityId, Mode
   const filter = { userId, lessonId, activityId };
   const existing = pickSubmission(await Model.find(filter));
   if (existing) return existing;
-  return Model.findOneAndUpdate(
-    filter,
-    { $setOnInsert: { spreadsheetData: EMPTY_SHEET(), status: 'draft' } },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
+  try {
+    return await Model.findOneAndUpdate(
+      filter,
+      { $setOnInsert: { spreadsheetData: EMPTY_SHEET(), status: 'draft' } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+  } catch (error) {
+    // 唯一索引下如果两个请求同时触发 upsert，落败的一方重新读取已创建的那条即可
+    if (error?.code === 11000) {
+      const created = pickSubmission(await Model.find(filter));
+      if (created) return created;
+    }
+    throw error;
+  }
 }
 
 module.exports = { pickSubmission, duplicateDrafts, getOrCreateStudentSubmission, EMPTY_SHEET };

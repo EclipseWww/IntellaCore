@@ -17,6 +17,7 @@ function setup(total = 35) {
     },
     '../models/User': { find: () => ({ select: async () => [{ _id: 'student' }] }) },
     '../models/Class': { find: () => ({ select: () => ({ sort: async () => [] }) }) },
+    '../services/typingAttempts': require('../services/typingAttempts'),
     '../utils/logger': logger, '../models/Achievement': {}, '../utils/pointsManager': {}, mongoose: {}
   });
   return { controller, calls };

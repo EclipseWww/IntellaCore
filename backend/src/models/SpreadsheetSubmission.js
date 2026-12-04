@@ -49,8 +49,12 @@ const spreadsheetSubmissionSchema = new mongoose.Schema({
     timestamps: true
 });
 
-// 添加索引
-spreadsheetSubmissionSchema.index({ userId: 1, lessonId: 1, activityId: 1 });
+// 添加索引：每个学生每个表格活动只保留一条记录。
+// 旧数据库里可能存在同名普通索引或重复空草稿，可先在管理员后台运行 cleanDuplicateSpreadsheetDrafts.js 清理并同步唯一索引。
+spreadsheetSubmissionSchema.index(
+    { userId: 1, lessonId: 1, activityId: 1 },
+    { unique: true, name: 'user_lesson_activity_unique' }
+);
 spreadsheetSubmissionSchema.index({ lessonId: 1, activityId: 1 });
 spreadsheetSubmissionSchema.index({ userId: 1, submittedAt: -1 });
 

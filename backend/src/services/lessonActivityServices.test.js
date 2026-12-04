@@ -80,3 +80,17 @@ test('获取或创建：已有记录直接返回，没有时用 upsert 新建草
   assert.equal(calls[1].options.upsert, true);
   assert.equal(calls[1].update.$setOnInsert.status, 'draft');
 });
+
+test('获取或创建：并发 upsert 遇到唯一索引冲突时重新读取已创建的记录', async () => {
+  let findCount = 0;
+  const winner = { _id: 's1', status: 'draft', updatedAt: 1 };
+  const Model = {
+    find: async () => (++findCount === 1 ? [] : [winner]),
+    findOneAndUpdate: async () => {
+      const error = new Error('E11000 duplicate key error');
+      error.code = 11000;
+      throw error;
+    }
+  };
+  assert.equal(await getOrCreateStudentSubmission({ userId: 'u', lessonId: 'l', activityId: 'a', Model }), winner);
+});

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Empty, List, Modal, Space, Spin, Typography } from 'antd';
 import { CheckCircleOutlined, FileTextOutlined, FormOutlined } from '@ant-design/icons';
 import { Light as SyntaxHighlighter } from 'react-syntax-highlighter';
@@ -21,15 +21,20 @@ const showPlainGrade = submission => !hasOfficeAutoGrade(submission) || isManual
 /** 提交的 Python 文件内容（每次提交分别加载，旧的提交也能看到代码） */
 function usePythonCode(open, submissions) {
   const [codes, setCodes] = useState({}); // { [submissionId]: { loading, text, error } }
+  const requestedRef = useRef(new Set());
   useEffect(() => {
     if (!open) return;
-    submissions.filter(item => isPythonFile(item.content?.file) && !codes[item._id]).forEach(item => {
+    submissions.filter(item => isPythonFile(item.content?.file) && !requestedRef.current.has(item._id)).forEach(item => {
+      requestedRef.current.add(item._id);
       setCodes(prev => ({ ...prev, [item._id]: { loading: true } }));
       api.get(`/submissions/${item._id}/preview`, { responseType: 'text', transformResponse: data => data })
         .then(response => setCodes(prev => ({ ...prev, [item._id]: { text: response.data || '' } })))
-        .catch(() => setCodes(prev => ({ ...prev, [item._id]: { error: true } })));
+        .catch(() => {
+          requestedRef.current.delete(item._id);
+          setCodes(prev => ({ ...prev, [item._id]: { error: true } }));
+        });
     });
-  }, [open, submissions]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, submissions]);
   return codes;
 }
 

@@ -7,6 +7,7 @@ function setup(doc) {
   const submission = { userId: 'stu', status: 'submitted', markModified() {}, save: async () => { saves++; }, ...doc };
   const controller = load(require.resolve('./spreadsheetSubmissionController'), {
     '../models/SpreadsheetSubmission': { findById: async () => submission },
+    '../services/spreadsheetSubmissions': require('../services/spreadsheetSubmissions'),
     mongoose: require('mongoose')
   });
   const call = async body => { const res = response(); await controller.updateSubmission({ params: { id: 's' }, body, user: { id: 'stu', role: 'student' } }, res); return res; };

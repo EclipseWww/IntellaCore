@@ -147,9 +147,11 @@ const LessonDetail = ({ lessonId, courseId: routeCourseId, unitId: routeUnitId, 
     }
   }, [courseId, unitId, lessonId]);
 
+  const activityId = activity?._id;
+  const activityRequiresSubmission = activity ? usesAssignmentSubmission(activity) : false;
   useEffect(() => {
-    if (activity && usesAssignmentSubmission(activity)) fetchSubmissions(activity._id);
-  }, [activity?._id, fetchSubmissions]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (activityId && activityRequiresSubmission) fetchSubmissions(activityId);
+  }, [activityId, activityRequiresSubmission, fetchSubmissions]);
 
   const afterAssignmentSubmit = useCallback(async activityId => {
     await fetchSubmissions(activityId);
