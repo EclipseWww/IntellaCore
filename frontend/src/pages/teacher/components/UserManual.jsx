@@ -753,11 +753,19 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.11.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.11.1</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.11.1 (2026-12-04)</strong>
+                                    <ul>
+                                        <li>学习资源可以上传 HTML 网页（.html / .htm），适合放互动小程序、范例网页。学生点资源卡片直接打开网页，也可以下载；老师在课时编辑页的学习资源列表中可点“预览”，看到的和学生一样。网页中的脚本可以正常运行，但放在隔离的沙箱里，读不到本站的登录信息；GBK 编码的老网页也能正常显示中文。网页需是单个文件，里面的图片请写成网址或内嵌。</li>
+                                        <li>管理员可以在“系统管理 → 教师可上传的学习资源类型”中设置教师能上传哪些文件（如加上 .sb3、去掉 .avi），保存后立即生效，也可一键恢复默认；已上传的资源不受影响。.exe、.bat、.js 等可执行程序和脚本为了学生电脑的安全始终不能上传。</li>
+                                        <li>上传学习资源时，文件选择框只列出管理员允许的类型；选了不支持的文件会直接提示允许哪些类型，不再只显示“文件上传失败”。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.11.0 (2026-12-04)</strong>
                                     <ul>

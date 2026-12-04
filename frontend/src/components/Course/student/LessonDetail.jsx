@@ -31,6 +31,7 @@ import {
 import { courseManagementAPI, API_BASE_URL, typingAPI, quizAPI, classAPI, flowchartAPI, spreadsheetActivityAPI, lessonAPI } from '../../../services/api';
 import AutoGradeFeedback from './AutoGradeFeedback';
 import { isManualGrade, getAutoGrade } from '../../../utils/submissionGrading';
+import { HTML_PREVIEW_SANDBOX, decodeHtmlBytes, isHtmlResource, showHtmlInWindow } from '../../../utils/htmlResource';
 import TypingPractice from '../../Typing/TypingPractice';
 import MxGraphEditor from '../../mxgraph/MxGraphEditor';
 import SpreadsheetEditor from '../../Spreadsheet/LazySpreadsheetEditor';
@@ -200,7 +201,7 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
   const [spreadsheetSubmissionMap, setSpreadsheetSubmissionMap] = useState({}); // 表格提交记录
   const [currentSpreadsheetSubmission, setCurrentSpreadsheetSubmission] = useState(null); // 当前选中的表格提交记录
   const [showHtmlPreview, setShowHtmlPreview] = useState(false);
-  const [htmlPreviewUrl, setHtmlPreviewUrl] = useState('');
+  const [htmlPreviewContent, setHtmlPreviewContent] = useState('');
   const [htmlPreviewTitle, setHtmlPreviewTitle] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [allowAiUsage, setAllowAiUsage] = useState(false);
@@ -871,85 +872,38 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
     }
   };
 
-  // 添加HTML资源预览函数
+  // HTML 网页资源：在沙箱中预览（网页脚本可运行，但拿不到本站登录信息）
   const handleHtmlPreview = async (resource) => {
+    if (!resource.path) {
+      message.error('资源路径无效');
+      return;
+    }
+    const hide = message.loading('正在打开网页…', 0);
     try {
-      if (!resource.path) {
-        message.error('资源路径无效');
-        return;
-      }
-
-      // 检查文件类型是否为HTML
-      const isHtml = resource.originalName?.toLowerCase().endsWith('.html') ||
-        resource.mimeType === 'text/html' ||
-        resource.filename?.toLowerCase().endsWith('.html') ||
-        resource.title?.toLowerCase().endsWith('.html') ||
-        resource.path?.toLowerCase().endsWith('.html');
-
-      if (!isHtml) {
-        message.error('只能预览HTML文件');
-        return;
-      }
-
-      // 显示加载中
-      message.loading('加载HTML预览...', 0);
-
-      // 获取HTML文件内容
       const cleanPath = resource.path.replace('resources/', '');
       const response = await fetch(
         `${API_BASE_URL}/api/download/resource/${cleanPath}`,
-        {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          }
-        }
+        { headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` } }
       );
-
-      if (!response.ok) {
-        throw new Error('获取HTML内容失败');
-      }
-
-      // 获取HTML内容
-      const htmlContent = await response.text();
-
-      // 创建Blob对象
-      const htmlBlob = new Blob([htmlContent], { type: 'text/html' });
-
-      // 创建Blob URL
-      const blobUrl = URL.createObjectURL(htmlBlob);
-
-      // 设置预览URL和标题
-      setHtmlPreviewUrl(blobUrl);
-      setHtmlPreviewTitle(resource.title || resource.originalName);
-
-      // 显示预览模态框
+      if (!response.ok) throw new Error('获取网页内容失败');
+      setHtmlPreviewContent(decodeHtmlBytes(await response.arrayBuffer()));
+      setHtmlPreviewTitle(resource.title || resource.originalName || resource.filename);
       setShowHtmlPreview(true);
-
-      // 关闭加载提示
-      message.destroy();
     } catch (error) {
-      message.destroy();
-      message.error('预览HTML失败');
+      message.error('打开网页失败');
+    } finally {
+      hide();
     }
   };
 
-  // 添加在新窗口打开HTML预览的函数
-  const openHtmlInNewWindow = async () => {
-    try {
-      if (!htmlPreviewUrl) {
-        message.error('预览内容不可用');
-        return;
-      }
-
-      // 在新窗口打开当前已加载的HTML内容
-      const newWindow = window.open(htmlPreviewUrl, '_blank');
-
-      // 当窗口关闭时不释放Blob URL，因为模态框还在使用
-      if (newWindow) {
-        message.success('已在新窗口打开');
-      }
-    } catch (error) {
-      message.error('打开HTML失败');
+  // 在新窗口打开正在预览的网页（同样放在沙箱里）
+  const openHtmlInNewWindow = () => {
+    if (!htmlPreviewContent) {
+      message.error('网页内容不可用');
+      return;
+    }
+    if (!showHtmlInWindow(window.open('', '_blank'), htmlPreviewContent, htmlPreviewTitle)) {
+      message.error('新窗口被浏览器拦截了，请允许本站弹出窗口');
     }
   };
 
@@ -1272,12 +1226,7 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
                 grid={{ gutter: 16, xs: 1, sm: 1, md: 2, lg: 2, xl: 3, xxl: 3 }}
                 dataSource={activity.resources}
                 renderItem={resource => {
-                  // 检查是否为HTML文件
-                  const isHtml = resource.originalName?.toLowerCase().endsWith('.html') ||
-                    resource.mimeType === 'text/html' ||
-                    resource.filename?.toLowerCase().endsWith('.html') ||
-                    resource.title?.toLowerCase().endsWith('.html') ||
-                    resource.path?.toLowerCase().endsWith('.html');
+                  const isHtml = isHtmlResource(resource);
 
                   // 检查是否为图片文件
                   const isImage = resource.originalName?.toLowerCase().match(/\.(jpg|jpeg|png|gif|bmp)$/) ||
@@ -1301,9 +1250,11 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
                           transition: 'all 0.3s'
                         }}
                         onClick={(e) => {
-                          // 视频默认预览，其它类型默认下载
+                          // 视频、网页默认打开，其它类型默认下载
                           if (isVideo) {
                             handleVideoPreview(resource);
+                          } else if (isHtml) {
+                            handleHtmlPreview(resource);
                           } else {
                             handleResourceDownload(resource);
                           }
@@ -2065,11 +2016,7 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
             onCancel={() => {
               setShowHtmlPreview(false);
               setIsFullscreen(false);
-              // 释放Blob URL
-              if (htmlPreviewUrl) {
-                URL.revokeObjectURL(htmlPreviewUrl);
-                setHtmlPreviewUrl('');
-              }
+              setHtmlPreviewContent('');
             }}
             footer={null}
             width={isFullscreen ? "100%" : "80%"}
@@ -2093,16 +2040,16 @@ const LessonDetail = ({ lessonId, courseId, unitId, initialActivityId = null }) 
             maskClosable={false} // 禁止点击遮罩层关闭模态框
             keyboard={false} // 禁止按ESC键关闭模态框
           >
-            {htmlPreviewUrl && (
+            {htmlPreviewContent && (
               <iframe
-                src={htmlPreviewUrl}
+                srcDoc={htmlPreviewContent}
                 style={{
                   width: '100%',
                   height: '100%',
                   border: 'none'
                 }}
-                title="HTML预览"
-                sandbox="allow-same-origin allow-scripts"
+                title="网页预览"
+                sandbox={HTML_PREVIEW_SANDBOX}
               />
             )}
           </Modal>

@@ -49,6 +49,7 @@ import ImageResizeModal from './components/lessonEdit/ImageResizeModal';
 import { activityKey, typeChangeWarning, newActivityDraft, duplicateActivity } from './components/lessonEdit/lessonEditHelpers';
 import MarkdownEditor from '../../components/shared/MarkdownEditor';
 import teacherTheme from '../../theme/teacherTheme';
+import { decodeHtmlBytes, showHtmlInWindow } from '../../utils/htmlResource';
 import './LessonEdit.css';
 
 // 活动说明在学生端的显示位置
@@ -579,7 +580,7 @@ const LessonEdit = () => {
       await fetchLessonDetails();
       return response;
     } catch (error) {
-      message.error('文件上传失败');
+      message.error(error.response?.data?.message || '文件上传失败', 6);
       return false;
     }
   };
@@ -808,6 +809,26 @@ const LessonEdit = () => {
     } catch (error) {
       console.error('下载资源失败:', error);
       message.error('下载资源失败: ' + (error.response?.data?.message || error.message));
+    }
+  };
+
+  // 在新窗口的沙箱中打开 HTML 资源，和学生看到的一样；窗口要在点击时同步打开，否则会被拦截
+  const handlePreviewHtmlResource = async (record) => {
+    const win = window.open('', '_blank');
+    if (!win) {
+      message.error('新窗口被浏览器拦截了，请允许本站弹出窗口');
+      return;
+    }
+    try {
+      const cleanPath = record.path.replace('resources/', '');
+      const response = await fetch(`${API_BASE_URL}/api/download/resource/${cleanPath}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      });
+      if (!response.ok) throw new Error('获取网页内容失败');
+      showHtmlInWindow(win, decodeHtmlBytes(await response.arrayBuffer()), record.title || record.originalName || record.filename);
+    } catch (error) {
+      win.close();
+      message.error('打开网页失败');
     }
   };
 
@@ -1304,6 +1325,7 @@ const LessonEdit = () => {
                         handleDeleteResource={handleDeleteResource}
                         handleDownloadResource={handleDownloadResource}
                         handleUpload={handleUpload}
+                        handlePreviewHtmlResource={handlePreviewHtmlResource}
                       />
                             </>
                           )

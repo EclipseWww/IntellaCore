@@ -10,6 +10,7 @@ const readdir = util.promisify(fs.readdir);
 const stat = util.promisify(fs.stat);
 const logger = require('../utils/logger');
 const semesterUtils = require('../utils/semesterUtils');
+const resourceFileTypes = require('../utils/resourceFileTypes');
 
 // AI 服务配置（含 API Key）仅管理员可读写，避免学生/教师通过设置接口拿到密钥
 const isAdminOnlyKey = key => typeof key === 'string' && key.startsWith('ai.');
@@ -71,6 +72,12 @@ const settingController = {
         if (typeof value !== 'string' || value.length > 72) return res.status(400).json({ message: '密码须为字符串，最多72个字符，可留空' });
         value = await require('bcryptjs').hash(value, 12);
       }
+      if (key === resourceFileTypes.SETTING_KEY) {
+        if (req.user.role !== 'admin') return res.status(403).json({ message: '仅管理员可以设置教师可上传的文件类型' });
+        const { extensions, error } = resourceFileTypes.normalizeExtensions(value);
+        if (error) return res.status(400).json({ message: error });
+        value = extensions;
+      }
 
       const setting = await Setting.findOneAndUpdate(
         { key },
@@ -78,9 +85,38 @@ const settingController = {
         { new: true, upsert: true }
       );
 
+      if (key === resourceFileTypes.SETTING_KEY) resourceFileTypes.clearResourceExtensionsCache();
       res.json(setting.key === 'studentLogoutPassword' ? { key: setting.key, configured: true } : setting);
     } catch (error) {
       logger.error('更新设置失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
+  // 教师可上传的学习资源类型（未设置时为默认列表），教师上传时用来限制文件选择框，管理员设置时用来显示
+  async getResourceFileTypes(req, res) {
+    try {
+      const setting = await Setting.findOne({ key: resourceFileTypes.SETTING_KEY });
+      res.json({
+        extensions: await resourceFileTypes.getAllowedResourceExtensions(),
+        customized: !!setting,
+        defaults: resourceFileTypes.DEFAULT_RESOURCE_EXTENSIONS,
+        blocked: resourceFileTypes.BLOCKED_RESOURCE_EXTENSIONS
+      });
+    } catch (error) {
+      logger.error('获取学习资源类型失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
+  // 恢复默认的学习资源类型（删除管理员的设置）
+  async resetResourceFileTypes(req, res) {
+    try {
+      await Setting.deleteOne({ key: resourceFileTypes.SETTING_KEY });
+      resourceFileTypes.clearResourceExtensionsCache();
+      res.json({ extensions: resourceFileTypes.DEFAULT_RESOURCE_EXTENSIONS, customized: false });
+    } catch (error) {
+      logger.error('恢复默认学习资源类型失败', { error: error.message, stack: error.stack });
       res.status(500).json({ message: '服务器错误' });
     }
   },

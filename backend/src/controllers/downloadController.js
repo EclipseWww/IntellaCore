@@ -49,6 +49,7 @@ exports.downloadFile = async (req, res) => {
     const ext = path.extname(fileName).toLowerCase();
 
     // MIME类型映射
+    // 不要加入 .html/.htm/.svg：这类文件按 application/octet-stream 返回，即使带 inline=1 也不会在本站域名下当网页打开
     const mimeTypes = {
       '.pdf': 'application/pdf',
       '.doc': 'application/msword',

@@ -102,6 +102,28 @@ router.get('/system-stats', auth, (req, res, next) => {
   next();
 }, settingController.getSystemStats);
 
+const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ message: '仅管理员可以操作' }));
+
+/**
+ * @swagger
+ * /settings/resource-file-types:
+ *   get:
+ *     tags:
+ *       - 设置
+ *     summary: 教师可上传的学习资源类型
+ *     description: 返回当前允许的扩展名（管理员未设置时为默认列表）、默认列表和始终禁止的类型。修改用 PUT /settings/resource.allowedExtensions（仅管理员）
+ *     security:
+ *       - bearerAuth: []
+ *   delete:
+ *     tags:
+ *       - 设置
+ *     summary: 恢复默认的学习资源类型（仅管理员）
+ *     security:
+ *       - bearerAuth: []
+ */
+router.get('/resource-file-types', auth, settingController.getResourceFileTypes);
+router.delete('/resource-file-types', auth, adminOnly, settingController.resetResourceFileTypes);
+
 /**
  * @swagger
  * /settings/{key}:

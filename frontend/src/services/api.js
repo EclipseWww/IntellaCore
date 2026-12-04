@@ -264,6 +264,11 @@ export const getSettings = async (key) => {
   }
 };
 
+// 教师可上传的学习资源类型：{ extensions, customized, defaults, blocked }
+export const getResourceFileTypes = async () => (await api.get('/settings/resource-file-types')).data;
+export const saveResourceFileTypes = async (extensions) => (await api.put('/settings/resource.allowedExtensions', { value: extensions })).data;
+export const resetResourceFileTypes = async () => (await api.delete('/settings/resource-file-types')).data;
+
 // 更新设置
 export const updateSetting = async (key, value) => {
   try {

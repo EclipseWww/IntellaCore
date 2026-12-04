@@ -26,6 +26,12 @@ export const fileTypeLabel = (resource = {}) => {
   return ext && ext.length <= 5 ? ext : '文件';
 };
 
+/** 文件扩展名是否在允许的列表中（列表由管理员在系统管理中设置） */
+export const isAllowedResourceFile = (name = '', extensions = []) => {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 && extensions.includes(name.slice(dot).toLowerCase());
+};
+
 /** 上传时间固定格式，不随浏览器语言变化 */
 export const formatTime = (time) => (time ? dayjs(time).format('YYYY-MM-DD HH:mm') : '—');
 

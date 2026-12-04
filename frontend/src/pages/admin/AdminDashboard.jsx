@@ -7,6 +7,7 @@ import ScheduleSettings from '../../components/Schedule/ScheduleSettings';
 import ScriptsTab from './components/ScriptsTab';
 import ArchiveTab from './components/ArchiveTab';
 import FileCleanupModal from './components/FileCleanupModal';
+import ResourceFileTypesCard from './components/ResourceFileTypesCard';
 import { formatClassName, classGroupKey, classGroupLabel, compareClassGroupKeys } from '../../utils/className';
 
 const { Header, Content } = Layout;
@@ -1327,6 +1328,7 @@ const AdminDashboard = () => {
                     message="保存后新配置将在约60秒内自动生效（服务端缓存）。" />
                 </Form>
               </Card>
+        <ResourceFileTypesCard />
         <Card title="学生退出密码" style={{ marginBottom: 24 }}>
           <p>允许空密码和短密码；保存空密码后，学生无需输入密码即可确认退出。</p>
           <Space><Input.Password placeholder="可留空，最多72个字符" maxLength={72} value={logoutPassword} onChange={e => setLogoutPassword(e.target.value)} />

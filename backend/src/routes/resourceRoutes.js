@@ -13,6 +13,7 @@ guardPathParams(router, ['courseId', 'unitId', 'lessonId', 'filename']);
 
 const resourceController = require('../controllers/resourceController');
 const { promisify } = require('util');
+const { getAllowedResourceExtensions } = require('../utils/resourceFileTypes');
 const fs = require('fs');
 const mkdir = promisify(fs.mkdir);
 
@@ -43,17 +44,15 @@ const upload = multer({
     fileSize: (process.env.MAX_RESOURCE_FILE_SIZE || 50) * 1024 * 1024 // 从环境变量读取，默认50MB
   },
   fileFilter: function (req, file, cb) {
-    // 放开常见文档与代码文本类：含 txt、c、cpp、py 等
-    const allowedExts = [
-      '.doc', '.docx', '.pdf', '.ppt', '.pptx', '.xls', '.xlsx',
-      '.zip', '.rar', '.txt', '.py', '.c', '.cpp',
-      '.jpg', '.jpeg', '.png', '.gif', '.mp4', '.avi', '.mp3', '.wav'
-    ];
+    // 允许的类型由管理员在“系统管理”中设置；HTML 网页的下载接口一律按附件返回，学生端在沙箱中打开
     const ext = path.extname(file.originalname).toLowerCase();
-    if (allowedExts.includes(ext)) {
-      return cb(null, true);
-    }
-    return cb(new Error('不支持的文件类型'));
+    getAllowedResourceExtensions()
+      .then(allowed => {
+        if (allowed.includes(ext)) return cb(null, true);
+        req.fileValidationError = `不支持上传 ${ext || '没有扩展名的'} 文件，管理员允许的类型：${allowed.join('、')}`;
+        return cb(null, false);
+      })
+      .catch(cb);
   }
 });
 

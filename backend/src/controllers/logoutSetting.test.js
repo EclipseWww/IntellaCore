@@ -65,3 +65,28 @@ test('AI service settings (API key) are readable and writable only by administra
   assert.equal((await call('getSetting', 'ai.apiKey', 'admin')).body.value, 'sk-secret');
   assert.equal((await call('getAllSettings', undefined, 'admin')).body.length, 4);
 });
+
+test('only administrators can change teacher upload file types; values are validated', async () => {
+  let stored = null;
+  const mocks = {
+    '../models/Setting': { findOneAndUpdate: async (query, update) => (stored = { ...query, ...update }) },
+    '../utils/logger': { info() {}, warn() {}, error() {} },
+    '../utils/resourceFileTypes': require('../utils/resourceFileTypes'),
+    '../services/maintenanceTasks': {}
+  };
+  const context = { module: { exports: {} }, require: name => mocks[name] || (name.startsWith('../') ? {} : require(name)), __dirname, Date, console };
+  vm.runInNewContext(fs.readFileSync(require.resolve('./settingController'), 'utf8'), context);
+  async function save(value, role = 'admin') {
+    const res = { code: 200, status(code) { this.code = code; return this; }, json(body) { this.body = body; } };
+    await context.module.exports.updateSetting({ params: { key: 'resource.allowedExtensions' }, body: { value }, user: { role } }, res);
+    return res;
+  }
+  assert.equal((await save(['.pdf', '.exe'], 'teacher')).code, 403);
+  assert.equal(stored, null);
+  const blocked = await save(['.pdf', 'exe']);
+  assert.equal(blocked.code, 400);
+  assert.match(blocked.body.message, /\.exe/);
+  assert.equal(stored, null);
+  assert.equal((await save(['PDF', 'html'])).code, 200);
+  assert.deepEqual([...stored.value], ['.pdf', '.html']);
+});

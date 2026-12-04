@@ -14,6 +14,9 @@ if (!fs.existsSync(UPLOAD_DIR)) {
 
 exports.uploadActivityResource = async (req, res) => {
   try {
+    if (req.fileValidationError) {
+      return res.status(400).json({ message: req.fileValidationError });
+    }
     if (!req.file) {
       logger.warn('没有上传文件');
       return res.status(400).json({ message: '没有上传文件' });
@@ -85,6 +88,8 @@ function getFileType(filename) {
     '.mp3': 'audio',
     '.wav': 'audio',
     '.py': 'document',
+    '.html': 'document',
+    '.htm': 'document',
     '.zip': 'other',
     '.rar': 'other'
   };
