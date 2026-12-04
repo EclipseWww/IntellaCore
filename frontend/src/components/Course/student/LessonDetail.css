@@ -25,15 +25,26 @@
   overflow: hidden;
 }
 
+/*
+ * 左侧顶部和右侧的分隔线要对齐（高度都按 border-box 计算，含 1px 下边线）：
+ * 展开时 = 课时标题栏 40px + 活动区上边距 16px + 活动标题栏 51px = 107px，与活动标题下的线对齐；
+ * 收起时 = 40px，与课时标题栏下的线对齐。
+ */
 .lesson-sider-head {
   flex-shrink: 0;
-  padding: 16px 16px 12px;
+  box-sizing: border-box;
+  height: 107px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 16px;
   border-bottom: 1px solid #f0f0f0;
 }
 
 .lesson-sider-head.collapsed {
-  padding: 16px 0 12px;
-  text-align: center;
+  height: 40px;
+  padding: 0;
+  align-items: center;
 }
 
 .lesson-back {
@@ -54,7 +65,7 @@
 }
 
 .lesson-progress-summary {
-  margin-top: 10px;
+  margin-top: 8px;
   font-size: 13px;
 }
 
@@ -81,9 +92,19 @@
   white-space: normal;
 }
 
+/* 收起时第一个图标与右侧活动标题图标居中对齐：40 + 8 + 4 + 44/2 = 74 = 40 + 16 + 36/2 */
+.lesson-menu.ant-menu-inline-collapsed {
+  padding-top: 8px;
+}
+
 .lesson-menu.ant-menu-inline-collapsed > .ant-menu-item {
   height: 44px;
   line-height: 44px;
+  margin-block: 4px;
+}
+
+.lesson-menu.ant-menu-inline-collapsed .lesson-menu-icon {
+  vertical-align: middle;
 }
 
 .lesson-menu .ant-menu-title-content {
@@ -197,6 +218,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  box-sizing: border-box;
   height: 40px;
   padding: 0 16px;
   border-bottom: 1px solid #f0f0f0;
@@ -255,12 +277,15 @@
   padding: 8px 12px 12px;
 }
 
+/* 最小高度 51px（36px 图标 + 14px + 1px 线），与左侧展开时顶部的分隔线对齐 */
 .activity-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  box-sizing: border-box;
+  min-height: 51px;
   padding-bottom: 14px;
   margin-bottom: 16px;
   border-bottom: 1px solid #f0f0f0;
@@ -551,11 +576,10 @@
   padding: 80px 24px;
 }
 
-/* 活动末尾的“下一个” */
+/* 活动末尾的“下一个”：靠内容区右边，宽屏上右侧不留大片空白 */
 .lesson-next {
   display: flex;
   justify-content: flex-end;
-  max-width: 960px;
   margin-top: 32px;
   padding-top: 16px;
   border-top: 1px dashed #f0f0f0;
