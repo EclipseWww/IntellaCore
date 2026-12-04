@@ -118,17 +118,6 @@ if (typeof document !== 'undefined') {
       const styleSheet = document.createElement('style');
       styleSheet.id = 'course-ai-helper-styles';
       styleSheet.textContent = `
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: translateX(-50%) translateY(10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateX(-50%) translateY(0);
-          }
-        }
-
         .chat-messages-container {
           -ms-overflow-style: none;  /* IE and Edge */
           scrollbar-width: none;  /* Firefox */
@@ -265,6 +254,7 @@ const CourseAIHelper = ({
   chapterId,
   courseUnitId,
   lessonId,
+  activityId,
   currentContent,
   courseName,
   courseDescription,
@@ -282,7 +272,6 @@ const CourseAIHelper = ({
   const [currentResponse, setCurrentResponse] = useState('');
   const messagesEndRef = useRef(null);
   const eventSourceRef = useRef(null);
-  const [classSettings, setClassSettings] = useState(null);
   const [isCheckingPermission, setIsCheckingPermission] = useState(false);
   const [suggestedQuestions, setSuggestedQuestions] = useState([]);
 
@@ -384,30 +373,6 @@ const CourseAIHelper = ({
     loadHistory(1);
   }, [courseId]);
 
-  // 获取班级设置
-  const fetchClassSettings = async () => {
-    try {
-      const userStr = localStorage.getItem('user');
-
-      const user = JSON.parse(userStr);
-
-      if (!user || !user.id) {
-        return;
-      }
-
-      const classSettings = await classAPI.getUserClassSettings(user.id);
-      setClassSettings(classSettings);
-    } catch (error) {
-      console.error('获取班级设置失败:', error);
-      message.error('获取班级设置失败');
-    }
-  };
-
-  // 在组件加载时获取班级设置
-  useEffect(() => {
-    fetchClassSettings();
-  }, []);
-
   const handleSendMessage = async () => {
     const trimmedInput = inputValue.trim();
     if (!trimmedInput) {
@@ -473,7 +438,9 @@ const CourseAIHelper = ({
         courseId: courseId || '',
         lessonId: lessonId || '',
         courseUnitId: courseUnitId || '',
-        contextContent: currentContent || '',
+        // 当前活动：服务器按活动 ID 取活动说明（说明可能很长，不放进地址）
+        activityId: activityId || '',
+        contextContent: activityId ? '' : (currentContent || ''),
         messageId: currentChatId, // 添加现有消息ID
         token
       }).toString();

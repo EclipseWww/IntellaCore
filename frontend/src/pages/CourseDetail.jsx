@@ -11,8 +11,7 @@ import {
   Tag,
   Space,
   Button,
-  message,
-  Modal
+  message
 } from 'antd';
 import {
   BookOutlined,
@@ -22,7 +21,6 @@ import {
 } from '@ant-design/icons';
 import CourseAIHelper from '../components/Course/student/CourseAIHelper';
 import CourseUnitList from '../components/Course/student/CourseUnitList';
-import LessonDetail from '../components/Course/student/LessonDetail';
 import { courseManagementAPI } from '../services/api';
 import StudentHeader from '../layouts/StudentHeader';
 
@@ -34,9 +32,7 @@ const CourseDetail = () => {
   const navigate = useNavigate();
   const [course, setCourse] = useState(null);
   const [progress, setProgress] = useState(null);
-  const [selectedLesson, setSelectedLesson] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [lessonModalVisible, setLessonModalVisible] = useState(false);
 
   usePageTitle(course?.title);
 
@@ -76,11 +72,6 @@ const CourseDetail = () => {
     }
   };
 
-  const handleLessonClick = (lessonId) => {
-    setSelectedLesson(lessonId);
-    setLessonModalVisible(true);
-  };
-
   const handleBackToHome = () => {
     navigate('/student');
   };
@@ -97,7 +88,6 @@ const CourseDetail = () => {
       children: (
         <CourseUnitList 
           courseId={courseId}
-          onLessonClick={handleLessonClick}
           defaultExpanded={true}
         />
       )
@@ -165,17 +155,6 @@ const CourseDetail = () => {
         </Row>
       </Content>
 
-      <Modal
-        title="课时详情"
-        open={lessonModalVisible}
-        onCancel={() => setLessonModalVisible(false)}
-        width={1000}
-        footer={null}
-      >
-        {selectedLesson && (
-          <LessonDetail lessonId={selectedLesson} />
-        )}
-      </Modal>
     </Layout>
   );
 };

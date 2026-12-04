@@ -1,5 +1,6 @@
 const SpreadsheetSubmission = require('../models/SpreadsheetSubmission');
 const logger = require('../utils/logger');
+const { getOrCreateStudentSubmission, pickSubmission, EMPTY_SHEET } = require('../services/spreadsheetSubmissions');
 
 // Get or create a submission for a student for a specific activity
 exports.getOrCreateSubmission = async (req, res) => {
@@ -7,30 +8,15 @@ exports.getOrCreateSubmission = async (req, res) => {
         const { lessonId, activityId } = req.params;
         const userId = req.user.id;
 
-        let submission = await SpreadsheetSubmission.findOne({ userId, lessonId, activityId });
-
-        if (!submission) {
-            submission = new SpreadsheetSubmission({
-                userId,
-                lessonId,
-                activityId,
-                spreadsheetData: [{
-                    name: 'Sheet1',
-                    celldata: [],
-                    config: {},
-                    index: 0,
-                    status: 1,
-                    order: 0,
-                    row: 50,
-                    column: 26
-                }],
-                status: 'draft'
-            });
-            if (req.user.role === 'student') {
-                await submission.save();
-                logger.info('创建新的电子表格草稿(已写入数据库)');
-            } else {
-                submission._id = new require('mongoose').Types.ObjectId();
+        let submission;
+        if (req.user.role === 'student') {
+            // 学生打开表格活动时才调用；同一学生同一活动只保留一条记录
+            submission = await getOrCreateStudentSubmission({ userId, lessonId, activityId, Model: SpreadsheetSubmission });
+        } else {
+            // 教师模拟学生：只读取，不写入数据库
+            submission = pickSubmission(await SpreadsheetSubmission.find({ userId, lessonId, activityId }));
+            if (!submission) {
+                submission = new SpreadsheetSubmission({ userId, lessonId, activityId, spreadsheetData: EMPTY_SHEET(), status: 'draft' });
                 logger.info('教师模拟：创建新的电子表格草稿(未写入数据库)');
             }
         }
@@ -49,7 +35,7 @@ exports.getOrCreateSubmission = async (req, res) => {
     }
 };
 
-// Update spreadsheet submission
+// Update a submission
 exports.updateSubmission = async (req, res) => {
     try {
         const { id } = req.params;

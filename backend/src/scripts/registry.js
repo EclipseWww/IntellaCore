@@ -53,5 +53,13 @@ module.exports = [
         file: 'unifyLessonActivities.js',
         dangerous: true,
         requiresConfirmation: true
+    },
+    {
+        id: 'clean-duplicate-spreadsheet-drafts',
+        name: '清理重复的表格草稿',
+        description: '旧版学生课时页可能为同一学生同一表格活动建出两条记录。此脚本只删除多出来、学生从未保存过的空草稿，已保存、已提交、已批改的记录全部保留。可重复执行。',
+        file: 'cleanDuplicateSpreadsheetDrafts.js',
+        dangerous: true,
+        requiresConfirmation: true
     }
 ];

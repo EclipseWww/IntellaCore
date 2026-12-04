@@ -196,10 +196,10 @@
     border-radius: 6px;
     white-space: nowrap;
     box-shadow: 0 2px 6px rgba(82, 196, 26, 0.1);
-    animation: fadeIn 0.3s ease-out;
+    animation: fillblankAnswerIn 0.3s ease-out;
 }
 
-@keyframes fadeIn {
+@keyframes fillblankAnswerIn {
     from {
         opacity: 0;
         transform: translateX(-5px);

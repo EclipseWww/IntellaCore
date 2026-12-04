@@ -13,6 +13,7 @@ const CourseUnit = require('../models/CourseUnit');
 const Lesson = require('../models/Lesson');
 const { loadAIConfig } = require('../config/ai');
 const { getClientIp } = require('../utils/getClientIp');
+const { lessonChatContext } = require('../services/activityContext');
 
 // 创建生成课程系统提示的函数
 const generateSystemPrompt = (courseName, currentContent) => {
@@ -194,6 +195,7 @@ const chatController = {
       const courseUnitId = req.method === 'GET' ? req.query.courseUnitId : req.body.courseUnitId;
       const messageId = req.method === 'GET' ? req.query.messageId : req.body.messageId; // 新增：现有消息ID
       const currentContent = req.method === 'GET' ? req.query.contextContent : req.body.contextContent;
+      const activityId = req.method === 'GET' ? req.query.activityId : req.body.activityId; // 当前活动：服务器按 ID 取活动说明
       const studentId = req.user?.id;
 
       logger.info('收到新的消息请求', { 
@@ -240,14 +242,14 @@ const chatController = {
           // 如果有课时ID，查询课时信息并添加课时标题到内容
           // 处理课时内容的格式
           if (lessonId) {
-            const lesson = await Lesson.findById(lessonId);
-            if (lesson && lesson.title) {
-              // 使用更清晰的格式
-              if (currentContent) {
-                contentToUse = `【课时】${lesson.title}\n\n【学习内容】\n${currentContent}`;
-              } else {
-                contentToUse = `【课时】${lesson.title}`;
-              }
+            const lesson = await Lesson.findById(lessonId).lean();
+            if (lesson) {
+              contentToUse = lessonChatContext({
+                lesson,
+                activityId,
+                clientContent: currentContent,
+                isStudent: req.user?.role === 'student'
+              });
             }
           } else if (currentContent) {
             // 没有课时信息但有内容

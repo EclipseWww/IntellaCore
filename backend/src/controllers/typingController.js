@@ -8,6 +8,7 @@ const roster = require('../services/classRoster');
 const Achievement = require('../models/Achievement');
 const PointsManager = require('../utils/pointsManager');
 const mongoose = require('mongoose');
+const { isTypingAttemptLocked } = require('../services/typingAttempts');
 
 // 文本管理
 exports.createText = async (req, res) => {
@@ -127,6 +128,16 @@ exports.recordTyping = async (req, res) => {
     // 记录练习时长（秒），使用服务器计算的时间
     const practiceTimeInSeconds = (duration || 0) / 1000;
     logger.info('练习时长(秒):', practiceTimeInSeconds);
+
+    // 考核模式（只允许完成一次）：已有记录时拒绝再次提交
+    if (lessonId && activityId && req.user.role === 'student'
+      && await isTypingAttemptLocked({ userId: req.user._id, lessonId, activityId })) {
+      return res.status(409).json({
+        message: '本活动为考核模式，只能完成一次，你已经完成过了',
+        shouldSave: false,
+        alreadyCompleted: true
+      });
+    }
 
     // 验证正确率是否达到最低要求（50%）
     if (accuracy < 50) {

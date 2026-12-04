@@ -46,7 +46,8 @@ const BlankInput = ({
     correctAnswersRef,
     resultsRef,
     showCorrectAfterSubmit,
-    answersRef
+    answersRef,
+    onEdit
 }) => {
     const [value, setValue] = useState(initialValue || '');
     const [showHint, setShowHint] = useState(false);
@@ -91,6 +92,7 @@ const BlankInput = ({
         setValue(newValue);
         // 只更新ref，不触发父组件重新渲染
         answersRef.current[blankIndex.toString()] = newValue;
+        onEdit?.();
     };
 
     // 如果已提交且有正确答案，我们需要确保输入框足够宽以显示（可能是正确答案或者用户的错误答案）
@@ -177,11 +179,39 @@ const FillBlankActivity = ({
         loadSubmission();
     }, [loadSubmission]);
 
+    // 自动保存草稿：停止输入 2 秒后保存；切换到别的活动（组件卸载）时立即保存，填了一半也不会丢
+    const autoSaveTimer = useRef(null);
+    const [autoSavedAt, setAutoSavedAt] = useState(null);
+    const autoSaveRef = useRef(null);
+    autoSaveRef.current = async () => {
+        autoSaveTimer.current = null;
+        if (!lessonId || !activityId || submission?.status === 'submitted' || submission?.status === 'graded') return;
+        try {
+            await fillBlankAPI.saveDraft(lessonId, activityId, { ...answersRef.current });
+            setAutoSavedAt(new Date());
+        } catch (error) {
+            console.error('自动保存草稿失败:', error);
+        }
+    };
+    const scheduleAutoSave = useCallback(() => {
+        clearTimeout(autoSaveTimer.current);
+        autoSaveTimer.current = setTimeout(() => autoSaveRef.current(), 2000);
+    }, []);
+    useEffect(() => () => {
+        if (autoSaveTimer.current) {
+            clearTimeout(autoSaveTimer.current);
+            autoSaveRef.current();
+        }
+    }, []);
+
     // 保存草稿
     const handleSaveDraft = async () => {
         try {
+            clearTimeout(autoSaveTimer.current);
+            autoSaveTimer.current = null;
             setSaving(true);
             await fillBlankAPI.saveDraft(lessonId, activityId, answersRef.current);
+            setAutoSavedAt(new Date());
             message.success('草稿已保存');
         } catch (error) {
             console.error('保存草稿失败:', error);
@@ -193,6 +223,9 @@ const FillBlankActivity = ({
 
     // 提交答案
     const handleSubmit = async () => {
+        // 提交时取消还没执行的自动保存，避免草稿覆盖已提交的答案
+        clearTimeout(autoSaveTimer.current);
+        autoSaveTimer.current = null;
         const currentAnswers = answersRef.current;
         const filledCount = Object.keys(currentAnswers).filter(k => currentAnswers[k]?.trim()).length;
         if (filledCount < totalBlanks) {
@@ -261,6 +294,7 @@ const FillBlankActivity = ({
                 resultsRef={resultsRef}
                 showCorrectAfterSubmit={showCorrectAfterSubmit}
                 answersRef={answersRef}
+                onEdit={scheduleAutoSave}
             />
         );
     };
@@ -392,6 +426,11 @@ const FillBlankActivity = ({
             ) : (
                 <Row justify="end" style={{ marginTop: 16 }}>
                     <Space>
+                        {autoSavedAt && (
+                            <span style={{ color: '#999', fontSize: 12 }}>
+                                已自动保存 {autoSavedAt.getHours()}:{String(autoSavedAt.getMinutes()).padStart(2, '0')}
+                            </span>
+                        )}
                         <Button
                             icon={<SaveOutlined />}
                             onClick={handleSaveDraft}

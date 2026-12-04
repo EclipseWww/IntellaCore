@@ -116,7 +116,7 @@ const styles = {
   }
 };
 
-const CourseUnitList = ({ courseId, onLessonClick, defaultExpanded }) => {
+const CourseUnitList = ({ courseId, defaultExpanded }) => {
   const [units, setUnits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingLessons, setLoadingLessons] = useState({});

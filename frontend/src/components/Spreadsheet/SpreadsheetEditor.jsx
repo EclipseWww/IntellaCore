@@ -16,6 +16,7 @@ const SpreadsheetEditor = ({
     readOnly = false,
     loading = false,
     showFormulas = false, // 新增：是否强制显示公式而非计算值
+    onDirtyChange,        // 有/没有未保存的修改时通知外层（学生课时页切换活动前提醒）
     style = {}
 }) => {
     const containerRef = useRef(null);
@@ -35,12 +36,20 @@ const SpreadsheetEditor = ({
         column: 26,
     }];
 
-    // 处理数据变化 - 只标记有未保存的更改
-    const handleChange = useCallback((newData) => {
+    // 处理数据变化：表格载入时也会触发 onChange，所以只在用户操作（onOp）时标记有未保存的更改
+    const handleChange = useCallback(() => {}, []);
+    const handleOp = useCallback(() => {
         if (!readOnly) {
             setHasUnsavedChanges(true);
         }
     }, [readOnly]);
+
+    const onDirtyChangeRef = useRef(onDirtyChange);
+    onDirtyChangeRef.current = onDirtyChange;
+    useEffect(() => {
+        onDirtyChangeRef.current?.(hasUnsavedChanges);
+    }, [hasUnsavedChanges]);
+    useEffect(() => () => onDirtyChangeRef.current?.(false), []);
 
     // 手动保存 - 使用 ref 获取当前数据
     const handleManualSave = async () => {
@@ -156,6 +165,7 @@ const SpreadsheetEditor = ({
     const workbookConfig = {
         data: initialData,
         onChange: handleChange,
+        onOp: handleOp,
         allowEdit: !readOnly,
         showToolbar: !readOnly,
         showFormulaBar: true, // 始终显示公式栏，方便查看单元格公式

@@ -1,82 +1,202 @@
-.lesson-detail {
-  max-width: 1200px;
-  margin: 24px;
-  padding: 20px;
-  background: #f0f2f5;
+/* ===== 学生课时页 ===== */
+.lesson-page {
   min-height: 100vh;
+  margin: 0;
+  padding: 0;
 }
 
-.lesson-header {
-  margin-bottom: 0;
-  background: linear-gradient(135deg, #1890ff0a 0%, #1890ff1a 100%);
-  border-radius: 12px;
-  border: none;
+.lesson-page-loading {
+  padding: 80px 0;
+  text-align: center;
 }
 
-.lesson-header .ant-card-body {
-  padding: 24px;
+/* 左侧活动列表固定在屏幕左边：内容很长时往下滚也不会滚走 */
+.lesson-sider.ant-layout-sider {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 2;
+  box-shadow: 2px 0 8px rgba(29, 35, 41, 0.05);
 }
 
-.lesson-header h2 {
-  margin-bottom: 16px;
-  color: #1a1a1a;
+.lesson-sider > .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.lesson-objectives {
-  background: #f5f5f5;
-  padding: 16px;
-  border-radius: 4px;
+.lesson-sider-head {
+  flex-shrink: 0;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid #f0f0f0;
 }
 
-.lesson-objectives h4 {
-  margin-bottom: 16px;
+.lesson-sider-head.collapsed {
+  padding: 16px 0 12px;
+  text-align: center;
 }
 
-.lesson-objectives .ant-list-item {
+.lesson-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 4px 0;
-  border: none;
+  border: 0;
+  background: none;
+  color: #262626;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.lesson-section {
-  margin-bottom: 24px;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+.lesson-back:hover {
+  color: #1677ff;
 }
 
-/* 学习活动样式 */
-.lesson-activities {
-  margin: 24px 0;
-  padding: 0 24px;
+.lesson-progress-summary {
+  margin-top: 10px;
+  font-size: 13px;
 }
 
-.lesson-activities .ant-steps-item {
-  padding-bottom: 0;
+.lesson-progress-summary .ant-progress {
+  margin: 2px 0 0;
 }
 
-.lesson-activities .ant-steps-item-icon {
-  width: 40px;
-  height: 40px;
-  line-height: 40px;
-  font-size: 20px;
+.lesson-menu.ant-menu {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-right: 0 !important;
+  padding: 4px 0;
 }
 
-.step-description {
-  margin-top: 8px;
+/* 每项两行：编号 + 标题 + 状态；类型 · 完成情况 */
+.lesson-menu.ant-menu-inline > .ant-menu-item {
+  height: auto;
+  min-height: 52px;
+  line-height: 1.4;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  white-space: normal;
 }
 
-.step-description .ant-tag {
-  margin: 4px 8px 4px 0;
+.lesson-menu.ant-menu-inline-collapsed > .ant-menu-item {
+  height: 44px;
+  line-height: 44px;
 }
 
-.activity-detail {
-  margin-top: 0;
-  background: transparent;
+.lesson-menu .ant-menu-title-content {
+  min-width: 0;
 }
 
-/* HTML、Python 等整页编辑器活动：课时标题一行，活动卡片不留大边距 */
+.lesson-menu-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lesson-menu-item-top {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.lesson-menu-index {
+  flex-shrink: 0;
+  margin-right: 4px;
+  color: #8c8c8c;
+  font-size: 13px;
+}
+
+.lesson-menu-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.lesson-menu-item-sub {
+  margin-top: 2px;
+  padding-left: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #8c8c8c;
+  font-size: 12px;
+}
+
+.lesson-menu-item-sub.done {
+  color: #389e0d;
+}
+
+.lesson-menu-item-sub.doing {
+  color: #d48806;
+}
+
+/* 完成状态：已完成为绿色对勾，进行中为半个橙色圆，待完成为空圈 */
+.lesson-menu-status {
+  flex-shrink: 0;
+  margin-left: 6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  display: inline-block;
+}
+
+.lesson-menu-status.done {
+  color: #52c41a;
+  font-size: 14px;
+}
+
+.lesson-menu-status.todo {
+  border: 1px solid #bfbfbf;
+}
+
+.lesson-menu-status.doing {
+  border: 1px solid #fa8c16;
+  background: linear-gradient(90deg, #fa8c16 50%, transparent 50%);
+}
+
+.lesson-menu-icon {
+  position: relative;
+  display: inline-flex;
+}
+
+/* 列表收起后在图标右上角用小圆点表示完成情况 */
+.lesson-menu-dot {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d9d9d9;
+}
+
+.lesson-menu-dot.done {
+  background: #52c41a;
+}
+
+.lesson-menu-dot.doing {
+  background: #fa8c16;
+}
+
+/* ===== 右侧内容 ===== */
+.lesson-content.ant-layout-content {
+  background: #fff;
+  min-height: 280px;
+  min-width: 0;
+}
+
+/* 课时标题：所有活动都只占一行 */
 .lesson-header-compact {
   display: flex;
   align-items: center;
+  gap: 12px;
   height: 40px;
   padding: 0 16px;
   border-bottom: 1px solid #f0f0f0;
@@ -86,52 +206,140 @@
   overflow: hidden;
 }
 
-.activity-detail-workspace > .ant-card-body {
+.lesson-header-title {
+  flex-shrink: 0;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lesson-header-desc.ant-typography {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
+.lesson-header-objectives {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.lesson-objectives-list {
+  max-width: 360px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lesson-objectives-list li {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+  color: #595959;
+  line-height: 1.6;
+}
+
+.lesson-objectives-list .anticon {
+  margin-top: 5px;
+  color: #8c8c8c;
+}
+
+.activity-detail {
+  padding: 16px 24px 32px;
+}
+
+/* HTML、Python 整页编辑器：不留大边距 */
+.activity-detail-workspace {
   padding: 8px 12px 12px;
 }
 
-.activity-detail-workspace.ant-card {
-  border: none;
+.activity-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #f0f0f0;
 }
 
-.activity-content {
+.activity-header-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.activity-header-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #f5f5f5;
+  font-size: 18px;
+}
+
+.activity-header-title.ant-typography {
   margin: 0;
-  padding: 0 16px;
-  font-size: 16px;
-  line-height: 1.6;
+}
+
+.practice-score-tag.ant-tag {
+  margin: 0;
+  padding: 0 12px;
+  height: 32px;
+  line-height: 30px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+.lesson-section-title {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 600;
   color: #262626;
 }
 
-/* 限制图片和视频的最大宽度 */
+.lesson-section-title .anticon {
+  margin-right: 6px;
+}
+
+/* 活动说明：限制行宽，宽屏上也容易读 */
+.activity-content {
+  max-width: 960px;
+  margin: 0 0 16px;
+  font-size: 16px;
+  line-height: 1.7;
+  color: #262626;
+}
+
 .activity-content img {
   max-width: 100%;
-  /* 保留这个，确保不超出容器 */
   height: auto;
-  /* 保持原始纵横比 */
-  display: inline-block;
-  /* 改为inline-block，允许图片以原始尺寸显示 */
   margin: 1em 0;
-  /* 修改为只有上下边距，不强制居中 */
   border-radius: 4px;
 }
 
 .activity-content video {
+  display: block;
   max-width: 100%;
   height: auto;
-  display: block;
-  margin: 1em auto;
+  margin: 1em 0;
   border-radius: 4px;
 }
 
-/* 代码块样式 */
 .activity-content pre {
-
   padding: 16px;
   border-radius: 4px;
   overflow-x: auto;
 }
 
-/* 表格样式 */
 .activity-content table {
   border-collapse: collapse;
   width: 100%;
@@ -149,232 +357,239 @@
   text-align: left;
 }
 
-/* 引用样式 */
 .activity-content blockquote {
-  border-left: 4px solid #ddd;
+  margin: 1em 0;
   padding-left: 16px;
+  border-left: 4px solid #ddd;
   color: #666;
-  margin: 1em 0;
 }
 
-.exercise-content {
-  padding: 20px;
-  background: #fafafa;
-  border-radius: 4px;
-  min-height: 200px;
+/* 学习资源 */
+.lesson-resources {
+  margin-bottom: 20px;
 }
 
-/* Quill 富文本内容样式 */
-.activity-content.ql-editor {
-  padding: 24px;
-  min-height: 200px;
-  font-size: 16px;
-  line-height: 2;
-  color: #262626;
+.lesson-resource-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
 }
 
-.activity-content.ql-editor img {
-  max-width: 100%;
-  height: auto;
-  display: inline-block;
-  /* 改为inline-block，允许图片以原始尺寸显示 */
-  margin: 1em 0;
-  /* 修改为只有上下边距，不强制居中 */
+.lesson-resource-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid #f0f0f0;
   border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.activity-content.ql-editor p {
-  margin-bottom: 24px;
-  line-height: 2;
-  font-size: 16px;
+.lesson-resource-card:hover,
+.lesson-resource-card:focus-visible {
+  border-color: #91caff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  outline: none;
 }
 
-.activity-content.ql-editor h1 {
-  font-size: 28px;
-  margin: 32px 0 24px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.activity-content.ql-editor h2 {
+.lesson-resource-icon {
+  flex-shrink: 0;
   font-size: 24px;
-  margin: 28px 0 20px;
-  font-weight: 600;
-  line-height: 1.4;
 }
 
-.activity-content.ql-editor h3 {
-  font-size: 20px;
-  margin: 24px 0 16px;
-  font-weight: 600;
-  line-height: 1.4;
+.lesson-resource-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.activity-content.ql-editor h4,
-.activity-content.ql-editor h5,
-.activity-content.ql-editor h6 {
-  font-size: 18px;
-  margin: 20px 0 16px;
-  font-weight: 500;
-  line-height: 1.4;
+.lesson-resource-name.ant-typography {
+  font-size: 14px;
 }
 
-.activity-content.ql-editor ul,
-.activity-content.ql-editor ol {
-  padding-left: 28px;
-  margin-bottom: 24px;
-  font-size: 16px;
-  line-height: 2;
+.lesson-resource-size.ant-typography {
+  font-size: 12px;
 }
 
-.activity-content.ql-editor li {
+.lesson-resource-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.resource-preview-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.resource-preview-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+
+.resource-preview-docx {
+  min-height: 100%;
+  background: #f0f0f0;
+}
+
+.resource-preview-failed {
+  padding: 48px;
+  text-align: center;
+  color: #8c8c8c;
+}
+
+.fullscreen-modal.ant-modal {
+  max-width: 100vw;
+  top: 0;
+  padding-bottom: 0;
+}
+
+.fullscreen-modal .ant-modal-content {
+  border-radius: 0;
+}
+
+/* 练习作业的提交区 */
+.practice-submission {
+  max-width: 960px;
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.practice-dragger.ant-upload-wrapper .ant-upload-drag {
+  background: #fff;
+}
+
+.practice-progress {
+  margin-top: 8px;
+}
+
+.practice-locked {
+  padding: 12px 0;
+  color: #595959;
+}
+
+.practice-latest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.practice-latest-file.ant-typography {
+  max-width: 260px;
+}
+
+/* 提交记录弹窗 */
+.submission-record-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 12px;
 }
 
-.activity-content.ql-editor pre {
-  background: #f6f8fa;
-  padding: 20px;
-  border-radius: 8px;
-  overflow-x: auto;
-  margin: 24px 0;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
-  font-size: 14px;
-  line-height: 1.6;
+.submission-file-link.ant-btn {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.activity-content.ql-editor blockquote {
-  border-left: 4px solid #1890ff;
-  margin: 24px 0;
-  padding: 12px 24px;
-  color: #595959;
-  background: #f8f9fa;
-  font-size: 16px;
-  line-height: 1.8;
+.submission-score.ant-typography {
+  color: #52c41a;
+  font-size: 15px;
 }
 
-.activity-content.ql-editor .ql-align-center {
+.submission-code {
+  margin-bottom: 12px;
+  border: 1px solid #e8e8e8;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.submission-code-loading {
+  padding: 12px 0;
+  color: #8c8c8c;
+}
+
+.submission-resubmit {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.submission-feedback {
+  margin-top: 12px;
+}
+
+/* 在线表格占满一屏 */
+.spreadsheet-activity {
+  height: calc(100vh - 150px);
+  min-height: 480px;
+}
+
+.lesson-loading-block {
+  padding: 48px 0;
   text-align: center;
 }
 
-.activity-content.ql-editor .ql-align-right {
-  text-align: right;
+.lesson-empty {
+  padding: 80px 24px;
 }
 
-.activity-content.ql-editor .ql-align-justify {
-  text-align: justify;
+/* 活动末尾的“下一个” */
+.lesson-next {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 960px;
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px dashed #f0f0f0;
 }
 
-/* 作业提交表单样式 */
-.assignment-submission {
-  max-width: 800px;
-  margin: 0 auto;
+.lesson-next .ant-btn {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.assignment-submission .ant-upload-list {
+/* 教师讲题面板 */
+.quiz-teach-panel.ant-card {
   margin-bottom: 16px;
+  border-color: #b7eb8f;
 }
 
-.assignment-submission .ant-form-item-label {
-  font-weight: 500;
+.quiz-teach-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.assignment-submission .ant-input {
+.quiz-teach-explanation {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #b7eb8f;
   border-radius: 4px;
+  background: #f6ffed;
 }
 
-.assignment-submission .ant-btn-primary {
-  height: 40px;
-  padding: 0 24px;
-}
-
-/* 标签页样式 */
-.lesson-detail .ant-tabs-nav {
-  margin-bottom: 24px;
-}
-
-.lesson-detail .ant-tabs-tab {
-  padding: 12px 24px;
-}
-
-.lesson-detail .ant-tabs-tab-btn {
-  font-size: 16px;
-}
-
-.lesson-detail .ant-tabs-ink-bar {
-  height: 3px;
-}
-
-/* 响应式布局 */
-@media (max-width: 768px) {
-  .lesson-detail {
-    padding: 12px;
-  }
-
-  .lesson-header .ant-card-body {
-    padding: 16px;
-  }
-
-  .lesson-section {
-    margin-bottom: 16px;
-  }
-
-  .lesson-activities {
-    padding: 0;
-  }
-
-  .lesson-activities .ant-steps-item-icon {
-    width: 32px;
-    height: 32px;
-    line-height: 32px;
-    font-size: 16px;
-  }
-
-  .lesson-objectives {
-    margin-top: 16px;
-  }
-
-  .activity-content,
-  .activity-content.ql-editor {
-    padding: 24px;
-    font-size: 15px;
-  }
-
-  .activity-content.ql-editor h1 {
-    font-size: 24px;
-  }
-
-  .activity-content.ql-editor h2 {
-    font-size: 20px;
-  }
-
-  .activity-content.ql-editor h3 {
-    font-size: 18px;
-  }
-
-  .activity-content.ql-editor h4,
-  .activity-content.ql-editor h5,
-  .activity-content.ql-editor h6 {
-    font-size: 16px;
-  }
-}
-
-.lesson-detail .ant-row {
-  margin: 0 !important;
-}
-
-.lesson-detail .ant-col {
-  padding: 0 12px;
-}
-
-@media (max-width: 1200px) {
-  .lesson-detail .ant-col {
-    flex: 0 0 100% !important;
-    max-width: 100% !important;
-    margin-bottom: 24px;
-  }
-}
-
-/* AI助手悬浮窗样式 */
+/* ===== AI 助手 ===== */
 .floating-ai-helper {
   position: fixed;
   right: 20px;
@@ -382,17 +597,54 @@
   z-index: 1000;
 }
 
-.floating-ai-helper .ant-btn {
+.floating-ai-helper > .ant-btn {
   width: 48px;
   height: 48px;
+  background: #fff;
+  border-color: #e8e8e8;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   transition: all 0.3s;
 }
 
-.floating-ai-helper .ant-btn.active {
+.floating-ai-helper > .ant-btn.active {
   background: #52c41a;
   border-color: #52c41a;
   transform: rotate(360deg);
+}
+
+/* 选中文字后出现的“询问AI助手” */
+@keyframes lessonAiPopupIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.ai-selection-popup.ant-btn {
+  position: absolute;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 6px 16px;
+  border-color: #e8e8e8;
+  border-radius: 18px;
+  background: #fff;
+  color: #595959;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+  transform: translateX(-50%);
+  animation: lessonAiPopupIn 0.2s ease-in-out;
+}
+
+.ai-selection-popup.ant-btn:hover {
+  border-color: #d9d9d9;
+  background: #fafafa;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
 }
 
 .ai-helper-panel {
@@ -417,7 +669,6 @@
   transform: translateX(0);
 }
 
-/* 确保AI助手内容区域可以正确滚动 */
 .ai-helper-panel .ant-card {
   flex: 1;
   display: flex;
@@ -435,7 +686,6 @@
   overflow: hidden;
 }
 
-/* 确保 Tabs 内容区域正确显示 */
 .ai-helper-panel .ant-tabs {
   flex: 1;
   display: flex;
@@ -452,6 +702,29 @@
   border-bottom: 1px solid #f0f0f0;
   position: relative;
   z-index: 3;
+}
+
+.ai-helper-panel .ant-tabs-nav::before {
+  border-bottom: none;
+}
+
+.ai-helper-panel .ant-tabs-nav-list {
+  width: 100%;
+  display: flex;
+}
+
+.ai-helper-panel .ant-tabs-tab {
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+  padding: 8px 16px;
+  margin: 0 4px;
+  transition: all 0.3s;
+}
+
+.ai-helper-panel .ant-tabs-tab-active {
+  background: #f0f5ff;
+  border-radius: 4px 4px 0 0;
 }
 
 .ai-helper-panel .ant-tabs-content-holder {
@@ -487,7 +760,6 @@
   z-index: 2;
 }
 
-/* 消息容器样式 */
 .ai-helper-panel .messages-container {
   flex: 1;
   overflow-y: auto;
@@ -495,41 +767,12 @@
   min-height: 0;
 }
 
-/* 历史记录列表样式 */
 .ai-helper-panel .ant-list {
   flex: 1;
   overflow-y: auto;
   padding: 12px;
 }
 
-/* 调整标签页样式 */
-.ai-helper-panel .ant-tabs-tab {
-  padding: 8px 16px;
-  margin: 0 4px;
-  transition: all 0.3s;
-}
-
-.ai-helper-panel .ant-tabs-tab-active {
-  background: #f0f5ff;
-  border-radius: 4px 4px 0 0;
-}
-
-.ai-helper-panel .ant-tabs-nav-list {
-  width: 100%;
-  display: flex;
-}
-
-.ai-helper-panel .ant-tabs-tab {
-  flex: 1;
-  justify-content: center;
-  text-align: center;
-}
-
-.ai-helper-panel .ant-tabs-nav::before {
-  border-bottom: none;
-}
-
-/* 输入区域样式 */
 .ai-helper-panel .input-area {
   flex-shrink: 0;
   padding: 12px;
@@ -539,88 +782,46 @@
   z-index: 3;
 }
 
-/* 在小屏幕上调整AI助手面板的大小 */
-@media (max-width: 768px) {
-  .ai-helper-panel {
-    width: 95vw;
-    height: 70vh;
-    max-height: calc(100vh - 120px);
-    right: 2.5vw;
-    bottom: 80px;
-  }
-}
-
-/* 调整输入框和按钮的布局 */
 .ai-helper-panel .input-group {
   display: flex;
   gap: 8px;
   align-items: flex-start;
 }
 
-/* 调整输入框样式 */
 .ai-helper-panel .ant-input-textarea {
   flex: 1;
 }
 
-/* 调整发送按钮样式 */
 .ai-helper-panel .send-button {
   min-width: 80px;
-  /* 设置最小宽度 */
   height: 32px;
-  /* 设置固定高度 */
   padding: 0 16px;
-  /* 增加水平内边距 */
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  /* 图标和文字之间的间距 */
 }
 
-/* 调整发送按钮中的图标大小 */
 .ai-helper-panel .send-button .anticon {
   font-size: 16px;
 }
 
-/* 确保按钮在加载状态下也保持宽度 */
 .ai-helper-panel .send-button .ant-spin {
   margin-right: 4px;
 }
 
-/* 添加资源列表项的样式 */
-.lesson-detail .ant-list-item .ant-btn-link {
-  white-space: normal;
-  height: auto;
-  text-align: left;
-  padding: 4px 0;
-  line-height: 1.5;
-  word-break: break-all;
-}
+@media (max-width: 768px) {
+  .activity-detail {
+    padding: 12px 12px 24px;
+  }
 
-/* 确保资源列表项内容不会溢出 */
-.lesson-detail .ant-list-item-meta-title {
-  white-space: normal;
-  word-break: break-all;
-}
+  .activity-content {
+    font-size: 15px;
+  }
 
-.lesson-detail .ant-list-item-meta-description {
-  white-space: normal;
-  word-break: break-all;
-}
-
-/* 调整资源列表项的布局 */
-.lesson-detail .ant-list-item {
-  flex-wrap: wrap;
-}
-
-.lesson-detail .ant-list-item-meta {
-  flex: 1;
-  min-width: 0;
-  /* 确保flex项可以正确收缩 */
-}
-
-/* 确保操作按钮不会被挤压 */
-.lesson-detail .ant-list-item-action {
-  margin-left: 16px;
-  flex-shrink: 0;
+  .ai-helper-panel {
+    width: 95vw;
+    height: 70vh;
+    right: 2.5vw;
+  }
 }
