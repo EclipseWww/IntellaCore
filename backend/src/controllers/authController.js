@@ -388,7 +388,7 @@ const authController = {
       logger.info('更新座位号:', { targetUserId, seatNumber });
 
       // 获取目标用户信息(包含班级ID和当前座位号)
-      const targetUser = await User.findById(targetUserId).select('classId sessionClassId seatNumber role');
+      const targetUser = await User.findById(targetUserId).select('name classId sessionClassId seatNumber role');
       if (!targetUser) {
         logger.warn('用户不存在:', targetUserId);
         return res.status(404).json({ message: '用户不存在' });
@@ -419,13 +419,21 @@ const authController = {
         if (!seatNumber || !/^[A-Z][0-9]+$/.test(seatNumber)) {
           return res.status(400).json({ message: '无效的座位号格式' });
         }
+        const roomSeats = require('../services/roomSeats');
+        // 学生自己选座位：这个座位已确认是另一台电脑时不能选
+        const wrongSeat = req.user.role === 'student' && await roomSeats.checkStudentSeat(seatClass, getClientIp(req), seatNumber);
+        if (wrongSeat) return res.status(400).json({ message: wrongSeat });
         if (await ClassMembership.exists({ class: seatClass._id, seatNumber, student: { $ne: targetUserId } })) {
           return res.status(400).json({ message: '该座位已被同班级其他同学占用' });
         }
         membership.seatNumber = seatNumber;
         await membership.save();
-        // 学生自己选座位：记下这台电脑对应的座位（已登记的不覆盖）
-        if (req.user.role === 'student') await require('../services/roomSeats').learnSeat(seatClass._id, getClientIp(req), seatNumber);
+        // 记下这台电脑对应的座位（待老师确认）：学生首次选座，或老师调整在线学生的座位
+        if (req.user.role === 'student') {
+          await roomSeats.recordSeat(seatClass, getClientIp(req), seatNumber, { source: 'student', note: `${targetUser.name}首次选座` });
+        } else {
+          await roomSeats.recordTeacherMove(targetUserId, seatClass, seatNumber);
+        }
         return res.json({
           message: '座位号更新成功',
           seatNumber,
@@ -475,6 +483,12 @@ const authController = {
         return res.status(400).json({ message: '无效的座位号格式' });
       }
 
+      // 学生自己选座位：这个座位已确认是另一台电脑时不能选
+      const roomSeats = require('../services/roomSeats');
+      const adminClass = targetUser.classId ? { _id: targetUser.classId, type: 'admin' } : null;
+      const wrongSeat = req.user.role === 'student' && adminClass && await roomSeats.checkStudentSeat(adminClass._id, getClientIp(req), seatNumber);
+      if (wrongSeat) return res.status(400).json({ message: wrongSeat });
+
       // 检查同班级中是否有相同座位号
       const existingSeat = await User.findOne({
         classId: targetUser.classId,
@@ -502,8 +516,11 @@ const authController = {
       const classObj = await Class.findById(targetUser.classId)
         .select('isInClass currentLesson currentCourse currentUnit autoRedirectToLesson');
 
-      if (req.user.role === 'student' && targetUser.classId) {
-        await require('../services/roomSeats').learnSeat(targetUser.classId, getClientIp(req), seatNumber);
+      // 记下这台电脑对应的座位（待老师确认）：学生首次选座，或老师调整在线学生的座位
+      if (adminClass && req.user.role === 'student') {
+        await roomSeats.recordSeat(adminClass._id, getClientIp(req), seatNumber, { source: 'student', note: `${targetUser.name}首次选座` });
+      } else if (adminClass) {
+        await roomSeats.recordTeacherMove(targetUserId, adminClass, seatNumber);
       }
       logger.info('座位号更新成功:', { targetUserId, seatNumber });
       res.json({

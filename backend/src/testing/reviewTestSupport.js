@@ -20,7 +20,9 @@ const roomSeatsStub = {
   roomForClass: async () => null,
   seatOfIp: () => null,
   moveToSeatOfIp: async () => null,
-  learnSeat: async () => false
+  checkStudentSeat: async () => null,
+  recordSeat: async () => false,
+  recordTeacherMove: async () => false
 };
 // 查询条件是否限定为某位教师任教（负责或共同执教）的班级
 const teaches = (query, id) => !!query && (query.teacher === id ||

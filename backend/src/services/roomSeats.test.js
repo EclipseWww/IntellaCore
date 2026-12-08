@@ -46,7 +46,8 @@ function setup({ students = [], members = [], rooms = [], classDoc = { _id: CLAS
   return { service, students, members, pushed };
 }
 
-const room = (seats, extra = {}) => ({ _id: ROOM, name: '一号机房', rows: 6, cols: 8, seats, ...extra });
+const confirmed = seats => seats.map(s => ({ status: 'confirmed', ...s }));
+const room = (seats, extra = {}) => ({ _id: ROOM, name: '一号机房', rows: 6, cols: 8, seats: confirmed(seats), ...extra });
 
 test('座位号写法与座位图一致：列字母 + 行号', () => {
   const { service } = setup();
@@ -63,7 +64,10 @@ test('整理座位 IP 表：去掉空 IP 和超出范围的座位，拒绝重复
     { row: 0, col: 1, ip: '' },
     { row: 9, col: 0, ip: '10.0.0.9' }
   ], 6, 8);
-  assert.deepEqual(JSON.parse(JSON.stringify(ok.seats)), [{ index: 0, ip: '10.0.0.1', row: 0, col: 0 }]);
+  assert.equal(ok.seats.length, 1);
+  const { index, ip, row, col, status } = ok.seats[0];
+  assert.deepEqual({ index, ip, row, col, status }, { index: 0, ip: '10.0.0.1', row: 0, col: 0, status: 'pending' });
+  assert.equal(service.normalizeSeats([{ row: 0, col: 0, ip: '10.0.0.1', status: 'confirmed' }], 6, 8).seats[0].status, 'confirmed');
   assert.match(service.normalizeSeats([{ row: 0, col: 0, ip: '10.0.0.1' }, { row: 0, col: 1, ip: '10.0.0.1' }], 6, 8).error, /不止一个座位/);
   assert.match(service.normalizeSeats([{ row: 0, col: 0, ip: '10.0.0.1' }, { row: 0, col: 0, ip: '10.0.0.2' }], 6, 8).error, /不止一个 IP/);
   assert.match(service.normalizeSeats([{ row: 0, col: 0, ip: '10.0.0.300' }], 6, 8).error, /格式不正确/);
@@ -142,15 +146,17 @@ test('班级没选机房且全校只有一个机房时用这个机房', async ()
   assert.equal(students[0].seatNumber, 'A3');
 });
 
-test('学生自己选座位时登记电脑座位；属于其他机房的电脑不登记', async () => {
-  const { service, pushed } = setup({ rooms: [room([])] });
-  assert.equal(await service.learnSeat(CLASS, '10.0.0.3', 'C1'), true);
-  assert.deepEqual({ ...pushed[0] }, { index: 2, ip: '10.0.0.3', row: 0, col: 2 });
+test('待确认的记录不用于自动调座位', async () => {
+  const students = [{ _id: id(1), classId: CLASS, role: 'student', seatNumber: 'A1' }];
+  const { service } = setup({ students, rooms: [room([{ row: 0, col: 1, ip: '10.0.0.2', status: 'pending' }])] });
+  assert.equal(await service.moveToSeatOfIp(id(1), CLASS, '10.0.0.2'), null);
+  assert.equal(students[0].seatNumber, 'A1');
+});
 
-  const other = room([{ row: 0, col: 0, ip: '10.0.0.3' }], { _id: id(201), name: '二号机房' });
-  const second = setup({ rooms: [room([]), other] });
-  assert.equal(await second.service.learnSeat(CLASS, '10.0.0.3', 'C1'), false);
-  assert.equal(second.pushed.length, 0);
-  // 超出机房范围的座位不登记
-  assert.equal(await service.learnSeat(CLASS, '10.0.0.4', 'Z1'), false);
+test('学生不能选已确认为另一台电脑的座位', async () => {
+  const { service } = setup({ rooms: [room([{ row: 0, col: 1, ip: '10.0.0.2' }, { row: 0, col: 2, ip: '10.0.0.3', status: 'pending' }])] });
+  assert.match(await service.checkStudentSeat(CLASS, '10.0.0.9', 'B1'), /另一台电脑/);
+  assert.equal(await service.checkStudentSeat(CLASS, '10.0.0.2', 'B1'), null);
+  // 待确认的座位仍然可以选
+  assert.equal(await service.checkStudentSeat(CLASS, '10.0.0.9', 'C1'), null);
 });

@@ -1,15 +1,13 @@
 const mongoose = require('mongoose');
 const ClassroomLayout = require('../models/ClassroomLayout');
-const User = require('../models/User');
 const Class = require('../models/Class');
-const ClassMembership = require('../models/ClassMembership');
-const access = require('../services/teachingAccess');
 const roomSeats = require('../services/roomSeats');
 const logger = require('../utils/logger');
 
 /**
  * 机房（ClassroomLayout）全校共用：所有教师、管理员都可以查看、新建和修改，
- * 班级在座位图里选择本班使用的机房。seats 记录每个座位的电脑 IP（IP 固定）。
+ * 班级在座位图里选择本班使用的机房。seats 记录每个座位的电脑 IP（IP 固定）及状态：
+ * 自动记录的为待确认，老师确认后才用于自动调座位。
  */
 
 const MAX_SIZE = 20;
@@ -36,7 +34,8 @@ async function prepareSeats(roomId, rawSeats, rows, cols) {
 
 const withCounts = layout => {
   const { seats, ...rest } = layout;
-  return { ...rest, seatCount: (seats || []).length };
+  const confirmed = (seats || []).filter(s => s.status === 'confirmed').length;
+  return { ...rest, confirmedCount: confirmed, pendingCount: (seats || []).length - confirmed };
 };
 
 /**
@@ -53,12 +52,14 @@ exports.createLayout = async (req, res) => {
     const prepared = await prepareSeats(null, req.body.seats, size.rows, size.cols);
     if (prepared.error) return res.status(400).json({ message: prepared.error });
 
+    // 新建的机房没有原有座位数据要迁移
     const layout = await ClassroomLayout.create({
       name,
       description: req.body.description,
       ...size,
       seats: prepared.seats,
-      createdBy: req.user._id
+      createdBy: req.user._id,
+      legacyImportedAt: new Date()
     });
     logger.info('机房创建成功', { layoutId: layout._id, userId: req.user._id });
     res.status(201).json(layout);
@@ -81,7 +82,7 @@ exports.getLayouts = async (req, res) => {
       return res.json(layouts);
     }
     const layouts = await ClassroomLayout.find({})
-      .select('name description rows cols seats.ip createdBy createdAt updatedAt')
+      .select('name description rows cols seats.ip seats.status createdBy createdAt updatedAt')
       .populate('createdBy', 'name')
       .sort({ name: 1 })
       .lean();
@@ -132,6 +133,20 @@ exports.updateLayout = async (req, res) => {
     const source = Array.isArray(req.body.seats) ? req.body.seats : layout.seats.map(s => s.toObject());
     const prepared = await prepareSeats(layout._id, source, size.rows, size.cols);
     if (prepared.error) return res.status(400).json({ message: prepared.error });
+    // 老师打开编辑后，学生选座又自动记录的待确认记录：座位和电脑都没被老师占用时保留
+    const loadedAt = req.body.loadedAt ? new Date(req.body.loadedAt) : null;
+    if (Array.isArray(req.body.seats) && loadedAt && !Number.isNaN(loadedAt.getTime())) {
+      const ips = new Set(prepared.seats.map(s => s.ip));
+      const cells = new Set(prepared.seats.map(s => `${s.row},${s.col}`));
+      for (const seat of layout.seats) {
+        const cell = `${seat.row},${seat.col}`;
+        if (seat.status === 'confirmed' || !seat.updatedAt || seat.updatedAt <= loadedAt) continue;
+        if (ips.has(seat.ip) || cells.has(cell) || seat.row >= size.rows || seat.col >= size.cols) continue;
+        prepared.seats.push(seat.toObject());
+        ips.add(seat.ip);
+        cells.add(cell);
+      }
+    }
 
     layout.name = name;
     if (req.body.description !== undefined) layout.description = req.body.description;
@@ -169,61 +184,18 @@ exports.deleteLayout = async (req, res) => {
 };
 
 /**
- * 按班级现有的座位和学生绑定的 IP 登记电脑座位。
- * 只登记一一对应的记录：IP 或座位在班里重复、已在本机房登记、或属于其他机房的都跳过。
- * POST /api/classroom-layout/:id/import-class  { classId }
+ * 由各班原有的座位和学生登录 IP 重新生成待确认记录（只填空座位，不改已有记录）。
+ * POST /api/classroom-layout/:id/import-legacy
  */
-exports.importFromClass = async (req, res) => {
+exports.importLegacy = async (req, res) => {
   try {
-    const { classId } = req.body;
-    if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(classId)) {
-      return res.status(400).json({ message: '参数无效' });
-    }
-    const cls = await Class.findById(classId).select('type teacher coTeachers').lean();
-    if (!cls) return res.status(404).json({ message: '班级不存在' });
-    if (!access.canTeachClass(req.user, cls)) return res.status(403).json({ message: '无权查看该班级' });
-    const layout = await ClassroomLayout.findById(req.params.id);
-    if (!layout) return res.status(404).json({ message: '机房不存在' });
-
-    // 班里每个学生的座位和在本班绑定的 IP
-    let pairs;
-    if (cls.type === 'elective') {
-      const members = await ClassMembership.find({ class: cls._id }).select('seatNumber boundIp').lean();
-      pairs = members.map(m => ({ seat: m.seatNumber, ip: m.boundIp }));
-    } else {
-      const students = await User.find({ classId: cls._id, role: 'student' }).select('seatNumber loginHistory').lean();
-      const roster = require('../services/classRoster');
-      pairs = students.map(s => ({ seat: s.seatNumber, ip: roster.boundIpFor({ ...s, classId: cls._id }, cls, null) }));
-    }
-    pairs = pairs
-      .map(p => ({ seat: p.seat, ip: roomSeats.normalizeIp(p.ip), pos: roomSeats.parseSeatLabel(p.seat) }))
-      .filter(p => p.pos && p.ip && roomSeats.isValidIp(p.ip) && p.pos.row < layout.rows && p.pos.col < layout.cols);
-
-    const countBy = key => pairs.reduce((m, p) => m.set(p[key], (m.get(p[key]) || 0) + 1), new Map());
-    const ipCount = countBy('ip');
-    const seatCount = countBy('seat');
-    const usedIps = new Set(layout.seats.map(s => s.ip));
-    const usedCells = new Set(layout.seats.map(s => `${s.row},${s.col}`));
-    const otherRooms = new Set((await roomSeats.ipsUsedByOtherRooms(layout._id, pairs.map(p => p.ip))).map(u => u.ip));
-
-    let added = 0;
-    let skipped = 0;
-    for (const p of pairs) {
-      const cell = `${p.pos.row},${p.pos.col}`;
-      if (ipCount.get(p.ip) > 1 || seatCount.get(p.seat) > 1 || usedIps.has(p.ip) || usedCells.has(cell) || otherRooms.has(p.ip)) {
-        skipped++;
-        continue;
-      }
-      layout.seats.push({ index: p.pos.row * layout.cols + p.pos.col, ip: p.ip, row: p.pos.row, col: p.pos.col });
-      usedIps.add(p.ip);
-      usedCells.add(cell);
-      added++;
-    }
-    if (added) await layout.save();
-    logger.info('按班级座位登记电脑 IP', { layoutId: layout._id, classId, added, skipped });
-    res.json({ added, skipped, total: layout.seats.length });
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: '机房不存在' });
+    if (!await ClassroomLayout.exists({ _id: req.params.id })) return res.status(404).json({ message: '机房不存在' });
+    const result = await roomSeats.importLegacySeats(req.params.id);
+    await ClassroomLayout.updateOne({ _id: req.params.id }, { $set: { legacyImportedAt: new Date() } });
+    res.json(result);
   } catch (error) {
-    logger.error('按班级座位登记电脑 IP 失败', { error: error.message });
-    res.status(500).json({ message: '登记失败' });
+    logger.error('由原有座位生成记录失败', { error: error.message });
+    res.status(500).json({ message: '生成失败' });
   }
 };

@@ -1666,9 +1666,9 @@ export const classroomLayoutAPI = {
     }
   },
 
-  // 按班级现有座位和学生绑定的 IP 登记机房电脑座位
-  importFromClass: async (layoutId, classId) => {
-    const response = await api.post(`/classroom-layout/${layoutId}/import-class`, { classId });
+  // 由各班原有的座位和学生登录 IP 生成待确认的电脑座位记录
+  importLegacy: async (layoutId) => {
+    const response = await api.post(`/classroom-layout/${layoutId}/import-legacy`);
     return response.data;
   }
 };
