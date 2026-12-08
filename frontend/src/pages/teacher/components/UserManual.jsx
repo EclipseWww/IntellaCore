@@ -758,11 +758,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.14.1</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.14.2</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.14.2 (2026-12-08)</strong>
+                                    <ul>
+                                        <li>机房管理“座位与电脑”的座位网格改为与上课页座位图相同的方向（老师视角）：讲台在下方，第 1 排靠近讲台，A 列在最右边。原来 A1 显示在左上角，与座位图方向相反。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.14.1 (2026-12-08)</strong>
                                     <ul>

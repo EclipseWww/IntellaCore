@@ -124,9 +124,10 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
     }
   };
 
+  // 与上课页座位图方向一致（老师视角）：讲台在下方，第 1 排靠近讲台，A 列在右侧
   const grid = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
+  for (let r = rows - 1; r >= 0; r--) {
+    for (let c = cols - 1; c >= 0; c--) {
       const key = `${r},${c}`;
       const cell = cells[key];
       const status = cell?.ip ? (cell.status === 'confirmed' ? 'confirmed' : 'pending') : 'none';
