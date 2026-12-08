@@ -637,6 +637,36 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
                   清空班级座位
                 </Button>
               </div>
+              <div style={{ marginTop: '8px' }}>
+                <Button
+                  size="small"
+                  block
+                  onClick={() => {
+                    if (!classId || !selectedLayoutId) {
+                      message.warning('请先选择班级和教室');
+                      return;
+                    }
+                    Modal.confirm({
+                      title: '按现有座位登记电脑 IP',
+                      content: '把本班学生现在的座位和他们登录用的电脑对应起来，登记到所选教室。只登记一人一座、没有冲突的记录，已登记的电脑和座位不会被覆盖。登记后学生换电脑、老师同意登录时，座位会自动调整。',
+                      okText: '登记',
+                      cancelText: '取消',
+                      onOk: async () => {
+                        try {
+                          // 先确认本班用的就是所选教室
+                          await classAPI.updateClassSettings(classId, { selectedClassroomLayout: selectedLayoutId });
+                          const res = await classroomLayoutAPI.importFromClass(selectedLayoutId, classId);
+                          message.success(`新登记 ${res.added} 台电脑${res.skipped ? `，${res.skipped} 条有冲突或已登记，已跳过` : ''}`);
+                        } catch (e) {
+                          message.error(e?.response?.data?.message || '登记失败');
+                        }
+                      }
+                    });
+                  }}
+                >
+                  按现有座位登记电脑 IP
+                </Button>
+              </div>
               {extraActions && <div style={{ marginTop: '8px' }}>{extraActions}</div>}
               <div style={{ marginTop: '8px' }}>
                 <Button

@@ -15,6 +15,13 @@ const rosterStub = {
   classMapOf: async () => new Map(),
   removeStudentsEverywhere: async () => 0
 };
+// 机房座位服务的替身：机房没有登记电脑 IP（需要时测试可单独提供）
+const roomSeatsStub = {
+  roomForClass: async () => null,
+  seatOfIp: () => null,
+  moveToSeatOfIp: async () => null,
+  learnSeat: async () => false
+};
 // 查询条件是否限定为某位教师任教（负责或共同执教）的班级
 const teaches = (query, id) => !!query && (query.teacher === id ||
   (query.$or || []).some(c => c.teacher === id || c.coTeachers === id) ||
@@ -23,7 +30,8 @@ const teachingAccess = require('../services/teachingAccess');
 function load(file, mocks) {
   mocks = {
     '../utils/logger': silentLogger, '../services/classRoster': rosterStub, './classRoster': rosterStub,
-    '../services/teachingAccess': teachingAccess, './teachingAccess': teachingAccess, ...mocks
+    '../services/teachingAccess': teachingAccess, './teachingAccess': teachingAccess,
+    '../services/roomSeats': roomSeatsStub, ...mocks
   };
   const context = { __dirname: require('node:path').dirname(file), module: { exports: {} }, exports: {}, require: name => {
     if (!(name in mocks)) throw new Error('Unexpected dependency: ' + name);

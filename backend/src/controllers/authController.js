@@ -90,7 +90,7 @@ const authController = {
       // 学生登录：确定本次登录的班级（行政班或参加的教学班）并检查状态 + 单点登录会话处理
       else if (user.role === 'student') {
         const userWithClass = await User.findById(user._id).select('classId loginHistory seatNumber loginHandoff');
-        const CLASS_FIELDS = 'type title grade name allowIpChange isInClass currentLesson currentCourse currentUnit autoRedirectToLesson status';
+        const CLASS_FIELDS = 'type title grade name selectedClassroomLayout allowIpChange isInClass currentLesson currentCourse currentUnit autoRedirectToLesson status';
         // 行政班可以为空：只在本机房上社团/选修课的学生没有行政班，只能登录参加的教学班
         const adminClass = userWithClass.classId
           ? await Class.findById(userWithClass.classId).select(CLASS_FIELDS)
@@ -234,7 +234,12 @@ const authController = {
           sessionClassId: classId,
           ...(handoff && { loginHandoff: { classId: null, ip: null, expiresAt: null } })
         });
-        const seatNumber = membership ? (membership.seatNumber || null) : userWithClass.seatNumber;
+        let seatNumber = membership ? (membership.seatNumber || null) : userWithClass.seatNumber;
+        // 这台电脑在机房里登记了座位：还没有座位，或本班允许换电脑且换了电脑时，按电脑安排座位
+        if (!seatNumber || (classObj.allowIpChange && boundIp && boundIp !== currentIp)) {
+          const moved = await require('../services/roomSeats').moveToSeatOfIp(user._id, classObj, currentIp);
+          if (moved) seatNumber = moved.seat;
+        }
 
         const token = jwt.sign(
           {
@@ -419,6 +424,8 @@ const authController = {
         }
         membership.seatNumber = seatNumber;
         await membership.save();
+        // 学生自己选座位：记下这台电脑对应的座位（已登记的不覆盖）
+        if (req.user.role === 'student') await require('../services/roomSeats').learnSeat(seatClass._id, getClientIp(req), seatNumber);
         return res.json({
           message: '座位号更新成功',
           seatNumber,
@@ -495,6 +502,9 @@ const authController = {
       const classObj = await Class.findById(targetUser.classId)
         .select('isInClass currentLesson currentCourse currentUnit autoRedirectToLesson');
 
+      if (req.user.role === 'student' && targetUser.classId) {
+        await require('../services/roomSeats').learnSeat(targetUser.classId, getClientIp(req), seatNumber);
+      }
       logger.info('座位号更新成功:', { targetUserId, seatNumber });
       res.json({
         message: '座位号更新成功',

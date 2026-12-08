@@ -6,11 +6,21 @@ const Class = require('../models/Class');
 const { getClientIp } = require('../utils/getClientIp');
 const ClassMembership = require('../models/ClassMembership');
 const roster = require('../services/classRoster');
+const roomSeats = require('../services/roomSeats');
 async function canManageClass(user, classId) {
     if (user?.role === 'admin') return true;
     if (user?.role !== 'teacher') return false;
     return !!await Class.exists({ _id: classId, ...access.classTeacherFilter(user._id || user.id) });
 }
+const changesIp = r => (r.requestType === 'ip_change' || r.requestType === 'ip_and_device_conflict') && r.newIp;
+
+/** 同意换 IP 后，按新电脑登记的座位移动学生（座位上的同班同学被清空） */
+async function moveSeat(request) {
+    if (!changesIp(request)) return null;
+    const moved = await roomSeats.moveToSeatOfIp(request.studentId, request.classId, request.newIp);
+    return moved && { studentName: request.studentName, seat: moved.seat, from: moved.from, cleared: moved.cleared.length };
+}
+
 const forbidden = res => res.status(403).json({ success: false, message: '无权审批该班级的登录请求' });
 
 const loginRequestController = {
@@ -101,7 +111,13 @@ const loginRequestController = {
             }
 
             if (!await canManageClass(req.user, classId)) return forbidden(res);
-            const requests = await LoginRequest.getPendingByClass(classId);
+            const pending = await LoginRequest.getPendingByClass(classId);
+            // 新电脑在机房里登记的座位：同意后学生会被移到这里
+            const room = pending.some(changesIp) ? await roomSeats.roomForClass(classId) : null;
+            const requests = pending.map(r => ({
+                ...r.toObject(),
+                targetSeat: changesIp(r) ? roomSeats.seatOfIp(room, r.newIp) : null
+            }));
 
             return res.json({
                 success: true,
@@ -163,6 +179,8 @@ const loginRequestController = {
                 });
             }
 
+            const seatMove = await moveSeat(loginRequest);
+
             // 更新请求状态
             loginRequest.status = 'approved';
             loginRequest.processedAt = new Date();
@@ -173,7 +191,8 @@ const loginRequestController = {
 
             return res.json({
                 success: true,
-                message: '已同意登录请求'
+                message: seatMove ? `已同意登录请求，${seatMove.studentName} 的座位已调到 ${seatMove.seat}` : '已同意登录请求',
+                seatMoves: seatMove ? [seatMove] : []
             });
         } catch (error) {
             logger.error('批准登录请求失败', error);
@@ -255,6 +274,7 @@ const loginRequestController = {
             const pendingRequests = await LoginRequest.getPendingByClass(classId);
 
             // 处理每个请求
+            const seatMoves = [];
             for (const request of pendingRequests) {
                 // 对于设备冲突类型或组合类型，清除原有会话
                 if (request.requestType === 'device_conflict' || request.requestType === 'ip_and_device_conflict') {
@@ -266,6 +286,8 @@ const loginRequestController = {
                 if ((request.requestType === 'ip_change' || request.requestType === 'ip_and_device_conflict') && request.newIp) {
                     await roster.setBoundIp(request.studentId, request.classId, request.newIp);
                 }
+                const moved = await moveSeat(request);
+                if (moved) seatMoves.push(moved);
             }
 
 
@@ -289,8 +311,9 @@ const loginRequestController = {
 
             return res.json({
                 success: true,
-                message: `已同意 ${result.modifiedCount} 个登录请求`,
-                count: result.modifiedCount
+                message: `已同意 ${result.modifiedCount} 个登录请求${seatMoves.length ? `，${seatMoves.length} 人的座位已按电脑调整` : ''}`,
+                count: result.modifiedCount,
+                seatMoves
             });
         } catch (error) {
             logger.error('批量同意登录请求失败', error);

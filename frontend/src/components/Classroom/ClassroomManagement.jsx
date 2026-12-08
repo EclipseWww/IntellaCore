@@ -206,7 +206,8 @@ const ClassroomManagement = () => {
     try {
       const response = await loginRequestAPI.approveRequest(requestId);
       if (response.success) {
-        message.success('已同意登录请求');
+        message.success(response.message || '已同意登录请求');
+        if (response.seatMoves?.length) window.dispatchEvent(new Event('refresh-class-students'));
         fetchLoginRequests(); // 刷新列表
       }
     } catch (error) {
@@ -236,7 +237,8 @@ const ClassroomManagement = () => {
     try {
       const response = await loginRequestAPI.bulkApprove(selectedClass);
       if (response.success) {
-        message.success(`已同意 ${response.count} 个登录请求`);
+        message.success(response.message || `已同意 ${response.count} 个登录请求`);
+        if (response.seatMoves?.length) window.dispatchEvent(new Event('refresh-class-students'));
         fetchLoginRequests(); // 刷新列表
       }
     } catch (error) {
@@ -1171,6 +1173,9 @@ const ClassroomManagement = () => {
                       }}>
                         <div>原IP: <Text code>{item.oldIp || '未知'}</Text></div>
                         <div>新IP: <Text code>{item.newIp || '未知'}</Text></div>
+                        {item.targetSeat && (
+                          <div style={{ marginTop: 4, color: '#389e0d' }}>同意后座位调到 <Text strong>{item.targetSeat}</Text></div>
+                        )}
                       </div>
                     )}
 

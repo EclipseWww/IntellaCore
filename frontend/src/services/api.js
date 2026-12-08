@@ -1664,6 +1664,12 @@ export const classroomLayoutAPI = {
       console.error('删除机房布局失败:', error);
       throw error;
     }
+  },
+
+  // 按班级现有座位和学生绑定的 IP 登记机房电脑座位
+  importFromClass: async (layoutId, classId) => {
+    const response = await api.post(`/classroom-layout/${layoutId}/import-class`, { classId });
+    return response.data;
   }
 };
 

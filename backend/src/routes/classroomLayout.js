@@ -158,7 +158,7 @@ router.post('/', auth, teacherOnly, classroomLayoutController.createLayout);
  *       500:
  *         description: 服务器错误
  */
-router.get('/:id', auth, classroomLayoutController.getLayout);
+router.get('/:id', auth, teacherOnly, classroomLayoutController.getLayout);
 
 /**
  * @swagger
@@ -255,5 +255,16 @@ router.put('/:id', auth, teacherOnly, classroomLayoutController.updateLayout);
  *         description: 服务器错误
  */
 router.delete('/:id', auth, teacherOnly, classroomLayoutController.deleteLayout);
+
+/**
+ * @swagger
+ * /api/classroom-layouts/{id}/import-class:
+ *   post:
+ *     summary: 按班级现有座位和学生绑定的 IP 登记机房电脑座位
+ *     tags: [机房布局]
+ *     security:
+ *       - bearerAuth: []
+ */
+router.post('/:id/import-class', auth, teacherOnly, classroomLayoutController.importFromClass);
 
 module.exports = router; 

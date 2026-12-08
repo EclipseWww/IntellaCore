@@ -206,6 +206,7 @@ const startServer = async () => {
         });
         logger.info('数据库连接成功');
         await require('./services/classIndexMigration').migrateClassIndexes();
+        await require('./services/classroomLayoutMigration').migrateClassroomLayouts();
         break;
       } catch (err) {
         if (retries === 1) throw err;

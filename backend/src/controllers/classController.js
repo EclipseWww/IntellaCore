@@ -2214,12 +2214,16 @@ exports.getLoginContext = async (req, res) => {
       .select('grade name type title selectedClassroomLayout teacher')
       .populate('teacher', 'name')
       .lean();
-    const layoutIds = [...new Set(live.map(c => c.selectedClassroomLayout && String(c.selectedClassroomLayout)).filter(Boolean))];
+    // 班级用的机房：班级设置里选的机房；没选且全校只有一个机房时用这个机房
+    const ClassroomLayout = require('../models/ClassroomLayout');
+    const onlyRooms = await ClassroomLayout.find({}).select('_id').limit(2).lean();
+    const roomOf = c => (c.selectedClassroomLayout ? String(c.selectedClassroomLayout) : (onlyRooms.length === 1 ? String(onlyRooms[0]._id) : null));
+    const layoutIds = [...new Set(live.map(roomOf).filter(Boolean))];
     const layouts = layoutIds.length
-      ? await require('../models/ClassroomLayout').find({ _id: { $in: layoutIds } }).select('seats.ip name').lean()
+      ? await ClassroomLayout.find({ _id: { $in: layoutIds } }).select('seats.ip name').lean()
       : [];
     const layoutHasIp = new Map(layouts.map(l => [String(l._id), (l.seats || []).some(seat => seat.ip === ip)]));
-    const byIp = live.filter(c => c.selectedClassroomLayout && layoutHasIp.get(String(c.selectedClassroomLayout)));
+    const byIp = live.filter(c => roomOf(c) && layoutHasIp.get(roomOf(c)));
 
     let detectedClassId = null;
     let reason = null;
