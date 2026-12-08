@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
-import { Tooltip, Modal, Input, message, Badge, Form, Select, InputNumber, Tabs, Button } from 'antd';
+import { Tooltip, Modal, Input, message, Badge, Form, Select, InputNumber, Tabs, Button, Switch } from 'antd';
 import api from '../../services/api';
 import { classAPI, classroomLayoutAPI } from '../../services/api';
 import { addStudentPoints } from '../../services/achievementService';
@@ -157,6 +157,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
   const [activeTabKey, setActiveTabKey] = useState('1');  // 添加标签页状态
   const [layouts, setLayouts] = useState([]);
   const [selectedLayoutId, setSelectedLayoutId] = useState(null);
+  const [skipSeatSelection, setSkipSeatSelection] = useState(false);
 
   // 计算最大行列数和分离有座位和无座位的学生
   const { maxRows, maxCols, seatMap, offlineStudents, noSeatStudents } = useMemo(() => {
@@ -218,6 +219,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
 
         const details = await classAPI.getClassDetails(classId);
         const data = details?.data || details;
+        setSkipSeatSelection(!!data?.skipSeatSelection);
         if (data?.selectedClassroomLayout?._id) {
           setSelectedLayoutId(data.selectedClassroomLayout._id);
         } else if ((layoutList || []).length > 0) {
@@ -636,6 +638,25 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
                 >
                   清空班级座位
                 </Button>
+              </div>
+              <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
+                <Tooltip title="关闭后，还没有座位的学生登录时不进入选座页（如座位不够、多批学生轮流使用的选拔）。在已登记的电脑上登录的学生仍按电脑安排座位。">
+                  <span>学生登录后选座位</span>
+                </Tooltip>
+                <Switch
+                  size="small"
+                  checked={!skipSeatSelection}
+                  onChange={async (on) => {
+                    if (!classId) return;
+                    try {
+                      await classAPI.updateClassSettings(classId, { skipSeatSelection: !on });
+                      setSkipSeatSelection(!on);
+                      message.success(on ? '学生登录后需要选座位' : '学生登录后不再选座位');
+                    } catch (e) {
+                      message.error(e?.response?.data?.message || '设置失败');
+                    }
+                  }}
+                />
               </div>
               {extraActions && <div style={{ marginTop: '8px' }}>{extraActions}</div>}
               <div style={{ marginTop: '8px' }}>

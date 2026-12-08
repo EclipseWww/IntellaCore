@@ -1664,12 +1664,6 @@ export const classroomLayoutAPI = {
       console.error('删除机房布局失败:', error);
       throw error;
     }
-  },
-
-  // 由各班原有的座位和学生登录 IP 生成待确认的电脑座位记录
-  importLegacy: async (layoutId) => {
-    const response = await api.post(`/classroom-layout/${layoutId}/import-legacy`);
-    return response.data;
   }
 };
 

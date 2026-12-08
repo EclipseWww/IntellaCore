@@ -2,13 +2,12 @@
  * 机房座位与电脑 IP 的对应关系（机房全校共用，电脑 IP 固定）。
  *
  * 记录怎么来：
- * - 学生第一次登录选座位：记下“这台电脑在这个座位”，状态为待确认。
+ * - 学生第一次登录选座位：记下“这台电脑在这个座位”，状态为待确认，说明里写明哪个班的谁。
  * - 老师在座位图上调整在线学生的座位：按学生正在用的电脑改正待确认的记录。
- * - 升级时由各班原有的座位和登录 IP 生成待确认记录（只自动生成一次）。
- * - 老师在机房页直接填写：直接为已确认。
+ * - 老师在机房页直接填写或导入 IP 表：直接为已确认。
  *
- * 记录怎么用：只有老师确认过的记录才用于自动调座位——
- * 老师同意学生换电脑、学生还没有座位、或班级允许换 IP 时，按电脑把学生移到对应座位，
+ * 记录怎么用：只有老师确认过的记录才用于安排座位——
+ * 学生每次登录成功（含老师同意换电脑后），按这台电脑把学生安排到对应座位，
  * 座位上原来的同班同学座位被清空。已确认的记录不会被自动记录改动。
  *
  * 座位号写法与座位图一致：列字母 + 行号，如第 0 行第 1 列为 B1。
@@ -20,10 +19,11 @@ const Class = require('../models/Class');
 const User = require('../models/User');
 const ClassMembership = require('../models/ClassMembership');
 const logger = require('../utils/logger');
+const { formatClassName } = require('../utils/className');
 
 const SEAT_RE = /^([A-Z])([0-9]+)$/;
 const IPV4_RE = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
-const SOURCES = ['student', 'teacher', 'legacy', 'manual'];
+const SOURCES = ['student', 'teacher', 'legacy', 'manual', 'import'];
 
 const toId = v => (v && typeof v === 'object' && v._id ? v._id : v);
 const sameId = (a, b) => a != null && b != null && String(toId(a)) === String(toId(b));
@@ -259,90 +259,26 @@ async function recordTeacherMove(studentId, cls, seat, { now = new Date() } = {}
     if (!sameId(user.sessionClassId || user.classId, cls._id)) return false;
     const ip = lastIpInClass(user, cls);
     if (!ip) return false;
-    return recordSeat(cls, ip, seat, { source: 'teacher', note: `老师调整了${user.name}的座位` });
+    const label = await classLabel(cls).catch(() => '');
+    return recordSeat(cls, ip, seat, { source: 'teacher', note: `老师在${label || '座位图'}调整了${user.name}的座位` });
   } catch (error) {
     logger.warn('按老师调整的座位记录电脑失败', { error: error.message });
     return false;
   }
 }
 
-/** 使用该机房的未归档班级：选了这个机房的班级；全校只有一个机房时还包括没选机房的班级 */
-async function classesOfRoom(roomId) {
-  const roomCount = await ClassroomLayout.countDocuments({});
-  const rooms = roomCount === 1
-    ? { $or: [{ selectedClassroomLayout: roomId }, { selectedClassroomLayout: null }] }
-    : { selectedClassroomLayout: roomId };
-  return Class.find({ ...rooms, status: { $ne: 'archived' } }).select('type').lean();
+/** 班级显示名，用于记录说明（如“2024级3班”“Python 社团”） */
+async function classLabel(classOrId) {
+  const cls = classOrId && classOrId.grade !== undefined && classOrId.type !== undefined
+    ? classOrId
+    : await Class.findById(toId(classOrId)).select('type grade name title').lean();
+  return formatClassName(cls, { fallback: '' });
 }
 
-/**
- * 由各班原有的座位和学生登录 IP 生成待确认记录（迁移旧数据）。
- * 机房电脑 IP 固定，同一个座位在不同班级、不同学生的记录里应是同一台电脑：
- * 把所有班级的“座位—IP”记录汇总计票，票数多的先登记；
- * 已有记录的座位和电脑、属于其他机房的电脑都跳过。
- * 返回 { added, records }。
- */
-async function importLegacySeats(roomId) {
-  const room = await ClassroomLayout.findById(roomId).select('rows cols seats').lean();
-  if (!room) return { added: 0, records: 0 };
-  const classes = await classesOfRoom(room._id);
-
-  const pairs = [];
-  const electiveIds = classes.filter(c => c.type === 'elective').map(c => c._id);
-  if (electiveIds.length) {
-    const members = await ClassMembership.find({ class: { $in: electiveIds }, seatNumber: { $nin: [null, ''] }, boundIp: { $nin: [null, ''] } })
-      .select('seatNumber boundIp').lean();
-    members.forEach(m => pairs.push({ seat: m.seatNumber, ip: m.boundIp }));
-  }
-  const adminClasses = classes.filter(c => c.type !== 'elective');
-  if (adminClasses.length) {
-    const students = await User.find({ classId: { $in: adminClasses.map(c => c._id) }, role: 'student', seatNumber: { $nin: [null, ''] } })
-      .select('classId seatNumber loginHistory').lean();
-    students.forEach(s => pairs.push({ seat: s.seatNumber, ip: lastIpInClass(s, { _id: s.classId }) }));
-  }
-
-  // 计票：同一座位—IP 出现的次数，以及每个座位的记录总数
-  const votes = new Map();
-  const seatTotal = new Map();
-  const ipTotal = new Map();
-  for (const p of pairs) {
-    const pos = parseSeatLabel(p.seat);
-    const ip = normalizeIp(p.ip);
-    if (!pos || !inRoom(room, pos.row, pos.col) || !isValidIp(ip)) continue;
-    const key = `${p.seat}|${ip}`;
-    if (!votes.has(key)) votes.set(key, { seat: p.seat, ip, pos, count: 0 });
-    votes.get(key).count++;
-    seatTotal.set(p.seat, (seatTotal.get(p.seat) || 0) + 1);
-    ipTotal.set(ip, (ipTotal.get(ip) || 0) + 1);
-  }
-  const candidates = [...votes.values()].sort((a, b) => b.count - a.count || a.seat.localeCompare(b.seat));
-  const otherRooms = new Set((await ipsUsedByOtherRooms(room._id, [...new Set(candidates.map(c => c.ip))])).map(u => u.ip));
-  const usedIps = new Set((room.seats || []).map(s => s.ip));
-  const usedCells = new Set((room.seats || []).map(s => `${s.row},${s.col}`));
-
-  const added = [];
-  for (const c of candidates) {
-    const cell = `${c.pos.row},${c.pos.col}`;
-    if (usedIps.has(c.ip) || usedCells.has(cell) || otherRooms.has(c.ip)) continue;
-    usedIps.add(c.ip);
-    usedCells.add(cell);
-    added.push({
-      index: c.pos.row * room.cols + c.pos.col, ip: c.ip, row: c.pos.row, col: c.pos.col,
-      status: 'pending', source: 'legacy',
-      note: `原有座位记录 ${c.count}/${seatTotal.get(c.seat)} 条一致`
-        + (ipTotal.get(c.ip) > c.count ? `；这台电脑在其他座位还有 ${ipTotal.get(c.ip) - c.count} 条记录` : ''),
-      updatedAt: new Date()
-    });
-  }
-  // 只往空座位上添加：生成期间有新的记录时不覆盖
-  for (const seat of added) {
-    await ClassroomLayout.updateOne(
-      { _id: room._id, 'seats.ip': { $ne: seat.ip }, seats: { $not: { $elemMatch: { row: seat.row, col: seat.col } } } },
-      { $push: { seats: seat } }
-    );
-  }
-  logger.info('由原有座位生成待确认记录', { roomId: String(room._id), classes: classes.length, records: pairs.length, added: added.length });
-  return { added: added.length, records: pairs.length };
+/** 学生自己选座位：记下这台电脑（待确认），说明里写明哪个班的谁 */
+async function recordStudentPick(classOrId, ip, seat, studentName) {
+  const label = await classLabel(classOrId).catch(() => '');
+  return recordSeat(classOrId, ip, seat, { source: 'student', note: `${label ? `${label} ` : ''}${studentName}选座` });
 }
 
 module.exports = {
@@ -360,6 +296,6 @@ module.exports = {
   checkStudentSeat,
   recordSeat,
   recordTeacherMove,
-  classesOfRoom,
-  importLegacySeats
+  recordStudentPick,
+  classLabel
 };

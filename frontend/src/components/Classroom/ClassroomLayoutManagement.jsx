@@ -3,20 +3,44 @@ import { Table, Button, Modal, Form, Input, InputNumber, Space, message, Popconf
 import { PlusOutlined, EditOutlined, DeleteOutlined, DesktopOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { classroomLayoutAPI } from '../../services/api';
 
-const { Text } = Typography;
+const { Text, Paragraph } = Typography;
 
 const seatLabel = (row, col) => `${String.fromCharCode(65 + col)}${row + 1}`;
 const errorText = (error, fallback) => error?.response?.data?.message || fallback;
 
-// 由起始 IP 推算第 n 台电脑的 IP（只递增最后一段）
-function nthIp(start, n) {
-  const m = /^(\d+\.\d+\.\d+\.)(\d+)$/.exec(String(start || '').trim());
-  if (!m) return null;
-  const last = Number(m[2]) + n;
-  return last <= 255 ? `${m[1]}${last}` : null;
+const IP_RE = /\b(\d{1,3}(?:\.\d{1,3}){3})\b/;
+const SEAT_RE = /\b([A-Za-z])\s*0*(\d{1,2})\b/;
+
+/**
+ * 解析老师粘贴的 IP 表：每行一台电脑，含 IP 和座位号（如“172.30.147.71  A1”），
+ * 顺序不限，可从 Excel 直接复制两列；没有 IP 的行（如表头）跳过。
+ */
+function parseIpTable(text, rows, cols) {
+  const entries = [];
+  const outside = [];
+  const unknown = [];
+  const duplicates = [];
+  const seenIp = new Set();
+  const seenSeat = new Set();
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const ipMatch = IP_RE.exec(line);
+    if (!ipMatch) return;
+    const ip = ipMatch[1];
+    const seatMatch = SEAT_RE.exec(line.replace(ip, ' '));
+    if (!seatMatch) { unknown.push(line.trim()); return; }
+    const col = seatMatch[1].toUpperCase().charCodeAt(0) - 65;
+    const row = Number(seatMatch[2]) - 1;
+    const label = seatLabel(row, col);
+    if (row < 0 || row >= rows || col >= cols) { outside.push(label); return; }
+    if (seenIp.has(ip) || seenSeat.has(label)) { duplicates.push(`${label} ${ip}`); return; }
+    seenIp.add(ip);
+    seenSeat.add(label);
+    entries.push({ row, col, ip, label });
+  });
+  return { entries, outside, unknown, duplicates };
 }
 
-const SOURCE_TEXT = { student: '学生选座', teacher: '老师调整座位', legacy: '原有座位', manual: '老师填写' };
+const SOURCE_TEXT = { student: '学生选座', teacher: '老师调整座位', legacy: '原有座位（旧版本生成）', manual: '老师填写', import: '导入 IP 表' };
 const STATUS_STYLE = {
   none: { background: '#fff', border: '1px dashed #d9d9d9' },
   pending: { background: '#fff7e6', border: '1px solid #ffd591' },
@@ -33,7 +57,8 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [startIp, setStartIp] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState('');
 
   const load = () => {
     if (!layout) return;
@@ -78,31 +103,25 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
     setDirty(true);
   };
 
-  const fillByRow = () => {
-    if (!nthIp(startIp, 0)) {
-      message.warning('请填写正确的起始 IP，例如 192.168.1.101');
+  const parsed = parseIpTable(importText, rows, cols);
+  // 导入：表里的座位直接为已确认；同一台电脑原来登记在别的座位的记录去掉
+  const applyImport = () => {
+    if (!parsed.entries.length) {
+      message.warning('没有识别到 IP 和座位号');
       return;
     }
-    const next = {};
-    let n = 0;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const ip = nthIp(startIp, n++);
-        if (ip) next[`${r},${c}`] = { row: r, col: c, ip, status: 'confirmed', source: 'manual' };
-      }
-    }
-    setCells(next);
+    setCells(prev => {
+      const ips = new Set(parsed.entries.map(e => e.ip));
+      const next = Object.fromEntries(Object.entries(prev).filter(([, c]) => !ips.has(c.ip)));
+      parsed.entries.forEach(e => {
+        next[`${e.row},${e.col}`] = { row: e.row, col: e.col, ip: e.ip, status: 'confirmed', source: 'import', note: '导入 IP 表', updatedAt: new Date().toISOString() };
+      });
+      return next;
+    });
     setDirty(true);
-  };
-
-  const importLegacy = async () => {
-    try {
-      const res = await classroomLayoutAPI.importLegacy(layout._id);
-      message.success(res.added ? `由原有座位生成了 ${res.added} 条待确认记录` : '没有可以生成的新记录（空座位在原有数据里没有记录）');
-      load();
-    } catch (error) {
-      message.error(errorText(error, '生成失败'));
-    }
+    setImportOpen(false);
+    setImportText('');
+    message.success(`已填入 ${parsed.entries.length} 个座位，检查无误后点“保存”`);
   };
 
   const save = async () => {
@@ -163,6 +182,13 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
             placeholder="未登记"
             onChange={e => editIp(key, e.target.value)}
           />
+          {cell?.ip && cell.note && (
+            <Tooltip title={<span style={{ whiteSpace: 'pre-line' }}>{tip}</span>}>
+              <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {cell.note}
+              </div>
+            </Tooltip>
+          )}
         </div>
       );
     }
@@ -172,7 +198,10 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
     <Modal
       title={`座位与电脑：${layout.name}`}
       open={open}
-      onCancel={onClose}
+      onCancel={() => {
+        if (!dirty) { onClose(); return; }
+        Modal.confirm({ title: '有未保存的修改，确定关闭？', okText: '关闭', cancelText: '继续编辑', onOk: onClose });
+      }}
       onOk={save}
       okText="保存"
       confirmLoading={saving}
@@ -182,33 +211,12 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="不用专门登记：学生第一次登录选座位时，系统自动记下他用的电脑（待确认）；上课时在座位图上把在线学生调到正确的座位，记录也会一起改正。检查无误后确认，确认后学生换电脑、老师同意登录时，会自动移到新电脑的座位。也可以直接填写电脑 IP（直接为已确认）。"
+        message="有机房的 IP 表时，点“导入 IP 表”一次填好（直接为已确认）。没有 IP 表也可以不专门登记：学生第一次登录选座位时，系统记下他用的电脑（待确认，座位下方注明哪个班的谁）；上课时在座位图上把在线学生调到正确的座位，记录也一起改正。确认后，学生每次登录都按所用电脑安排座位。"
       />
       <Space style={{ marginBottom: 12 }} wrap>
         <Text>已确认 <Text strong type="success">{confirmedCount}</Text>，待确认 <Text strong type="warning">{pendingCount}</Text>，共 {rows * cols} 个座位</Text>
         <Button type="primary" disabled={!pendingCount} onClick={confirmAll}>全部确认</Button>
-        <Popconfirm
-          title="由各班原有的座位和学生登录电脑生成待确认记录？只填空座位，不改动已有记录。"
-          onConfirm={importLegacy}
-          disabled={dirty}
-          okText="生成"
-          cancelText="取消"
-        >
-          <Tooltip title={dirty ? '请先保存当前修改' : null}>
-            <Button disabled={dirty}>由原有座位生成</Button>
-          </Tooltip>
-        </Popconfirm>
-      </Space>
-      <Space style={{ marginBottom: 12 }} wrap>
-        <Input
-          style={{ width: 200 }}
-          placeholder="起始 IP，如 192.168.1.101"
-          value={startIp}
-          onChange={e => setStartIp(e.target.value)}
-        />
-        <Popconfirm title="按起始 IP 从 A1 起按行重新填写全部座位（替换现有记录）？" onConfirm={fillByRow} okText="填写" cancelText="取消">
-          <Button>从 A1 起按行依次填写</Button>
-        </Popconfirm>
+        <Button onClick={() => setImportOpen(true)}>导入 IP 表</Button>
         <Popconfirm title="清空这个机房的全部座位记录？" onConfirm={() => { setCells({}); setDirty(true); }} okText="清空" cancelText="取消">
           <Button danger>全部清空</Button>
         </Popconfirm>
@@ -223,6 +231,34 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
           </div>
         </>
       )}
+      <Modal
+        title="导入 IP 表"
+        open={importOpen}
+        onCancel={() => setImportOpen(false)}
+        onOk={applyImport}
+        okText={`填入 ${parsed.entries.length} 个座位`}
+        okButtonProps={{ disabled: !parsed.entries.length }}
+        width={560}
+      >
+        <Paragraph type="secondary">
+          每行一台电脑，写 IP 和座位号（如 <Text code>172.30.147.71  A1</Text>），顺序不限；可以从 Excel 选中这两列直接复制粘贴，表头会自动跳过。
+          座位号的字母是列、数字是排，与座位图一致（A1 是 A 列第 1 排）。
+        </Paragraph>
+        <Input.TextArea
+          rows={10}
+          value={importText}
+          onChange={e => setImportText(e.target.value)}
+          placeholder={'ip\thost\n172.30.147.71\tA1\n172.30.147.72\tA2'}
+        />
+        {importText.trim() && (
+          <div style={{ marginTop: 8, fontSize: 13 }}>
+            <div>识别到 <Text strong>{parsed.entries.length}</Text> 台电脑</div>
+            {parsed.outside.length > 0 && <div><Text type="warning">超出机房范围（{rows} 排 × {cols} 列），已忽略：{parsed.outside.join('、')}</Text></div>}
+            {parsed.duplicates.length > 0 && <div><Text type="warning">IP 或座位重复，已忽略：{parsed.duplicates.join('、')}</Text></div>}
+            {parsed.unknown.length > 0 && <div><Text type="warning">没有座位号，已忽略 {parsed.unknown.length} 行</Text></div>}
+          </div>
+        )}
+      </Modal>
     </Modal>
   );
 };

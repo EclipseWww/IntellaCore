@@ -1135,6 +1135,7 @@ exports.updateClassSettings = async (req, res) => {
     const { classId } = req.params;
     const {
       allowIpChange,
+      skipSeatSelection,
       isInClass,
       allowAiUsage,
       currentCourse,
@@ -1182,6 +1183,7 @@ exports.updateClassSettings = async (req, res) => {
       {
         $set: {
           ...(allowIpChange !== undefined && { allowIpChange }),
+          ...(typeof skipSeatSelection === 'boolean' && { skipSeatSelection }),
           ...(isInClass !== undefined && { isInClass }),
           ...(allowAiUsage !== undefined && { allowAiUsage }),
           ...(currentCourse !== undefined && { currentCourse }),

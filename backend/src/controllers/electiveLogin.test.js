@@ -12,7 +12,7 @@ const OTHER = '507f1f77bcf86cd799439033';
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 const response = () => ({ statusCode: 200, status(v) { this.statusCode = v; return this; }, json(v) { this.body = v; return this; } });
 
-function setup({ homeClass = ADMIN, adminLive = false, electiveLive = true, member = true, boundIp = null, loginHistory = [], handoff = null, ip = '10.0.0.5', sessionId } = {}) {
+function setup({ homeClass = ADMIN, adminLive = false, electiveLive = true, member = true, boundIp = null, loginHistory = [], handoff = null, ip = '10.0.0.5', sessionId, seatOfIp = {}, skipSeatSelection = false } = {}) {
   const updates = [];
   const membershipUpdates = [];
   const records = [];
@@ -23,10 +23,10 @@ function setup({ homeClass = ADMIN, adminLive = false, electiveLive = true, memb
   };
   const classes = {
     [ADMIN]: { _id: ADMIN, type: 'admin', grade: 2024, name: 3, isInClass: adminLive, allowIpChange: false, status: 'active' },
-    [ELECTIVE]: { _id: ELECTIVE, type: 'elective', title: 'Python 社团', isInClass: electiveLive, allowIpChange: false, status: 'active' },
+    [ELECTIVE]: { _id: ELECTIVE, type: 'elective', title: 'Python 社团', isInClass: electiveLive, allowIpChange: false, skipSeatSelection, status: 'active' },
     [OTHER]: { _id: OTHER, type: 'elective', title: '机器人社团', isInClass: true, allowIpChange: false, status: 'active' }
   };
-  const membership = member ? { _id: 'm1', class: ELECTIVE, student: 'stu1', seatNumber: 'C3', boundIp } : null;
+  const membership = member ? { _id: 'm1', class: ELECTIVE, student: 'stu1', seatNumber: seatOfIp.current === undefined ? 'C3' : seatOfIp.current, boundIp } : null;
   const select = value => ({ select: async () => value });
   const mocks = {
     '../models/User': {
@@ -40,6 +40,7 @@ function setup({ homeClass = ADMIN, adminLive = false, electiveLive = true, memb
       updateOne: async (q, u) => { membershipUpdates.push(u); }
     },
     '../services/classRoster': require('../services/classRoster'),
+    '../services/roomSeats': { moveToSeatOfIp: async (sid, cls, at) => (seatOfIp[at] ? { seat: seatOfIp[at], from: 'C3', cleared: [] } : null) },
     '../utils/className': require('../utils/className'),
     mongoose,
     bcryptjs: require('bcryptjs'), jsonwebtoken: jwt, '../utils/logger': logger,
@@ -135,4 +136,19 @@ test('a student without a home class logs in only through an elective they belon
   assert.equal(notMember.body.code, 'NOT_IN_CLASS');
   const someoneElsesHome = await setup({ homeClass: null }).login(ADMIN);
   assert.equal(someoneElsesHome.body.code, 'NOT_IN_CLASS');
+});
+
+test('学生登录时按这台电脑已确认的座位安排座位', async () => {
+  const res = await setup({ seatOfIp: { '10.0.0.5': 'F2' } }).login(ELECTIVE);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.user.seatNumber, 'F2');
+  assert.equal(res.body.classInfo.needSelectSeat, false);
+});
+
+test('老师设置不选座时，没有座位的学生登录后不进入选座页', async () => {
+  const normal = await setup({ seatOfIp: { current: null } }).login(ELECTIVE);
+  assert.equal(normal.body.classInfo.needSelectSeat, true);
+  const skip = await setup({ seatOfIp: { current: null }, skipSeatSelection: true }).login(ELECTIVE);
+  assert.equal(skip.statusCode, 200);
+  assert.equal(skip.body.classInfo.needSelectSeat, false);
 });

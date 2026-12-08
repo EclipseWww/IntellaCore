@@ -41,7 +41,8 @@ function setup({ students = [], members = [], rooms = [], classDoc = { _id: CLAS
     },
     '../models/Class': { findById: () => query(classDoc) },
     '../models/User': model(students, 'User'),
-    '../models/ClassMembership': model(members, 'ClassMembership')
+    '../models/ClassMembership': model(members, 'ClassMembership'),
+    '../utils/className': require('../utils/className')
   });
   return { service, students, members, pushed };
 }

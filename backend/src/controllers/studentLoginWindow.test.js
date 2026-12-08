@@ -20,6 +20,7 @@ async function setup({ isInClass, loginHistory = [], sessionId } = {}) {
     crypto: require('node:crypto'),
     mongoose: require('mongoose'),
     '../services/classRoster': require('../services/classRoster'),
+    '../services/roomSeats': { moveToSeatOfIp: async () => null },
     '../utils/className': require('../utils/className')
   };
   const context = { module: { exports: {} }, exports: {}, require: name => mocks[name] || {}, process: { env: { JWT_SECRET: 'test-secret' } }, console, Date };

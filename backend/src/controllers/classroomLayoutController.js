@@ -52,14 +52,12 @@ exports.createLayout = async (req, res) => {
     const prepared = await prepareSeats(null, req.body.seats, size.rows, size.cols);
     if (prepared.error) return res.status(400).json({ message: prepared.error });
 
-    // 新建的机房没有原有座位数据要迁移
     const layout = await ClassroomLayout.create({
       name,
       description: req.body.description,
       ...size,
       seats: prepared.seats,
-      createdBy: req.user._id,
-      legacyImportedAt: new Date()
+      createdBy: req.user._id
     });
     logger.info('机房创建成功', { layoutId: layout._id, userId: req.user._id });
     res.status(201).json(layout);
@@ -180,22 +178,5 @@ exports.deleteLayout = async (req, res) => {
   } catch (error) {
     logger.error('删除机房失败', { error: error.message });
     res.status(500).json({ message: '删除机房失败' });
-  }
-};
-
-/**
- * 由各班原有的座位和学生登录 IP 重新生成待确认记录（只填空座位，不改已有记录）。
- * POST /api/classroom-layout/:id/import-legacy
- */
-exports.importLegacy = async (req, res) => {
-  try {
-    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: '机房不存在' });
-    if (!await ClassroomLayout.exists({ _id: req.params.id })) return res.status(404).json({ message: '机房不存在' });
-    const result = await roomSeats.importLegacySeats(req.params.id);
-    await ClassroomLayout.updateOne({ _id: req.params.id }, { $set: { legacyImportedAt: new Date() } });
-    res.json(result);
-  } catch (error) {
-    logger.error('由原有座位生成记录失败', { error: error.message });
-    res.status(500).json({ message: '生成失败' });
   }
 };

@@ -114,6 +114,11 @@ const classSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // 学生登录后不进入选座页（如机房座位不够、多批学生轮流使用的选拔）；由老师设置，学生不能自己跳过
+  skipSeatSelection: {
+    type: Boolean,
+    default: false
+  },
   isInClass: {
     type: Boolean,
     default: false

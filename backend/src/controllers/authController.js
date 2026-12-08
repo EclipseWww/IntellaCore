@@ -90,7 +90,7 @@ const authController = {
       // 学生登录：确定本次登录的班级（行政班或参加的教学班）并检查状态 + 单点登录会话处理
       else if (user.role === 'student') {
         const userWithClass = await User.findById(user._id).select('classId loginHistory seatNumber loginHandoff');
-        const CLASS_FIELDS = 'type title grade name selectedClassroomLayout allowIpChange isInClass currentLesson currentCourse currentUnit autoRedirectToLesson status';
+        const CLASS_FIELDS = 'type title grade name selectedClassroomLayout allowIpChange skipSeatSelection isInClass currentLesson currentCourse currentUnit autoRedirectToLesson status';
         // 行政班可以为空：只在本机房上社团/选修课的学生没有行政班，只能登录参加的教学班
         const adminClass = userWithClass.classId
           ? await Class.findById(userWithClass.classId).select(CLASS_FIELDS)
@@ -235,11 +235,9 @@ const authController = {
           ...(handoff && { loginHandoff: { classId: null, ip: null, expiresAt: null } })
         });
         let seatNumber = membership ? (membership.seatNumber || null) : userWithClass.seatNumber;
-        // 这台电脑在机房里登记了座位：还没有座位，或本班允许换电脑且换了电脑时，按电脑安排座位
-        if (!seatNumber || (classObj.allowIpChange && boundIp && boundIp !== currentIp)) {
-          const moved = await require('../services/roomSeats').moveToSeatOfIp(user._id, classObj, currentIp);
-          if (moved) seatNumber = moved.seat;
-        }
+        // 这台电脑在机房里已确认了座位：按电脑安排座位（座位图显示学生实际坐的位置）
+        const moved = await require('../services/roomSeats').moveToSeatOfIp(user._id, classObj, currentIp);
+        if (moved) seatNumber = moved.seat;
 
         const token = jwt.sign(
           {
@@ -271,7 +269,8 @@ const authController = {
             currentCourse: classObj.currentCourse,
             currentUnit: classObj.currentUnit,
             autoRedirectToLesson: classObj.autoRedirectToLesson,
-            needSelectSeat: !seatNumber  // 是否需要选择座位（教学班的座位与行政班分开）
+            // 是否需要选择座位（教学班的座位与行政班分开）；老师设置了不选座时直接进入
+            needSelectSeat: !seatNumber && !classObj.skipSeatSelection
           }
         };
 
@@ -400,7 +399,7 @@ const authController = {
         ? roster.contextClassId(targetUser)
         : (mongoose.isValidObjectId(req.body.classId) ? req.body.classId : null);
       const seatClass = seatClassId && !roster.sameId(seatClassId, targetUser.classId)
-        ? await Class.findById(seatClassId).select('type teacher coTeachers isInClass currentLesson currentCourse currentUnit autoRedirectToLesson')
+        ? await Class.findById(seatClassId).select('type title teacher coTeachers skipSeatSelection isInClass currentLesson currentCourse currentUnit autoRedirectToLesson')
         : null;
       if (seatClass && seatClass.type === 'elective') {
         if (req.user.role === 'teacher' && !require('../services/teachingAccess').canTeachClass(req.user, seatClass)) {
@@ -420,6 +419,9 @@ const authController = {
           return res.status(400).json({ message: '无效的座位号格式' });
         }
         const roomSeats = require('../services/roomSeats');
+        if (req.user.role === 'student' && seatClass.skipSeatSelection) {
+          return res.status(403).json({ message: '本班不需要选座位，座位由老师安排' });
+        }
         // 学生自己选座位：这个座位已确认是另一台电脑时不能选
         const wrongSeat = req.user.role === 'student' && await roomSeats.checkStudentSeat(seatClass, getClientIp(req), seatNumber);
         if (wrongSeat) return res.status(400).json({ message: wrongSeat });
@@ -430,7 +432,7 @@ const authController = {
         await membership.save();
         // 记下这台电脑对应的座位（待老师确认）：学生首次选座，或老师调整在线学生的座位
         if (req.user.role === 'student') {
-          await roomSeats.recordSeat(seatClass, getClientIp(req), seatNumber, { source: 'student', note: `${targetUser.name}首次选座` });
+          await roomSeats.recordStudentPick(seatClass, getClientIp(req), seatNumber, targetUser.name);
         } else {
           await roomSeats.recordTeacherMove(targetUserId, seatClass, seatNumber);
         }
@@ -485,7 +487,10 @@ const authController = {
 
       // 学生自己选座位：这个座位已确认是另一台电脑时不能选
       const roomSeats = require('../services/roomSeats');
-      const adminClass = targetUser.classId ? { _id: targetUser.classId, type: 'admin' } : null;
+      const adminClass = targetUser.classId ? await Class.findById(targetUser.classId).select('type grade name skipSeatSelection selectedClassroomLayout').lean() : null;
+      if (req.user.role === 'student' && adminClass && adminClass.skipSeatSelection) {
+        return res.status(403).json({ message: '本班不需要选座位，座位由老师安排' });
+      }
       const wrongSeat = req.user.role === 'student' && adminClass && await roomSeats.checkStudentSeat(adminClass._id, getClientIp(req), seatNumber);
       if (wrongSeat) return res.status(400).json({ message: wrongSeat });
 
@@ -518,7 +523,7 @@ const authController = {
 
       // 记下这台电脑对应的座位（待老师确认）：学生首次选座，或老师调整在线学生的座位
       if (adminClass && req.user.role === 'student') {
-        await roomSeats.recordSeat(adminClass._id, getClientIp(req), seatNumber, { source: 'student', note: `${targetUser.name}首次选座` });
+        await roomSeats.recordStudentPick(adminClass, getClientIp(req), seatNumber, targetUser.name);
       } else if (adminClass) {
         await roomSeats.recordTeacherMove(targetUserId, adminClass, seatNumber);
       }

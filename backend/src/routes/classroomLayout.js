@@ -256,15 +256,4 @@ router.put('/:id', auth, teacherOnly, classroomLayoutController.updateLayout);
  */
 router.delete('/:id', auth, teacherOnly, classroomLayoutController.deleteLayout);
 
-/**
- * @swagger
- * /api/classroom-layouts/{id}/import-legacy:
- *   post:
- *     summary: 由各班原有的座位和学生登录 IP 生成待确认的电脑座位记录
- *     tags: [机房布局]
- *     security:
- *       - bearerAuth: []
- */
-router.post('/:id/import-legacy', auth, teacherOnly, classroomLayoutController.importLegacy);
-
 module.exports = router; 
