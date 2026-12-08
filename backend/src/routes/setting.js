@@ -121,6 +121,11 @@ const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : res.
  *     security:
  *       - bearerAuth: []
  */
+// 界面皮肤：自己的（教师）或所在班级负责教师的（学生）；登录页按所选班级读取，不需要登录
+router.get('/ui-skin', auth, settingController.getMySkin);
+router.put('/ui-skin', auth, settingController.updateMySkin);
+router.get('/ui-skin/class/:classId', settingController.getClassSkin);
+
 router.get('/resource-file-types', auth, settingController.getResourceFileTypes);
 router.delete('/resource-file-types', auth, adminOnly, settingController.resetResourceFileTypes);
 

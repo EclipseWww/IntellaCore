@@ -1,0 +1,33 @@
+/* 顶栏“界面皮肤”弹出框 */
+.skin-picker { display: flex; flex-direction: column; gap: 8px; width: 340px; }
+.skin-picker-tip { margin: 0 0 4px; color: #738078; font-size: 12px; line-height: 1.6; }
+.skin-option {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; text-align: left;
+  border: 1px solid #dce3de; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; color: inherit;
+}
+.skin-option:hover { border-color: #9dbcac; }
+.skin-option.active { border-color: #326b59; background: #f3f8f5; }
+.skin-option:disabled { cursor: wait; }
+.skin-option:focus-visible { outline: 2px solid #326b59; outline-offset: 2px; }
+.skin-option-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.skin-option-text strong { color: #25352f; }
+.skin-option-text span { color: #738078; font-size: 12px; line-height: 1.5; }
+.skin-option-check { color: #326b59; }
+.skin-swatch { position: relative; flex-shrink: 0; width: 64px; height: 42px; border-radius: 6px; overflow: hidden; border: 1px solid #dce3de; background: #f4f6f3; }
+.skin-swatch i { position: absolute; background: #fff; border: 1px solid #e3e8e3; }
+.skin-swatch i:first-child { left: 0; top: 0; bottom: 0; width: 16px; }
+.skin-swatch i:last-child { left: 20px; right: 4px; top: 4px; bottom: 4px; }
+.skin-swatch-liquid-glass { background: radial-gradient(circle at 15% 20%, #8fd0ae, transparent 60%), radial-gradient(circle at 90% 15%, #8fc6da, transparent 60%), radial-gradient(circle at 75% 95%, #f0cb86, transparent 60%), #eaf2ee; }
+.skin-swatch-liquid-glass i { background: rgba(255, 255, 255, .6); border-color: rgba(255, 255, 255, .9); border-radius: 4px; }
+.skin-swatch-liquid-glass i:first-child { left: 3px; top: 3px; bottom: 3px; width: 13px; }
+
+.teacher-skin-button.ant-btn { color: #536159; }
+/* 玻璃顶栏上的圆形按钮 */
+.lg-skin-button {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; padding: 0;
+  border: 0; border-radius: 50%; cursor: pointer; color: #3f5a4d; font-size: 16px;
+  background: rgba(255, 255, 255, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), 0 8px 28px rgba(31, 66, 52, .12);
+  backdrop-filter: blur(12px) saturate(150%);
+}
+.lg-skin-button:hover { background: rgba(255, 255, 255, .75); }
+.lg-skin-button:focus-visible { outline: 2px solid #326b59; outline-offset: 2px; }

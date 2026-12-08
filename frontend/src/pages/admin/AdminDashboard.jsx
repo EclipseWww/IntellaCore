@@ -8,7 +8,9 @@ import usePageTitle from '../../hooks/usePageTitle';
 import api from '../../services/api';
 import teacherTheme from '../../theme/teacherTheme';
 import '../teacher/TeacherDashboard.css';
+import '../teacher/LiquidGlassSkin.css';
 import './AdminDashboard.css';
+import { useSkin } from '../../theme/skin';
 import TeacherHeader from '../../layouts/TeacherHeader';
 import ScheduleSettings from '../../components/Schedule/ScheduleSettings';
 import ScriptsTab from './components/ScriptsTab';
@@ -129,6 +131,7 @@ const AdminDashboard = () => {
     return parent ? [parent] : [];
   });
   const [collapsed, setCollapsed] = useState(false);
+  const skin = useSkin();
   const currentTitle = FLAT_MENU.find(item => item.key === selectedKey)?.label || '管理员控制台';
   // 标题随页面变化，切走系统日志等子页面后也能恢复
   usePageTitle(selectedKey === 'overview' ? '管理员控制台' : `管理员控制台 - ${currentTitle}`);
@@ -1003,7 +1006,7 @@ const AdminDashboard = () => {
       case 'classes': return renderClasses();
       case 'courses': return renderCourses();
       case 'schedule': return renderSection('课表设置', '节次时间、上课日与自动上课规则，对所有教师生效', null, <ScheduleSettings />);
-      case 'settings': return renderSection('系统设置', 'AI 服务、教师可上传的文件类型、教师工作台皮肤与学生退出密码', null, <SystemSettingsPanel />);
+      case 'settings': return renderSection('系统设置', 'AI 服务、教师可上传的文件类型与学生退出密码', null, <SystemSettingsPanel />);
       case 'backup': return renderSection('备份与恢复', '备份全部账号、课程与文件；建议每周至少备份一次并下载到其他电脑保存', null, <BackupPanel onImported={() => { refreshAll(); refreshUserTables(1); }} />);
       case 'storage': return renderSection('存储与清理', '上传目录占用情况与作业文件清理', null, <StoragePanel onCleaned={fetchOverview} />);
       case 'archive': return renderSection('归档管理', '毕业或升年级时归档班级，归档后可恢复', null, <ArchiveTab active classes={classes} />);
@@ -1028,11 +1031,17 @@ const AdminDashboard = () => {
     }
   };
 
+  // 液态玻璃皮肤：与教师工作台相同，侧栏离屏幕边缘 12px
+  const glass = skin === 'liquid-glass';
+  const navWidth = collapsed ? 80 : 224;
+  const navGap = glass ? 12 : 0;
+
   return (
     <ConfigProvider theme={teacherTheme}>
-    <Layout className="teacher-workspace admin-workspace" style={{ minHeight: '100vh' }}>
-      <TeacherHeader collapsed={collapsed} title={currentTitle} showSchedule={false} fallbackName="管理员" />
+    <Layout className={`teacher-workspace admin-workspace${glass ? ' lg-skin' : ''}`} style={{ minHeight: '100vh' }}>
+      <TeacherHeader skin={skin} collapsed={collapsed} title={currentTitle} showSchedule={false} fallbackName="管理员" />
       <Layout style={{ paddingTop: 64 }}>
+        {glass && <div className="lg-sider-backdrop" style={{ width: navWidth }} aria-hidden="true" />}
         <Sider
           width={224}
           collapsible
@@ -1040,12 +1049,12 @@ const AdminDashboard = () => {
           onCollapse={(value) => setCollapsed(value)}
           className="custom-sider teacher-sider"
           style={{
-            background: '#fff',
+            background: glass ? 'transparent' : '#fff',
             overflow: 'auto',
-            height: 'calc(100vh - 64px)',
+            height: `calc(100vh - ${64 + navGap * 2}px)`,
             position: 'fixed',
-            top: 64,
-            left: 0,
+            top: 64 + navGap,
+            left: navGap,
             zIndex: 10
           }}
         >
@@ -1059,7 +1068,7 @@ const AdminDashboard = () => {
             onClick={({ key }) => navigateTo(key)}
           />
         </Sider>
-        <Layout style={{ marginLeft: collapsed ? 80 : 224, transition: 'margin-left 0.2s' }}>
+        <Layout style={{ marginLeft: navWidth + navGap * 2, transition: 'margin-left 0.2s' }}>
           <Content className="teacher-content" style={{ minHeight: 'calc(100vh - 64px)' }}>
             <div className="teacher-page-surface">{getContent()}</div>
           </Content>

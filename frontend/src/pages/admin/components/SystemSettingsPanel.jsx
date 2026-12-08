@@ -1,18 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Card, Form, Input, Button, Space, Checkbox, Alert, Row, Col, Radio, message } from 'antd';
-import { ReloadOutlined, RobotOutlined, LockOutlined, BgColorsOutlined } from '@ant-design/icons';
+import { Card, Form, Input, Button, Space, Checkbox, Alert, Row, Col, message } from 'antd';
+import { ReloadOutlined, RobotOutlined, LockOutlined } from '@ant-design/icons';
 import { getSettings, updateSetting } from '../../../services/api';
 import ResourceFileTypesCard from './ResourceFileTypesCard';
-import { TEACHER_SKIN_KEY, TEACHER_SKINS } from '../../../theme/teacherSkin';
 
-// 系统设置：AI 模型、教师可上传的学习资源类型、教师工作台皮肤、学生退出密码
+// 系统设置：AI 模型、教师可上传的学习资源类型、学生退出密码
 const SystemSettingsPanel = ({ onSaved }) => {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiForm] = Form.useForm();
   const [logoutPassword, setLogoutPassword] = useState('');
   const [logoutSaving, setLogoutSaving] = useState(false);
-  const [skin, setSkin] = useState(null);
-  const [skinSaving, setSkinSaving] = useState(false);
 
   const fetchAISettings = async () => {
     try {
@@ -69,25 +66,7 @@ const SystemSettingsPanel = ({ onSaved }) => {
     }
   };
 
-  const saveSkin = async (value) => {
-    const previous = skin;
-    setSkin(value);
-    try {
-      setSkinSaving(true);
-      await updateSetting(TEACHER_SKIN_KEY, value);
-      message.success('皮肤已保存，教师刷新页面后生效');
-    } catch {
-      setSkin(previous);
-      message.error('保存皮肤失败');
-    } finally {
-      setSkinSaving(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchAISettings();
-    getSettings(TEACHER_SKIN_KEY).then(s => setSkin(s?.value || 'default')).catch(() => setSkin('default'));
-  }, []);
+  useEffect(() => { fetchAISettings(); }, []);
 
   return (
     <div className="admin-section-stack">
@@ -127,18 +106,6 @@ const SystemSettingsPanel = ({ onSaved }) => {
       </Card>
 
       <ResourceFileTypesCard />
-
-      <Card title={<><BgColorsOutlined /> 教师工作台皮肤</>}>
-        <p className="admin-muted">所有教师共用同一个皮肤，选择后立即保存，教师刷新页面后生效。学生页面不受影响。</p>
-        <Radio.Group className="admin-skin-options" value={skin} disabled={skin === null || skinSaving} onChange={e => saveSkin(e.target.value)}>
-          {TEACHER_SKINS.map(s => (
-            <Radio key={s.value} value={s.value} className="admin-skin-option">
-              <span className={`admin-skin-swatch admin-skin-swatch-${s.value}`} aria-hidden="true"><i /><i /></span>
-              <span className="admin-skin-text"><strong>{s.label}</strong><span>{s.description}</span></span>
-            </Radio>
-          ))}
-        </Radio.Group>
-      </Card>
 
       <Card title={<><LockOutlined /> 学生退出密码</>}>
         <p className="admin-muted">学生在电脑上退出登录时需要输入此密码。允许空密码和短密码；保存空密码后，学生无需输入密码即可确认退出。</p>

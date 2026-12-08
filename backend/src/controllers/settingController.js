@@ -11,13 +11,11 @@ const stat = util.promisify(fs.stat);
 const logger = require('../utils/logger');
 const semesterUtils = require('../utils/semesterUtils');
 const resourceFileTypes = require('../utils/resourceFileTypes');
+const uiSkin = require('../services/uiSkin');
 
 // AI 服务配置（含 API Key）仅管理员可读写，避免学生/教师通过设置接口拿到密钥
 const isAdminOnlyKey = key => typeof key === 'string' && key.startsWith('ai.');
 
-// 教师工作台皮肤：所有登录用户可读，仅管理员可改
-const TEACHER_SKIN_KEY = 'ui.teacherSkin';
-const TEACHER_SKINS = ['default', 'liquid-glass'];
 
 // A single, bounded traversal counts files and bytes, without following symlinks.
 async function scanDirectory(root) {
@@ -49,7 +47,6 @@ const settingController = {
       if (isAdminOnlyKey(key) && req.user?.role !== 'admin') return res.status(403).json({ message: '仅管理员可以查看此设置' });
       const setting = await Setting.findOne({ key });
       if (!setting && key === 'rag.enabled') return res.json({ key, value: false });
-      if (!setting && key === TEACHER_SKIN_KEY) return res.json({ key, value: 'default' });
       if (!setting) {
         logger.warn('设置不存在', { key });
         return res.status(404).json({ message: '设置不存在' });
@@ -71,10 +68,6 @@ const settingController = {
       if (key === 'rag.enabled') {
         if (req.user.role !== 'admin') return res.status(403).json({ message: '仅管理员可以修改此开关' });
         if (typeof value !== 'boolean') return res.status(400).json({ message: '开关必须为布尔值' });
-      }
-      if (key === TEACHER_SKIN_KEY) {
-        if (req.user.role !== 'admin') return res.status(403).json({ message: '仅管理员可以设置界面皮肤' });
-        if (!TEACHER_SKINS.includes(value)) return res.status(400).json({ message: '不支持的皮肤' });
       }
       if (key === 'studentLogoutPassword') {
         if (req.user.role !== 'admin') return res.status(403).json({ message: '仅管理员可以设置退出密码' });
@@ -98,6 +91,40 @@ const settingController = {
       res.json(setting.key === 'studentLogoutPassword' ? { key: setting.key, configured: true } : setting);
     } catch (error) {
       logger.error('更新设置失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
+  // 界面皮肤：教师、管理员读自己的设置；学生读本次登录所在班级负责教师的设置
+  async getMySkin(req, res) {
+    try {
+      res.json({ value: await uiSkin.skinForUser(req.user._id || req.user.id) });
+    } catch (error) {
+      logger.error('获取界面皮肤失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
+  // 教师、管理员设置自己的界面皮肤（同时用于自己负责的班级的学生）
+  async updateMySkin(req, res) {
+    try {
+      if (!['teacher', 'admin'].includes(req.user.role)) return res.status(403).json({ message: '只有教师可以设置界面皮肤' });
+      const { value } = req.body || {};
+      if (!uiSkin.SKINS.includes(value)) return res.status(400).json({ message: '不支持的皮肤' });
+      await User.updateOne({ _id: req.user._id || req.user.id }, { $set: { uiSkin: value } });
+      res.json({ value });
+    } catch (error) {
+      logger.error('保存界面皮肤失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
+  // 登录页选好班级后读取该班负责教师的皮肤（登录前，不需要登录；只返回皮肤名）
+  async getClassSkin(req, res) {
+    try {
+      res.json({ value: await uiSkin.skinForClass(req.params.classId) });
+    } catch (error) {
+      logger.error('获取班级界面皮肤失败', { error: error.message, stack: error.stack });
       res.status(500).json({ message: '服务器错误' });
     }
   },

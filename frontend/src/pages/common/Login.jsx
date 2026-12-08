@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import api, { classAPI, loginRequestAPI } from '../../services/api';
 import { ExclamationCircleOutlined, LoadingOutlined, SyncOutlined } from '@ant-design/icons';
 import { formatClassName, groupLoginClasses } from '../../utils/className';
+import { useSkin, previewClassSkin, refreshSkin } from '../../theme/skin';
+import LiquidGlassPill from '../../components/shared/LiquidGlassPill';
 
 const { Option } = Select;
 
@@ -89,6 +91,7 @@ const IconWrap = ({ children }) => (
 const Login = () => {
   const confirmSeatMapRef = useRef(null);
   const [loading, setLoading] = useState(false);
+  const skin = useSkin();
   // 班级下拉分组：[{ key, label, items: [班级] }]
   const [classes, setClasses] = useState([]);
   const [autoClassTip, setAutoClassTip] = useState('');
@@ -186,6 +189,7 @@ const Login = () => {
         if (pick) {
           form.setFieldsValue({ classId: pick });
           fetchClassStudents(pick);
+          previewClassSkin(pick);
           const cls = list.find(c => String(c._id) === String(pick));
           setAutoClassTip(pick === hint
             ? `已为你选好：${formatClassName(cls)}`
@@ -324,6 +328,7 @@ const Login = () => {
       api.post('/auth/login', loginData)
         .then(response => {
           localStorage.setItem('token', response.data.token);
+          refreshSkin(); // 按登录的账号（学生按所选班级的负责教师）读取界面皮肤
           const userInfo = {
             ...response.data.user,
             seatNumber: response.data.user.seatNumber,
@@ -418,6 +423,7 @@ const Login = () => {
     setAutoClassTip('');
     form.setFieldsValue({ username: '', name: '', studentId: undefined });
     fetchClassStudents(classId);
+    previewClassSkin(classId); // 换成该班负责教师选择的界面皮肤
     setSelectedSeat(null);
     setSelectedStudentName('');
   };
@@ -867,7 +873,7 @@ const Login = () => {
   };
 
   return (
-    <div style={{
+    <div className="login-page" style={{
       width: '100%',
       minHeight: '100vh',
       display: 'flex',
@@ -879,7 +885,7 @@ const Login = () => {
       overflow: 'hidden'
     }}>
       {/* 背景装饰 */}
-      <div style={{
+      <div className="login-deco" style={{
         position: 'absolute',
         top: '-20%',
         right: '-10%',
@@ -889,7 +895,7 @@ const Login = () => {
         background: 'linear-gradient(135deg, rgba(65, 88, 208, 0.05) 0%, rgba(200, 80, 192, 0.05) 100%)',
         zIndex: 0
       }}></div>
-      <div style={{
+      <div className="login-deco" style={{
         position: 'absolute',
         bottom: '-30%',
         left: '-15%',
@@ -906,7 +912,7 @@ const Login = () => {
         zIndex: 1
       }}>
         {/* Logo和标题区域 */}
-        <div style={{
+        <div className="login-brand" style={{
           textAlign: 'center',
           marginBottom: '40px'
         }}>
@@ -918,22 +924,26 @@ const Login = () => {
           }}>
             <Logo />
           </div>
-          <h1 style={{
+          <h1 className="login-title" style={{
             fontSize: '28px',
             fontWeight: '700',
             color: '#1e293b',
             margin: '0 0 8px',
             letterSpacing: '-0.5px'
           }}>信息科技学习平台</h1>
-          <p style={{
-            fontSize: '15px',
-            color: '#94a3b8',
-            margin: 0
-          }}>欢迎回来，请登录您的账户</p>
+          {skin === 'liquid-glass' ? (
+            <LiquidGlassPill className="login-subtitle-pill" padding="0 20px">欢迎回来，请登录您的账户</LiquidGlassPill>
+          ) : (
+            <p className="login-subtitle" style={{
+              fontSize: '15px',
+              color: '#94a3b8',
+              margin: 0
+            }}>欢迎回来，请登录您的账户</p>
+          )}
         </div>
 
         {/* 登录表单卡片 */}
-        <div style={{
+        <div className="login-card" style={{
           background: 'white',
           borderRadius: '20px',
           padding: '40px',
@@ -1041,6 +1051,7 @@ const Login = () => {
             {students.length > 0 && (
               <Button
                 type="default"
+                className="login-seat-btn"
                 onClick={() => setSeatMapVisible(true)}
                 style={{
                   width: '100%',
@@ -1065,6 +1076,7 @@ const Login = () => {
               <Button
                 type="primary"
                 htmlType="submit"
+                className="login-submit"
                 loading={loading}
                 style={{
                   width: '100%',
@@ -1084,7 +1096,7 @@ const Login = () => {
         </div>
 
         {/* 页脚 */}
-        <div style={{
+        <div className="login-footer" style={{
           textAlign: 'center',
           marginTop: '32px',
           color: '#94a3b8',
@@ -1096,6 +1108,7 @@ const Login = () => {
 
       {/* 座位图查看模态框 */}
       <Modal
+        rootClassName="login-modal"
         title={
           <span style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b' }}>
             班级座位图
@@ -1116,6 +1129,7 @@ const Login = () => {
 
       {/* 登录前座位确认模态框 - 优化布局：确保确认按钮始终可见 */}
       <Modal
+        rootClassName="login-modal"
         title={
           <span style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b' }}>
             请确认你的座位
@@ -1202,7 +1216,7 @@ const Login = () => {
           flexShrink: 0
         }}>
           <span style={{ flex: 1, fontSize: '13px', color: '#94a3b8' }}>
-            👆 座位图中绿色高亮的就是你的位置
+            座位图中绿色高亮的就是你的位置
           </span>
           <Button
             onClick={() => setConfirmSeatMapVisible(false)}
@@ -1217,6 +1231,7 @@ const Login = () => {
           </Button>
           <Button
             type="primary"
+            className="login-submit"
             onClick={handleConfirmLogin}
             loading={loading}
             style={{
@@ -1230,13 +1245,14 @@ const Login = () => {
               fontSize: '15px'
             }}
           >
-            ✓ 确认并登录
+            确认并登录
           </Button>
         </div>
       </Modal>
 
       {/* 登录请求弹窗 */}
       <Modal
+        rootClassName="login-modal"
         title={null}
         open={loginRequestModal.visible}
         onCancel={handleCloseLoginRequestModal}

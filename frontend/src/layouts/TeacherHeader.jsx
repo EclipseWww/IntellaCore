@@ -3,12 +3,13 @@ import { Layout, Button, Space } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import ScheduleStatus from '../components/Schedule/ScheduleStatus';
 import LiquidGlassPill from '../components/shared/LiquidGlassPill';
+import SkinPicker from '../components/shared/SkinPicker';
 
 
 const { Header } = Layout;
 
 // 教师工作台与管理员控制台共用的顶栏；管理员端不显示课表状态
-// skin="liquid-glass" 时品牌、标题和账号显示为漂浮的液态玻璃药丸
+// skin="liquid-glass" 时品牌、标题和账号显示为漂浮的液态玻璃药丸；“界面皮肤”按钮让教师选择自己的皮肤
 const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSchedule = true, fallbackName = '教师', skin = 'default' }) => {
 
   const user = JSON.parse(localStorage.getItem('user'));
@@ -37,6 +38,7 @@ const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSched
         <div className="lg-header-center">
           {showSchedule && <span className="lg-chip"><ScheduleStatus /></span>}
         </div>
+        <SkinPicker glass />
         <LiquidGlassPill padding="0 4px 0 12px">
           <span className="lg-account">
             {account}
@@ -60,6 +62,7 @@ const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSched
         {showSchedule && <ScheduleStatus />}
       </div>
       <Space>
+        <SkinPicker />
         {account}
         <Button
           type="link"

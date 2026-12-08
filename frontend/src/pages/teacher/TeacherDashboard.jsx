@@ -4,7 +4,7 @@ import { ConfigProvider, Layout, Menu } from 'antd';
 import teacherTheme from '../../theme/teacherTheme';
 import './TeacherDashboard.css';
 import './LiquidGlassSkin.css';
-import { useTeacherSkin } from '../../theme/teacherSkin';
+import { useSkin } from '../../theme/skin';
 import TeacherHeader from '../../layouts/TeacherHeader';
 import PendingReviews from '../../components/Review/PendingReviews';
 import ReviewHistory from '../../components/Review/ReviewHistory';
@@ -75,7 +75,7 @@ const TeacherDashboard = () => {
   const [selectedKey, setSelectedKey] = useState(defaultSelectedKey);
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
-  const skin = useTeacherSkin();
+  const skin = useSkin();
   const glass = skin === 'liquid-glass';
   // 液态玻璃皮肤下侧栏离屏幕边缘 12px，像一块漂浮的玻璃
   const navWidth = collapsed ? 80 : 224;

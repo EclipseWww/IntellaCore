@@ -1393,10 +1393,10 @@ const StudentDashboard = () => {
   };
 
   return (
-    <Layout className="layout">
+    <Layout className="layout student-dashboard">
       <StudentHeader />
       <Layout>
-        <Sider width={200} theme="light">
+        <Sider width={200} theme="light" className="student-sider">
           <Menu
             mode="inline"
             selectedKeys={[selectedMenu]}
@@ -1405,7 +1405,7 @@ const StudentDashboard = () => {
             style={{ height: '100%', borderRight: 0 }}
           />
         </Sider>
-        <Content className="content" style={{ padding: '24px', minHeight: 280 }}>
+        <Content className="content student-content" style={{ padding: '24px', minHeight: 280 }}>
           {renderContent()}
           {renderAssignmentDetailModal()}
         </Content>

@@ -136,7 +136,7 @@ const CourseDetail = () => {
         </Row>
       </div>
 
-      <Content style={{ padding: '0 48px' }}>
+      <Content className="course-detail-content" style={{ padding: '0 48px' }}>
         <Row gutter={[24, 24]}>
           <Col xs={24} lg={14}>
             <Card>

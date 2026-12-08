@@ -91,30 +91,28 @@ test('only administrators can change teacher upload file types; values are valid
   assert.deepEqual([...stored.value], ['.pdf', '.html']);
 });
 
-test('teacher skin defaults to default, only administrator can change it to a known skin', async () => {
-  let stored = null;
+
+test('teachers and admins save their own skin; students cannot; only known skins are accepted', async () => {
+  const updates = [];
   const mocks = {
-    '../models/Setting': {
-      findOne: async () => stored,
-      findOneAndUpdate: async (query, update) => (stored = { ...query, ...update })
-    },
+    '../models/User': { updateOne: async (query, update) => updates.push([String(query._id), update.$set.uiSkin]) },
+    '../services/uiSkin': { SKINS: ['default', 'liquid-glass'], skinForUser: async () => 'liquid-glass', skinForClass: async id => (id === 'c1' ? 'liquid-glass' : 'default') },
     '../utils/logger': { info() {}, warn() {}, error() {} },
     '../services/maintenanceTasks': {}
   };
   const context = { module: { exports: {} }, require: name => mocks[name] || (name.startsWith('../') ? {} : require(name)), __dirname, Date, console };
   vm.runInNewContext(fs.readFileSync(require.resolve('./settingController'), 'utf8'), context);
   const c = context.module.exports;
-  const call = async (fn, role, body) => {
+  const call = async (fn, role, { body, params } = {}) => {
     const res = { code: 200, status(code) { this.code = code; return this; }, json(b) { this.body = b; } };
-    await c[fn]({ params: { key: 'ui.teacherSkin' }, body: body || {}, user: { role } }, res);
+    await c[fn]({ params: params || {}, body: body || {}, user: { _id: 'u-' + role, role } }, res);
     return res;
   };
-  const initial = await call('getSetting', 'teacher');
-  assert.equal(initial.code, 200);
-  assert.equal(initial.body.value, 'default');
-  assert.equal((await call('updateSetting', 'teacher', { value: 'liquid-glass' })).code, 403);
-  assert.equal(stored, null);
-  assert.equal((await call('updateSetting', 'admin', { value: 'neon' })).code, 400);
-  assert.equal((await call('updateSetting', 'admin', { value: 'liquid-glass' })).code, 200);
-  assert.equal((await call('getSetting', 'teacher')).body.value, 'liquid-glass');
+  assert.equal((await call('updateMySkin', 'teacher', { body: { value: 'liquid-glass' } })).code, 200);
+  assert.equal((await call('updateMySkin', 'admin', { body: { value: 'default' } })).code, 200);
+  assert.equal((await call('updateMySkin', 'student', { body: { value: 'liquid-glass' } })).code, 403);
+  assert.equal((await call('updateMySkin', 'teacher', { body: { value: 'neon' } })).code, 400);
+  assert.deepEqual(updates, [['u-teacher', 'liquid-glass'], ['u-admin', 'default']]);
+  assert.equal((await call('getMySkin', 'student')).body.value, 'liquid-glass');
+  assert.equal((await call('getClassSkin', 'student', { params: { classId: 'c1' } })).body.value, 'liquid-glass');
 });

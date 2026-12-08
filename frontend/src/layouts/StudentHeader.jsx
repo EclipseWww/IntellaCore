@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Layout, Button, Space, Avatar, Typography, Modal, message } from 'antd';
-import { UserOutlined } from '@ant-design/icons';
+import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PointsDisplay from '../components/shared/PointsDisplay';
 
@@ -69,7 +69,7 @@ const StudentHeader = () => {
 
   return (
     <Header
-      className="header"
+      className="header student-header"
       style={{
         background: 'linear-gradient(135deg, #0052D4 0%, #4364F7 50%, #6FB1FC 100%)', // Deep blue to bright blue gradient
         padding: '0 32px',
@@ -86,7 +86,7 @@ const StudentHeader = () => {
     >
       <div className="logo" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         {/* Simple geometric logo shape */}
-        <div style={{
+        <div className="student-header-logo" style={{
           width: 36,
           height: 36,
           background: 'rgba(255, 255, 255, 0.2)',
@@ -105,6 +105,7 @@ const StudentHeader = () => {
         </div>
         <Title
           level={3}
+          className="student-header-title"
           style={{
             color: '#ffffff',
             margin: 0,
@@ -122,7 +123,7 @@ const StudentHeader = () => {
       </div>
 
       <Space size={24}>
-        <div style={{
+        <div className="student-header-chip" style={{
           display: 'flex',
           alignItems: 'center',
           backgroundColor: 'rgba(255, 255, 255, 0.15)',
@@ -134,10 +135,11 @@ const StudentHeader = () => {
           boxShadow: '0 4px 15px rgba(0,0,0,0.05)'
         }}>
           <PointsDisplay size="default" />
-          <div style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.3)', margin: '0 16px' }} />
+          <div className="student-header-divider" style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.3)', margin: '0 16px' }} />
           <div style={{ display: 'flex', alignItems: 'center' }}>
             <Avatar
               size="default"
+              className="student-header-avatar"
               icon={<UserOutlined />}
               style={{
                 backgroundColor: '#ffffff',
@@ -147,7 +149,7 @@ const StudentHeader = () => {
                 boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
               }}
             />
-            <Text style={{
+            <Text className="student-header-name" style={{
               color: '#ffffff',
               fontWeight: 500,
               fontSize: '15px',
@@ -157,7 +159,7 @@ const StudentHeader = () => {
             </Text>
             {/* 本次登录的是社团/选修课时，显示所在的教学班 */}
             {user?.currentClass?.type === 'elective' && (
-              <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: '13px', marginLeft: 8 }}>
+              <Text className="student-header-class" style={{ color: 'rgba(255,255,255,0.85)', fontSize: '13px', marginLeft: 8 }}>
                 {user.currentClass.name}
               </Text>
             )}
@@ -169,7 +171,7 @@ const StudentHeader = () => {
       <Modal
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 18 }}>🔒</span>
+            <LockOutlined style={{ fontSize: 18 }} />
             <span>教师验证</span>
           </div>
         }
