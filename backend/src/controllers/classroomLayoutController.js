@@ -80,7 +80,7 @@ exports.getLayouts = async (req, res) => {
       return res.json(layouts);
     }
     const layouts = await ClassroomLayout.find({})
-      .select('name description rows cols seats.ip seats.status createdBy createdAt updatedAt')
+      .select('name description rows cols seats.ip seats.status registration.code registration.expiresAt createdBy createdAt updatedAt')
       .populate('createdBy', 'name')
       .sort({ name: 1 })
       .lean();
@@ -180,5 +180,116 @@ exports.deleteLayout = async (req, res) => {
   } catch (error) {
     logger.error('删除机房失败', { error: error.message });
     res.status(500).json({ message: '删除机房失败' });
+  }
+};
+
+// ============================================================
+// 电脑登记：老师开启后得到登记码，在每台学生电脑上打开登记页确认这台电脑的座位
+// ============================================================
+
+const REGISTRATION_MS = 2 * 60 * 60 * 1000;
+const activeRegistration = code => ({ 'registration.code': code, 'registration.expiresAt': { $gt: new Date() } });
+
+/**
+ * 开启登记（已开启时延长有效期，登记码不变）
+ * POST /api/classroom-layout/:id/registration
+ */
+exports.startRegistration = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: '机房不存在' });
+    const layout = await ClassroomLayout.findById(req.params.id).select('registration');
+    if (!layout) return res.status(404).json({ message: '机房不存在' });
+    const now = new Date();
+    let code = layout.registration && layout.registration.expiresAt > now ? layout.registration.code : null;
+    for (let i = 0; !code && i < 20; i++) {
+      const candidate = String(require('crypto').randomInt(100000, 1000000));
+      if (!await ClassroomLayout.exists(activeRegistration(candidate))) code = candidate;
+    }
+    if (!code) return res.status(500).json({ message: '生成登记码失败，请重试' });
+    layout.registration = { code, expiresAt: new Date(now.getTime() + REGISTRATION_MS), startedBy: req.user._id };
+    await layout.save();
+    logger.info('开启电脑登记', { layoutId: layout._id, userId: req.user._id });
+    res.json({ code, expiresAt: layout.registration.expiresAt });
+  } catch (error) {
+    logger.error('开启电脑登记失败', { error: error.message });
+    res.status(500).json({ message: '开启登记失败' });
+  }
+};
+
+/**
+ * 结束登记
+ * DELETE /api/classroom-layout/:id/registration
+ */
+exports.stopRegistration = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: '机房不存在' });
+    await ClassroomLayout.updateOne({ _id: req.params.id }, { $set: { registration: { code: null, expiresAt: null, startedBy: null } } });
+    res.json({ message: '已结束登记' });
+  } catch (error) {
+    logger.error('结束电脑登记失败', { error: error.message });
+    res.status(500).json({ message: '结束登记失败' });
+  }
+};
+
+const validCode = code => /^\d{6}$/.test(String(code || ''));
+const invalidCode = res => res.status(404).json({ message: '登记码无效或已过期，请老师在“机房管理”重新开启登记' });
+
+/**
+ * 登记页（不需要登录，凭登记码）：机房座位、这台电脑的 IP 和登记情况。不返回其他电脑的 IP。
+ * GET /api/classroom-layout/register/:code
+ */
+exports.getRegistration = async (req, res) => {
+  try {
+    if (!validCode(req.params.code)) return invalidCode(res);
+    const layout = await ClassroomLayout.findOne(activeRegistration(req.params.code)).select('name rows cols seats registration').lean();
+    if (!layout) return invalidCode(res);
+    const ip = roomSeats.normalizeIp(require('../utils/getClientIp').getClientIp(req));
+    const mine = (layout.seats || []).find(s => s.ip === ip);
+    const elsewhere = mine ? null : await ClassroomLayout.findOne({ _id: { $ne: layout._id }, 'seats.ip': ip }).select('name').lean();
+    res.json({
+      roomName: layout.name,
+      rows: layout.rows,
+      cols: layout.cols,
+      expiresAt: layout.registration.expiresAt,
+      ip,
+      current: mine ? {
+        seat: roomSeats.seatLabel(mine.row, mine.col),
+        status: mine.status === 'confirmed' ? 'confirmed' : 'pending',
+        source: mine.source || null,
+        note: mine.note || null
+      } : null,
+      otherRoom: elsewhere ? elsewhere.name : null,
+      seats: (layout.seats || [])
+        .filter(s => s.row < layout.rows && s.col < layout.cols)
+        .map(s => ({ row: s.row, col: s.col, status: s.status === 'confirmed' ? 'confirmed' : 'pending', mine: s.ip === ip }))
+    });
+  } catch (error) {
+    logger.error('读取电脑登记失败', { error: error.message });
+    res.status(500).json({ message: '读取失败' });
+  }
+};
+
+/**
+ * 登记页确认这台电脑的座位（直接为已确认）
+ * POST /api/classroom-layout/register/:code  { seat, replace }
+ */
+exports.registerSeat = async (req, res) => {
+  try {
+    if (!validCode(req.params.code)) return invalidCode(res);
+    const layout = await ClassroomLayout.findOne(activeRegistration(req.params.code))
+      .select('_id registration.startedBy').populate('registration.startedBy', 'name').lean();
+    if (!layout) return invalidCode(res);
+    const starter = layout.registration && layout.registration.startedBy && layout.registration.startedBy.name;
+    const ip = require('../utils/getClientIp').getClientIp(req);
+    const result = await roomSeats.registerComputer(layout._id, ip, String(req.body.seat || ''), {
+      replace: req.body.replace === true,
+      note: `在这台电脑上打开登记页确认${starter ? `（${starter}开启的登记）` : ''}`
+    });
+    if (result.error) return res.status(400).json({ message: result.error });
+    if (result.conflict) return res.status(409).json({ code: result.conflict, message: result.message });
+    res.json(result);
+  } catch (error) {
+    logger.error('登记电脑座位失败', { error: error.message });
+    res.status(500).json({ message: '登记失败' });
   }
 };

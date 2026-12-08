@@ -25,6 +25,8 @@ const PUBLIC = new Set([
   'GET /api/classes/login-context',
   'GET /api/classes/:classId/students',
   'GET /api/settings/ui-skin/class/:classId',
+  'GET /api/classroom-layout/register/:code',
+  'POST /api/classroom-layout/register/:code',
   'GET /api/html-projects/published',
   'GET /api/html-projects/:id/files/:name',
   'GET /api/html-projects/activity-files/:lessonId/:activityId/:name',

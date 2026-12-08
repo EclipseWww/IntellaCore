@@ -1,0 +1,216 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Alert, Button, Card, Input, Modal, Result, Spin, Typography, message } from 'antd';
+import { classroomLayoutAPI } from '../../services/api';
+
+const { Title, Text, Paragraph } = Typography;
+
+const seatLabel = (row, col) => `${String.fromCharCode(65 + col)}${row + 1}`;
+const SOURCE_TEXT = { student: '学生选座时记录', teacher: '老师调整座位时记录', legacy: '由原有座位生成', manual: '老师填写', import: '导入 IP 表', register: '登记页确认' };
+
+const COLORS = {
+  empty: { background: '#fff', border: '1px solid #d9d9d9', color: '#595959' },
+  pending: { background: '#fff7e6', border: '1px solid #ffd591', color: '#ad6800' },
+  confirmed: { background: '#f6ffed', border: '1px solid #b7eb8f', color: '#389e0d' },
+  selected: { background: '#1677ff', border: '1px solid #1677ff', color: '#fff' }
+};
+
+/**
+ * 电脑登记页：在学生电脑上打开（不需要登录，凭老师开启登记时得到的登记码），
+ * 显示这台电脑的 IP 和登记情况；待确认时显示记录的位置，老师可以重新选择座位后确认。
+ * 座位图方向与学生选座页一致：讲台在上方，A1 在左上角。
+ */
+const RoomRegister = () => {
+  const [params, setParams] = useSearchParams();
+  const code = (params.get('code') || '').trim();
+  const [codeInput, setCodeInput] = useState('');
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(null);
+
+  const load = useCallback(async () => {
+    if (!code) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await classroomLayoutAPI.getRegistration(code);
+      setData(res);
+      setSelected(res.current ? res.current.seat : null);
+    } catch (e) {
+      setData(null);
+      setError(e?.response?.data?.message || '无法打开登记页，请检查网络');
+    } finally {
+      setLoading(false);
+    }
+  }, [code]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const submit = async (replace = false) => {
+    if (!selected) return;
+    setSaving(true);
+    try {
+      await classroomLayoutAPI.registerSeat(code, selected, replace);
+      setDone(selected);
+    } catch (e) {
+      const res = e?.response;
+      if (res?.status === 409) {
+        Modal.confirm({
+          title: '确认替换',
+          content: res.data?.message,
+          okText: '替换',
+          cancelText: '取消',
+          onOk: () => submit(true)
+        });
+      } else {
+        message.error(res?.data?.message || '确认失败');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const page = children => (
+    <div style={{ minHeight: '100vh', background: '#f5f5f5', padding: '24px 16px' }}>
+      <div style={{ maxWidth: 1100, margin: '0 auto' }}>{children}</div>
+    </div>
+  );
+
+  if (!code) {
+    return page(
+      <Card style={{ maxWidth: 420, margin: '80px auto' }}>
+        <Title level={4}>电脑登记</Title>
+        <Paragraph type="secondary">请输入老师在“机房管理 → 登记电脑”里看到的 6 位登记码。</Paragraph>
+        <Input.Search
+          placeholder="6 位登记码"
+          enterButton="打开"
+          maxLength={6}
+          value={codeInput}
+          onChange={e => setCodeInput(e.target.value.replace(/\D/g, ''))}
+          onSearch={v => v && setParams({ code: v })}
+        />
+      </Card>
+    );
+  }
+
+  if (loading && !data) return page(<div style={{ textAlign: 'center', marginTop: 120 }}><Spin size="large" /></div>);
+
+  if (error) {
+    return page(
+      <Result
+        status="warning"
+        title={error}
+        extra={<Button onClick={() => setParams({})}>重新输入登记码</Button>}
+      />
+    );
+  }
+
+  if (!data) return null;
+
+  if (done) {
+    return page(
+      <Result
+        status="success"
+        title={`已确认：这台电脑在 ${done}`}
+        subTitle={`${data.roomName} · 本机 IP ${data.ip}`}
+        extra={<Button onClick={() => { setDone(null); load(); }}>重新选择</Button>}
+      />
+    );
+  }
+
+  const { rows, cols, current } = data;
+  const cellOf = new Map(data.seats.map(s => [`${s.row},${s.col}`, s]));
+
+  let statusAlert;
+  if (!current) {
+    statusAlert = (
+      <Alert
+        type="info"
+        showIcon
+        message={data.otherRoom ? `这台电脑登记在机房“${data.otherRoom}”，不在这个机房` : '这台电脑还没有登记座位'}
+        description="请在下面点这台电脑所在的座位，再点“确认”。"
+      />
+    );
+  } else if (current.status === 'pending') {
+    statusAlert = (
+      <Alert
+        type="warning"
+        showIcon
+        message={`系统记录这台电脑在 ${current.seat}（待确认）`}
+        description={`${[SOURCE_TEXT[current.source], current.note].filter(Boolean).join('：')}。位置对的话直接点“确认”；不对请点正确的座位，再点“确认”。`}
+      />
+    );
+  } else {
+    statusAlert = (
+      <Alert
+        type="success"
+        showIcon
+        message={`这台电脑已确认在 ${current.seat}`}
+        description="如需更改，点正确的座位，再点“确认”。"
+      />
+    );
+  }
+
+  const grid = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const label = seatLabel(r, c);
+      const cell = cellOf.get(`${r},${c}`);
+      const isSelected = selected === label;
+      const state = isSelected ? 'selected' : (cell ? cell.status : 'empty');
+      const hint = cell && !cell.mine ? (cell.status === 'confirmed' ? '已登记' : '待确认') : (cell?.mine ? '本机记录' : '');
+      grid.push(
+        <div
+          key={label}
+          onClick={() => setSelected(label)}
+          style={{
+            ...COLORS[state],
+            ...(cell?.mine && !isSelected ? { boxShadow: '0 0 0 2px #1677ff inset' } : {}),
+            borderRadius: 8,
+            height: 64,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            userSelect: 'none'
+          }}
+        >
+          <div style={{ fontSize: 18, fontWeight: 600 }}>{label}</div>
+          <div style={{ fontSize: 12, opacity: 0.85 }}>{isSelected ? '已选择' : hint}</div>
+        </div>
+      );
+    }
+  }
+
+  return page(
+    <Card>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+        <Title level={3} style={{ margin: 0 }}>电脑登记：{data.roomName}</Title>
+        <Text>本机 IP：<Text strong code>{data.ip}</Text></Text>
+      </div>
+      <div style={{ margin: '16px 0' }}>{statusAlert}</div>
+      <div style={{ textAlign: 'center', padding: 8, marginBottom: 12, background: '#fafafa', border: '1px dashed #d9d9d9', borderRadius: 6 }}>
+        讲台
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(56px, 1fr))`, gap: 8 }}>
+        {grid}
+      </div>
+      <div style={{ display: 'flex', gap: 16, margin: '12px 0', fontSize: 12, color: '#8c8c8c', flexWrap: 'wrap' }}>
+        <span>蓝框：系统里这台电脑的记录</span>
+        <span>绿色：已登记的其他电脑</span>
+        <span>橙色：待确认的其他电脑</span>
+      </div>
+      <div style={{ textAlign: 'center', marginTop: 16 }}>
+        <Button type="primary" size="large" disabled={!selected} loading={saving} onClick={() => submit(false)}>
+          {selected ? `确认：这台电脑在 ${selected}` : '请先点选座位'}
+        </Button>
+      </div>
+    </Card>
+  );
+};
+
+export default RoomRegister;

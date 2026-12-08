@@ -20,6 +20,7 @@ const TeacherCourseDetail = lazy(() => import('../pages/teacher/TeacherCourseDet
 const LessonEdit = lazy(() => import('../pages/teacher/LessonEdit'));
 const LessonPage = lazy(() => import('../pages/student/LessonPage'));
 const SeatSelection = lazy(() => import('../pages/student/SeatSelection'));
+const RoomRegister = lazy(() => import('../pages/common/RoomRegister'));
 const PointShop = lazy(() => import('../pages/student/PointShop'));
 const GamePage = lazy(() => import('../pages/student/GamePage'));
 const PointShopManagement = lazy(() => import('../pages/teacher/PointShopManagement'));
@@ -47,6 +48,8 @@ const Router = () => {
       {/* 公共路由 */}
       <Route path="/login" element={<InitializationGate><Login /></InitializationGate>} />
       <Route path="/setup" element={<Setup />} />
+      {/* 电脑登记页：在学生电脑上打开，凭老师开启登记时得到的登记码 */}
+      <Route path="/room-register" element={<RoomRegister />} />
       <Route path="/register" element={<Navigate to="/login" replace />} />
       <Route path="/" element={<Navigate to="/login" replace />} />
 

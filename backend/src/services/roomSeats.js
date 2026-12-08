@@ -23,7 +23,7 @@ const { formatClassName } = require('../utils/className');
 
 const SEAT_RE = /^([A-Z])([0-9]+)$/;
 const IPV4_RE = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
-const SOURCES = ['student', 'teacher', 'legacy', 'manual', 'import'];
+const SOURCES = ['student', 'teacher', 'legacy', 'manual', 'import', 'register'];
 
 const toId = v => (v && typeof v === 'object' && v._id ? v._id : v);
 const sameId = (a, b) => a != null && b != null && String(toId(a)) === String(toId(b));
@@ -292,7 +292,7 @@ async function classesOfRoom(roomId) {
  * 同班多人绑定同一台电脑时，以最近登录的为准，其他人座位不动。
  * 返回 { changed, classes }。
  */
-async function syncRoomSeats(roomId) {
+async function syncRoomSeats(roomId, { ips = null } = {}) {
   const room = await ClassroomLayout.findById(roomId).select('rows cols seats').lean();
   if (!room) return { changed: 0, classes: 0 };
   const classes = await classesOfRoom(room._id);
@@ -312,7 +312,9 @@ async function syncRoomSeats(roomId) {
     }
     // 每个座位只给最近登录的那位同学
     const winner = new Map();
+    const only = ips ? new Set(ips) : null;
     for (const b of bindings) {
+      if (only && !only.has(b.ip)) continue;
       const seat = seatOfIp(room, b.ip);
       if (!seat) continue;
       const prev = winner.get(seat);
@@ -342,6 +344,42 @@ async function recordStudentPick(classOrId, ip, seat, studentName) {
   return recordSeat(classOrId, ip, seat, { source: 'student', note: `${label ? `${label} ` : ''}${studentName}选座` });
 }
 
+/**
+ * 登记页确认：这台电脑（ip）在这个座位，直接为已确认。
+ * 座位上已确认的另一台电脑、或这台电脑已确认在其他机房时，需要 replace 才替换。
+ * 确认后，绑定这台电脑的学生座位随之更新。返回 { seat } 或 { conflict, message }。
+ */
+async function registerComputer(roomId, ip, seat, { replace = false, note } = {}) {
+  const value = normalizeIp(ip);
+  const pos = parseSeatLabel(seat);
+  const room = await ClassroomLayout.findById(roomId).select('name rows cols seats').lean();
+  if (!room || !pos || !inRoom(room, pos.row, pos.col)) return { error: '座位不存在' };
+  if (!isValidIp(value)) return { error: '无法识别这台电脑的 IP' };
+
+  const cellSeat = (room.seats || []).find(s => s.row === pos.row && s.col === pos.col);
+  if (!replace && isConfirmed(cellSeat) && cellSeat.ip !== value) {
+    return { conflict: 'SEAT_TAKEN', message: `${seat} 已确认是另一台电脑（${cellSeat.ip}），确定改为这台电脑吗？` };
+  }
+  const elsewhere = await ClassroomLayout.findOne({ _id: { $ne: room._id }, 'seats.ip': value }).select('name').lean();
+  if (elsewhere && !replace) {
+    return { conflict: 'IP_IN_OTHER_ROOM', message: `这台电脑已登记在机房“${elsewhere.name}”，确定改为登记在“${room.name}”吗？` };
+  }
+  if (elsewhere) await ClassroomLayout.updateOne({ _id: elsewhere._id }, { $pull: { seats: { ip: value } } });
+  await ClassroomLayout.updateOne({ _id: room._id }, { $pull: { seats: { ip: value } } });
+  await ClassroomLayout.updateOne({ _id: room._id }, { $pull: { seats: { row: pos.row, col: pos.col } } });
+  await ClassroomLayout.updateOne({ _id: room._id }, {
+    $push: {
+      seats: {
+        index: pos.row * room.cols + pos.col, ip: value, row: pos.row, col: pos.col,
+        status: 'confirmed', source: 'register', ...(note && { note }), updatedAt: new Date()
+      }
+    }
+  });
+  logger.info('登记页确认电脑座位', { roomId: String(room._id), ip: value, seat });
+  const sync = await syncRoomSeats(room._id, { ips: [value] });
+  return { seat, synced: sync.changed };
+}
+
 module.exports = {
   seatLabel,
   parseSeatLabel,
@@ -361,6 +399,7 @@ module.exports = {
   bindToSeat,
   classesOfRoom,
   syncRoomSeats,
+  registerComputer,
   recordStudentPick,
   classLabel
 };

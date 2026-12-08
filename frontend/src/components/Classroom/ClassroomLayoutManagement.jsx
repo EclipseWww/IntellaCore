@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, InputNumber, Space, message, Popconfirm, Alert, Typography, Tooltip, Tag } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined, DesktopOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, DesktopOutlined, CheckOutlined, CloseOutlined, QrcodeOutlined } from '@ant-design/icons';
 import { classroomLayoutAPI } from '../../services/api';
 
 const { Text, Paragraph } = Typography;
@@ -40,7 +40,7 @@ function parseIpTable(text, rows, cols) {
   return { entries, outside, unknown, duplicates };
 }
 
-const SOURCE_TEXT = { student: '学生选座', teacher: '老师调整座位', legacy: '原有座位（旧版本生成）', manual: '老师填写', import: '导入 IP 表' };
+const SOURCE_TEXT = { student: '学生选座', teacher: '老师调整座位（旧版本）', legacy: '原有座位（旧版本生成）', manual: '老师填写', import: '导入 IP 表', register: '登记页确认' };
 const STATUS_STYLE = {
   none: { background: '#fff', border: '1px dashed #d9d9d9' },
   pending: { background: '#fff7e6', border: '1px solid #ffd591' },
@@ -212,7 +212,7 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="学生的座位跟着他绑定的电脑走（换电脑要老师同意）：电脑在这里确认后，座位图按学生最后绑定的电脑显示；老师在座位图上把学生调到别的座位，绑定也改为那个座位的电脑，学生到新座位直接登录。有 IP 表时点“导入 IP 表”一次填好（直接为已确认）；没有时，学生第一次选座会记下所用电脑（待确认，座位下方注明哪个班的谁），确认后生效。"
+        message="学生的座位跟着他绑定的电脑走（换电脑要老师同意）：电脑确认后，座位图按学生绑定的电脑显示；老师在座位图上把学生调到别的座位，绑定也改为那个座位的电脑。登记电脑有三种方式：导入 IP 表；在机房列表点“登记电脑”，到每台学生电脑上确认；或在这里直接填写。学生第一次选座会记下所用电脑（待确认，座位下方注明哪个班的谁）。"
       />
       <Space style={{ marginBottom: 12 }} wrap>
         <Text>已确认 <Text strong type="success">{confirmedCount}</Text>，待确认 <Text strong type="warning">{pendingCount}</Text>，共 {rows * cols} 个座位</Text>
@@ -264,12 +264,106 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
   );
 };
 
+/**
+ * 登记电脑：开启后得到登记码和登记页地址。把地址推送到学生电脑（或逐台打开），
+ * 在每台电脑上点它所在的座位并确认，直接为已确认。2 小时后自动失效。
+ */
+const RegistrationModal = ({ layout, open, onClose }) => {
+  const [reg, setReg] = useState(null);
+  const [progress, setProgress] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const refreshProgress = async () => {
+    try {
+      const detail = await classroomLayoutAPI.getLayout(layout._id);
+      const seats = (detail.seats || []).filter(s => s.row < detail.rows && s.col < detail.cols);
+      const confirmed = seats.filter(s => s.status === 'confirmed').length;
+      setProgress({ confirmed, pending: seats.length - confirmed, total: detail.rows * detail.cols });
+      const active = detail.registration?.code && new Date(detail.registration.expiresAt) > new Date();
+      setReg(active ? { code: detail.registration.code, expiresAt: detail.registration.expiresAt } : null);
+    } catch (e) {
+      // 忽略，下次再刷新
+    }
+  };
+
+  useEffect(() => {
+    if (!open || !layout) return undefined;
+    refreshProgress();
+    const timer = setInterval(refreshProgress, 5000);
+    return () => clearInterval(timer);
+  }, [open, layout]);
+
+  if (!layout) return null;
+  const link = reg ? `${window.location.origin}/room-register?code=${reg.code}` : '';
+
+  const start = async () => {
+    setBusy(true);
+    try {
+      setReg(await classroomLayoutAPI.startRegistration(layout._id));
+    } catch (e) {
+      message.error(errorText(e, '开启登记失败'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const stop = async () => {
+    setBusy(true);
+    try {
+      await classroomLayoutAPI.stopRegistration(layout._id);
+      setReg(null);
+      message.success('已结束登记');
+    } catch (e) {
+      message.error(errorText(e, '结束登记失败'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={`登记电脑：${layout.name}`} open={open} onCancel={onClose} footer={null} width={620}>
+      <Paragraph>
+        在每台学生电脑上打开登记页：页面会显示这台电脑的 IP；已有记录时显示记录的座位（待确认的可以改）。
+        点这台电脑所在的座位，再点“确认”，就登记为已确认。登记后，绑定这台电脑的学生座位随之更新。
+      </Paragraph>
+      {progress && (
+        <Paragraph>
+          进度：已确认 <Text strong type="success">{progress.confirmed}</Text> / {progress.total}
+          {progress.pending > 0 && <>，待确认 <Text strong type="warning">{progress.pending}</Text></>}
+        </Paragraph>
+      )}
+      {reg ? (
+        <>
+          <Alert
+            type="success"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={<>登记码 <Text strong style={{ fontSize: 22, letterSpacing: 4 }}>{reg.code}</Text></>}
+            description={`${new Date(reg.expiresAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 自动失效。登记码只给老师用，不要告诉学生。`}
+          />
+          <Paragraph>
+            登记页地址（可用教室管理软件推送到所有学生电脑）：<br />
+            <Text code copyable={{ text: link }}>{link}</Text>
+          </Paragraph>
+          <Paragraph type="secondary">也可以在学生电脑浏览器里打开 <Text code>{window.location.origin}/room-register</Text>，再输入登记码。</Paragraph>
+          <Space>
+            <Button onClick={start} loading={busy}>延长 2 小时</Button>
+            <Button danger onClick={stop} loading={busy}>结束登记</Button>
+          </Space>
+        </>
+      ) : (
+        <Button type="primary" icon={<QrcodeOutlined />} onClick={start} loading={busy}>开启登记（2 小时内有效）</Button>
+      )}
+    </Modal>
+  );
+};
+
 const ClassroomLayoutManagement = () => {
   const [layouts, setLayouts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingLayout, setEditingLayout] = useState(null);
   const [ipLayout, setIpLayout] = useState(null);
+  const [regLayout, setRegLayout] = useState(null);
   const [form] = Form.useForm();
 
   const fetchLayouts = async () => {
@@ -335,6 +429,7 @@ const ClassroomLayoutManagement = () => {
           <Tag color="green">已确认 {record.confirmedCount || 0}</Tag>
           {record.pendingCount > 0 && <Tag color="orange">待确认 {record.pendingCount}</Tag>}
           <Text type="secondary">共 {record.rows * record.cols} 座</Text>
+          {record.registration?.code && new Date(record.registration.expiresAt) > new Date() && <Tag color="blue">登记中</Tag>}
         </Space>
       ),
     },
@@ -345,6 +440,9 @@ const ClassroomLayoutManagement = () => {
       key: 'action',
       render: (_, record) => (
         <Space>
+          <Button type="link" icon={<QrcodeOutlined />} onClick={() => setRegLayout(record)}>
+            登记电脑
+          </Button>
           <Button type="link" icon={<DesktopOutlined />} onClick={() => setIpLayout(record)}>
             座位与电脑
           </Button>
@@ -420,6 +518,12 @@ const ClassroomLayoutManagement = () => {
           </Form.Item>
         </Form>
       </Modal>
+
+      <RegistrationModal
+        layout={regLayout}
+        open={!!regLayout}
+        onClose={() => { setRegLayout(null); fetchLayouts(); }}
+      />
 
       <SeatIpEditor
         layout={ipLayout}

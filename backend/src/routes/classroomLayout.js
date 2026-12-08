@@ -45,6 +45,21 @@ const classroomLayoutController = require('../controllers/classroomLayoutControl
  *       500:
  *         description: 服务器错误
  */
+// 电脑登记页（不需要登录，凭登记码）：登记码错误按 IP 计数，防止猜登记码
+const registerLimiter = require('express-rate-limit')({
+  windowMs: 10 * 60 * 1000,
+  limit: 30,
+  standardHeaders: false,
+  legacyHeaders: false,
+  validate: { trustProxy: false },
+  keyGenerator: req => require('../utils/getClientIp').getClientIp(req),
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => res.statusCode !== 404,
+  handler: (req, res) => res.status(429).json({ message: '登记码错误次数过多，请 10 分钟后再试' })
+});
+router.get('/register/:code', registerLimiter, classroomLayoutController.getRegistration);
+router.post('/register/:code', registerLimiter, classroomLayoutController.registerSeat);
+
 router.get('/', auth, classroomLayoutController.getLayouts);
 
 /**
@@ -255,5 +270,8 @@ router.put('/:id', auth, teacherOnly, classroomLayoutController.updateLayout);
  *         description: 服务器错误
  */
 router.delete('/:id', auth, teacherOnly, classroomLayoutController.deleteLayout);
+
+router.post('/:id/registration', auth, teacherOnly, classroomLayoutController.startRegistration);
+router.delete('/:id/registration', auth, teacherOnly, classroomLayoutController.stopRegistration);
 
 module.exports = router; 
