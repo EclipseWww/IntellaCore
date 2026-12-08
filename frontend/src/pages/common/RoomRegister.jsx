@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, Input, Modal, Result, Spin, Typography, message } from 'antd';
 import { classroomLayoutAPI } from '../../services/api';
+import { previewSkin } from '../../theme/skin';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -19,6 +20,7 @@ const COLORS = {
  * 电脑登记页：在学生电脑上打开（不需要登录，凭老师开启登记时得到的登记码），
  * 显示这台电脑的 IP 和登记情况；待确认时显示记录的位置，老师可以重新选择座位后确认。
  * 座位图方向与学生选座页一致：讲台在上方，A1 在左上角。
+ * 界面皮肤用开启登记的老师的皮肤；液态玻璃样式见 theme/liquidGlass.css 的 .room-register（内容层，不用玻璃）。
  */
 const RoomRegister = () => {
   const [params, setParams] = useSearchParams();
@@ -38,6 +40,7 @@ const RoomRegister = () => {
     try {
       const res = await classroomLayoutAPI.getRegistration(code);
       setData(res);
+      if (res.skin) previewSkin(res.skin);
       // 默认选中：已确认的座位；否则绑定这台电脑的学生中人数最多的座位；再否则待确认记录的座位
       const confirmed = res.current && res.current.status === 'confirmed' ? res.current.seat : null;
       setSelected(confirmed || res.suggestedSeat || (res.current ? res.current.seat : null));
@@ -62,6 +65,8 @@ const RoomRegister = () => {
       if (res?.status === 409) {
         Modal.confirm({
           title: '确认替换',
+          className: 'room-modal',
+          rootClassName: 'room-modal-root',
           content: res.data?.message,
           okText: '替换',
           cancelText: '取消',
@@ -76,14 +81,14 @@ const RoomRegister = () => {
   };
 
   const page = children => (
-    <div style={{ minHeight: '100vh', background: '#f5f5f5', padding: '24px 16px' }}>
+    <div className="room-register" style={{ minHeight: '100vh', background: '#f5f5f5', padding: '24px 16px' }}>
       <div style={{ maxWidth: 1100, margin: '0 auto' }}>{children}</div>
     </div>
   );
 
   if (!code) {
     return page(
-      <Card style={{ maxWidth: 420, margin: '80px auto' }}>
+      <Card className="room-register-card" style={{ maxWidth: 420, margin: '80px auto' }}>
         <Title level={4}>电脑登记</Title>
         <Paragraph type="secondary">请输入老师在“机房管理 → 登记电脑”里看到的 6 位登记码。</Paragraph>
         <Input.Search
@@ -165,7 +170,7 @@ const RoomRegister = () => {
   const students = data.students || [];
   const seatCounts = students.reduce((m, st) => (st.seat ? m.set(st.seat, (m.get(st.seat) || 0) + 1) : m), new Map());
   const studentPanel = (
-    <Card size="small" style={{ marginBottom: 12 }} title={`绑定这台电脑的学生（${students.length} 人）`}>
+    <Card size="small" className="room-register-students" style={{ marginBottom: 12 }} title={`绑定这台电脑的学生（${students.length} 人）`}>
       {students.length === 0 ? (
         <Text type="secondary">各班都没有学生绑定这台电脑。</Text>
       ) : (
@@ -201,6 +206,7 @@ const RoomRegister = () => {
       grid.push(
         <div
           key={label}
+          className={`rr-cell is-${state}${cell?.mine ? ' is-mine' : ''}`}
           onClick={() => setSelected(label)}
           style={{
             ...COLORS[state],
@@ -223,21 +229,21 @@ const RoomRegister = () => {
   }
 
   return page(
-    <Card>
+    <Card className="room-register-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
         <Title level={3} style={{ margin: 0 }}>电脑登记：{data.roomName}</Title>
         <Text>本机 IP：<Text strong code>{data.ip}</Text></Text>
       </div>
       <div style={{ margin: '16px 0 12px' }}>{statusAlert}</div>
       {studentPanel}
-      <div style={{ textAlign: 'center', padding: 8, marginBottom: 12, background: '#fafafa', border: '1px dashed #d9d9d9', borderRadius: 6 }}>
+      <div className="seat-desk" style={{ textAlign: 'center', padding: 8, marginBottom: 12, background: '#fafafa', border: '1px dashed #d9d9d9', borderRadius: 6 }}>
         讲台
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(56px, 1fr))`, gap: 8 }}>
         {grid}
       </div>
       <div style={{ display: 'flex', gap: 16, margin: '12px 0', fontSize: 12, color: '#8c8c8c', flexWrap: 'wrap' }}>
-        <span>蓝框：系统里这台电脑的记录</span>
+        <span>加粗边框：系统里这台电脑的记录</span>
         <span>绿色：已登记的其他电脑</span>
         <span>橙色：待确认的其他电脑</span>
       </div>

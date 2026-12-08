@@ -64,6 +64,9 @@ export const previewClassSkin = (classId) => {
     .catch(() => {});
 };
 
+/** 没有登录的页面按给定的皮肤显示（如电脑登记页用开启登记的老师的皮肤） */
+export const previewSkin = (value) => apply(value);
+
 /** 教师保存自己的皮肤，当前页面立即切换 */
 export const saveMySkin = async (value) => {
   const { data } = await api.put('/settings/ui-skin', { value });

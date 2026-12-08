@@ -355,3 +355,44 @@
   [data-skin="liquid-glass"] .html-editor-header,
   [data-skin="liquid-glass"] .gallery-header { background: #fff !important; backdrop-filter: none; }
 }
+
+/* ===== 机房：电脑登记页（pages/common/RoomRegister.jsx）与“座位与电脑”“登记电脑”“导入 IP 表”弹窗
+   （components/Classroom/ClassroomLayoutManagement.jsx）=====
+   都是内容层：不透明白色面板，不加模糊；弹窗遮罩只压暗。已确认为浅绿，待确认为浅暖黄，选中为绿色渐变。 */
+[data-skin="liquid-glass"] .room-register { background: var(--lg-wallpaper) !important; background-attachment: fixed; }
+[data-skin="liquid-glass"] .room-register-card.ant-card {
+  border: 0; border-radius: 22px; background: #fff;
+  box-shadow: 0 0 0 1px rgba(47, 122, 98, .1), 0 18px 44px rgba(31, 66, 52, .12);
+}
+[data-skin="liquid-glass"] .room-register-card .ant-typography { color: var(--lg-ink); }
+[data-skin="liquid-glass"] .room-register-students.ant-card { border-color: var(--lg-card-border); border-radius: 14px; box-shadow: none; }
+[data-skin="liquid-glass"] .room-register-students .ant-card-head { background: #f4f8f6; border-bottom-color: var(--lg-line); border-radius: 14px 14px 0 0; }
+[data-skin="liquid-glass"] .room-register .ant-alert,
+[data-skin="liquid-glass"] .room-modal .ant-alert { border-radius: 12px; }
+[data-skin="liquid-glass"] .room-register .ant-alert-warning,
+[data-skin="liquid-glass"] .room-modal .ant-alert-warning { background: #faf6ec; border-color: #ece0c4; }
+[data-skin="liquid-glass"] .room-register .ant-alert-success,
+[data-skin="liquid-glass"] .room-modal .ant-alert-success { background: #eef6f2; border-color: #cfe3d8; }
+
+[data-skin="liquid-glass"] .rr-cell,
+[data-skin="liquid-glass"] .rs-cell { border-radius: 12px !important; }
+[data-skin="liquid-glass"] .rr-cell.is-empty { background: #f6f9f7 !important; border-color: #dde7e1 !important; color: var(--lg-muted) !important; }
+[data-skin="liquid-glass"] .rr-cell.is-empty:hover { background: #eef5f1 !important; }
+[data-skin="liquid-glass"] .rs-cell.is-none { background: #fff !important; border-color: #dfe8e3 !important; }
+[data-skin="liquid-glass"] .rr-cell.is-pending,
+[data-skin="liquid-glass"] .rs-cell.is-pending { background: #faf6ec !important; border-color: #ece0c4 !important; color: #6f5722 !important; }
+[data-skin="liquid-glass"] .rr-cell.is-confirmed,
+[data-skin="liquid-glass"] .rs-cell.is-confirmed { background: #eef6f2 !important; border-color: #cfe3d8 !important; color: #24513f !important; }
+[data-skin="liquid-glass"] .rr-cell.is-selected {
+  background: linear-gradient(135deg, var(--lg-accent), var(--lg-accent-2)) !important; border-color: transparent !important; color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 6px 16px rgba(47, 122, 98, .3) !important;
+}
+[data-skin="liquid-glass"] .rr-cell.is-mine:not(.is-selected) { box-shadow: inset 0 0 0 2px var(--lg-accent) !important; }
+
+[data-skin="liquid-glass"] .room-modal-root .ant-modal-mask { background: rgba(24, 48, 38, .32); }
+[data-skin="liquid-glass"] .room-modal .ant-modal-content {
+  background: #fff; border-radius: 18px;
+  box-shadow: 0 0 0 1px rgba(47, 122, 98, .12), 0 24px 60px rgba(31, 66, 52, .24);
+}
+[data-skin="liquid-glass"] .room-modal .ant-modal-header { background: transparent; }
+[data-skin="liquid-glass"] .room-modal .ant-modal-title { color: var(--lg-ink); font-weight: 600; }

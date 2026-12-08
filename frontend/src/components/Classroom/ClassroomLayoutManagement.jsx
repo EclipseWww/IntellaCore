@@ -157,7 +157,7 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
         cell.updatedAt && `时间：${new Date(cell.updatedAt).toLocaleString('zh-CN')}`
       ].filter(Boolean).join('\n');
       grid.push(
-        <div key={key} style={{ ...STATUS_STYLE[status], borderRadius: 6, padding: 6 }}>
+        <div key={key} className={`rs-cell is-${status}`} style={{ ...STATUS_STYLE[status], borderRadius: 6, padding: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
             <Tooltip title={tip ? <span style={{ whiteSpace: 'pre-line' }}>{tip}</span> : null}>
               <span style={{ fontSize: 12, fontWeight: 600 }}>{seatLabel(r, c)}</span>
@@ -198,10 +198,12 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
   return (
     <Modal
       title={`座位与电脑：${layout.name}`}
+      className="room-modal"
+      rootClassName="room-modal-root"
       open={open}
       onCancel={() => {
         if (!dirty) { onClose(); return; }
-        Modal.confirm({ title: '有未保存的修改，确定关闭？', okText: '关闭', cancelText: '继续编辑', onOk: onClose });
+        Modal.confirm({ title: '有未保存的修改，确定关闭？', okText: '关闭', cancelText: '继续编辑', onOk: onClose, className: 'room-modal', rootClassName: 'room-modal-root' });
       }}
       onOk={save}
       okText="保存"
@@ -227,13 +229,15 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(120px, 1fr))`, gap: 8, overflowX: 'auto' }}>
             {grid}
           </div>
-          <div style={{ textAlign: 'center', marginTop: 12, padding: 8, background: '#fafafa', border: '1px dashed #d9d9d9', borderRadius: 6 }}>
+          <div className="seat-desk" style={{ textAlign: 'center', marginTop: 12, padding: 8, background: '#fafafa', border: '1px dashed #d9d9d9', borderRadius: 6 }}>
             讲台
           </div>
         </>
       )}
       <Modal
         title="导入 IP 表"
+        className="room-modal"
+        rootClassName="room-modal-root"
         open={importOpen}
         onCancel={() => setImportOpen(false)}
         onOk={applyImport}
@@ -320,7 +324,7 @@ const RegistrationModal = ({ layout, open, onClose }) => {
   };
 
   return (
-    <Modal title={`登记电脑：${layout.name}`} open={open} onCancel={onClose} footer={null} width={620}>
+    <Modal title={`登记电脑：${layout.name}`} open={open} onCancel={onClose} footer={null} width={620} className="room-modal" rootClassName="room-modal-root">
       <Paragraph>
         在每台学生电脑上打开登记页：页面会显示这台电脑的 IP；已有记录时显示记录的座位（待确认的可以改）。
         点这台电脑所在的座位，再点“确认”，就登记为已确认。登记后，绑定这台电脑的学生座位随之更新。
@@ -429,7 +433,7 @@ const ClassroomLayoutManagement = () => {
           <Tag color="green">已确认 {record.confirmedCount || 0}</Tag>
           {record.pendingCount > 0 && <Tag color="orange">待确认 {record.pendingCount}</Tag>}
           <Text type="secondary">共 {record.rows * record.cols} 座</Text>
-          {record.registration?.code && new Date(record.registration.expiresAt) > new Date() && <Tag color="blue">登记中</Tag>}
+          {record.registration?.code && new Date(record.registration.expiresAt) > new Date() && <Tag color="processing">登记中</Tag>}
         </Space>
       ),
     },
