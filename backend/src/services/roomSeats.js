@@ -345,6 +345,42 @@ async function recordStudentPick(classOrId, ip, seat, studentName) {
 }
 
 /**
+ * 登记页现场统计：使用这个机房的各班中，绑定这台电脑的学生和他们的座位。
+ * 返回 { students: [{ className, name, seat }], suggestedSeat }，suggestedSeat 为人数最多的座位。
+ */
+async function bindingsOfIp(roomId, ip) {
+  const value = normalizeIp(ip);
+  const classes = await classesOfRoom(roomId);
+  if (!classes.length || !value) return { students: [], suggestedSeat: null };
+  const names = new Map((await Class.find({ _id: { $in: classes.map(c => c._id) } }).select('type grade name title').lean())
+    .map(c => [String(c._id), formatClassName(c, { fallback: '' })]));
+  const students = [];
+
+  const electiveIds = classes.filter(c => c.type === 'elective').map(c => c._id);
+  if (electiveIds.length) {
+    const members = await ClassMembership.find({ class: { $in: electiveIds }, boundIp: value })
+      .select('class student seatNumber').populate('student', 'name').lean();
+    members.forEach(m => students.push({ className: names.get(String(m.class)) || '', name: m.student ? m.student.name : '', seat: m.seatNumber || null }));
+  }
+  const adminIds = classes.filter(c => c.type !== 'elective').map(c => c._id);
+  if (adminIds.length) {
+    const users = await User.find({ classId: { $in: adminIds }, role: 'student', 'loginHistory.ip': value })
+      .select('name classId seatNumber loginHistory').lean();
+    users.forEach(u => {
+      // 只看在本班最后一次登录（绑定）的电脑
+      const rec = (u.loginHistory || []).find(r => sameId(r.classId || u.classId, u.classId));
+      if (rec && rec.ip === value) students.push({ className: names.get(String(u.classId)) || '', name: u.name, seat: u.seatNumber || null });
+    });
+  }
+
+  const counts = new Map();
+  students.forEach(s => { if (s.seat) counts.set(s.seat, (counts.get(s.seat) || 0) + 1); });
+  const suggestedSeat = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || null;
+  students.sort((a, b) => String(a.seat || '~').localeCompare(String(b.seat || '~')) || a.className.localeCompare(b.className, 'zh-CN'));
+  return { students, suggestedSeat };
+}
+
+/**
  * 登记页确认：这台电脑（ip）在这个座位，直接为已确认。
  * 座位上已确认的另一台电脑、或这台电脑已确认在其他机房时，需要 replace 才替换。
  * 确认后，绑定这台电脑的学生座位随之更新。返回 { seat } 或 { conflict, message }。
@@ -399,6 +435,7 @@ module.exports = {
   bindToSeat,
   classesOfRoom,
   syncRoomSeats,
+  bindingsOfIp,
   registerComputer,
   recordStudentPick,
   classLabel

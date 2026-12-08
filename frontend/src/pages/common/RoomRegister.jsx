@@ -38,7 +38,9 @@ const RoomRegister = () => {
     try {
       const res = await classroomLayoutAPI.getRegistration(code);
       setData(res);
-      setSelected(res.current ? res.current.seat : null);
+      // 默认选中：已确认的座位；否则绑定这台电脑的学生中人数最多的座位；再否则待确认记录的座位
+      const confirmed = res.current && res.current.status === 'confirmed' ? res.current.seat : null;
+      setSelected(confirmed || res.suggestedSeat || (res.current ? res.current.seat : null));
     } catch (e) {
       setData(null);
       setError(e?.response?.data?.message || '无法打开登记页，请检查网络');
@@ -131,7 +133,9 @@ const RoomRegister = () => {
         type="info"
         showIcon
         message={data.otherRoom ? `这台电脑登记在机房“${data.otherRoom}”，不在这个机房` : '这台电脑还没有登记座位'}
-        description="请在下面点这台电脑所在的座位，再点“确认”。"
+        description={data.suggestedSeat
+          ? `绑定这台电脑的学生大多坐在 ${data.suggestedSeat}，已预先选中。核对无误后点“确认”，不对请点正确的座位。`
+          : '请在下面点这台电脑所在的座位，再点“确认”。'}
       />
     );
   } else if (current.status === 'pending') {
@@ -140,7 +144,11 @@ const RoomRegister = () => {
         type="warning"
         showIcon
         message={`系统记录这台电脑在 ${current.seat}（待确认）`}
-        description={`${[SOURCE_TEXT[current.source], current.note].filter(Boolean).join('：')}。位置对的话直接点“确认”；不对请点正确的座位，再点“确认”。`}
+        description={`${[SOURCE_TEXT[current.source], current.note].filter(Boolean).join('：')}。`
+          + (data.suggestedSeat && data.suggestedSeat !== current.seat
+            ? `绑定这台电脑的学生大多坐在 ${data.suggestedSeat}，已预先选中 ${data.suggestedSeat}。`
+            : '')
+          + '核对下面的座位，对的话直接点“确认”；不对请点正确的座位，再点“确认”。'}
       />
     );
   } else {
@@ -153,6 +161,34 @@ const RoomRegister = () => {
       />
     );
   }
+
+  const students = data.students || [];
+  const seatCounts = students.reduce((m, st) => (st.seat ? m.set(st.seat, (m.get(st.seat) || 0) + 1) : m), new Map());
+  const studentPanel = (
+    <Card size="small" style={{ marginBottom: 12 }} title={`绑定这台电脑的学生（${students.length} 人）`}>
+      {students.length === 0 ? (
+        <Text type="secondary">各班都没有学生绑定这台电脑。</Text>
+      ) : (
+        <>
+          <div style={{ marginBottom: 6 }}>
+            {[...seatCounts.entries()].sort((a, b) => b[1] - a[1]).map(([seat, n]) => (
+              <Text key={seat} style={{ marginRight: 16 }}>
+                <Text strong>{seat}</Text>：{n} 人{seat === data.suggestedSeat ? '（最多）' : ''}
+              </Text>
+            ))}
+            {seatCounts.size > 1 && <Text type="warning">座位不一致，请核对</Text>}
+          </div>
+          <div style={{ fontSize: 13, color: '#595959', maxHeight: 120, overflowY: 'auto' }}>
+            {students.map((st, i) => (
+              <span key={i} style={{ display: 'inline-block', marginRight: 16 }}>
+                {st.className} {st.name}（{st.seat || '没有座位'}）
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+    </Card>
+  );
 
   const grid = [];
   for (let r = 0; r < rows; r++) {
@@ -192,7 +228,8 @@ const RoomRegister = () => {
         <Title level={3} style={{ margin: 0 }}>电脑登记：{data.roomName}</Title>
         <Text>本机 IP：<Text strong code>{data.ip}</Text></Text>
       </div>
-      <div style={{ margin: '16px 0' }}>{statusAlert}</div>
+      <div style={{ margin: '16px 0 12px' }}>{statusAlert}</div>
+      {studentPanel}
       <div style={{ textAlign: 'center', padding: 8, marginBottom: 12, background: '#fafafa', border: '1px dashed #d9d9d9', borderRadius: 6 }}>
         讲台
       </div>

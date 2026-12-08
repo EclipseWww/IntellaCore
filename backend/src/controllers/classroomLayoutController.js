@@ -246,6 +246,8 @@ exports.getRegistration = async (req, res) => {
     const ip = roomSeats.normalizeIp(require('../utils/getClientIp').getClientIp(req));
     const mine = (layout.seats || []).find(s => s.ip === ip);
     const elsewhere = mine ? null : await ClassroomLayout.findOne({ _id: { $ne: layout._id }, 'seats.ip': ip }).select('name').lean();
+    // 现场统计：绑定这台电脑的学生和他们的座位（只返回姓名、班级和座位）
+    const bindings = await roomSeats.bindingsOfIp(layout._id, ip);
     res.json({
       roomName: layout.name,
       rows: layout.rows,
@@ -259,6 +261,8 @@ exports.getRegistration = async (req, res) => {
         note: mine.note || null
       } : null,
       otherRoom: elsewhere ? elsewhere.name : null,
+      students: bindings.students,
+      suggestedSeat: bindings.suggestedSeat,
       seats: (layout.seats || [])
         .filter(s => s.row < layout.rows && s.col < layout.cols)
         .map(s => ({ row: s.row, col: s.col, status: s.status === 'confirmed' ? 'confirmed' : 'pending', mine: s.ip === ip }))
