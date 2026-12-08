@@ -1,0 +1,101 @@
+/* 教师工作台“液态玻璃”皮肤：只在 .teacher-workspace.lg-skin 下生效。
+   顶栏的品牌、标题、账号用 liquid-glass-react 做真实折射；侧栏和内容区用半透明背景，
+   不在内容区加 backdrop-filter，以免页面里 position: fixed 的元素位置出错。 */
+
+.teacher-workspace.lg-skin {
+  --lg-ink: #20322b;
+  --lg-edge: rgba(255, 255, 255, .7);
+  --lg-shadow: 0 8px 28px rgba(31, 66, 52, .12);
+  background:
+    radial-gradient(42vw 42vw at 8% 12%, rgba(121, 196, 160, .55), transparent 70%),
+    radial-gradient(38vw 38vw at 92% 8%, rgba(122, 190, 214, .5), transparent 70%),
+    radial-gradient(46vw 46vw at 78% 88%, rgba(240, 203, 134, .5), transparent 70%),
+    radial-gradient(40vw 40vw at 20% 92%, rgba(170, 214, 150, .45), transparent 70%),
+    linear-gradient(135deg, #e7f1ea, #eef3f6 50%, #f6f1e6);
+  background-attachment: fixed;
+}
+.lg-skin > .ant-layout, .lg-skin > .ant-layout > .ant-layout { background: transparent; }
+
+/* 顶栏：透明，下沿渐隐模糊，内容滚到下面时药丸会折射内容 */
+.teacher-workspace.lg-skin .lg-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 12px; background: transparent; border-bottom: 0; line-height: normal;
+}
+.lg-header::before {
+  content: ''; position: absolute; inset: 0 0 -16px; z-index: 0; pointer-events: none;
+  background: linear-gradient(rgba(234, 243, 238, .86), rgba(234, 243, 238, .62) 75%, rgba(234, 243, 238, 0));
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-mask-image: linear-gradient(#000 72%, transparent);
+  mask-image: linear-gradient(#000 72%, transparent);
+}
+/* 模糊层 z-index 不能为负（Chrome 下负 z-index 的 backdrop-filter 不生效），所以把顶栏内容抬到它上面 */
+.lg-header > * { position: relative; z-index: 1; }
+.lg-header-side { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lg-header-center { flex: 1; min-width: 0; display: flex; justify-content: center; }
+
+/* 液态玻璃药丸：sizer 撑出尺寸，玻璃绝对定位居中叠在上面 */
+.lg-pill { position: relative; display: inline-grid; height: 40px; flex-shrink: 0; color: var(--lg-ink); font-size: 13px; }
+.lg-pill-sizer, .lg-pill-fallback { box-sizing: border-box; display: inline-flex; align-items: center; height: 40px; white-space: nowrap; }
+.lg-pill-sizer { visibility: hidden; }
+.lg-pill-fallback {
+  position: absolute; inset: 0; border-radius: 20px;
+  background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px var(--lg-edge), var(--lg-shadow);
+}
+.lg-pill .glass { box-sizing: border-box; height: 40px; white-space: nowrap; box-shadow: var(--lg-shadow) !important; }
+/* 在折射层上面薄薄铺一层白，保证文字在任何背景上都看得清 */
+.lg-pill .glass::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .22));
+}
+.lg-pill .glass > div { z-index: 2 !important; font: inherit !important; color: inherit !important; text-shadow: none !important; }
+
+.lg-brand { display: inline-flex; align-items: center; gap: 8px; }
+.lg-brand .teacher-brand-mark { width: 26px; height: 26px; }
+.lg-brand .teacher-brand-name { font-size: 15px; }
+.lg-skin .lg-title-pill .teacher-module-title { padding: 0; color: #4c5d54; font-size: 13px; }
+.lg-account { display: inline-flex; align-items: center; gap: 6px; }
+.lg-account .teacher-avatar { width: 26px; height: 26px; background: rgba(255, 255, 255, .7); }
+.lg-account .ant-btn { color: #3f5a4d; border-radius: 14px; }
+
+.lg-chip {
+  display: inline-flex; align-items: center; max-width: 100%; height: 36px; padding: 0 16px; border-radius: 18px;
+  background: rgba(255, 255, 255, .5); box-shadow: inset 0 0 0 1px var(--lg-edge);
+  backdrop-filter: blur(12px) saturate(150%);
+}
+
+/* 侧栏：漂浮的玻璃板（模糊背景放在单独的层上，侧栏本身不加 backdrop-filter，折叠按钮才能固定在底部） */
+.lg-sider-backdrop {
+  position: fixed; top: 76px; left: 12px; bottom: 12px; z-index: 9; border-radius: 18px;
+  background: rgba(255, 255, 255, .5);
+  box-shadow: inset 0 0 0 1px var(--lg-edge), inset 0 1px 0 rgba(255, 255, 255, .9), var(--lg-shadow);
+  backdrop-filter: blur(18px) saturate(160%);
+  transition: width .2s;
+}
+.teacher-workspace.lg-skin .teacher-sider { border-right: 0 !important; border-radius: 18px; }
+.lg-skin .teacher-nav-caption { color: #6b7a71; }
+.lg-skin .teacher-sider .ant-menu-item, .lg-skin .teacher-sider .ant-menu-submenu-title { color: #3f5047; border-radius: 10px; }
+.lg-skin .teacher-sider .ant-menu-item:hover, .lg-skin .teacher-sider .ant-menu-submenu-title:hover { background: rgba(255, 255, 255, .55) !important; }
+.lg-skin .teacher-sider .ant-menu-item-selected {
+  background: rgba(255, 255, 255, .85) !important; color: #24513f;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 2px 8px rgba(31, 66, 52, .12);
+}
+.lg-skin .teacher-sider .ant-menu-sub.ant-menu-inline { background: rgba(255, 255, 255, .25); border-radius: 10px; }
+.teacher-workspace.lg-skin .teacher-sider .ant-layout-sider-trigger {
+  left: 12px; bottom: 12px; border: 0; border-top: 1px solid rgba(255, 255, 255, .6);
+  border-radius: 0 0 18px 18px; background: rgba(255, 255, 255, .35); color: #4c5d54;
+}
+
+/* 内容区：白色半透明的大卡片 */
+.teacher-workspace.lg-skin .teacher-content { background: transparent !important; }
+.lg-skin .teacher-page-surface {
+  margin: 12px 12px 12px 0; min-height: calc(100vh - 88px); border-radius: 18px;
+  background: rgba(255, 255, 255, .78);
+  box-shadow: inset 0 0 0 1px var(--lg-edge), var(--lg-shadow);
+}
+.lg-skin .teacher-page-surface .ant-card { background: rgba(255, 255, 255, .7); border-color: rgba(214, 226, 219, .9); border-radius: 14px; }
+
+@media (max-width: 767px) {
+  .lg-title-pill, .lg-header-center { display: none; }
+  .lg-skin .teacher-page-surface { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .lg-sider-backdrop { transition: none; } }

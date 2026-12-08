@@ -43,7 +43,8 @@
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
-    "xlsx": "file:vendor/xlsx-0.20.3.tgz"
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz",
+    "liquid-glass-react": "1.1.1"
   },
   "scripts": {
     "start": "node scripts/start.cjs",
@@ -62,5 +63,11 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
+  },
+  "overrides": {
+    "liquid-glass-react": {
+      "react": "$react",
+      "react-dom": "$react-dom"
+    }
   }
 }

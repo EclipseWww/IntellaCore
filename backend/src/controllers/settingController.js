@@ -15,6 +15,10 @@ const resourceFileTypes = require('../utils/resourceFileTypes');
 // AI 服务配置（含 API Key）仅管理员可读写，避免学生/教师通过设置接口拿到密钥
 const isAdminOnlyKey = key => typeof key === 'string' && key.startsWith('ai.');
 
+// 教师工作台皮肤：所有登录用户可读，仅管理员可改
+const TEACHER_SKIN_KEY = 'ui.teacherSkin';
+const TEACHER_SKINS = ['default', 'liquid-glass'];
+
 // A single, bounded traversal counts files and bytes, without following symlinks.
 async function scanDirectory(root) {
   let size = 0, fileCount = 0;
@@ -45,6 +49,7 @@ const settingController = {
       if (isAdminOnlyKey(key) && req.user?.role !== 'admin') return res.status(403).json({ message: '仅管理员可以查看此设置' });
       const setting = await Setting.findOne({ key });
       if (!setting && key === 'rag.enabled') return res.json({ key, value: false });
+      if (!setting && key === TEACHER_SKIN_KEY) return res.json({ key, value: 'default' });
       if (!setting) {
         logger.warn('设置不存在', { key });
         return res.status(404).json({ message: '设置不存在' });
@@ -66,6 +71,10 @@ const settingController = {
       if (key === 'rag.enabled') {
         if (req.user.role !== 'admin') return res.status(403).json({ message: '仅管理员可以修改此开关' });
         if (typeof value !== 'boolean') return res.status(400).json({ message: '开关必须为布尔值' });
+      }
+      if (key === TEACHER_SKIN_KEY) {
+        if (req.user.role !== 'admin') return res.status(403).json({ message: '仅管理员可以设置界面皮肤' });
+        if (!TEACHER_SKINS.includes(value)) return res.status(400).json({ message: '不支持的皮肤' });
       }
       if (key === 'studentLogoutPassword') {
         if (req.user.role !== 'admin') return res.status(403).json({ message: '仅管理员可以设置退出密码' });

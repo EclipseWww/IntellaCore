@@ -3,6 +3,8 @@ import React, { useState, useEffect } from 'react';
 import { ConfigProvider, Layout, Menu } from 'antd';
 import teacherTheme from '../../theme/teacherTheme';
 import './TeacherDashboard.css';
+import './LiquidGlassSkin.css';
+import { useTeacherSkin } from '../../theme/teacherSkin';
 import TeacherHeader from '../../layouts/TeacherHeader';
 import PendingReviews from '../../components/Review/PendingReviews';
 import ReviewHistory from '../../components/Review/ReviewHistory';
@@ -73,6 +75,11 @@ const TeacherDashboard = () => {
   const [selectedKey, setSelectedKey] = useState(defaultSelectedKey);
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
+  const skin = useTeacherSkin();
+  const glass = skin === 'liquid-glass';
+  // 液态玻璃皮肤下侧栏离屏幕边缘 12px，像一块漂浮的玻璃
+  const navWidth = collapsed ? 80 : 224;
+  const navGap = glass ? 12 : 0;
   const [ragEnabled, setRagEnabled] = useState(false);
   useEffect(() => {
     getSettings('rag.enabled').then(s => setRagEnabled(s?.value === true)).catch(() => setRagEnabled(false));
@@ -237,9 +244,10 @@ const TeacherDashboard = () => {
 
   return (
     <ConfigProvider theme={teacherTheme}>
-    <Layout className="teacher-workspace" style={{ minHeight: '100vh' }}>
-      <TeacherHeader collapsed={collapsed} title={selectedKey === 'classroom' ? '课堂管理' : menuItems.flatMap(item => item.children || [item]).find(item => item.key === selectedKey)?.label || '教师工作台'} />
+    <Layout className={`teacher-workspace${glass ? ' lg-skin' : ''}`} style={{ minHeight: '100vh' }}>
+      <TeacherHeader skin={skin} collapsed={collapsed} title={selectedKey === 'classroom' ? '课堂管理' : menuItems.flatMap(item => item.children || [item]).find(item => item.key === selectedKey)?.label || '教师工作台'} />
       <Layout style={{ paddingTop: 64 }}>
+        {glass && <div className="lg-sider-backdrop" style={{ width: navWidth }} aria-hidden="true" />}
         <Sider
           width={224}
           collapsible
@@ -247,13 +255,13 @@ const TeacherDashboard = () => {
           onCollapse={(value) => setCollapsed(value)}
           className="custom-sider teacher-sider"
           style={{
-            background: '#fff',
+            background: glass ? 'transparent' : '#fff',
             borderRight: '1px solid #f0f0f0',
             overflow: 'auto',
-            height: 'calc(100vh - 64px)',
+            height: `calc(100vh - ${64 + navGap * 2}px)`,
             position: 'fixed',
-            top: 64,
-            left: 0,
+            top: 64 + navGap,
+            left: navGap,
             zIndex: 10
           }}
         >
@@ -268,7 +276,7 @@ const TeacherDashboard = () => {
             onClick={({ key }) => handleMenuClick(key)}
           />
         </Sider>
-        <Layout style={{ marginLeft: collapsed ? 80 : 224, transition: 'margin-left 0.2s' }}>
+        <Layout style={{ marginLeft: navWidth + navGap * 2, transition: 'margin-left 0.2s' }}>
           <Content className="teacher-content"
             style={{
               background: '#fff',

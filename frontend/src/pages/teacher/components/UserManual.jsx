@@ -754,11 +754,18 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.12.1</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.13.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.13.0 (2026-12-08)</strong>
+                                    <ul>
+                                        <li>教师工作台新增“液态玻璃”皮肤：彩色渐变背景，左侧菜单和内容区是半透明的玻璃板；顶栏的“信息科技”、当前页面标题和账号显示为漂浮的玻璃按钮，有真实的折射效果，页面向下滚动时内容在顶栏下方变模糊。默认仍是原来的白色外观。</li>
+                                        <li>管理员在“系统设置 → 教师工作台皮肤”中选择皮肤，所有教师共用，选择后立即保存，教师刷新页面后生效；学生页面和管理员控制台不受影响。折射效果需要 Chrome 或 Edge，其它浏览器只有普通的模糊效果；较旧的电脑上可能变慢，可随时切回默认皮肤。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.12.1 (2026-12-04)</strong>
                                     <ul>

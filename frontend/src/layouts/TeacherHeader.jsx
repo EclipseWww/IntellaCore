@@ -2,12 +2,14 @@ import React from 'react';
 import { Layout, Button, Space } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import ScheduleStatus from '../components/Schedule/ScheduleStatus';
+import LiquidGlassPill from '../components/shared/LiquidGlassPill';
 
 
 const { Header } = Layout;
 
 // 教师工作台与管理员控制台共用的顶栏；管理员端不显示课表状态
-const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSchedule = true, fallbackName = '教师' }) => {
+// skin="liquid-glass" 时品牌、标题和账号显示为漂浮的液态玻璃药丸
+const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSchedule = true, fallbackName = '教师', skin = 'default' }) => {
 
   const user = JSON.parse(localStorage.getItem('user'));
 
@@ -15,6 +17,35 @@ const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSched
     localStorage.clear();
     window.location.href = '/login';
   };
+
+  const account = <span className="teacher-account"><span className="teacher-avatar"><UserOutlined /></span> {user?.username || fallbackName}</span>;
+
+  if (skin === 'liquid-glass') {
+    return (
+      <Header className="header teacher-header lg-header">
+        <div className="lg-header-side">
+          <LiquidGlassPill key={collapsed ? 'brand-collapsed' : 'brand'} padding={collapsed ? '0 7px' : '0 16px 0 8px'}>
+            <span className="lg-brand">
+              <img className="teacher-brand-mark" src="/teacher-logo.svg" alt="" />
+              {!collapsed && <span className="teacher-brand-name">信息科技</span>}
+            </span>
+          </LiquidGlassPill>
+          <LiquidGlassPill key={title} className="lg-title-pill">
+            <span className="teacher-module-title" aria-live="polite">{title}</span>
+          </LiquidGlassPill>
+        </div>
+        <div className="lg-header-center">
+          {showSchedule && <span className="lg-chip"><ScheduleStatus /></span>}
+        </div>
+        <LiquidGlassPill padding="0 4px 0 12px">
+          <span className="lg-account">
+            {account}
+            <Button type="text" size="small" icon={<LogoutOutlined />} onClick={handleLogout}>退出登录</Button>
+          </span>
+        </LiquidGlassPill>
+      </Header>
+    );
+  }
 
   return (
     <Header className={`header teacher-header${collapsed ? ' teacher-header-collapsed' : ''}`} style={{ '--teacher-nav-width': collapsed ? '80px' : '224px' }}>
@@ -29,7 +60,7 @@ const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSched
         {showSchedule && <ScheduleStatus />}
       </div>
       <Space>
-        <span className="teacher-account"><span className="teacher-avatar"><UserOutlined /></span> {user?.username || fallbackName}</span>
+        {account}
         <Button
           type="link"
           icon={<LogoutOutlined />}
@@ -42,4 +73,4 @@ const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSched
   );
 };
 
-export default TeacherHeader; 
+export default TeacherHeader;

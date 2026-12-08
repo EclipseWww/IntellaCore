@@ -90,3 +90,31 @@ test('only administrators can change teacher upload file types; values are valid
   assert.equal((await save(['PDF', 'html'])).code, 200);
   assert.deepEqual([...stored.value], ['.pdf', '.html']);
 });
+
+test('teacher skin defaults to default, only administrator can change it to a known skin', async () => {
+  let stored = null;
+  const mocks = {
+    '../models/Setting': {
+      findOne: async () => stored,
+      findOneAndUpdate: async (query, update) => (stored = { ...query, ...update })
+    },
+    '../utils/logger': { info() {}, warn() {}, error() {} },
+    '../services/maintenanceTasks': {}
+  };
+  const context = { module: { exports: {} }, require: name => mocks[name] || (name.startsWith('../') ? {} : require(name)), __dirname, Date, console };
+  vm.runInNewContext(fs.readFileSync(require.resolve('./settingController'), 'utf8'), context);
+  const c = context.module.exports;
+  const call = async (fn, role, body) => {
+    const res = { code: 200, status(code) { this.code = code; return this; }, json(b) { this.body = b; } };
+    await c[fn]({ params: { key: 'ui.teacherSkin' }, body: body || {}, user: { role } }, res);
+    return res;
+  };
+  const initial = await call('getSetting', 'teacher');
+  assert.equal(initial.code, 200);
+  assert.equal(initial.body.value, 'default');
+  assert.equal((await call('updateSetting', 'teacher', { value: 'liquid-glass' })).code, 403);
+  assert.equal(stored, null);
+  assert.equal((await call('updateSetting', 'admin', { value: 'neon' })).code, 400);
+  assert.equal((await call('updateSetting', 'admin', { value: 'liquid-glass' })).code, 200);
+  assert.equal((await call('getSetting', 'teacher')).body.value, 'liquid-glass');
+});
