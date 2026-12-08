@@ -1,8 +1,9 @@
 /* “液态玻璃”皮肤的公共部分：<html data-skin="liquid-glass"> 时生效（见 theme/skin.js）。
    各页面的玻璃样式：登录页、选座页、学生顶栏、学生首页、课程详情、学生课时页、课时编辑页、网页编辑器和作品页，
    以及其它页面的通用外框（SkinFrame）在本文件；教师工作台和管理员控制台在 pages/teacher/LiquidGlassSkin.css。
-   原则：大面积区域用半透明背景；backdrop-filter 只用在不含 position: fixed 子元素的层上
-   （backdrop-filter 会让 fixed 子元素改为相对它定位）；文字始终在足够不透明的底色上。 */
+   设计原则见 docs/LIQUID_GLASS_GUIDELINES.md，修改前先看：玻璃只用于漂浮在内容上方的导航和控件层
+   （顶栏、侧栏菜单、吸顶工具栏、少量药丸按钮）；内容层（卡片、表单、登录卡片、弹窗、座位图）用不透明白色面板，
+   不加模糊，不玻璃叠玻璃。backdrop-filter 只用在不含 position: fixed 子元素的层上。 */
 
 [data-skin="liquid-glass"] {
   --lg-ink: #20322b;
@@ -13,7 +14,8 @@
   --lg-line: rgba(31, 66, 52, .1);
   --lg-shadow: 0 8px 28px rgba(31, 66, 52, .12);
   --lg-panel: rgba(255, 255, 255, .55);
-  --lg-surface: rgba(255, 255, 255, .82);
+  --lg-surface: rgba(255, 255, 255, .93);
+  --lg-card-border: #e3ebe6;
   /* 背景：浅色底加几团淡淡的颜色，只在玻璃面板的边缘露出来，不抢内容 */
   --lg-wallpaper:
     radial-gradient(42vw 42vw at 8% 12%, rgba(121, 196, 160, .34), transparent 70%),
@@ -49,45 +51,32 @@
     linear-gradient(180deg, #eef4f1 0%, #f4f7f6 55%, #f6f6f3 100%) !important;
 }
 [data-skin="liquid-glass"] .login-deco { display: none; }
-/* 登录卡片后面一团很淡的光，玻璃的模糊才看得出来 */
-[data-skin="liquid-glass"] .login-page::after {
-  content: ''; position: absolute; top: 50%; left: 50%; width: 640px; height: 520px; z-index: 0;
-  transform: translate(-50%, -38%); border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(96, 170, 150, .22), rgba(96, 170, 150, 0));
-}
-/* Logo 放在一块小玻璃底板上，与学生顶栏的绿色 Logo 呼应 */
+/* Logo 放在一块白色圆角底板上（装饰，不用玻璃），与学生顶栏的绿色 Logo 呼应 */
 [data-skin="liquid-glass"] .login-logo {
   width: 84px; height: 84px; border-radius: 26px;
-  background: rgba(255, 255, 255, .55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 1px rgba(255, 255, 255, .7), 0 12px 30px rgba(31, 66, 52, .14);
-  backdrop-filter: blur(16px) saturate(160%);
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(47, 122, 98, .08), 0 12px 30px rgba(31, 66, 52, .12);
 }
 [data-skin="liquid-glass"] .login-logo svg { width: 58px; height: 58px; }
 [data-skin="liquid-glass"] .login-title { color: var(--lg-ink) !important; }
 [data-skin="liquid-glass"] .login-subtitle-pill { color: #3f5a4d; font-size: 14px; }
 [data-skin="liquid-glass"] .login-footer { color: var(--lg-muted) !important; }
+/* 登录卡片是内容（表单），按规范用不透明的白色面板，不做毛玻璃；玻璃只留给上面的“欢迎回来”按钮和 Logo 底板 */
 [data-skin="liquid-glass"] .login-card {
   position: relative;
-  background: rgba(255, 255, 255, .5) !important;
-  border: 1px solid rgba(255, 255, 255, .75) !important;
-  border-radius: 26px !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .35), 0 20px 50px rgba(31, 66, 52, .16) !important;
-  backdrop-filter: blur(26px) saturate(170%);
+  background: #fff !important;
+  border: 1px solid rgba(47, 122, 98, .1) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 1px 2px rgba(31, 66, 52, .06), 0 18px 44px rgba(31, 66, 52, .12) !important;
 }
-/* 左上角一道高光，像玻璃的反光 */
-[data-skin="liquid-glass"] .login-card::before {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(135deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 38%);
-}
-[data-skin="liquid-glass"] .login-card > * { position: relative; }
 [data-skin="liquid-glass"] .login-card .ant-form-item-label > label > span { color: #3d5248 !important; }
 [data-skin="liquid-glass"] .login-card .ant-select-selector,
 [data-skin="liquid-glass"] .login-card .ant-input-affix-wrapper {
-  background: rgba(255, 255, 255, .62) !important;
-  border-color: rgba(255, 255, 255, .85) !important;
-  box-shadow: inset 0 1px 2px rgba(31, 66, 52, .06) !important;
+  background: #f6f9f7 !important;
+  border-color: #dde7e1 !important;
+  box-shadow: none !important;
 }
-[data-skin="liquid-glass"] .login-card .ant-input-affix-wrapper-disabled { background: rgba(255, 255, 255, .35) !important; }
+[data-skin="liquid-glass"] .login-card .ant-input-affix-wrapper-disabled { background: #f0f3f1 !important; }
 [data-skin="liquid-glass"] .login-card .ant-input { background: transparent !important; }
 [data-skin="liquid-glass"] .login-card .ant-select:hover .ant-select-selector,
 [data-skin="liquid-glass"] .login-card .ant-select-focused .ant-select-selector,
@@ -105,11 +94,26 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 20px rgba(47, 122, 98, .3) !important;
 }
 [data-skin="liquid-glass"] .login-submit.ant-btn-primary:hover { filter: brightness(1.06); }
-[data-skin="liquid-glass"] .login-modal .ant-modal-mask { background: rgba(24, 48, 38, .28); backdrop-filter: blur(4px); }
+/* 登录页弹窗（座位确认、教师验证、请求登录）：不透明白色面板，遮罩只压暗不模糊 */
+[data-skin="liquid-glass"] .login-modal .ant-modal-mask { background: rgba(24, 48, 38, .32); }
 [data-skin="liquid-glass"] .login-modal .ant-modal-content {
-  background: rgba(255, 255, 255, .86); backdrop-filter: blur(24px) saturate(160%);
-  box-shadow: inset 0 0 0 1px var(--lg-edge), 0 24px 60px rgba(31, 66, 52, .22);
+  background: #fff; border-radius: 20px;
+  box-shadow: 0 0 0 1px rgba(47, 122, 98, .12), 0 24px 60px rgba(31, 66, 52, .24);
 }
+/* 请求登录弹窗：原来是紫色渐变按钮和蓝色等待框，统一为绿色 */
+[data-skin="liquid-glass"] .login-request-btn.ant-btn-primary:not(:disabled) {
+  background: linear-gradient(135deg, var(--lg-accent), var(--lg-accent-2)) !important;
+  box-shadow: 0 8px 20px rgba(47, 122, 98, .26) !important;
+}
+[data-skin="liquid-glass"] .login-request-btn.ant-btn-primary:disabled { background: #e3e9e5 !important; color: #8a9a91 !important; }
+[data-skin="liquid-glass"] .login-request-pending { background: #eef6f2 !important; border-color: #cfe3d8 !important; }
+[data-skin="liquid-glass"] .login-request-pending .anticon { color: var(--lg-accent) !important; }
+[data-skin="liquid-glass"] .login-request-pending span:last-child { color: #24513f !important; }
+[data-skin="liquid-glass"] .login-request-icon.is-device { color: #d4813a !important; }
+/* IP 变更、设备冲突说明：浅暖色，不用刺眼的黄底和红底 */
+[data-skin="liquid-glass"] .login-request-note { border-radius: 12px !important; line-height: 1.7; }
+[data-skin="liquid-glass"] .login-request-note.is-ip { background: #faf6ec !important; border-color: #ece0c4 !important; color: #6f5722 !important; }
+[data-skin="liquid-glass"] .login-request-note.is-device { background: #fbf3f1 !important; border-color: #efd8d2 !important; color: #8a3f33 !important; }
 [data-skin="liquid-glass"] .login-modal .ant-modal-header { background: transparent; }
 
 /* ===== 学生课时页（components/Course/student/LessonDetail.jsx） =====
@@ -141,15 +145,15 @@
   background: var(--lg-surface);
   box-shadow: inset 0 0 0 1px var(--lg-edge), var(--lg-shadow);
 }
-[data-skin="liquid-glass"] .lesson-header-compact { background: rgba(255, 255, 255, .45); border-bottom-color: var(--lg-line); }
+[data-skin="liquid-glass"] .lesson-header-compact { background: transparent; border-bottom-color: var(--lg-line); }
 [data-skin="liquid-glass"] .activity-header { border-bottom-color: var(--lg-line); }
 [data-skin="liquid-glass"] .activity-header-icon { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8), 0 2px 6px rgba(31, 66, 52, .1); }
 [data-skin="liquid-glass"] .lesson-next { border-top-color: var(--lg-line); }
 [data-skin="liquid-glass"] .lesson-resource-card {
-  background: rgba(255, 255, 255, .6); border-color: rgba(255, 255, 255, .9);
-  box-shadow: 0 2px 10px rgba(31, 66, 52, .06);
+  background: #fff; border-color: var(--lg-card-border);
+  box-shadow: 0 2px 10px rgba(31, 66, 52, .05);
 }
-[data-skin="liquid-glass"] .lesson-resource-card:hover { background: rgba(255, 255, 255, .85); }
+[data-skin="liquid-glass"] .lesson-resource-card:hover { border-color: #c9dcd1; }
 
 /* ===== 学生顶栏（layouts/StudentHeader.jsx，学生首页和课程详情共用）：蓝色渐变换成浅色玻璃条 ===== */
 [data-skin="liquid-glass"] .student-header {
@@ -200,30 +204,28 @@
 }
 [data-skin="liquid-glass"] .student-content .ant-card,
 [data-skin="liquid-glass"] .course-detail-content .ant-card {
-  background: rgba(255, 255, 255, .72); border: 1px solid rgba(255, 255, 255, .9); border-radius: 14px !important;
-  box-shadow: 0 4px 16px rgba(31, 66, 52, .07) !important;
+  background: #fff; border: 1px solid var(--lg-card-border); border-radius: 14px !important;
+  box-shadow: 0 2px 10px rgba(31, 66, 52, .05) !important;
 }
 
 /* ===== 课程详情（pages/CourseDetail.jsx） ===== */
 [data-skin="liquid-glass"] .course-detail .course-header {
   margin: 12px 12px 24px !important; border-radius: 18px;
-  background: var(--lg-panel) !important;
+  background: var(--lg-surface) !important;
   box-shadow: inset 0 0 0 1px var(--lg-edge), var(--lg-shadow);
-  backdrop-filter: blur(18px) saturate(160%);
 }
-[data-skin="liquid-glass"] .course-unit-list .ant-collapse-item { background: rgba(255, 255, 255, .6); }
+[data-skin="liquid-glass"] .course-unit-list .ant-collapse-item { background: #fff; }
 
 /* ===== 选座页（pages/student/SeatSelection.jsx） ===== */
 [data-skin="liquid-glass"] .seat-selection { min-height: 100vh; padding-top: 24px; background: var(--lg-wallpaper); background-attachment: fixed; }
 [data-skin="liquid-glass"] .seat-card.ant-card {
-  border: 0; border-radius: 22px; background: rgba(255, 255, 255, .58);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 1px var(--lg-edge), 0 18px 44px rgba(31, 66, 52, .14);
-  backdrop-filter: blur(22px) saturate(160%);
+  border: 0; border-radius: 22px; background: #fff;
+  box-shadow: 0 0 0 1px rgba(47, 122, 98, .1), 0 18px 44px rgba(31, 66, 52, .12);
 }
 [data-skin="liquid-glass"] .seat-desk { background: linear-gradient(135deg, rgba(47, 122, 98, .14), rgba(59, 142, 165, .14)) !important; color: #2f5b4b; font-weight: 600; border-radius: 12px !important; }
-[data-skin="liquid-glass"] .seat-cell { border-color: rgba(255, 255, 255, .9) !important; border-radius: 12px !important; background: rgba(255, 255, 255, .6); box-shadow: 0 2px 8px rgba(31, 66, 52, .06); }
-[data-skin="liquid-glass"] .seat-cell:hover { background: rgba(255, 255, 255, .9); }
-[data-skin="liquid-glass"] .seat-cell.is-occupied { background: rgba(246, 226, 190, .55) !important; border-color: rgba(240, 205, 150, .9) !important; }
+[data-skin="liquid-glass"] .seat-cell { border-color: #dde7e1 !important; border-radius: 12px !important; background: #f6f9f7; box-shadow: 0 1px 3px rgba(31, 66, 52, .08); }
+[data-skin="liquid-glass"] .seat-cell:hover { background: #eef5f1; }
+[data-skin="liquid-glass"] .seat-cell.is-occupied { background: #fbf0dc !important; border-color: rgba(240, 205, 150, .9) !important; }
 [data-skin="liquid-glass"] .seat-cell.is-selected {
   background: linear-gradient(135deg, var(--lg-accent), var(--lg-accent-2)) !important; border-color: transparent !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 6px 16px rgba(47, 122, 98, .3);
@@ -242,22 +244,22 @@
 .lg-frame-surface > :first-child,
 .lg-frame-surface > .ant-layout .ant-layout { background: transparent !important; }
 .lg-frame-surface .ant-card:not(.ant-card-type-inner) {
-  background: rgba(255, 255, 255, .72); border-color: rgba(255, 255, 255, .9); border-radius: 14px;
-  box-shadow: 0 4px 16px rgba(31, 66, 52, .07);
+  background: #fff; border-color: var(--lg-card-border); border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(31, 66, 52, .05);
 }
 /* 只铺背景的页面：白色面板之间露出背景 */
 .lg-frame-bare .email-layout { background: transparent !important; }
 .lg-frame-bare .ant-card { border-radius: 14px; box-shadow: 0 4px 16px rgba(31, 66, 52, .07); }
 
 /* ===== 考试成绩导出（pages/teacher/ExamConfiguration.css 写死了蓝色，这里换成绿色） ===== */
-[data-skin="liquid-glass"] .exam-steps { background: rgba(255, 255, 255, .6); box-shadow: inset 0 0 0 1px var(--lg-edge); }
+[data-skin="liquid-glass"] .exam-steps { background: #fff; box-shadow: 0 0 0 1px var(--lg-card-border); }
 [data-skin="liquid-glass"] .exam-steps .ant-steps-item-process .ant-steps-item-icon { background: var(--lg-accent); border-color: var(--lg-accent); }
 [data-skin="liquid-glass"] .weight-progress-card { background: linear-gradient(135deg, var(--lg-accent), var(--lg-accent-2)); box-shadow: 0 4px 14px rgba(47, 122, 98, .25); }
 [data-skin="liquid-glass"] .stat-card.avg { border-top-color: var(--lg-accent); }
 [data-skin="liquid-glass"] .selected-count-badge { background: rgba(47, 122, 98, .1); color: var(--lg-accent); }
 [data-skin="liquid-glass"] .action-buttons .ant-btn-primary { background: var(--lg-accent); }
 [data-skin="liquid-glass"] .action-buttons .ant-btn-primary:hover { background: #3a8a70; }
-[data-skin="liquid-glass"] .action-buttons .ant-btn-default { border-color: var(--lg-accent); color: var(--lg-accent); background: rgba(255, 255, 255, .6); }
+[data-skin="liquid-glass"] .action-buttons .ant-btn-default { border-color: var(--lg-accent); color: var(--lg-accent); background: #fff; }
 [data-skin="liquid-glass"] .action-buttons .ant-btn-default:hover { background: rgba(47, 122, 98, .08); border-color: #3a8a70; color: #3a8a70; }
 [data-skin="liquid-glass"] .action-buttons { border-top-color: var(--lg-line); }
 
@@ -282,7 +284,7 @@
 /* 吸顶的标题栏和标签栏：内容滚到下面时要看得清，几乎不透明 */
 [data-skin="liquid-glass"] .le-editor-head {
   border-radius: 18px 18px 0 0; border-bottom-color: var(--lg-line);
-  background: rgba(255, 255, 255, .9); backdrop-filter: blur(14px) saturate(150%);
+  background: rgba(255, 255, 255, .97);
 }
 [data-skin="liquid-glass"] .le-editor-tabs > .ant-tabs-nav { background: rgba(255, 255, 255, .92); }
 
@@ -298,8 +300,8 @@
 [data-skin="liquid-glass"] .html-editor-header .page-title { color: var(--lg-accent); }
 [data-skin="liquid-glass"] .project-list-content .ant-card,
 [data-skin="liquid-glass"] .gallery-content .ant-card {
-  background: rgba(255, 255, 255, .72); border-color: rgba(255, 255, 255, .9); border-radius: 14px;
-  box-shadow: 0 4px 16px rgba(31, 66, 52, .07);
+  background: #fff; border-color: var(--lg-card-border); border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(31, 66, 52, .05);
 }
 
 @media (max-width: 768px) {
@@ -334,3 +336,22 @@
 [data-skin="liquid-glass"] .assignment-feedback-modal .grade-result-item--review { border-bottom: 0; border-radius: 8px; }
 [data-skin="liquid-glass"] .assignment-feedback-modal .grade-result-item__toggle { color: var(--lg-accent); }
 [data-skin="liquid-glass"] .assignment-feedback-modal .ant-progress-inner { background: #e6eee9 !important; }
+
+/* ===== 上课页（components/Classroom/ClassroomManagement.jsx）：灰色工具栏和浅蓝活动区换成浅绿灰 ===== */
+[data-skin="liquid-glass"] .classroom-toolbar { background: #f4f8f6 !important; box-shadow: inset 0 0 0 1px var(--lg-card-border); border-radius: 12px !important; }
+[data-skin="liquid-glass"] .classroom-activities { background: #f4f8f6 !important; border-color: var(--lg-card-border) !important; border-radius: 12px !important; }
+[data-skin="liquid-glass"] .classroom-activity-item { border-color: var(--lg-card-border) !important; border-radius: 10px !important; }
+
+/* ===== 降级：浏览器不支持模糊，或系统开启了“降低透明度”时，玻璃面板退回接近不透明的白色 ===== */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-skin="liquid-glass"] { --lg-panel: rgba(255, 255, 255, .94); }
+  [data-skin="liquid-glass"] .student-header,
+  [data-skin="liquid-glass"] .html-editor-header,
+  [data-skin="liquid-glass"] .gallery-header { background: rgba(255, 255, 255, .96) !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-skin="liquid-glass"] { --lg-panel: rgba(255, 255, 255, .96); --lg-surface: #fff; }
+  [data-skin="liquid-glass"] .student-header,
+  [data-skin="liquid-glass"] .html-editor-header,
+  [data-skin="liquid-glass"] .gallery-header { background: #fff !important; backdrop-filter: none; }
+}

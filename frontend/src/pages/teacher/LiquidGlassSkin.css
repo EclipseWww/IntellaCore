@@ -1,6 +1,6 @@
 /* 教师工作台和管理员控制台的“液态玻璃”皮肤：只在 .teacher-workspace.lg-skin 下生效。
-   顶栏的品牌、标题、账号用 liquid-glass-react 做真实折射；侧栏和内容区用半透明背景，
-   不在内容区加 backdrop-filter，以免页面里 position: fixed 的元素位置出错。 */
+   设计原则见 docs/LIQUID_GLASS_GUIDELINES.md：顶栏的品牌、标题、账号用 liquid-glass-react 做真实折射，
+   侧栏是玻璃；内容区是不透明白色面板，不加 backdrop-filter（也避免页面里 position: fixed 的元素位置出错）。 */
 
 /* 颜色变量、彩色背景和玻璃药丸的样式在 theme/liquidGlass.css */
 .teacher-workspace.lg-skin { background: var(--lg-wallpaper); background-attachment: fixed; }
@@ -33,8 +33,7 @@
 
 .lg-chip {
   display: inline-flex; align-items: center; max-width: 100%; height: 36px; padding: 0 16px; border-radius: 18px;
-  background: rgba(255, 255, 255, .5); box-shadow: inset 0 0 0 1px var(--lg-edge);
-  backdrop-filter: blur(12px) saturate(150%);
+  background: rgba(255, 255, 255, .72); box-shadow: inset 0 0 0 1px var(--lg-edge);
 }
 
 /* 侧栏：漂浮的玻璃板（模糊背景放在单独的层上，侧栏本身不加 backdrop-filter，折叠按钮才能固定在底部） */
@@ -63,13 +62,21 @@
 .teacher-workspace.lg-skin .teacher-content { background: transparent !important; }
 .lg-skin .teacher-page-surface {
   margin: 12px 12px 12px 0; min-height: calc(100vh - 88px); border-radius: 18px;
-  background: rgba(255, 255, 255, .78);
+  background: var(--lg-surface);
   box-shadow: inset 0 0 0 1px var(--lg-edge), var(--lg-shadow);
 }
-.lg-skin .teacher-page-surface .ant-card { background: rgba(255, 255, 255, .7); border-color: rgba(214, 226, 219, .9); border-radius: 14px; }
+.lg-skin .teacher-page-surface .ant-card { background: #fff; border-color: var(--lg-card-border); border-radius: 14px; }
 
 @media (max-width: 767px) {
   .lg-title-pill, .lg-header-center { display: none; }
   .lg-skin .teacher-page-surface { padding: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .lg-sider-backdrop { transition: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lg-sider-backdrop { background: rgba(255, 255, 255, .94); }
+  .lg-header::before { background: rgba(234, 243, 238, .97); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lg-sider-backdrop { background: #fff; backdrop-filter: none; }
+  .lg-header::before { background: #eef4f1; backdrop-filter: none; }
+}

@@ -745,7 +745,7 @@ const ClassroomManagement = () => {
   return (
     <div style={{ margin: '16px 0' }}>
       {/* 顶部操作栏 */}
-      <div style={{
+      <div className="classroom-toolbar" style={{
         display: 'flex',
         flexWrap: 'wrap',
         gap: '12px',
@@ -788,8 +788,8 @@ const ClassroomManagement = () => {
         </div>
 
         {/* 课程选择 */}
-        {/* 选择框随工具栏变宽，课时名尽量显示完整；鼠标移上去显示完整路径 */}
-        <div style={{ display: 'flex', alignItems: 'center', flex: '1 1 460px', minWidth: 0, maxWidth: 720 }}>
+        {/* 选择框宽 420（窗口窄时可缩小）；课时名不省略，课程/单元名先省略；鼠标移上去显示完整路径 */}
+        <div style={{ display: 'flex', alignItems: 'center', flex: '0 1 420px', minWidth: 0 }}>
           <Text strong style={{ marginRight: '8px', whiteSpace: 'nowrap' }}>课程：</Text>
           <Cascader
             style={{ flex: 1, minWidth: 0 }}
@@ -932,7 +932,7 @@ const ClassroomManagement = () => {
           <Text type="secondary">活动加载中...</Text>
         </div>
       ) : activities.length > 0 ? (
-        <div style={{
+        <div className="classroom-activities" style={{
           padding: '12px',
           background: '#f0f7ff',
           borderRadius: '8px',
@@ -944,7 +944,7 @@ const ClassroomManagement = () => {
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center' }}>
             {activities.map(activity => (
-              <div key={activity._id} style={{
+              <div key={activity._id} className="classroom-activity-item" style={{
                 display: 'flex',
                 alignItems: 'center',
                 padding: '8px 16px',

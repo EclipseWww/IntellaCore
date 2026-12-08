@@ -1275,6 +1275,7 @@ const Login = () => {
       >
         <div style={{ textAlign: 'center', padding: '24px 16px' }}>
           <ExclamationCircleOutlined
+            className={`login-request-icon${loginRequestModal.type === 'IP_CHANGE_REQUIRED' ? '' : ' is-device'}`}
             style={{
               fontSize: 56,
               color: loginRequestModal.type === 'IP_CHANGE_REQUIRED' ? '#faad14' :
@@ -1303,7 +1304,7 @@ const Login = () => {
 
           {/* IP变更信息 - 单独IP变更或组合类型都显示 */}
           {(loginRequestModal.type === 'IP_CHANGE_REQUIRED' || loginRequestModal.type === 'IP_AND_DEVICE_CONFLICT') && (
-            <div style={{
+            <div className="login-request-note is-ip" style={{
               background: '#fef3c7',
               border: '1px solid #fcd34d',
               borderRadius: '10px',
@@ -1324,7 +1325,7 @@ const Login = () => {
 
           {/* 设备冲突信息 - 单独设备冲突或组合类型都显示 */}
           {(loginRequestModal.type === 'DEVICE_CONFLICT' || loginRequestModal.type === 'IP_AND_DEVICE_CONFLICT') && (
-            <div style={{
+            <div className="login-request-note is-device" style={{
               background: '#fef2f2',
               border: '1px solid #fecaca',
               borderRadius: '10px',
@@ -1339,7 +1340,7 @@ const Login = () => {
           )}
 
           {requestPending && (
-            <div style={{
+            <div className="login-request-pending" style={{
               background: '#eff6ff',
               border: '1px solid #93c5fd',
               borderRadius: '10px',
@@ -1359,6 +1360,7 @@ const Login = () => {
 
           <Space direction="vertical" style={{ width: '100%' }} size={12}>
             <Button
+              className="login-request-btn"
               type="primary"
               size="large"
               loading={requestPending && cooldownSeconds === 0}
