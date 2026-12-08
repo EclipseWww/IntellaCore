@@ -254,6 +254,7 @@ const SeatSelection = () => {
     return (
       <div
         key={`${col}-${row}`}
+        className={`seat-cell${isSelected ? ' is-selected' : ''}${isOccupiedByOther ? ' is-occupied' : ''}`}
         style={{
           ...styles.seat,
           ...(isOccupiedByOther ? styles.occupiedSeat : {}),
@@ -292,8 +293,9 @@ const SeatSelection = () => {
   }
 
   return (
+    <div className="seat-selection">
     <div style={styles.container}>
-      <Card>
+      <Card className="seat-card">
         <div style={styles.headerContainer}>
           <h3 style={styles.title}>请选择你的座位</h3>
           
@@ -304,7 +306,7 @@ const SeatSelection = () => {
           ) : null}
         </div>
         
-        <div style={styles.teacherDesk}>
+        <div className="seat-desk" style={styles.teacherDesk}>
           讲台
         </div>
         <div style={{
@@ -324,6 +326,7 @@ const SeatSelection = () => {
           </Button>
         </div>
       </Card>
+    </div>
     </div>
   );
 };

@@ -5,6 +5,8 @@ import InitializationGate from '../components/shared/InitializationGate';
 import DeferredLoading from '../components/shared/DeferredLoading';
 import PageUnavailable from '../components/shared/PageUnavailable';
 import RouteErrorBoundary from '../components/shared/RouteErrorBoundary';
+// 液态玻璃皮肤下给没有专门样式的页面加彩色背景和玻璃卡片（默认皮肤不改变页面）
+import SkinFrame from '../components/shared/SkinFrame';
 const Login = lazy(() => import('../pages/common/Login'));
 const Setup = lazy(() => import('../pages/common/Setup'));
 
@@ -51,24 +53,24 @@ const Router = () => {
       {/* 教师路由 */}
       <Route element={<PrivateRoute role="teacher" />}>
         <Route path="/teacher" element={<TeacherDashboard />} />
-        <Route path="/teacher/logs" element={<Logs />} />
-        <Route path="/teacher/courses" element={<CourseList />} />
-        <Route path="/teacher/course/create" element={<CourseForm />} />
-        <Route path="/teacher/course/:courseId" element={<TeacherCourseDetail />} />
-        <Route path="/teacher/course/:courseId/units" element={<UnitList />} />
+        <Route path="/teacher/logs" element={<SkinFrame><Logs /></SkinFrame>} />
+        <Route path="/teacher/courses" element={<SkinFrame><CourseList /></SkinFrame>} />
+        <Route path="/teacher/course/create" element={<SkinFrame><CourseForm /></SkinFrame>} />
+        <Route path="/teacher/course/:courseId" element={<SkinFrame><TeacherCourseDetail /></SkinFrame>} />
+        <Route path="/teacher/course/:courseId/units" element={<SkinFrame><UnitList /></SkinFrame>} />
         <Route path="/teacher/course/:courseId/unit/:unitId/lesson/:lessonId/edit" element={<LessonEdit />} />
-        <Route path="/teacher/point-shop" element={<PointShopManagement />} />
-        <Route path="/teacher/student/:studentId/stats" element={<StudentLearningStats />} />
-        <Route path="/teacher/class/:classId/stats" element={<ClassLearningStats />} />
-        <Route path="/teacher/class/:classId/daily-scores" element={<ClassDailyScores />} />
-        <Route path="/teacher/student/:studentId/daily-score" element={<StudentDailyScore />} />
-        <Route path="/teacher/chat-audit" element={<ChatAudit />} />
-        <Route path="/teacher/spreadsheets" element={<SpreadsheetList />} />
-        <Route path="/teacher/spreadsheet/new" element={<SpreadsheetPage />} />
-        <Route path="/teacher/spreadsheet/:id" element={<SpreadsheetPage />} />
-        <Route path="/teacher/email" element={<EmailClient />} />
-        <Route path="/teacher/html-gallery" element={<TeacherHtmlGallery />} />
-        <Route path="/teacher/exam-config" element={<ExamConfiguration />} />
+        <Route path="/teacher/point-shop" element={<SkinFrame><PointShopManagement /></SkinFrame>} />
+        <Route path="/teacher/student/:studentId/stats" element={<SkinFrame><StudentLearningStats /></SkinFrame>} />
+        <Route path="/teacher/class/:classId/stats" element={<SkinFrame><ClassLearningStats /></SkinFrame>} />
+        <Route path="/teacher/class/:classId/daily-scores" element={<SkinFrame><ClassDailyScores /></SkinFrame>} />
+        <Route path="/teacher/student/:studentId/daily-score" element={<SkinFrame><StudentDailyScore /></SkinFrame>} />
+        <Route path="/teacher/chat-audit" element={<SkinFrame variant="bare"><ChatAudit /></SkinFrame>} />
+        <Route path="/teacher/spreadsheets" element={<SkinFrame><SpreadsheetList /></SkinFrame>} />
+        <Route path="/teacher/spreadsheet/new" element={<SkinFrame variant="bare"><SpreadsheetPage /></SkinFrame>} />
+        <Route path="/teacher/spreadsheet/:id" element={<SkinFrame variant="bare"><SpreadsheetPage /></SkinFrame>} />
+        <Route path="/teacher/email" element={<SkinFrame variant="bare"><EmailClient /></SkinFrame>} />
+        <Route path="/teacher/html-gallery" element={<SkinFrame><TeacherHtmlGallery /></SkinFrame>} />
+        <Route path="/teacher/exam-config" element={<SkinFrame><ExamConfiguration /></SkinFrame>} />
       </Route>
 
       {/* 学生路由 */}
@@ -77,14 +79,14 @@ const Router = () => {
         <Route path="/student/seat-selection" element={<SeatSelection />} />
         <Route path="/student/course/:courseId" element={<CourseDetail />} />
         <Route path="/student/course/:courseId/unit/:unitId/lesson/:lessonId" element={<LessonPage />} />
-        <Route path="/student/point-shop" element={<PointShop />} />
-        <Route path="/student/games" element={<GamePage />} />
-        <Route path="/student/games/:recordId" element={<GamePage />} />
-        <Route path="/student/messages" element={<Messages />} />
-        <Route path="/student/spreadsheets" element={<SpreadsheetList />} />
-        <Route path="/student/spreadsheet/new" element={<SpreadsheetPage />} />
-        <Route path="/student/spreadsheet/:id" element={<SpreadsheetPage />} />
-        <Route path="/student/email" element={<EmailClient />} />
+        <Route path="/student/point-shop" element={<SkinFrame><PointShop /></SkinFrame>} />
+        <Route path="/student/games" element={<SkinFrame><GamePage /></SkinFrame>} />
+        <Route path="/student/games/:recordId" element={<SkinFrame><GamePage /></SkinFrame>} />
+        <Route path="/student/messages" element={<SkinFrame variant="bare"><Messages /></SkinFrame>} />
+        <Route path="/student/spreadsheets" element={<SkinFrame><SpreadsheetList /></SkinFrame>} />
+        <Route path="/student/spreadsheet/new" element={<SkinFrame variant="bare"><SpreadsheetPage /></SkinFrame>} />
+        <Route path="/student/spreadsheet/:id" element={<SkinFrame variant="bare"><SpreadsheetPage /></SkinFrame>} />
+        <Route path="/student/email" element={<SkinFrame variant="bare"><EmailClient /></SkinFrame>} />
         <Route path="/student/html-editor" element={<HtmlEditorPage />} />
         <Route path="/student/html-editor/:id" element={<HtmlEditorPage />} />
         <Route path="/student/html-gallery" element={<HtmlGallery />} />
@@ -94,7 +96,7 @@ const Router = () => {
       {/* 管理员路由 */}
       <Route element={<PrivateRoute role="admin" />}>
         <Route path="/admin" element={<AdminDashboard />} />
-        <Route path="/admin/logs" element={<Logs />} />
+        <Route path="/admin/logs" element={<SkinFrame><Logs /></SkinFrame>} />
       </Route>
 
       <Route path="*" element={<PageUnavailable />} />

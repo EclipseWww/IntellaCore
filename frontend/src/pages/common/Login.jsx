@@ -9,27 +9,35 @@ import LiquidGlassPill from '../../components/shared/LiquidGlassPill';
 
 const { Option } = Select;
 
-// Logo组件 - 基于网站favicon
-const Logo = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="64" height="64">
-    <defs>
-      <linearGradient id="logoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#4158D0" />
-        <stop offset="50%" stopColor="#C850C0" />
-        <stop offset="100%" stopColor="#FFCC70" />
-      </linearGradient>
-    </defs>
-    <circle cx="100" cy="100" r="90" fill="url(#logoGradient)" />
-    <rect x="60" y="70" width="80" height="60" rx="5" fill="white" />
-    <path d="M80 90 L70 100 L80 110" stroke="#4158D0" strokeWidth="3" fill="none" />
-    <path d="M120 90 L130 100 L120 110" stroke="#4158D0" strokeWidth="3" fill="none" />
-    <line x1="85" y1="100" x2="115" y2="100" stroke="#C850C0" strokeWidth="3" />
-    <rect x="70" y="140" width="60" height="10" rx="2" fill="white" />
-    <circle cx="80" cy="145" r="2" fill="#4158D0" />
-    <circle cx="100" cy="145" r="2" fill="#4158D0" />
-    <circle cx="120" cy="145" r="2" fill="#4158D0" />
-  </svg>
-);
+// Logo组件 - 基于网站favicon；液态玻璃皮肤用绿青配色（与登录按钮、学生顶栏一致）
+const LOGO_COLORS = {
+  default: { stops: ['#4158D0', '#C850C0', '#FFCC70'], ink: '#4158D0', line: '#C850C0' },
+  glass: { stops: ['#2f7a62', '#33857a', '#3b8ea5'], ink: '#2f7a62', line: '#3b8ea5' },
+};
+const Logo = ({ glass = false }) => {
+  const c = glass ? LOGO_COLORS.glass : LOGO_COLORS.default;
+  const id = glass ? 'logoGradientGlass' : 'logoGradient';
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="64" height="64">
+      <defs>
+        <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={c.stops[0]} />
+          <stop offset="50%" stopColor={c.stops[1]} />
+          <stop offset="100%" stopColor={c.stops[2]} />
+        </linearGradient>
+      </defs>
+      <circle cx="100" cy="100" r="90" fill={`url(#${id})`} />
+      <rect x="60" y="70" width="80" height="60" rx="5" fill="white" />
+      <path d="M80 90 L70 100 L80 110" stroke={c.ink} strokeWidth="3" fill="none" />
+      <path d="M120 90 L130 100 L120 110" stroke={c.ink} strokeWidth="3" fill="none" />
+      <line x1="85" y1="100" x2="115" y2="100" stroke={c.line} strokeWidth="3" />
+      <rect x="70" y="140" width="60" height="10" rx="2" fill="white" />
+      <circle cx="80" cy="145" r="2" fill={c.ink} />
+      <circle cx="100" cy="145" r="2" fill={c.ink} />
+      <circle cx="120" cy="145" r="2" fill={c.ink} />
+    </svg>
+  );
+};
 
 // 自定义图标组件
 const UserIcon = () => (
@@ -916,13 +924,13 @@ const Login = () => {
           textAlign: 'center',
           marginBottom: '40px'
         }}>
-          <div style={{
+          <div className="login-logo" style={{
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: '20px'
           }}>
-            <Logo />
+            <Logo glass={skin === 'liquid-glass'} />
           </div>
           <h1 className="login-title" style={{
             fontSize: '28px',

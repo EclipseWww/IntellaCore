@@ -14,7 +14,7 @@ dayjs.locale('zh-cn');
 const { Content } = Layout;
 
 // 液态玻璃皮肤统一用绿色主色（与教师端一致），默认皮肤保持 antd 原来的蓝色
-const GLASS_THEME = { token: { colorPrimary: '#2f7a62', colorInfo: '#2f7a62', colorLink: '#2f7a62' } };
+const GLASS_THEME = { token: { colorPrimary: '#2f7a62', colorInfo: '#2f7a62', colorInfoBg: '#eef6f2', colorInfoBorder: '#cfe3d8', colorLink: '#2f7a62' } };
 
 function App() {
   const skin = useSkin(); // 读取界面皮肤，写到 <html data-skin> 上，各页面的 CSS 按它切换

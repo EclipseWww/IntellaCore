@@ -507,7 +507,7 @@ const EmailClient = () => {
                     showIcon
                 />
             )}
-            <Layout style={{ flex: 1, overflow: 'hidden', background: terminalMode ? '#1a1a2e' : '#f5f5f5' }}>
+            <Layout className={terminalMode ? undefined : 'email-layout'} style={{ flex: 1, overflow: 'hidden', background: terminalMode ? '#1a1a2e' : '#f5f5f5' }}>
                 {/* 左侧文件夹列表 - 命令行模式时隐藏 */}
                 {!terminalMode && (
                     <Sider
