@@ -1,15 +1,15 @@
 /**
  * 机房座位与电脑 IP 的对应关系（机房全校共用，电脑 IP 固定）。
  *
- * 记录怎么来：
- * - 学生第一次登录选座位：记下“这台电脑在这个座位”，状态为待确认，说明里写明哪个班的谁。
- * - 老师在座位图上调整在线学生的座位：按学生正在用的电脑改正待确认的记录。
- * - 老师在机房页直接填写或导入 IP 表：直接为已确认。
+ * 规则只有一条：学生绑定的 IP（换电脑要老师同意）是唯一依据，座位跟着绑定走——
+ * 绑定的电脑在机房里已确认时，学生的座位就是这台电脑的座位。
+ * - 保存机房记录（如导入 IP 表）后：按各班学生最后绑定的电脑更新座位图。
+ * - 学生登录成功（含老师同意换电脑后）：座位为这台电脑的座位。
+ * - 老师在座位图上把学生调到某个座位：绑定改为这个座位的电脑，学生到新座位直接登录。
+ * 座位上原来的同班同学座位被清空。
  *
- * 记录怎么用：只有老师确认过的记录才用于安排座位——
- * 学生每次登录成功（含老师同意换电脑后），按这台电脑把学生安排到对应座位，
- * 座位上原来的同班同学座位被清空。已确认的记录不会被自动记录改动。
- *
+ * 对应关系怎么来：老师导入 IP 表或逐个填写（已确认）；没有 IP 表时，
+ * 学生第一次登录选座位会记下所用电脑（待确认，老师确认后才使用）。
  * 座位号写法与座位图一致：列字母 + 行号，如第 0 行第 1 列为 B1。
  * 班级用的机房：班级设置里选的机房；没选且全校只有一个机房时用这个机房。
  */
@@ -241,30 +241,91 @@ async function recordSeat(classOrId, ip, seat, { source, note } = {}) {
   }
 }
 
-/** 学生在该班级最近一次登录用的电脑 IP */
-function lastIpInClass(user, cls) {
-  const rec = (user.loginHistory || []).find(r => sameId(r.classId || user.classId, cls._id));
-  return rec ? rec.ip : null;
+/** 这个座位上已确认的电脑 IP（没有返回 null） */
+function ipOfSeat(room, seat) {
+  const pos = parseSeatLabel(seat);
+  if (!room || !pos) return null;
+  const found = (room.seats || []).find(s => s.row === pos.row && s.col === pos.col && isConfirmed(s));
+  return found ? found.ip : null;
+}
+
+/** 学生在该班座位上已确认的电脑 IP（还没有绑定记录的学生，以老师安排的座位为准） */
+async function confirmedIpOfSeat(classOrId, seat) {
+  if (!seat) return null;
+  try {
+    return ipOfSeat(await roomForClass(classOrId), seat);
+  } catch (error) {
+    logger.warn('读取座位电脑失败', { error: error.message });
+    return null;
+  }
 }
 
 /**
- * 老师在座位图上调整学生座位：学生正在这个班上课（在线）时，
- * 按他正在用的电脑改正待确认的记录。不在线的学生（如提前排座位）不记录。
+ * 老师在座位图上把学生调到某个座位：绑定改为这个座位的电脑（座位电脑已确认时），
+ * 学生到新座位直接登录，回原来的电脑需要老师同意。返回新绑定的 IP 或 null。
  */
-async function recordTeacherMove(studentId, cls, seat, { now = new Date() } = {}) {
+async function bindToSeat(studentId, cls, seat) {
   try {
-    const user = await User.findById(toId(studentId))
-      .select('name classId sessionId sessionExpiresAt sessionClassId loginHistory').lean();
-    if (!user || !user.sessionId || !user.sessionExpiresAt || new Date(user.sessionExpiresAt) <= now) return false;
-    if (!sameId(user.sessionClassId || user.classId, cls._id)) return false;
-    const ip = lastIpInClass(user, cls);
-    if (!ip) return false;
-    const label = await classLabel(cls).catch(() => '');
-    return recordSeat(cls, ip, seat, { source: 'teacher', note: `老师在${label || '座位图'}调整了${user.name}的座位` });
+    const ip = await confirmedIpOfSeat(cls, seat);
+    if (!ip) return null;
+    await require('./classRoster').setBoundIp(toId(studentId), cls._id, ip);
+    logger.info('老师调整座位，绑定改为该座位的电脑', { studentId: String(toId(studentId)), classId: String(cls._id), seat, ip });
+    return ip;
   } catch (error) {
-    logger.warn('按老师调整的座位记录电脑失败', { error: error.message });
-    return false;
+    logger.warn('按座位改绑电脑失败', { error: error.message });
+    return null;
   }
+}
+
+/** 使用该机房的未归档班级：选了这个机房的班级；全校只有一个机房时还包括没选机房的班级 */
+async function classesOfRoom(roomId) {
+  const roomCount = await ClassroomLayout.countDocuments({});
+  const rooms = roomCount === 1
+    ? { $or: [{ selectedClassroomLayout: roomId }, { selectedClassroomLayout: null }] }
+    : { selectedClassroomLayout: roomId };
+  return Class.find({ ...rooms, status: { $ne: 'archived' } }).select('type').lean();
+}
+
+/**
+ * 按各班学生最后绑定的电脑更新座位图（机房记录保存后调用）。
+ * 绑定的电脑已确认、座位与之不同的学生移到这台电脑的座位；
+ * 同班多人绑定同一台电脑时，以最近登录的为准，其他人座位不动。
+ * 返回 { changed, classes }。
+ */
+async function syncRoomSeats(roomId) {
+  const room = await ClassroomLayout.findById(roomId).select('rows cols seats').lean();
+  if (!room) return { changed: 0, classes: 0 };
+  const classes = await classesOfRoom(room._id);
+  let changed = 0;
+  for (const cls of classes) {
+    let bindings;
+    if (cls.type === 'elective') {
+      const members = await ClassMembership.find({ class: cls._id, boundIp: { $nin: [null, ''] } })
+        .select('student boundIp seatNumber updatedAt').lean();
+      bindings = members.map(m => ({ student: m.student, ip: m.boundIp, seat: m.seatNumber || null, at: m.updatedAt }));
+    } else {
+      const students = await User.find({ classId: cls._id, role: 'student' }).select('classId seatNumber loginHistory').lean();
+      bindings = students.map(s => {
+        const rec = (s.loginHistory || []).find(r => sameId(r.classId || s.classId, cls._id));
+        return rec && { student: s._id, ip: rec.ip, seat: s.seatNumber || null, at: rec.timestamp };
+      }).filter(Boolean);
+    }
+    // 每个座位只给最近登录的那位同学
+    const winner = new Map();
+    for (const b of bindings) {
+      const seat = seatOfIp(room, b.ip);
+      if (!seat) continue;
+      const prev = winner.get(seat);
+      if (!prev || new Date(b.at || 0) > new Date(prev.at || 0)) winner.set(seat, { ...b, target: seat });
+    }
+    for (const b of winner.values()) {
+      if (b.seat === b.target) continue;
+      await assignSeat(b.student, cls, b.target);
+      changed++;
+    }
+  }
+  if (changed) logger.info('按学生绑定的电脑更新座位图', { roomId: String(room._id), classes: classes.length, changed });
+  return { changed, classes: classes.length };
 }
 
 /** 班级显示名，用于记录说明（如“2024级3班”“Python 社团”） */
@@ -295,7 +356,11 @@ module.exports = {
   moveToSeatOfIp,
   checkStudentSeat,
   recordSeat,
-  recordTeacherMove,
+  ipOfSeat,
+  confirmedIpOfSeat,
+  bindToSeat,
+  classesOfRoom,
+  syncRoomSeats,
   recordStudentPick,
   classLabel
 };

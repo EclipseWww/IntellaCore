@@ -152,8 +152,10 @@ exports.updateLayout = async (req, res) => {
     layout.cols = size.cols;
     layout.seats = prepared.seats;
     await layout.save();
-    logger.info('更新机房成功', { layoutId: layout._id, userId: req.user._id, seats: prepared.seats.length });
-    res.json(layout);
+    // 座位跟着绑定的电脑走：按各班学生最后绑定的电脑更新座位图
+    const seatSync = Array.isArray(req.body.seats) ? await roomSeats.syncRoomSeats(layout._id) : null;
+    logger.info('更新机房成功', { layoutId: layout._id, userId: req.user._id, seats: prepared.seats.length, seatSync });
+    res.json({ ...layout.toObject(), seatSync });
   } catch (error) {
     logger.error('更新机房失败', { error: error.message });
     res.status(500).json({ message: '更新机房失败' });

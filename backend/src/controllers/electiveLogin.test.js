@@ -12,7 +12,7 @@ const OTHER = '507f1f77bcf86cd799439033';
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 const response = () => ({ statusCode: 200, status(v) { this.statusCode = v; return this; }, json(v) { this.body = v; return this; } });
 
-function setup({ homeClass = ADMIN, adminLive = false, electiveLive = true, member = true, boundIp = null, loginHistory = [], handoff = null, ip = '10.0.0.5', sessionId, seatOfIp = {}, skipSeatSelection = false } = {}) {
+function setup({ homeClass = ADMIN, adminLive = false, electiveLive = true, member = true, boundIp = null, loginHistory = [], handoff = null, ip = '10.0.0.5', sessionId, seatOfIp = {}, skipSeatSelection = false, seatIp = null } = {}) {
   const updates = [];
   const membershipUpdates = [];
   const records = [];
@@ -40,7 +40,7 @@ function setup({ homeClass = ADMIN, adminLive = false, electiveLive = true, memb
       updateOne: async (q, u) => { membershipUpdates.push(u); }
     },
     '../services/classRoster': require('../services/classRoster'),
-    '../services/roomSeats': { moveToSeatOfIp: async (sid, cls, at) => (seatOfIp[at] ? { seat: seatOfIp[at], from: 'C3', cleared: [] } : null) },
+    '../services/roomSeats': { confirmedIpOfSeat: async () => seatIp, moveToSeatOfIp: async (sid, cls, at) => (seatOfIp[at] ? { seat: seatOfIp[at], from: 'C3', cleared: [] } : null) },
     '../utils/className': require('../utils/className'),
     mongoose,
     bcryptjs: require('bcryptjs'), jsonwebtoken: jwt, '../utils/logger': logger,
@@ -151,4 +151,13 @@ test('老师设置不选座时，没有座位的学生登录后不进入选座�
   const skip = await setup({ seatOfIp: { current: null }, skipSeatSelection: true }).login(ELECTIVE);
   assert.equal(skip.statusCode, 200);
   assert.equal(skip.body.classInfo.needSelectSeat, false);
+});
+
+test('还没有登录记录的学生，以老师安排的座位上的电脑为绑定', async () => {
+  const other = await setup({ seatIp: '10.0.0.9' }).login(ELECTIVE);
+  assert.equal(other.statusCode, 401);
+  assert.equal(other.body.code, 'IP_CHANGE_REQUIRED');
+  assert.equal(other.body.oldIp, '10.0.0.9');
+  const same = await setup({ seatIp: '10.0.0.5' }).login(ELECTIVE);
+  assert.equal(same.statusCode, 200);
 });

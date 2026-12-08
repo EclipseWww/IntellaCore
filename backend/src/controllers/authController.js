@@ -154,7 +154,12 @@ const authController = {
         const now = new Date();
         // 一次性放行：该班开始上课时被踢下线的学生，在原来那台电脑上登录本班不需要审批
         const handoff = roster.handoffApplies(userWithClass, classId, currentIp, now);
-        const boundIp = roster.boundIpFor(userWithClass, classObj, membership);
+        // 绑定的电脑：最后一次在本班登录（或老师同意、老师调座位后）的 IP；
+        // 还没有登录记录的学生，以老师安排的座位上已确认的电脑为准
+        const currentSeatNumber = membership ? (membership.seatNumber || null) : (userWithClass.seatNumber || null);
+        const boundIp = roster.boundIpFor(userWithClass, classObj, membership)
+          || (currentSeatNumber && await require('../services/roomSeats').confirmedIpOfSeat(classObj, currentSeatNumber))
+          || null;
         logger.info('IP检查信息:', { allowIpChange: classObj.allowIpChange, currentIp, handoff });
 
         // 检测两种可能的问题
@@ -235,7 +240,7 @@ const authController = {
           ...(handoff && { loginHandoff: { classId: null, ip: null, expiresAt: null } })
         });
         let seatNumber = membership ? (membership.seatNumber || null) : userWithClass.seatNumber;
-        // 这台电脑在机房里已确认了座位：按电脑安排座位（座位图显示学生实际坐的位置）
+        // 座位跟着绑定的电脑走：这台电脑在机房里已确认时，座位为这台电脑的座位
         const moved = await require('../services/roomSeats').moveToSeatOfIp(user._id, classObj, currentIp);
         if (moved) seatNumber = moved.seat;
 
@@ -434,7 +439,8 @@ const authController = {
         if (req.user.role === 'student') {
           await roomSeats.recordStudentPick(seatClass, getClientIp(req), seatNumber, targetUser.name);
         } else {
-          await roomSeats.recordTeacherMove(targetUserId, seatClass, seatNumber);
+          // 老师调座位：绑定改为这个座位的电脑，学生到新座位直接登录
+          await roomSeats.bindToSeat(targetUserId, seatClass, seatNumber);
         }
         return res.json({
           message: '座位号更新成功',
@@ -525,7 +531,8 @@ const authController = {
       if (adminClass && req.user.role === 'student') {
         await roomSeats.recordStudentPick(adminClass, getClientIp(req), seatNumber, targetUser.name);
       } else if (adminClass) {
-        await roomSeats.recordTeacherMove(targetUserId, adminClass, seatNumber);
+        // 老师调座位：绑定改为这个座位的电脑，学生到新座位直接登录
+        await roomSeats.bindToSeat(targetUserId, adminClass, seatNumber);
       }
       logger.info('座位号更新成功:', { targetUserId, seatNumber });
       res.json({

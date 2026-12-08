@@ -133,8 +133,9 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
       });
     try {
       setSaving(true);
-      await classroomLayoutAPI.updateLayout(layout._id, { seats, loadedAt });
-      message.success('已保存');
+      const res = await classroomLayoutAPI.updateLayout(layout._id, { seats, loadedAt });
+      const changed = res?.seatSync?.changed || 0;
+      message.success(changed ? `已保存，按学生绑定的电脑更新了 ${changed} 名学生的座位` : '已保存');
       onSaved();
     } catch (error) {
       message.error(errorText(error, '保存失败'));
@@ -211,7 +212,7 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="有机房的 IP 表时，点“导入 IP 表”一次填好（直接为已确认）。没有 IP 表也可以不专门登记：学生第一次登录选座位时，系统记下他用的电脑（待确认，座位下方注明哪个班的谁）；上课时在座位图上把在线学生调到正确的座位，记录也一起改正。确认后，学生每次登录都按所用电脑安排座位。"
+        message="学生的座位跟着他绑定的电脑走（换电脑要老师同意）：电脑在这里确认后，座位图按学生最后绑定的电脑显示；老师在座位图上把学生调到别的座位，绑定也改为那个座位的电脑，学生到新座位直接登录。有 IP 表时点“导入 IP 表”一次填好（直接为已确认）；没有时，学生第一次选座会记下所用电脑（待确认，座位下方注明哪个班的谁），确认后生效。"
       />
       <Space style={{ marginBottom: 12 }} wrap>
         <Text>已确认 <Text strong type="success">{confirmedCount}</Text>，待确认 <Text strong type="warning">{pendingCount}</Text>，共 {rows * cols} 个座位</Text>

@@ -50,7 +50,7 @@ const loginRequestController = {
                 return res.status(400).json({ success: false, message: '学生信息或请求类型无效' });
             }
             const membership = roster.isElective(cls)
-                ? await ClassMembership.findOne({ class: cls._id, student: student._id }).select('boundIp').lean()
+                ? await ClassMembership.findOne({ class: cls._id, student: student._id }).select('boundIp seatNumber').lean()
                 : null;
             // 检查学生是否已有待处理的请求
             const existingRequest = await LoginRequest.hasPendingRequest(studentId);
@@ -71,7 +71,8 @@ const loginRequestController = {
                 username,
                 classId,
                 requestType,
-                oldIp: roster.boundIpFor(student, cls, membership),
+                oldIp: roster.boundIpFor(student, cls, membership)
+                    || await roomSeats.confirmedIpOfSeat(cls._id, membership ? membership.seatNumber : student.seatNumber),
                 newIp: getClientIp(req)
             });
 
