@@ -788,10 +788,23 @@ const ClassroomManagement = () => {
         </div>
 
         {/* 课程选择 */}
-        <div style={{ display: 'flex', alignItems: 'center' }}>
+        {/* 选择框随工具栏变宽，课时名尽量显示完整；鼠标移上去显示完整路径 */}
+        <div style={{ display: 'flex', alignItems: 'center', flex: '1 1 460px', minWidth: 0, maxWidth: 720 }}>
           <Text strong style={{ marginRight: '8px', whiteSpace: 'nowrap' }}>课程：</Text>
           <Cascader
-            style={{ minWidth: 200, maxWidth: 320 }}
+            style={{ flex: 1, minWidth: 0 }}
+            displayRender={(labels, selected = []) => {
+              const names = selected.map(opt => opt?.lesson?.title || (typeof opt?.label === 'string' ? opt.label : '')).filter(Boolean);
+              if (names.length < 2) return names[0] || labels.join(' / ');
+              // 课程/单元放在前面先省略，课时名不省略
+              const last = names[names.length - 1];
+              return (
+                <span title={names.join(' / ')} style={{ display: 'flex', minWidth: 0 }}>
+                  <span style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: '#8c8c8c' }}>{names.slice(0, -1).join(' / ')}</span>
+                  <span style={{ flex: 'none', whiteSpace: 'pre' }}> / {last}</span>
+                </span>
+              );
+            }}
             options={options}
             value={selectedKeys}
             onChange={handleCascaderChange}

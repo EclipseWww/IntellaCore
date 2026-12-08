@@ -306,3 +306,31 @@
   [data-skin="liquid-glass"] .lesson-page > .ant-layout { margin: 8px; }
   [data-skin="liquid-glass"] .lesson-sider.ant-layout-sider { margin: 8px 0 8px 8px; top: 8px; height: calc(100vh - 16px); }
 }
+
+/* ===== 作业得分详情弹窗（课时页 SubmissionHistoryModal、学生首页作业详情） =====
+   内容多、要细读，所以弹窗本身是不透明的白色面板，只用圆角、白色描边和绿色阴影与玻璃皮肤呼应；
+   背后的遮罩只压暗、不模糊。颜色统一为绿色。 */
+[data-skin="liquid-glass"] .assignment-feedback-root .ant-modal-mask { background: rgba(24, 48, 38, .32); }
+[data-skin="liquid-glass"] .assignment-feedback-modal .ant-modal-content {
+  padding: 0; overflow: hidden; border-radius: 18px; background: #fff;
+  box-shadow: 0 0 0 1px rgba(47, 122, 98, .12), 0 24px 60px rgba(31, 66, 52, .24);
+}
+[data-skin="liquid-glass"] .assignment-feedback-modal .ant-modal-header {
+  margin: 0; padding: 16px 24px 14px; border-bottom: 1px solid var(--lg-line);
+  background: linear-gradient(180deg, #f1f7f4, #fff);
+}
+[data-skin="liquid-glass"] .assignment-feedback-modal .ant-modal-title { color: var(--lg-ink); font-weight: 600; }
+[data-skin="liquid-glass"] .assignment-feedback-modal .ant-modal-close { top: 14px; }
+[data-skin="liquid-glass"] .assignment-feedback-modal .ant-modal-body { padding: 12px 16px 20px 24px !important; }
+[data-skin="liquid-glass"] .assignment-feedback-modal .assignment-feedback-record + .assignment-feedback-record { border-top-color: var(--lg-line); }
+[data-skin="liquid-glass"] .assignment-feedback-modal .submission-score.ant-typography { color: var(--lg-accent); }
+[data-skin="liquid-glass"] .assignment-feedback-modal .submission-code { border-color: #dfe8e3; border-radius: 10px; }
+[data-skin="liquid-glass"] .assignment-feedback-modal .student-grade-feedback__summary { border-bottom-color: var(--lg-line); }
+[data-skin="liquid-glass"] .assignment-feedback-modal .student-grade-feedback__number strong { color: var(--lg-accent); }
+[data-skin="liquid-glass"] .assignment-feedback-modal .student-grade-feedback__eyebrow .ant-tag-blue { color: var(--lg-accent); background: #eef6f2; border-color: #cfe3d8; }
+[data-skin="liquid-glass"] .assignment-feedback-modal .grade-result-group h4 > span { background: #eef4f0; color: var(--lg-muted); }
+[data-skin="liquid-glass"] .assignment-feedback-modal .grade-result-item { border-bottom-color: #edf2ef; }
+[data-skin="liquid-glass"] .assignment-feedback-modal .grade-result-item--failed { border-bottom: 0; border-radius: 8px; }
+[data-skin="liquid-glass"] .assignment-feedback-modal .grade-result-item--review { border-bottom: 0; border-radius: 8px; }
+[data-skin="liquid-glass"] .assignment-feedback-modal .grade-result-item__toggle { color: var(--lg-accent); }
+[data-skin="liquid-glass"] .assignment-feedback-modal .ant-progress-inner { background: #e6eee9 !important; }

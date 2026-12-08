@@ -754,11 +754,18 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.13.2</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.13.3</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.13.3 (2026-12-08)</strong>
+                                    <ul>
+                                        <li>上课页的“课程”选择框加宽，随工具栏宽度变宽；课时名始终完整显示，课程名和单元名太长时用灰色省略，鼠标移上去显示完整路径。</li>
+                                        <li>液态玻璃皮肤下的“作业得分详情”弹窗（学生课时页和学生首页）：不透明白色面板，圆角和绿色阴影，标题栏带一点浅绿色；分数、自动评阅标签、按钮统一为绿色。弹窗背后只压暗、不模糊，评阅内容保持清晰易读。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.13.2 (2026-12-08)</strong>
                                     <ul>

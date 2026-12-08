@@ -756,6 +756,7 @@ const StudentDashboard = () => {
         }}
         width={900}
         className="assignment-feedback-modal"
+        rootClassName="assignment-feedback-root"
         footer={null}
         styles={{ body: { maxHeight: '74vh', overflowY: 'auto', padding: '8px 0 0' } }}
       >
