@@ -19,6 +19,7 @@ import emailAPI from '../../services/emailAPI';
 import EmailAccountSetup from '../../components/Email/EmailAccountSetup';
 import TerminalSimulator from '../../components/Email/TerminalSimulator';
 import usePageTitle from '../../hooks/usePageTitle';
+import { formatClassName } from '../../utils/className';
 
 const { Sider, Content } = Layout;
 const { Title, Text, Paragraph } = Typography;
@@ -942,7 +943,7 @@ const EmailClient = () => {
                             >
                                 {classList.map(cls => (
                                     <Select.Option key={cls._id} value={cls._id}>
-                                        {cls.name} {cls.grade && `(${cls.grade})`}
+                                        {formatClassName(cls)}
                                     </Select.Option>
                                 ))}
                             </Select>

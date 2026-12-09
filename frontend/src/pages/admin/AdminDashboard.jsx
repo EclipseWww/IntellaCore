@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ConfigProvider, Layout, Menu, Row, Col, Table, Button, message, Modal, Form, Input, Select, Popconfirm, Space, Checkbox, Alert, Typography, Tag, Upload } from 'antd';
 import {
   TeamOutlined, EditOutlined, DeleteOutlined, PlusOutlined, KeyOutlined, UploadOutlined, DownloadOutlined,
@@ -78,6 +78,8 @@ const AdminDashboard = () => {
   const [students, setStudents] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [classes, setClasses] = useState([]);
+  // 已归档的班级只在“归档管理”里出现，其余列表和选择框只用未归档的班级
+  const activeClasses = useMemo(() => classes.filter(cls => cls.status !== 'archived'), [classes]);
   const [courses, setCourses] = useState([]);
 
   // 筛选相关状态
@@ -190,7 +192,7 @@ const AdminDashboard = () => {
 
       // 提取可用的年级列表
       const grades = [...new Set(allStudents
-        .filter(student => student.classId && student.classId.grade)
+        .filter(student => student.classId && student.classId.grade && student.classId.status !== 'archived')
         .map(student => student.classId.grade)
       )].sort((a, b) => b - a); // 降序排列
 
@@ -280,7 +282,7 @@ const AdminDashboard = () => {
     try {
       const response = await api.get('/admin/classes');
       setClasses(response.data);
-      setAvailableClassesForFilter(response.data);
+      setAvailableClassesForFilter((response.data || []).filter(cls => cls.status !== 'archived'));
     } catch (error) {
       message.error('获取班级列表失败');
     }
@@ -293,11 +295,11 @@ const AdminDashboard = () => {
 
     if (grade) {
       // 筛选出该年级的班级
-      const classesForGrade = classes.filter(cls => cls.grade === grade);
+      const classesForGrade = activeClasses.filter(cls => cls.grade === grade);
       setAvailableClassesForFilter(classesForGrade);
     } else {
       // 显示所有班级
-      setAvailableClassesForFilter(classes);
+      setAvailableClassesForFilter(activeClasses);
     }
   };
 
@@ -478,11 +480,11 @@ const AdminDashboard = () => {
 
       // 获取该教师负责的班级
       const teacherClassesResponse = await api.get(`/admin/teacher/${teacherId}/classes`);
-      setTeacherOwnedClasses(teacherClassesResponse.data.classes || []);
+      setTeacherOwnedClasses((teacherClassesResponse.data.classes || []).filter(cls => cls.status !== 'archived'));
 
       // 获取所有班级（包括已分配给其他教师的）
       const allClassesResponse = await api.get('/admin/classes');
-      const allClasses = allClassesResponse.data || [];
+      const allClasses = (allClassesResponse.data || []).filter(cls => cls.status !== 'archived');
 
       // 按年级分组，然后按班级名称排序
       const sortedClasses = allClasses.sort((a, b) => {
@@ -854,7 +856,7 @@ const AdminDashboard = () => {
             key: 'classes',
             width: 200,
             render: (_, record) => {
-              const teacherClasses = classes.filter(cls => cls.teacher?._id === record._id);
+              const teacherClasses = activeClasses.filter(cls => cls.teacher?._id === record._id);
               return teacherClasses.length > 0 ?
                 teacherClasses.map(cls => formatClassName(cls)).join(', ') :
                 <Text type="secondary">未分配班级</Text>;
@@ -930,7 +932,7 @@ const AdminDashboard = () => {
     ],
     <>
       <Table
-        dataSource={classes}
+        dataSource={activeClasses}
         rowKey="_id"
         columns={[
           {
@@ -1532,7 +1534,9 @@ const AdminDashboard = () => {
           >
             <Select placeholder="请选择班级" allowClear>
               {/* 学生账号只能归属行政班；社团/选修在教学班中添加成员 */}
-              {classes.filter(cls => cls.type !== 'elective').map(cls => (
+              {/* 编辑原属已归档班级的学生时，仍列出原班级 */}
+              {[...activeClasses.filter(cls => cls.type !== 'elective'),
+                ...classes.filter(cls => cls.status === 'archived' && cls._id === editingUser?.classId?._id)].map(cls => (
                 <Option key={cls._id} value={cls._id}>{formatClassName(cls)}</Option>
               ))}
             </Select>

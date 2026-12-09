@@ -485,8 +485,8 @@ exports.getTeacherRecords = async (req, res) => {
     }
 
     // 获取教师的所有班级
-    const classes = await Class.find({ ...access.classTeacherFilter(req.user._id) })
-      .select('name grade type title')
+    const classes = await Class.find({ ...access.classTeacherFilter(req.user._id), status: { $ne: 'archived' } })
+      .select('name grade type title status')
       .sort('grade name');
 
     logger.info('获取教师班级列表', { teacherId: req.user._id, classCount: classes.length });

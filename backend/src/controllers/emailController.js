@@ -800,7 +800,8 @@ exports.getTeacherClasses = async (req, res) => {
         }
 
         const Class = require('../models/Class');
-        const classes = await Class.find().select('_id name grade');
+        // 已归档的班级不能群发
+        const classes = await Class.find({ status: { $ne: 'archived' } }).select('_id name grade type title').sort({ grade: -1, name: 1 });
 
         res.json(classes);
     } catch (error) {

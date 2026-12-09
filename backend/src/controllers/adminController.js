@@ -87,7 +87,7 @@ const adminController = {
       // 分页查询
       const users = await User.find(query)
         .select('-password')
-        .populate('classId', 'name grade type title')
+        .populate('classId', 'name grade type title status')
         .sort({ createdAt: -1 })
         .limit(limit * 1)
         .skip((page - 1) * limit);
