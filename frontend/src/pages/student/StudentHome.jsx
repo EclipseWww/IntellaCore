@@ -1,0 +1,368 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Button, Skeleton, Tag, Tooltip } from 'antd';
+import {
+  BookOutlined,
+  CodeOutlined,
+  EditOutlined,
+  FileTextOutlined,
+  FormOutlined,
+  PartitionOutlined,
+  PlayCircleOutlined,
+  RightOutlined,
+  TableOutlined,
+  LinkOutlined,
+  VideoCameraOutlined,
+  FolderOutlined,
+} from '@ant-design/icons';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip, ReferenceLine, ResponsiveContainer } from 'recharts';
+import { useNavigate } from 'react-router-dom';
+import { courseManagementAPI, typingAPI, classAPI } from '../../services/api';
+import { useSkin } from '../../theme/skin';
+import './StudentHome.css';
+
+/* 学生首页（“首页”菜单）：当前课程一行、提交记录、打字练习。
+   一层浅描边分块，颜色随皮肤（玻璃皮肤下为绿色），见 docs/LIQUID_GLASS_GUIDELINES.md */
+
+const SUBMISSION_PREVIEW = 8;
+const TYPING_RECENT = 5;
+const TYPING_CHART = 20;
+
+export const ACTIVITY_TYPES = {
+  assignment: { label: '作业', icon: <FileTextOutlined /> },
+  quiz: { label: '测验', icon: <FormOutlined /> },
+  flowchart: { label: '流程图', icon: <PartitionOutlined /> },
+  spreadsheet: { label: '表格', icon: <TableOutlined /> },
+  fillBlank: { label: '填空', icon: <EditOutlined /> },
+  python: { label: 'Python', icon: <CodeOutlined /> },
+  html: { label: 'HTML', icon: <CodeOutlined /> },
+  resource: { label: '资源', icon: <FolderOutlined /> },
+  video: { label: '视频', icon: <VideoCameraOutlined /> },
+  link: { label: '链接', icon: <LinkOutlined /> },
+};
+
+const pad = n => String(n).padStart(2, '0');
+
+/** 今天 10:20 / 昨天 10:20 / 12月3日 / 2025年12月3日 */
+export const formatWhen = (value, now = new Date()) => {
+  const d = new Date(value);
+  if (!value || Number.isNaN(d.getTime())) return '';
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const dayStart = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((dayStart(now) - dayStart(d)) / 86400000);
+  if (days === 0) return `今天 ${time}`;
+  if (days === 1) return `昨天 ${time}`;
+  if (d.getFullYear() === now.getFullYear()) return `${d.getMonth() + 1}月${d.getDate()}日`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+};
+
+/** 总练习时间：1 小时以上按小时（一位小数），以下按分钟或秒 */
+export const formatDuration = (seconds = 0) => {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return { value: `${Math.round(s / 360) / 10}`, unit: '小时' };
+  if (m > 0) return { value: `${m}`, unit: '分钟' };
+  return { value: `${s}`, unit: '秒' };
+};
+
+const hasScore = item => item.score !== undefined && item.score !== null;
+
+/** 右侧结果：有分数显示分数，否则显示状态 */
+export const submissionResult = (item) => {
+  if (hasScore(item)) return { score: item.score };
+  if (item.status === 'graded' || item.status === 'reviewed' || item.status === 'completed') return { text: '已完成' };
+  return { text: '已提交' };
+};
+
+const loadCourse = async () => {
+  const user = JSON.parse(localStorage.getItem('user') || 'null');
+  if (!user?.id) throw new Error('no user');
+  const settings = await classAPI.getUserClassSettings(user.id);
+  if (!settings?.currentCourse) return null;
+  const res = await courseManagementAPI.getStudentCourseDetails(settings.currentCourse);
+  if (!res?.success || !res.data?.course?._id) throw new Error('bad course');
+  const { course, units = [], currentLessonId, currentUnitId } = res.data;
+  const unit = units.find(u => u._id === currentUnitId);
+  const lesson = unit?.lessons?.find(l => l._id === currentLessonId);
+  return {
+    id: course._id,
+    title: course.title || '',
+    unitId: currentUnitId || null,
+    unitTitle: unit?.title || '',
+    lessonId: currentLessonId || settings.currentLesson || null,
+    lessonTitle: lesson?.title || '',
+  };
+};
+
+const SectionError = ({ onRetry }) => (
+  <div className="sh-state">
+    加载失败 · <Button type="link" size="small" onClick={onRetry} style={{ padding: 0 }}>重试</Button>
+  </div>
+);
+
+const useLoader = (fn) => {
+  const [state, setState] = useState({ loading: true, error: false, data: null });
+  const run = useCallback(async () => {
+    setState(s => ({ ...s, loading: true, error: false }));
+    try {
+      const data = await fn();
+      setState({ loading: false, error: false, data });
+    } catch (e) {
+      console.error('学生首页加载失败:', e);
+      setState({ loading: false, error: true, data: null });
+    }
+  }, [fn]);
+  useEffect(() => { run(); }, [run]);
+  return [state, run];
+};
+
+/* ---------- 当前课程：紧凑的一行 ---------- */
+const CourseStrip = ({ state, retry }) => {
+  const navigate = useNavigate();
+  if (state.loading) return <div className="sh-course"><Skeleton active title={false} paragraph={{ rows: 2, width: ['30%', '50%'] }} /></div>;
+  if (state.error) return <div className="sh-course"><SectionError onRetry={retry} /></div>;
+  const course = state.data;
+  if (!course) return <div className="sh-course is-empty">暂无学习中的课程</div>;
+
+  const open = () => {
+    if (course.lessonId) navigate(`/student/course/${course.id}/unit/${course.unitId || 'unknown'}/lesson/${course.lessonId}`);
+    else navigate(`/student/course/${course.id}`);
+  };
+  return (
+    <div className="sh-course">
+      <div className="sh-course-icon"><BookOutlined /></div>
+      <div className="sh-course-main">
+        <div className="sh-course-meta">
+          <span className="sh-course-title">{course.title}</span>
+          {course.unitTitle && <span>{course.unitTitle}</span>}
+        </div>
+        <div className="sh-course-lesson" title={course.lessonTitle}>{course.lessonTitle || '还没有开始的课时'}</div>
+      </div>
+      <Button type="link" className="sh-course-all" onClick={() => navigate(`/student/course/${course.id}`)}>全部课时</Button>
+      <Button type="primary" icon={<PlayCircleOutlined />} onClick={open} disabled={!course.lessonId}>继续学习</Button>
+    </div>
+  );
+};
+
+/* ---------- 提交记录 ---------- */
+const Submissions = ({ state, retry, onViewDetail }) => {
+  const navigate = useNavigate();
+  const [showAll, setShowAll] = useState(false);
+  const items = state.data || [];
+  const shown = showAll ? items : items.slice(0, SUBMISSION_PREVIEW);
+
+  const openItem = (item) => {
+    const viewable = item.content?.file && (item.type === 'assignment' || item.pptAutoGrade?.score != null || item.excelAutoGrade?.score != null);
+    if (viewable) return onViewDetail(item);
+    if (item.courseId && item.unitId && item.lessonId && item.activityId) {
+      navigate(`/student/course/${item.courseId}/unit/${item.unitId}/lesson/${item.lessonId}?activityId=${item.activityId}`);
+    }
+  };
+  const clickable = item => !!(item.content?.file || (item.courseId && item.unitId && item.lessonId && item.activityId));
+
+  return (
+    <section className="sh-panel">
+      <header className="sh-panel-head">
+        <h3>提交记录</h3>
+        {items.length > 0 && <span className="sh-count">{items.length}</span>}
+      </header>
+      {state.loading ? (
+        <div className="sh-pad"><Skeleton active avatar paragraph={{ rows: 1 }} /><Skeleton active avatar paragraph={{ rows: 1 }} /></div>
+      ) : state.error ? (
+        <SectionError onRetry={retry} />
+      ) : items.length === 0 ? (
+        <div className="sh-state">暂无提交记录</div>
+      ) : (
+        <>
+          <ul className="sh-list">
+            {shown.map(item => {
+              const type = ACTIVITY_TYPES[item.type] || { label: '活动', icon: <FileTextOutlined /> };
+              const result = submissionResult(item);
+              const canOpen = clickable(item);
+              const feedbackLabel = item.gradeSource?.includes('auto') ? '自动评阅' : '评语';
+              return (
+                <li
+                  key={item.id}
+                  data-testid="sh-submission"
+                  className={`sh-row${canOpen ? ' is-clickable' : ''}`}
+                  onClick={canOpen ? () => openItem(item) : undefined}
+                >
+                  <span className="sh-row-icon">{type.icon}</span>
+                  <div className="sh-row-main">
+                    <div className="sh-row-title">{item.title || type.label}</div>
+                    <div className="sh-row-sub">
+                      {[type.label, item.lessonName, formatWhen(item.submittedAt)].filter(Boolean).join(' · ')}
+                    </div>
+                    {item.feedback && (
+                      <Tooltip title={item.feedback} placement="bottomLeft" overlayStyle={{ maxWidth: 420 }}>
+                        <div className="sh-row-feedback">{feedbackLabel}：{item.feedback}</div>
+                      </Tooltip>
+                    )}
+                  </div>
+                  <div className="sh-row-result">
+                    {result.score !== undefined
+                      ? <><b>{result.score}</b><small>分</small></>
+                      : <span className="sh-muted">{result.text}</span>}
+                  </div>
+                  {canOpen && <RightOutlined className="sh-row-arrow" />}
+                </li>
+              );
+            })}
+          </ul>
+          {items.length > SUBMISSION_PREVIEW && (
+            <button type="button" className="sh-more" onClick={() => setShowAll(v => !v)}>
+              {showAll ? '收起' : `显示全部 ${items.length} 条`}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+};
+
+/* ---------- 打字练习 ---------- */
+const SpeedTooltip = ({ active, payload }) => {
+  if (!active || !payload?.length) return null;
+  const r = payload[0].payload;
+  return (
+    <div className="sh-chart-tip">
+      <div className="sh-muted">{r.when}</div>
+      <div><b>{r.speed}</b> 字/分 · 准确率 {r.accuracy}%</div>
+    </div>
+  );
+};
+
+const Typing = ({ state, retry, onOpenTyping }) => {
+  const skin = useSkin();
+  const accent = skin === 'liquid-glass' ? '#2f7a62' : '#1677ff';
+  const { records = [], stats = null } = state.data || {};
+
+  const chart = useMemo(() => records.slice(0, TYPING_CHART).reverse().map((r, i) => ({
+    i,
+    day: (() => { const d = new Date(r.startTime); return `${d.getMonth() + 1}/${d.getDate()}`; })(),
+    when: formatWhen(r.startTime),
+    speed: r.speed,
+    accuracy: r.accuracy,
+  })), [records]);
+  const target = records[0]?.targetSpeed;
+  const total = formatDuration(stats?.totalPracticeTime);
+  const avgSpeed = stats?.averages?.avgSpeed > 0 ? Number(stats.averages.avgSpeed).toFixed(0) : '0';
+  const avgAccuracy = stats?.averages?.avgAccuracy > 0 ? Number(stats.averages.avgAccuracy).toFixed(0) : '0';
+
+  return (
+    <section className="sh-panel">
+      <header className="sh-panel-head">
+        <h3>打字练习</h3>
+        <Button type="link" size="small" className="sh-head-link" onClick={onOpenTyping}>去练习</Button>
+      </header>
+      {state.loading ? (
+        <div className="sh-pad"><Skeleton active paragraph={{ rows: 4 }} /></div>
+      ) : state.error ? (
+        <SectionError onRetry={retry} />
+      ) : records.length === 0 ? (
+        <div className="sh-state">暂无打字记录</div>
+      ) : (
+        <div className="sh-pad">
+          <div className="sh-stats">
+            <div className="sh-stat"><span>练习</span><b>{stats?.totalCount ?? records.length}</b><small>次</small></div>
+            <div className="sh-stat"><span>总时长</span><b>{total.value}</b><small>{total.unit}</small></div>
+            <Tooltip title={`平均准确率 ${avgAccuracy}%`}>
+              <div className="sh-stat"><span>平均速度</span><b>{avgSpeed}</b><small>字/分</small></div>
+            </Tooltip>
+            <Tooltip title={stats?.bestRecord ? `${formatWhen(stats.bestRecord.startTime)} · 准确率 ${stats.bestRecord.accuracy}%` : ''}>
+              <div className="sh-stat"><span>最快速度</span><b>{stats?.bestRecord?.speed ?? '-'}</b><small>字/分</small></div>
+            </Tooltip>
+          </div>
+
+          {chart.length >= 2 && (
+            <div className="sh-chart" data-testid="sh-speed-chart">
+              <div className="sh-chart-title">速度（最近 {chart.length} 次，字/分）</div>
+              <ResponsiveContainer width="100%" height={140}>
+                <LineChart data={chart} margin={{ top: 8, right: 16, bottom: 0, left: -24 }}>
+                  <CartesianGrid vertical={false} stroke="#eef0ef" />
+                  <XAxis dataKey="i" tickFormatter={i => chart[i]?.day} tick={{ fontSize: 11, fill: '#8c8c8c' }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={36} />
+                  <YAxis tick={{ fontSize: 11, fill: '#8c8c8c' }} axisLine={false} tickLine={false} allowDecimals={false} width={48} domain={[0, 'auto']} />
+                  {target > 0 && (
+                    <ReferenceLine y={target} stroke="#bfbfbf" strokeDasharray="4 4"
+                      label={{ value: `目标 ${target}`, position: 'insideTopRight', fontSize: 11, fill: '#8c8c8c' }} />
+                  )}
+                  <ChartTooltip content={<SpeedTooltip />} cursor={{ stroke: '#d9d9d9' }} />
+                  <Line type="monotone" dataKey="speed" stroke={accent} strokeWidth={2} dot={false}
+                    activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2, fill: accent }} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          <div className="sh-recent">
+            {records.slice(0, TYPING_RECENT).map(r => (
+              <div key={r._id} className="sh-recent-row" data-testid="sh-typing-row">
+                <span className="sh-recent-when">{formatWhen(r.startTime)}</span>
+                <span className={r.speed >= r.targetSpeed ? '' : 'is-below'}><b>{r.speed}</b> 字/分</span>
+                <span className={r.accuracy >= r.targetAccuracy ? '' : 'is-below'}><b>{r.accuracy}</b>%</span>
+                <span className="sh-recent-tag">{r.isPassed ? <Tag className="sh-pass" bordered={false}>达标</Tag> : null}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+};
+
+/* ---------- 首页 ---------- */
+const StudentHome = ({ onViewDetail, onOpenTyping }) => {
+  const fetchCourse = useCallback(loadCourse, []);
+  const fetchSubmissions = useCallback(async () => {
+    const res = await courseManagementAPI.getStudentSubmissions();
+    if (!res?.success) throw new Error('bad submissions');
+    return res.data
+      .map(a => ({
+        id: a.id,
+        type: a.type,
+        title: a.title,
+        lessonName: a.lessonName,
+        courseName: a.courseName,
+        status: a.status,
+        // 优先教师评分和评语，没有时用 AI 评分
+        score: a.score !== undefined ? a.score : a.aiGrade?.score,
+        feedback: a.feedback || a.aiGrade?.feedback,
+        submittedAt: a.submitTime,
+        submitTime: a.submitTime ? new Date(a.submitTime).toLocaleString() : '-',
+        content: a.content,
+        aiGrade: a.aiGrade,
+        gradeSource: a.gradeSource,
+        canResubmit: a.canResubmit,
+        allowedFormats: a.allowedFormats,
+        pptAutoGrade: a.pptAutoGrade,
+        excelAutoGrade: a.excelAutoGrade,
+        lessonId: a.lessonId,
+        courseId: a.courseId,
+        unitId: a.unitId,
+        activityId: a.activityId,
+      }))
+      .sort((x, y) => new Date(y.submittedAt || 0) - new Date(x.submittedAt || 0));
+  }, []);
+  const fetchTyping = useCallback(async () => {
+    const [records, stats] = await Promise.all([typingAPI.getRecords(), typingAPI.getStats()]);
+    const list = Array.isArray(records) ? [...records] : [];
+    list.sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
+    return { records: list, stats };
+  }, []);
+
+  const [course, retryCourse] = useLoader(fetchCourse);
+  const [submissions, retrySubmissions] = useLoader(fetchSubmissions);
+  const [typing, retryTyping] = useLoader(fetchTyping);
+
+  return (
+    <div className="student-home">
+      <CourseStrip state={course} retry={retryCourse} />
+      <div className="sh-grid">
+        <Submissions state={submissions} retry={retrySubmissions} onViewDetail={onViewDetail} />
+        <Typing state={typing} retry={retryTyping} onOpenTyping={onOpenTyping} />
+      </div>
+    </div>
+  );
+};
+
+export default StudentHome;
