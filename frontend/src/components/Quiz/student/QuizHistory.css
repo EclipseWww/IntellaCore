@@ -1,0 +1,37 @@
+/* 测验答题记录（QuizHistory.jsx）：主色随皮肤（默认蓝、液态玻璃绿），分数条按得分率显示绿、橙、红 */
+.quiz-history {
+  --qh-accent: var(--lg-accent, #1677ff);
+  margin-top: 24px; padding: 14px 16px 10px; text-align: left;
+  border: 1px solid #edf0ee; border-radius: 14px; background: #fafcfb;
+}
+.quiz-history-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.quiz-history-head h4 { margin: 0; font-size: 15px; font-weight: 600; color: #1f2d27; }
+.quiz-history-count { color: #8c8c8c; font-size: 13px; }
+.quiz-history-best { margin-left: auto; color: #d48806; font-size: 13px; }
+.quiz-history-list { list-style: none; margin: 0; padding: 0; }
+.quiz-history-item {
+  display: flex; align-items: center; gap: 12px; padding: 10px 8px;
+  border-top: 1px solid #edf0ee;
+}
+.quiz-history-item:first-child { border-top: 0; }
+.quiz-history-no {
+  flex: none; min-width: 56px; padding: 2px 8px; border-radius: 10px; text-align: center;
+  background: #fff; border: 1px solid #e3e8e5; color: #595959; font-size: 12px;
+}
+.quiz-history-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.quiz-history-score { display: flex; align-items: center; gap: 10px; }
+.quiz-history-score b { font-size: 15px; color: #1f2d27; }
+.quiz-history-bar { width: 120px; max-width: 40%; height: 6px; border-radius: 3px; background: #e9eeeb; overflow: hidden; }
+.quiz-history-bar i { display: block; height: 100%; border-radius: 3px; }
+.quiz-history-bar.is-good i { background: #52c41a; }
+.quiz-history-bar.is-mid i { background: #faad14; }
+.quiz-history-bar.is-low i { background: #ff7875; }
+.quiz-history-tag { padding: 0 6px; border-radius: 8px; background: #fff7e6; color: #d48806; font-size: 12px; }
+.quiz-history-muted { color: #8c8c8c; }
+.quiz-history-meta { color: #8c8c8c; font-size: 12px; }
+.quiz-history-view.ant-btn { color: var(--qh-accent); }
+.quiz-history-view.ant-btn .anticon { font-size: 10px; }
+.quiz-history-more.ant-btn { padding-left: 8px; color: var(--qh-accent); }
+
+[data-skin="liquid-glass"] .quiz-history { background: #f6f9f7; border-color: var(--lg-card-border); }
+[data-skin="liquid-glass"] .quiz-history-item { border-top-color: var(--lg-line); }

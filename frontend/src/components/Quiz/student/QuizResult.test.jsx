@@ -63,3 +63,27 @@ test('hidden score shows only the submitted state', async () => {
   expect(container.textContent).toContain('成绩暂未公布');
   expect(container.querySelector('.qr-question')).toBeNull();
 });
+
+describe('QuizHistory', () => {
+  // eslint-disable-next-line global-require
+  const QuizHistory = require('./QuizHistory').default;
+  const subs = [4, 2, 5, 3].map((score, i) => ({ _id: `s${i}`, attemptNumber: 4 - i, score, startTime: '2026-12-09T08:00:00Z', submitTime: '2026-12-09T08:03:20Z' }));
+
+  test('shows score bars, the best attempt and collapses long lists', async () => {
+    const onView = jest.fn();
+    await act(async () => root.render(<QuizHistory submissions={subs} totalCount={5} showScore onView={onView} />));
+    expect(container.textContent).toContain('最好 5/5');
+    expect(container.querySelectorAll('.quiz-history-item')).toHaveLength(3);
+    expect(container.textContent).toContain('用时 3 分 20 秒');
+    await act(async () => Simulate.click(container.querySelector('.quiz-history-more')));
+    expect(container.querySelectorAll('.quiz-history-item')).toHaveLength(4);
+    await act(async () => Simulate.click(container.querySelector('.quiz-history-view')));
+    expect(onView).toHaveBeenCalledWith(subs[0]);
+  });
+
+  test('hides scores when they are not published', async () => {
+    await act(async () => root.render(<QuizHistory submissions={subs} totalCount={5} showScore={false} onView={() => {}} />));
+    expect(container.textContent).toContain('分数未公布');
+    expect(container.textContent).not.toContain('最好');
+  });
+});

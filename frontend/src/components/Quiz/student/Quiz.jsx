@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Steps, Button, message, Space, Typography, Progress, Row, Col, Spin, List, Drawer, Alert, Collapse, Modal, Empty } from 'antd';
-import { ClockCircleOutlined } from '@ant-design/icons';
+import { Card, Button, message, Space, Typography, Progress, Row, Col, Spin, Alert, Modal, Empty } from 'antd';
+import { ClockCircleOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { quizAPI } from '../../../services/api';
 import QuizQuestion from './QuizQuestion';
 import QuizResult from './QuizResult';
+import QuizHistory from './QuizHistory';
 import ReactMarkdown from 'react-markdown';
 
 const NO_SETTINGS = {};
@@ -622,43 +623,14 @@ const Quiz = ({
           <div style={{ ...statusLine, marginBottom: submissions.length > 0 ? 16 : 0 }}>
             <ClockCircleOutlined /> 测验未开始
           </div>
-          {submissions.length > 0 && !selectedSubmission && (
-            <List
-              dataSource={submissions}
-              renderItem={(sub) => (
-                <List.Item
-                  key={sub._id}
-                  actions={[
-                    <Button
-                      type="link"
-                      onClick={() => handleViewDetails(sub)}
-                    >
-                      查看详情
-                    </Button>,
-                    isTeacher && (
-                      <Button
-                        type="link"
-                        danger
-                        onClick={() => handleDeleteSubmission(sub._id)}
-                      >
-                        删除
-                      </Button>
-                    )
-                  ].filter(Boolean)}
-                >
-                  <List.Item.Meta
-                    title={`第 ${sub.attemptNumber || '未知'} 次提交`}
-                    description={
-                      <Space>
-                        <Text>得分: {sub.score}</Text>
-                        <Text type="secondary">
-                          {new Date(sub.submitTime).toLocaleString()}
-                        </Text>
-                      </Space>
-                    }
-                  />
-                </List.Item>
-              )}
+          {!selectedSubmission && (
+            <QuizHistory
+              submissions={submissions}
+              totalCount={quiz.questions.length}
+              showScore={true}
+              isScale={Boolean(quiz.isScaleTest)}
+              onView={handleViewDetails}
+              onDelete={isTeacher ? handleDeleteSubmission : null}
             />
           )}
 
@@ -670,7 +642,7 @@ const Quiz = ({
                 onClick={handleBackToList}
                 style={{ padding: '0', marginBottom: '16px' }}
               >
-                ← 返回答题记录
+                <ArrowLeftOutlined /> 答题记录
               </Button>
               <QuizResult
                 submission={selectedSubmission}
@@ -700,7 +672,7 @@ const Quiz = ({
               onClick={handleBackToList}
               style={{ padding: '0', marginBottom: '16px' }}
             >
-              ← 返回
+              <ArrowLeftOutlined /> 答题记录
             </Button>
             <QuizResult
               submission={selectedSubmission}
@@ -771,60 +743,15 @@ const Quiz = ({
 
             </Space>
 
-            {/* 历史记录区域 - 答题前允许查看详情 */}
-            {submissions.length > 0 && (
-              <Collapse
-                defaultActiveKey={[]}
-                style={{ marginTop: '24px' }}
-              >
-                <Collapse.Panel
-                  header={<span style={{ fontWeight: 'bold' }}>历史答题记录 ({submissions.length})</span>}
-                  key="1"
-                >
-                  <List
-                    dataSource={submissions}
-                    renderItem={(sub) => (
-                      <List.Item
-                        key={sub._id}
-                        actions={[
-                          <Button
-                            type="link"
-                            onClick={() => handleViewDetails(sub)}
-                          >
-                            查看详情
-                          </Button>,
-                          isTeacher && (
-                            <Button
-                              type="link"
-                              danger
-                              onClick={() => handleDeleteSubmission(sub._id)}
-                            >
-                              删除
-                            </Button>
-                          )
-                        ].filter(Boolean)}
-                      >
-                        <List.Item.Meta
-                          title={`第 ${sub.attemptNumber || '未知'} 次提交`}
-                          description={
-                            <Space>
-                              {quizSettings.showScoreAfterSubmit ? (
-                                <Text>得分: {sub.score}</Text>
-                              ) : (
-                                <Text type="secondary">分数未公开</Text>
-                              )}
-                              <Text type="secondary">
-                                {new Date(sub.submitTime).toLocaleString()}
-                              </Text>
-                            </Space>
-                          }
-                        />
-                      </List.Item>
-                    )}
-                  />
-                </Collapse.Panel>
-              </Collapse>
-            )}
+            {/* 答题记录：答题前可以查看详情 */}
+            <QuizHistory
+              submissions={submissions}
+              totalCount={quiz.questions.length}
+              showScore={quizSettings.showScoreAfterSubmit || isTeacher}
+              isScale={Boolean(quiz.isScaleTest)}
+              onView={handleViewDetails}
+              onDelete={isTeacher ? handleDeleteSubmission : null}
+            />
           </>
         )}
       </Card>
@@ -982,61 +909,6 @@ const Quiz = ({
             </Card>
           </Col>
         </Row>
-      )}
-
-      {/* 历史记录区域 - 在答题过程中只显示列表，不允许查看详情 */}
-      {submissions.length > 0 && (
-        <Collapse
-          defaultActiveKey={[]}
-          style={{ marginTop: '24px' }}
-        >
-          <Collapse.Panel
-            header={<span style={{ fontWeight: 'bold' }}>历史答题记录 ({submissions.length})</span>}
-            key="1"
-          >
-            <List
-              dataSource={submissions}
-              renderItem={(sub) => (
-                <List.Item
-                  key={sub._id}
-                  actions={[
-                    <Button
-                      type="link"
-                      onClick={() => handleViewDetails(sub)}
-                    >
-                      查看详情
-                    </Button>,
-                    isTeacher && (
-                      <Button
-                        type="link"
-                        danger
-                        onClick={() => handleDeleteSubmission(sub._id)}
-                      >
-                        删除
-                      </Button>
-                    )
-                  ].filter(Boolean)}
-                >
-                  <List.Item.Meta
-                    title={`第 ${sub.attemptNumber || '未知'} 次提交`}
-                    description={
-                      <Space>
-                        {quizSettings.showScoreAfterSubmit ? (
-                          <Text>得分: {sub.score}</Text>
-                        ) : (
-                          <Text type="secondary">分数未公布</Text>
-                        )}
-                        <Text type="secondary">
-                          {new Date(sub.submitTime).toLocaleString()}
-                        </Text>
-                      </Space>
-                    }
-                  />
-                </List.Item>
-              )}
-            />
-          </Collapse.Panel>
-        </Collapse>
       )}
 
       {/* 提交确认对话框 */}
