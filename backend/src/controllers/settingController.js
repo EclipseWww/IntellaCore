@@ -12,6 +12,11 @@ const logger = require('../utils/logger');
 const semesterUtils = require('../utils/semesterUtils');
 const resourceFileTypes = require('../utils/resourceFileTypes');
 const uiSkin = require('../services/uiSkin');
+const siteBranding = require('../utils/siteBranding');
+const clock = require('../utils/clock');
+const ntp = require('../utils/ntp');
+
+const SITE_KEYS = new Set(Object.values(siteBranding.KEYS || {}));
 
 // AI 服务配置（含 API Key）仅管理员可读写，避免学生/教师通过设置接口拿到密钥
 const isAdminOnlyKey = key => typeof key === 'string' && key.startsWith('ai.');
@@ -74,6 +79,18 @@ const settingController = {
         if (typeof value !== 'string' || value.length > 72) return res.status(400).json({ message: '密码须为字符串，最多72个字符，可留空' });
         value = await require('bcryptjs').hash(value, 12);
       }
+      if (key === clock.SETTING_KEY) return res.status(400).json({ message: '请在系统时间中校对' });
+      if (SITE_KEYS.has(key)) {
+        if (req.user.role !== 'admin') return res.status(403).json({ message: '仅管理员可以修改网站信息' });
+        const normalized = siteBranding.normalize(key, value);
+        if (normalized.error) return res.status(400).json({ message: normalized.error });
+        // 清空即恢复默认
+        if (!normalized.value) {
+          await Setting.deleteOne({ key });
+          return res.json({ key, value: '' });
+        }
+        value = normalized.value;
+      }
       if (key === resourceFileTypes.SETTING_KEY) {
         if (req.user.role !== 'admin') return res.status(403).json({ message: '仅管理员可以设置教师可上传的文件类型' });
         const { extensions, error } = resourceFileTypes.normalizeExtensions(value);
@@ -91,6 +108,91 @@ const settingController = {
       res.json(setting.key === 'studentLogoutPassword' ? { key: setting.key, configured: true } : setting);
     } catch (error) {
       logger.error('更新设置失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
+  // 网站名称、学校名称和图标地址（登录前也要显示，不需要登录）
+  async getSiteBranding(req, res) {
+    try {
+      res.set('Cache-Control', 'no-cache');
+      res.json(await siteBranding.getBranding(Setting));
+    } catch (error) {
+      logger.error('获取网站信息失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
+  // 网站图标图片（不需要登录）；地址带版本号，可长期缓存
+  async getSiteIcon(req, res) {
+    try {
+      const setting = await Setting.findOne({ key: siteBranding.KEYS.icon });
+      const icon = siteBranding.parseIcon(setting?.value);
+      if (!icon) return res.status(404).end();
+      res.set({
+        'Content-Type': icon.type,
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
+        // SVG 图标直接打开时不执行其中的脚本
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+      });
+      res.send(icon.buffer);
+    } catch (error) {
+      logger.error('获取网站图标失败', { error: error.message, stack: error.stack });
+      res.status(500).end();
+    }
+  },
+
+  // 系统时间：校对后的服务器时间、本机时钟、当前偏移和时区（仅管理员）
+  async getSystemTime(req, res) {
+    res.json({
+      serverTime: Date.now(),
+      hostTime: clock.hostNow(),
+      offsetMs: clock.getOffset(),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+    });
+  },
+
+  // 与网络时间服务器对比（仅管理员）；连不上时返回 502
+  async checkNetworkTime(req, res) {
+    try {
+      const result = await ntp.queryNetworkTime();
+      if (!result) return res.status(502).json({ message: '连不上网络时间服务器' });
+      res.json({ server: result.server, diffMs: result.offsetMs - clock.getOffset(), serverTime: Date.now() });
+    } catch (error) {
+      logger.error('查询网络时间失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
+  // 校对系统时间（仅管理员）：source 为 network（按网络时间）、reference（按管理员电脑的时间 time，毫秒）或 reset（恢复本机时钟）
+  async calibrateSystemTime(req, res) {
+    try {
+      const { source, time } = req.body || {};
+      let offset;
+      if (source === 'reset') offset = 0;
+      else if (source === 'network') {
+        const result = await ntp.queryNetworkTime();
+        if (!result) return res.status(502).json({ message: '连不上网络时间服务器' });
+        offset = result.offsetMs;
+      } else if (source === 'reference') {
+        if (!Number.isFinite(time)) return res.status(400).json({ message: '时间格式不正确' });
+        offset = time - clock.hostNow();
+      } else return res.status(400).json({ message: '不支持的校对方式' });
+
+      // 不到 1 秒的偏差不校对
+      if (Math.abs(offset) < 1000) offset = 0;
+      if (Math.abs(offset) > clock.MAX_OFFSET_MS) return res.status(400).json({ message: '时间相差超过一年，请检查服务器时钟' });
+      clock.setOffset(offset);
+      if (offset) {
+        await Setting.findOneAndUpdate({ key: clock.SETTING_KEY }, { value: offset, description: '系统时间校对（相对服务器时钟的毫秒数）' }, { upsert: true });
+      } else {
+        await Setting.deleteOne({ key: clock.SETTING_KEY });
+      }
+      logger.info('系统时间已校对', { source, offsetMs: offset, by: req.user?._id || req.user?.id });
+      res.json({ serverTime: Date.now(), hostTime: clock.hostNow(), offsetMs: offset });
+    } catch (error) {
+      logger.error('校对系统时间失败', { error: error.message, stack: error.stack });
       res.status(500).json({ message: '服务器错误' });
     }
   },

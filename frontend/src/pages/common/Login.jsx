@@ -6,6 +6,7 @@ import { ExclamationCircleOutlined, LoadingOutlined, SyncOutlined } from '@ant-d
 import { formatClassName, groupLoginClasses } from '../../utils/className';
 import { useSkin, previewClassSkin, refreshSkin } from '../../theme/skin';
 import LiquidGlassPill from '../../components/shared/LiquidGlassPill';
+import { useSiteBranding } from '../../utils/siteBranding';
 
 const { Option } = Select;
 
@@ -100,6 +101,7 @@ const Login = () => {
   const confirmSeatMapRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const skin = useSkin();
+  const { siteName, schoolName, iconUrl } = useSiteBranding();
   // 班级下拉分组：[{ key, label, items: [班级] }]
   const [classes, setClasses] = useState([]);
   const [autoClassTip, setAutoClassTip] = useState('');
@@ -638,7 +640,7 @@ const Login = () => {
         <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
           <div style={{ flex: 3, minWidth: '300px' }}>
             <div style={{
-              background: 'linear-gradient(135deg, #4158D0 0%, #C850C0 100%)',
+              background: 'linear-gradient(135deg, var(--lg-4158d0, #4158D0) 0%, var(--lg-c850c0, #C850C0) 100%)',
               color: 'white',
               textAlign: 'center',
               padding: '12px',
@@ -785,7 +787,7 @@ const Login = () => {
         <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
           <div style={{ flex: 3, minWidth: '250px' }}>
             <div style={{
-              background: 'linear-gradient(135deg, #4158D0 0%, #C850C0 100%)',
+              background: 'linear-gradient(135deg, var(--lg-4158d0, #4158D0) 0%, var(--lg-c850c0, #C850C0) 100%)',
               color: 'white',
               textAlign: 'center',
               padding: '8px',
@@ -930,7 +932,9 @@ const Login = () => {
             justifyContent: 'center',
             marginBottom: '20px'
           }}>
-            <Logo glass={skin === 'liquid-glass'} />
+            {iconUrl
+              ? <img src={iconUrl} alt="" width={64} height={64} style={{ objectFit: 'contain', borderRadius: 14 }} />
+              : <Logo glass={skin === 'liquid-glass'} />}
           </div>
           <h1 className="login-title" style={{
             fontSize: '28px',
@@ -938,7 +942,7 @@ const Login = () => {
             color: '#1e293b',
             margin: '0 0 8px',
             letterSpacing: '-0.5px'
-          }}>信息科技学习平台</h1>
+          }}>{siteName}</h1>
           {skin === 'liquid-glass' ? (
             <LiquidGlassPill className="login-subtitle-pill" padding="0 20px">欢迎回来，请登录您的账户</LiquidGlassPill>
           ) : (
@@ -1110,7 +1114,7 @@ const Login = () => {
           color: '#94a3b8',
           fontSize: '13px'
         }}>
-          山东省青岛第三十九中学 © {new Date().getFullYear()}
+          {schoolName} © {new Date().getFullYear()}
         </div>
       </div>
 

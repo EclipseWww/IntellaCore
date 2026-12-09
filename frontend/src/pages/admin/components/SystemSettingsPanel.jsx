@@ -3,8 +3,10 @@ import { Card, Form, Input, Button, Space, Checkbox, Alert, Row, Col, message } 
 import { ReloadOutlined, RobotOutlined, LockOutlined } from '@ant-design/icons';
 import { getSettings, updateSetting } from '../../../services/api';
 import ResourceFileTypesCard from './ResourceFileTypesCard';
+import SiteInfoCard from './SiteInfoCard';
+import SystemTimeCard from './SystemTimeCard';
 
-// 系统设置：AI 模型、教师可上传的学习资源类型、学生退出密码
+// 系统设置：网站信息、系统时间、AI 模型、教师可上传的学习资源类型、学生退出密码
 const SystemSettingsPanel = ({ onSaved }) => {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiForm] = Form.useForm();
@@ -70,6 +72,9 @@ const SystemSettingsPanel = ({ onSaved }) => {
 
   return (
     <div className="admin-section-stack">
+      <SiteInfoCard />
+      <SystemTimeCard />
+
       <Card title={<><RobotOutlined /> AI 模型设置</>}>
         <Form
           form={aiForm}

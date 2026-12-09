@@ -188,9 +188,11 @@ const StudentDailyScoreComponent = ({
           </div>
           {hasClass && (
             <div className="ds-compare">
-              {diff > 0 ? <>比班级平均高 <b className="is-up">{diff}</b> 分</>
-                : diff < 0 ? <>比班级平均低 <b className="is-down">{-diff}</b> 分</>
-                  : '与班级平均持平'}
+              <span>
+                {diff > 0 ? <>比班级平均高 <b className="is-up">{diff}</b> 分</>
+                  : diff < 0 ? <>比班级平均低 <b className="is-down">{-diff}</b> 分</>
+                    : '与班级平均持平'}
+              </span>
               <span className="ds-muted">
                 班级平均 {avg}
                 {!studentView && ` · 标准差 ${round1(stats.stdDev)}`}

@@ -126,6 +126,15 @@ router.get('/ui-skin', auth, settingController.getMySkin);
 router.put('/ui-skin', auth, settingController.updateMySkin);
 router.get('/ui-skin/class/:classId', settingController.getClassSkin);
 
+// 网站名称、学校名称和图标：登录页和浏览器标签页要用，不需要登录
+router.get('/site-branding', settingController.getSiteBranding);
+router.get('/site-icon', settingController.getSiteIcon);
+
+// 系统时间校对（仅管理员）
+router.get('/system-time', auth, adminOnly, settingController.getSystemTime);
+router.post('/system-time/network-check', auth, adminOnly, settingController.checkNetworkTime);
+router.put('/system-time', auth, adminOnly, settingController.calibrateSystemTime);
+
 router.get('/resource-file-types', auth, settingController.getResourceFileTypes);
 router.delete('/resource-file-types', auth, adminOnly, settingController.resetResourceFileTypes);
 

@@ -3,6 +3,7 @@ import { Layout, Button, Space, Avatar, Typography, Modal, message } from 'antd'
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PointsDisplay from '../components/shared/PointsDisplay';
+import { useSiteBranding } from '../utils/siteBranding';
 
 const { Header } = Layout;
 const { Text, Title } = Typography;
@@ -10,6 +11,7 @@ const { Text, Title } = Typography;
 const StudentHeader = () => {
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem('user'));
+  const { siteName } = useSiteBranding();
   const [clickCount, setClickCount] = useState(0);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [teacherPassword, setTeacherPassword] = useState('');
@@ -118,7 +120,7 @@ const StudentHeader = () => {
           }}
           onClick={handleTitleClick}
         >
-          信息科技学习平台
+          {siteName}
         </Title>
       </div>
 

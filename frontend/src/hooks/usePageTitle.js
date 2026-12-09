@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { getSiteName } from '../utils/siteBranding';
 
 const usePageTitle = (title) => {
   useEffect(() => {
@@ -13,17 +14,17 @@ const usePageTitle = (title) => {
       if (title) {
         document.title = `${userIdentifier} - ${title}`;
       } else {
-        // 如果没有提供标题，只使用 "学生姓名(座位号) - 学习平台"
-        document.title = `${userIdentifier} - 学习平台`;
+        // 如果没有提供标题，只使用 "学生姓名(座位号) - 网站名称"
+        document.title = `${userIdentifier} - ${getSiteName()}`;
       }
     } else {
       // 如果没有用户信息，使用默认标题
-      document.title = title || '学习平台';
+      document.title = title || getSiteName();
     }
 
     // 清理函数：组件卸载时恢复默认标题
     return () => {
-      document.title = '学习平台';
+      document.title = getSiteName();
     };
   }, [title]);
 };

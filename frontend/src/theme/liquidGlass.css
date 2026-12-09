@@ -121,7 +121,7 @@
   box-shadow: 0 0 0 3px rgba(47, 122, 98, .15) !important;
 }
 [data-skin="liquid-glass"] .login-seat-btn {
-  background: rgba(255, 255, 255, .45) !important; border-color: rgba(255, 255, 255, .85) !important; color: #3f5a4d !important;
+  background: #f6f9f7 !important; border-color: #dde7e1 !important; color: #3f5a4d !important; box-shadow: none !important;
 }
 [data-skin="liquid-glass"] .login-seat-btn:hover { border-color: var(--lg-accent) !important; color: var(--lg-accent) !important; }
 [data-skin="liquid-glass"] .login-submit.ant-btn-primary {
