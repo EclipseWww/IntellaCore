@@ -72,7 +72,7 @@ describe('QuizHistory', () => {
   test('shows score bars, the best attempt and collapses long lists', async () => {
     const onView = jest.fn();
     await act(async () => root.render(<QuizHistory submissions={subs} totalCount={5} showScore onView={onView} />));
-    expect(container.textContent).toContain('最好 5/5');
+    expect(container.textContent).toContain('最佳 5/5');
     expect(container.querySelectorAll('.quiz-history-item')).toHaveLength(3);
     expect(container.textContent).toContain('用时 3 分 20 秒');
     await act(async () => Simulate.click(container.querySelector('.quiz-history-more')));
@@ -84,6 +84,6 @@ describe('QuizHistory', () => {
   test('hides scores when they are not published', async () => {
     await act(async () => root.render(<QuizHistory submissions={subs} totalCount={5} showScore={false} onView={() => {}} />));
     expect(container.textContent).toContain('分数未公布');
-    expect(container.textContent).not.toContain('最好');
+    expect(container.textContent).not.toContain('最佳');
   });
 });

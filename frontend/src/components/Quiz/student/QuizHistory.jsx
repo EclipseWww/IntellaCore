@@ -46,7 +46,7 @@ const QuizHistory = ({ submissions, totalCount, showScore, isScale, onView, onDe
                 <h4>答题记录</h4>
                 <span className="quiz-history-count">{submissions.length} 次</span>
                 {scored && (
-                    <span className="quiz-history-best"><TrophyOutlined /> 最好 {best}/{totalCount}</span>
+                    <span className="quiz-history-best"><TrophyOutlined /> 最佳 {best}/{totalCount}</span>
                 )}
             </header>
 
@@ -75,7 +75,7 @@ const QuizHistory = ({ submissions, totalCount, showScore, isScale, onView, onDe
                                     <span className="quiz-history-score">
                                         <span className={`quiz-history-bar is-${tone}`}><i style={{ width: `${percent}%` }} /></span>
                                         <b>{score}/{totalCount}</b>
-                                        {sub._id === bestId && submissions.length > 1 && <span className="quiz-history-tag">最好</span>}
+                                        {sub._id === bestId && submissions.length > 1 && <span className="quiz-history-tag">最佳</span>}
                                     </span>
                                 ) : (
                                     <span className="quiz-history-muted">{isScale ? '已提交' : '分数未公布'}</span>
