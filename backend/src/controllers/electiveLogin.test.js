@@ -12,7 +12,7 @@ const OTHER = '507f1f77bcf86cd799439033';
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 const response = () => ({ statusCode: 200, status(v) { this.statusCode = v; return this; }, json(v) { this.body = v; return this; } });
 
-function setup({ homeClass = ADMIN, adminLive = false, electiveLive = true, member = true, boundIp = null, loginHistory = [], handoff = null, ip = '10.0.0.5', sessionId, seatOfIp = {}, skipSeatSelection = false, seatIp = null } = {}) {
+function setup({ homeClass = ADMIN, adminLive = false, electiveLive = true, member = true, boundIp = null, loginHistory = [], handoff = null, ip = '10.0.0.5', sessionId, seatOfIp = {}, skipSeatSelection = false, seatIp = null, canPickSeat = true } = {}) {
   const updates = [];
   const membershipUpdates = [];
   const records = [];
@@ -40,7 +40,7 @@ function setup({ homeClass = ADMIN, adminLive = false, electiveLive = true, memb
       updateOne: async (q, u) => { membershipUpdates.push(u); }
     },
     '../services/classRoster': require('../services/classRoster'),
-    '../services/roomSeats': { confirmedIpOfSeat: async () => seatIp, moveToSeatOfIp: async (sid, cls, at) => (seatOfIp[at] ? { seat: seatOfIp[at], from: 'C3', cleared: [] } : null) },
+    '../services/roomSeats': { confirmedIpOfSeat: async () => seatIp, moveToSeatOfIp: async (sid, cls, at) => (seatOfIp[at] ? { seat: seatOfIp[at], from: 'C3', cleared: [] } : null), canPickSeat: async () => canPickSeat },
     '../utils/className': require('../utils/className'),
     mongoose,
     bcryptjs: require('bcryptjs'), jsonwebtoken: jwt, '../utils/logger': logger,
@@ -151,6 +151,13 @@ test('老师设置不选座时，没有座位的学生登录后不进入选座�
   const skip = await setup({ seatOfIp: { current: null }, skipSeatSelection: true }).login(ELECTIVE);
   assert.equal(skip.statusCode, 200);
   assert.equal(skip.body.classInfo.needSelectSeat, false);
+});
+
+test('这台电脑不在机房或没有可选的座位时，没有座位的学生不进入选座页', async () => {
+  const res = await setup({ seatOfIp: { current: null }, canPickSeat: false }).login(ELECTIVE);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.user.seatNumber, null);
+  assert.equal(res.body.classInfo.needSelectSeat, false);
 });
 
 test('还没有登录记录的学生，以老师安排的座位上的电脑为绑定', async () => {

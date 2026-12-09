@@ -14,7 +14,7 @@ async function canManageClass(user, classId) {
 }
 const changesIp = r => (r.requestType === 'ip_change' || r.requestType === 'ip_and_device_conflict') && r.newIp;
 
-/** 同意换 IP 后，按新电脑登记的座位移动学生（座位上的同班同学被清空） */
+/** 同意换 IP 后，按新电脑登记的座位移动学生（座位上的同班同学被清空）；新电脑不在原座位时清空学生座位 */
 async function moveSeat(request) {
     if (!changesIp(request)) return null;
     const moved = await roomSeats.moveToSeatOfIp(request.studentId, request.classId, request.newIp);
@@ -192,7 +192,7 @@ const loginRequestController = {
 
             return res.json({
                 success: true,
-                message: seatMove ? `已同意，${seatMove.studentName} → ${seatMove.seat}` : '已同意',
+                message: seatMove ? `已同意，${seatMove.studentName} → ${seatMove.seat || '未分配座位'}` : '已同意',
                 seatMoves: seatMove ? [seatMove] : []
             });
         } catch (error) {

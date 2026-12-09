@@ -29,6 +29,7 @@ function setup({ students = [], members = [], rooms = [], classDoc = { _id: CLAS
     updateOne: async (f, u) => {
       const d = list.find(x => matches(x, f));
       if (d) Object.assign(d, u.$set || {});
+      if (d) Object.keys(u.$unset || {}).forEach(k => delete d[k]);
     }
   });
   const pushed = [];
@@ -119,12 +120,16 @@ test('教学班的座位记在成员记录里，不动行政班座位', async ()
   assert.equal(students[0].seatNumber, 'D4');
 });
 
-test('电脑没有登记、已在该座位、或班级没有机房时不移动', async () => {
+test('已在该座位、原座位没有确认电脑、或班级没有机房时不移动', async () => {
   const students = [{ _id: id(1), classId: CLASS, role: 'student', seatNumber: 'B1' }];
   const seats = [{ row: 0, col: 1, ip: '10.0.0.2' }];
   const { service } = setup({ students, rooms: [room(seats)] });
-  assert.equal(await service.moveToSeatOfIp(id(1), CLASS, '10.0.0.99'), null);
   assert.equal(await service.moveToSeatOfIp(id(1), CLASS, '10.0.0.2'), null);
+
+  // 原座位还没有确认电脑（如机房没导 IP 表）：无法判断学生在不在座位上
+  const noTable = setup({ students: [{ _id: id(1), classId: CLASS, role: 'student', seatNumber: 'C1' }], rooms: [room(seats)] });
+  assert.equal(await noTable.service.moveToSeatOfIp(id(1), CLASS, '10.0.0.99'), null);
+  assert.equal(noTable.students[0].seatNumber, 'C1');
 
   // 班级没选机房、全校有两个机房：不知道是哪个机房
   const two = setup({
@@ -197,4 +202,50 @@ test('登记窗口按学生座位推断电脑座位：人数足够且一致才�
   assert.match(byIp['10.0.0.4'].problem, /另一台电脑/);
   assert.equal(byIp['10.0.0.5'].online, true);
   assert.match(byIp['10.0.0.5'].problem, /没有学生座位/);
+});
+
+test('用机房外的电脑登录：原座位已确认是另一台电脑时清空座位', async () => {
+  const students = [{ _id: id(1), classId: CLASS, role: 'student', seatNumber: 'B1' }];
+  const { service } = setup({ students, rooms: [room([{ row: 0, col: 1, ip: '10.0.0.2' }])] });
+  const moved = await service.moveToSeatOfIp(id(1), CLASS, '192.168.5.20');
+  assert.equal(moved.seat, null);
+  assert.equal(moved.from, 'B1');
+  assert.equal(students[0].seatNumber, undefined);
+  // 回到原来的电脑：回到原座位
+  const back = await service.moveToSeatOfIp(id(1), CLASS, '10.0.0.2');
+  assert.equal(back.seat, 'B1');
+  assert.equal(students[0].seatNumber, 'B1');
+});
+
+test('教学班学生用机房外的电脑登录：清空成员记录里的座位', async () => {
+  const members = [{ class: CLASS, student: id(1), seatNumber: 'B1' }];
+  const { service } = setup({
+    members,
+    rooms: [room([{ row: 0, col: 1, ip: '10.0.0.2' }])],
+    classDoc: { _id: CLASS, type: 'elective', selectedClassroomLayout: ROOM }
+  });
+  const moved = await service.moveToSeatOfIp(id(1), CLASS, '10.0.0.99');
+  assert.equal(moved.seat, null);
+  assert.equal(members[0].seatNumber, null);
+});
+
+test('能否选座：这台电脑在别的机房或座位都已确认电脑时不用选', async () => {
+  const seats = [{ row: 0, col: 0, ip: '10.0.0.1' }, { row: 0, col: 1, ip: '10.0.0.2' }];
+  const small = { rows: 1, cols: 2 };
+  // 两个座位都确认了电脑：没有可选的座位
+  assert.equal(await setup({ rooms: [room(seats, small)] }).service.canPickSeat(CLASS, '10.0.0.9'), false);
+  // 还有空座位：可以选
+  assert.equal(await setup({ rooms: [room(seats.slice(0, 1), small)] }).service.canPickSeat(CLASS, '10.0.0.9'), true);
+  // 这台电脑登记在别的机房
+  const other = room([{ row: 0, col: 0, ip: '10.0.0.9' }], { _id: id(201), name: '二号机房' });
+  assert.equal(await setup({ rooms: [room([]), other] }).service.canPickSeat(CLASS, '10.0.0.9'), false);
+  // 班级没有机房：照旧选座
+  const none = setup({ rooms: [room([]), other], classDoc: { _id: CLASS, type: 'admin', selectedClassroomLayout: null } });
+  assert.equal(await none.service.canPickSeat(CLASS, '10.0.0.9'), true);
+});
+
+test('学生选座页只拿到已确认电脑的座位号', () => {
+  const { service } = setup();
+  const r = room([{ row: 0, col: 1, ip: '10.0.0.2' }, { row: 1, col: 0, ip: '10.0.0.3', status: 'pending' }, { row: 9, col: 0, ip: '10.0.0.4' }]);
+  assert.deepEqual([...service.computerSeatLabels(r)], ['B1']);
 });

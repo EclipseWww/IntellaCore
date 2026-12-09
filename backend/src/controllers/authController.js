@@ -240,9 +240,12 @@ const authController = {
           ...(handoff && { loginHandoff: { classId: null, ip: null, expiresAt: null } })
         });
         let seatNumber = membership ? (membership.seatNumber || null) : userWithClass.seatNumber;
-        // 座位跟着绑定的电脑走：这台电脑在机房里已确认时，座位为这台电脑的座位
-        const moved = await require('../services/roomSeats').moveToSeatOfIp(user._id, classObj, currentIp);
+        // 座位跟着绑定的电脑走：移到这台电脑的座位，或不在原座位上时清空座位
+        const roomSeats = require('../services/roomSeats');
+        const moved = await roomSeats.moveToSeatOfIp(user._id, classObj, currentIp);
         if (moved) seatNumber = moved.seat;
+        // 没有座位时进选座页；老师设置了不选座、这台电脑不在这个机房或没有可选的座位时直接进入
+        const needSelectSeat = !seatNumber && !classObj.skipSeatSelection && await roomSeats.canPickSeat(classObj, currentIp);
 
         const token = jwt.sign(
           {
@@ -274,8 +277,8 @@ const authController = {
             currentCourse: classObj.currentCourse,
             currentUnit: classObj.currentUnit,
             autoRedirectToLesson: classObj.autoRedirectToLesson,
-            // 是否需要选择座位（教学班的座位与行政班分开）；老师设置了不选座时直接进入
-            needSelectSeat: !seatNumber && !classObj.skipSeatSelection
+            // 是否需要选择座位（教学班的座位与行政班分开）
+            needSelectSeat
           }
         };
 

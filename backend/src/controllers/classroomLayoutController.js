@@ -77,8 +77,9 @@ exports.getLayouts = async (req, res) => {
       return res.status(403).json({ message: '无权访问机房布局' });
     }
     if (req.user.role === 'student') {
-      const layouts = await ClassroomLayout.find({}).select('name description rows cols').sort({ name: 1 }).lean();
-      return res.json(layouts);
+      // 学生选座：只给出已确认电脑的座位号（不能选），不返回 IP
+      const layouts = await ClassroomLayout.find({}).select('name description rows cols seats.row seats.col seats.status').sort({ name: 1 }).lean();
+      return res.json(layouts.map(({ seats, ...l }) => ({ ...l, computerSeats: roomSeats.computerSeatLabels({ ...l, seats }) })));
     }
     const layouts = await ClassroomLayout.find({})
       .select('name description rows cols seats.ip seats.status registration.code registration.expiresAt createdBy createdAt updatedAt')

@@ -4,7 +4,8 @@
  * 规则只有一条：学生绑定的 IP（换电脑要老师同意）是唯一依据，座位跟着绑定走——
  * 绑定的电脑在机房里已确认时，学生的座位就是这台电脑的座位。
  * - 保存机房记录（如导入 IP 表）后：按各班学生最后绑定的电脑更新座位图。
- * - 学生登录成功（含老师同意换电脑后）：座位为这台电脑的座位。
+ * - 学生登录成功（含老师同意换电脑后）：座位为这台电脑的座位；这台电脑没有座位、
+ *   而原座位已确认是另一台电脑时（学生不在原座位上），清空座位，回到未分配座位的学生里。
  * - 老师在座位图上把学生调到某个座位：绑定改为这个座位的电脑，学生到新座位直接登录。
  * 座位上原来的同班同学座位被清空。
  *
@@ -154,9 +155,22 @@ async function assignSeat(studentId, cls, seat) {
   return others;
 }
 
+/** 清空学生在该班级的座位 */
+async function clearSeat(studentId, cls) {
+  const sid = new mongoose.Types.ObjectId(String(toId(studentId)));
+  if (cls.type === 'elective') {
+    await ClassMembership.updateOne({ class: cls._id, student: sid }, { $set: { seatNumber: null } });
+  } else {
+    await User.updateOne({ _id: sid }, { $unset: { seatNumber: 1 } });
+  }
+}
+
 /**
- * 按这台电脑已确认的座位移动学生。没有确认的记录、或已经在这个座位上时不变。
- * 返回 { seat, from, cleared } 或 null。
+ * 座位跟着学生用的电脑走：
+ * - 这台电脑在机房里已确认：移到这台电脑的座位（已经在这个座位上时不变）；
+ * - 这台电脑没有已确认的座位，而原座位已确认是另一台电脑：学生不在原座位上，清空座位；
+ * - 原座位还没有确认电脑（如机房没导 IP 表）：无法判断，不变。
+ * 返回 { seat, from, cleared }（清空座位时 seat 为 null）或 null。
  */
 async function moveToSeatOfIp(studentId, classOrId, ip) {
   try {
@@ -165,9 +179,16 @@ async function moveToSeatOfIp(studentId, classOrId, ip) {
       cls = await Class.findById(toId(classOrId)).select('type selectedClassroomLayout').lean();
     }
     if (!cls) return null;
-    const seat = seatOfIp(await roomForClass(cls), ip);
-    if (!seat) return null;
+    const room = await roomForClass(cls);
+    if (!room) return null;
+    const seat = seatOfIp(room, ip);
     const from = await currentSeat(toId(studentId), cls);
+    if (!seat) {
+      if (!from || !ipOfSeat(room, from)) return null;
+      await clearSeat(toId(studentId), cls);
+      logger.info('学生不在原座位的电脑上，清空座位', { studentId: String(toId(studentId)), classId: String(cls._id), ip, from });
+      return { seat: null, from, cleared: [] };
+    }
     if (from === seat) return null;
     const cleared = await assignSeat(toId(studentId), cls, seat);
     logger.info('按电脑 IP 调整学生座位', { studentId: String(toId(studentId)), classId: String(cls._id), ip, from, seat, cleared: cleared.length });
@@ -176,6 +197,30 @@ async function moveToSeatOfIp(studentId, classOrId, ip) {
     // 座位调整失败不影响登录和审批
     logger.warn('按电脑 IP 调整座位失败', { error: error.message });
     return null;
+  }
+}
+
+/** 机房里已确认电脑的座位号（学生不能自己选这些座位） */
+function computerSeatLabels(room) {
+  return (room && room.seats || [])
+    .filter(s => isConfirmed(s) && inRoom(room, s.row, s.col))
+    .map(s => seatLabel(s.row, s.col));
+}
+
+/**
+ * 没有座位的学生要不要进选座页：班级没有机房时照旧选座；
+ * 这台电脑登记在别的机房（学生不在这个机房）、或座位都已确认了电脑（没有可选的座位）时不用选。
+ */
+async function canPickSeat(classOrId, ip) {
+  try {
+    const room = await roomForClass(classOrId);
+    if (!room) return true;
+    const value = normalizeIp(ip);
+    if (value && (await ipsUsedByOtherRooms(room._id, [value])).length) return false;
+    return new Set(computerSeatLabels(room)).size < room.rows * room.cols;
+  } catch (error) {
+    logger.warn('检查能否选座失败', { error: error.message });
+    return true;
   }
 }
 
@@ -510,7 +555,10 @@ module.exports = {
   roomForClass,
   currentSeat,
   assignSeat,
+  clearSeat,
   moveToSeatOfIp,
+  computerSeatLabels,
+  canPickSeat,
   checkStudentSeat,
   recordSeat,
   ipOfSeat,

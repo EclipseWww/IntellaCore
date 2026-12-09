@@ -102,6 +102,7 @@ const SeatSelection = () => {
     cols: DEFAULT_COLS
   });
   const [seatMap, setSeatMap] = useState({}); // seatNumber -> { _id, name }
+  const [computerSeats, setComputerSeats] = useState(new Set()); // 已确认是其他电脑的座位，不能选
   const [currentUser, setCurrentUser] = useState(null);
   const navigate = useNavigate();
 
@@ -149,6 +150,7 @@ const SeatSelection = () => {
         if (selected) {
           setSelectedLayoutId(selected._id);
           setLayout({ rows: selected.rows, cols: selected.cols, name: selected.name });
+          setComputerSeats(new Set(selected.computerSeats || []));
         } else {
           message.info('没有找到机房布局，使用默认配置');
           setLayout({ rows: DEFAULT_ROWS, cols: DEFAULT_COLS });
@@ -194,6 +196,7 @@ const SeatSelection = () => {
         cols: selectedLayout.cols,
         name: selectedLayout.name
       });
+      setComputerSeats(new Set(selectedLayout.computerSeats || []));
       // 重置已选择的座位
       setSelectedSeat(null);
     }
@@ -204,6 +207,10 @@ const SeatSelection = () => {
     const occupant = seatMap[seatNumber];
     if (occupant && occupant._id !== currentUser?.id) {
       message.warning('该座位已被占用');
+      return;
+    }
+    if (computerSeats.has(seatNumber)) {
+      message.warning('不是这台电脑的座位');
       return;
     }
     setSelectedSeat(seatNumber);
@@ -249,7 +256,7 @@ const SeatSelection = () => {
     const seatNumber = `${String.fromCharCode(65 + col)}${row + 1}`;
     const isSelected = selectedSeat === seatNumber;
     const occupant = seatMap[seatNumber];
-    const isOccupiedByOther = occupant && occupant._id !== currentUser?.id;
+    const isOccupiedByOther = (occupant && occupant._id !== currentUser?.id) || computerSeats.has(seatNumber);
 
     return (
       <div
