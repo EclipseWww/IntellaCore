@@ -32,13 +32,16 @@ exports.getQuizAnalytics = async (req, res) => {
     }
     
     // 获取分析数据
+    // 还没有学生提交：返回空结果，前端显示空状态
     if (!analytics) {
-      logger.warn('未找到测验分析数据', { quizId });
-      return res.status(404).json({ message: '未找到测验分析数据' });
+      return res.status(200).json({
+        success: true,
+        data: { empty: true, analytics: null, stats: null, questionDetails: {}, submissions: [], studentCount: 0 }
+      });
     }
     
-    // 构建查询条件，如果有班级ID则按班级筛选
-    const submissionQuery = { quizId };
+    // 只统计已提交的答卷（与缓存分析口径一致）
+    const submissionQuery = { quizId, status: 'SUBMITTED' };
     if (classId) {
       // 不直接查询 classId，而是通过关联的学生信息查询
       logger.info('按班级筛选测验提交记录', { quizId, classId });
@@ -345,6 +348,9 @@ exports.getQuizAnalytics = async (req, res) => {
         analytics: analyticsObj,
         stats,
         questionDetails,
+        empty: filteredSubmissions.length === 0,
+        // 去重后的作答人数（submissions 为人次）
+        studentCount: new Set(filteredSubmissions.map(s => String(s.studentId ? s.studentId._id : s.userId))).size,
         submissions: filteredSubmissions.map(s => ({
           id: s._id,
           student: s.studentId ? {
