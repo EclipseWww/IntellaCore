@@ -6,6 +6,12 @@ import { classroomLayoutAPI } from '../../services/api';
 const { Text, Paragraph } = Typography;
 
 const seatLabel = (row, col) => `${String.fromCharCode(65 + col)}${row + 1}`;
+// 帮助文字：鼠标悬停时显示
+const Hint = ({ title, children }) => (
+  <Tooltip title={title} mouseEnterDelay={0.3}>
+    <span style={{ cursor: 'help' }}>{children}</span>
+  </Tooltip>
+);
 const errorText = (error, fallback) => error?.response?.data?.message || fallback;
 
 const IP_RE = /\b(\d{1,3}(?:\.\d{1,3}){3})\b/;
@@ -190,7 +196,7 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
 
   return (
     <Modal
-      title={`座位与电脑：${layout.name}`}
+      title={<Hint title="学生座位跟随绑定的电脑。电脑确认后，座位图按绑定显示；老师调座位时，绑定一并改为新座位的电脑。">座位与电脑：{layout.name}</Hint>}
       className="room-modal"
       rootClassName="room-modal-root"
       open={open}
@@ -204,11 +210,11 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
       width={Math.min(1200, Math.max(680, cols * 140 + 80))}
     >
       <Space style={{ marginBottom: 12 }} wrap>
-        <Text>已确认 {confirmedCount}/{rows * cols}{pendingCount > 0 && <Text type="warning"> · 待确认 {pendingCount}</Text>}</Text>
-        <Button type="primary" disabled={!pendingCount} onClick={confirmAll}>全部确认</Button>
-        <Button onClick={() => setImportOpen(true)}>导入 IP 表</Button>
+        <Hint title="待确认：学生首次选座时自动记录，确认后才生效"><Text>已确认 {confirmedCount}/{rows * cols}{pendingCount > 0 && <Text type="warning"> · 待确认 {pendingCount}</Text>}</Text></Hint>
+        <Tooltip title="将待确认记录全部设为已确认"><Button type="primary" disabled={!pendingCount} onClick={confirmAll}>全部确认</Button></Tooltip>
+        <Tooltip title="从 Excel 粘贴 IP 和座位号"><Button onClick={() => setImportOpen(true)}>导入 IP 表</Button></Tooltip>
         <Popconfirm title="清空全部记录？" onConfirm={() => { setCells({}); setDirty(true); }} okText="清空" cancelText="取消">
-          <Button danger>全部清空</Button>
+          <Tooltip title="只清空电脑记录，学生座位不变"><Button danger>全部清空</Button></Tooltip>
         </Popconfirm>
       </Space>
       {loading ? <Text type="secondary">加载中…</Text> : (
@@ -222,7 +228,7 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
         </>
       )}
       <Modal
-        title="导入 IP 表"
+        title={<Hint title="每行一个 IP 和座位号，顺序不限，表头自动跳过。A1 即 A 列第 1 排。">导入 IP 表</Hint>}
         className="room-modal"
         rootClassName="room-modal-root"
         open={importOpen}
@@ -378,7 +384,7 @@ const RegistrationModal = ({ layout, open, onClose }) => {
       render: (_, row) => (
         <>
           <Text code>{row.ip}</Text>
-          {row.online && <Tag color="green" style={{ marginLeft: 6 }}>在线</Tag>}
+          {row.online && <Tooltip title="登记页已打开"><Tag color="green" style={{ marginLeft: 6 }}>在线</Tag></Tooltip>}
         </>
       )
     },
@@ -396,7 +402,7 @@ const RegistrationModal = ({ layout, open, onClose }) => {
       }
     },
     {
-      title: '推断',
+      title: <Hint title="绑定该电脑的学生中，最多人坐的座位。灰色表示不可靠。">推断</Hint>,
       key: 'suggest',
       render: (_, row) => (
         <Tooltip
@@ -452,17 +458,17 @@ const RegistrationModal = ({ layout, open, onClose }) => {
   ];
 
   return (
-    <Modal title={`登记电脑：${layout.name}`} open={open} onCancel={onClose} footer={null} width={920} className="room-modal" rootClassName="room-modal-root">
-      {progress && <Paragraph type="secondary">已确认 {progress.confirmed}/{progress.total}</Paragraph>}
+    <Modal title={<Hint title="把登记页推送到学生电脑，在教师机或学生电脑上确认座位。确认后，绑定该电脑的学生座位随之更新。">登记电脑：{layout.name}</Hint>} open={open} onCancel={onClose} footer={null} width={920} className="room-modal" rootClassName="room-modal-root">
+      {progress && <Paragraph type="secondary"><Hint title="已确认的电脑 / 座位总数">已确认 {progress.confirmed}/{progress.total}</Hint></Paragraph>}
       {reg ? (
         <>
           <div style={{ marginBottom: 8 }}>
-            <Text strong style={{ fontSize: 28, letterSpacing: 6 }}>{reg.code}</Text>
+            <Hint title="登记码，仅供老师使用"><Text strong style={{ fontSize: 28, letterSpacing: 6 }}>{reg.code}</Text></Hint>
             <Text type="secondary" style={{ marginLeft: 12 }}>
               {new Date(reg.expiresAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 失效
             </Text>
           </div>
-          <Paragraph><Text copyable={{ text: link }}>{link}</Text></Paragraph>
+          <Paragraph><Hint title="用教室管理软件推送到学生电脑，或在浏览器打开 /room-register 输入登记码"><Text copyable={{ text: link }}>{link}</Text></Hint></Paragraph>
           <Space style={{ marginBottom: 16 }}>
             <Button onClick={start} loading={busy}>延长 2 小时</Button>
             <Button danger onClick={stop} loading={busy}>结束登记</Button>
@@ -470,11 +476,11 @@ const RegistrationModal = ({ layout, open, onClose }) => {
         </>
       ) : (
         <div style={{ marginBottom: 16 }}>
-          <Button type="primary" icon={<QrcodeOutlined />} onClick={start} loading={busy}>开启登记</Button>
+          <Tooltip title="生成登记码，2 小时内有效"><Button type="primary" icon={<QrcodeOutlined />} onClick={start} loading={busy}>开启登记</Button></Tooltip>
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0', flexWrap: 'wrap', gap: 8 }}>
-        <Text strong>待确认的电脑 {list.length}</Text>
+        <Hint title="已打开登记页的电脑，以及有学生绑定但未确认的电脑"><Text strong>待确认的电脑 {list.length}</Text></Hint>
         <Popconfirm
           title={`按推断确认 ${bulkRows.length} 台电脑？`}
           okText="确认"
@@ -482,9 +488,11 @@ const RegistrationModal = ({ layout, open, onClose }) => {
           disabled={!bulkRows.length}
           onConfirm={() => confirm(bulkRows.map(row => ({ ip: row.ip, seat: row.suggestedSeat })), 'bulk')}
         >
-          <Button type="primary" disabled={!bulkRows.length} loading={confirming === 'bulk'}>
-            全部按推断确认 {bulkRows.length}
-          </Button>
+          <Tooltip title="仅确认推断可靠的电脑：至少 2 名学生、70% 以上坐同一座位、无冲突">
+            <Button type="primary" disabled={!bulkRows.length} loading={confirming === 'bulk'}>
+              全部按推断确认 {bulkRows.length}
+            </Button>
+          </Tooltip>
         </Popconfirm>
       </div>
       <Table
@@ -565,17 +573,17 @@ const ClassroomLayoutManagement = () => {
     { title: '行数', dataIndex: 'rows', key: 'rows' },
     { title: '列数', dataIndex: 'cols', key: 'cols' },
     {
-      title: '座位与电脑',
+      title: <Hint title="已确认的电脑 / 座位总数">座位与电脑</Hint>,
       key: 'seatCount',
       render: (_, record) => (
         <Space size={4}>
           <Text>{record.confirmedCount || 0}/{record.rows * record.cols}</Text>
           {record.pendingCount > 0 && <Tag color="orange">待确认 {record.pendingCount}</Tag>}
-          {record.registration?.code && new Date(record.registration.expiresAt) > new Date() && <Tag color="processing">登记中</Tag>}
+          {record.registration?.code && new Date(record.registration.expiresAt) > new Date() && <Tooltip title="登记码有效中"><Tag color="processing">登记中</Tag></Tooltip>}
         </Space>
       ),
     },
-    { title: '使用的班级', dataIndex: 'classCount', key: 'classCount', render: v => v || 0 },
+    { title: <Hint title="机房全校共用。班级在座位图下方选择机房；只有一个机房时，未选的班级也用它。">使用的班级</Hint>, dataIndex: 'classCount', key: 'classCount', render: v => v || 0 },
     { title: '创建者', key: 'createdBy', render: (_, record) => record.createdBy?.name || '-' },
     {
       title: '操作',
@@ -641,12 +649,12 @@ const ClassroomLayoutManagement = () => {
           <Form.Item name="description" label="描述">
             <Input.TextArea placeholder="请输入机房描述" />
           </Form.Item>
-          <Form.Item name="rows" label="行数" rules={[{ required: true, message: '请输入行数' }]}>
+          <Form.Item name="rows" label={<Hint title="缩小后，超出范围的电脑记录会被删除">行数</Hint>} rules={[{ required: true, message: '请输入行数' }]}>
             <InputNumber min={1} max={20} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="cols"
-            label="列数"
+            label={<Hint title="缩小后，超出范围的电脑记录会被删除">列数</Hint>}
             rules={[{ required: true, message: '请输入列数' }]}
           >
             <InputNumber min={1} max={20} style={{ width: '100%' }} />

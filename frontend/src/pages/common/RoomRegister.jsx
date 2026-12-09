@@ -105,7 +105,9 @@ const RoomRegister = () => {
   if (!code) {
     return page(
       <Card className="room-register-card" style={{ maxWidth: 360, margin: '80px auto' }}>
-        <Title level={4}>电脑登记</Title>
+        <Tooltip title="登记码在教师端“机房管理 → 登记电脑”中获取" mouseEnterDelay={0.3}>
+          <Title level={4} style={{ cursor: 'help', display: 'inline-block' }}>电脑登记</Title>
+        </Tooltip>
         <Input.Search
           placeholder="登记码"
           enterButton="打开"
@@ -195,11 +197,13 @@ const RoomRegister = () => {
     <Card className="room-register-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
         <Title level={4} style={{ margin: 0 }}>{data.roomName}</Title>
-        <Text type="secondary">{data.ip}</Text>
+        <Tooltip title="本机 IP" mouseEnterDelay={0.3}><Text type="secondary" style={{ cursor: 'help' }}>{data.ip}</Text></Tooltip>
       </div>
       <div className="room-register-seat" style={{ margin: '16px 0 4px', display: 'flex', alignItems: 'baseline', gap: 10 }}>
         <Text strong type={isConfirmed ? 'success' : undefined} style={{ fontSize: 34, lineHeight: 1 }}>{shownSeat || '—'}</Text>
-        <Text type={isConfirmed ? 'success' : 'warning'}>{isConfirmed ? '已确认' : '待确认'}</Text>
+        <Tooltip title={isConfirmed ? '如需更改，点选正确的座位后确认' : '按绑定本机的学生座位推断。核对后确认，不对请点选正确的座位'} mouseEnterDelay={0.3}>
+          <Text type={isConfirmed ? 'success' : 'warning'} style={{ cursor: 'help' }}>{isConfirmed ? '已确认' : '待确认'}</Text>
+        </Tooltip>
         {data.otherRoom && <Text type="secondary">已登记在“{data.otherRoom}”</Text>}
       </div>
       <div style={{ minHeight: 22, marginBottom: 16 }}>{studentLine}</div>

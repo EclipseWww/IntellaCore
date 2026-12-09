@@ -641,7 +641,9 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
               </div>
               {extraActions && <div style={{ marginTop: '8px' }}>{extraActions}</div>}
               <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
-                <span>学生登录后选座位</span>
+                <Tooltip title="关闭后，没有座位的学生登录时不进入选座页" mouseEnterDelay={0.3}>
+                  <span style={{ cursor: 'help' }}>学生登录后选座位</span>
+                </Tooltip>
                 <Switch
                   size="small"
                   checked={!skipSeatSelection}
