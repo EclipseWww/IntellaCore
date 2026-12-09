@@ -54,7 +54,7 @@ const WrongQuestionCard = ({ item, index }) => {
             </div>
 
             {item.showAnswers ? (
-                <div style={{ background: '#fafafa', padding: 12, borderRadius: 4 }}>
+                <div style={{ background: 'var(--lg-fafafa, #fafafa)', padding: 12, borderRadius: 4 }}>
                     <Text strong>解析：</Text>
                     <ReactMarkdown>{item.explanation || '暂无解析'}</ReactMarkdown>
                 </div>

@@ -39,6 +39,8 @@
   --lg-764ba2: #3b8ea5; --lg-c850c0: #3b8ea5;
   --lg-722ed1: #3b8ea5; --lg-9254de: #4f9db2;
   --lg-f9f0ff: #edf5f7; --lg-efdbff: #cde3e8;
+  /* 灰色、浅蓝色块和青色（测验等页面）：换成浅绿灰和青色 */
+  --lg-fafafa: #f6f9f7; --lg-f5f5f5: #f4f8f6; --lg-f0f5ff: #eef6f2; --lg-13c2c2: #3b8ea5;
   /* rgba(var(--lg-rgb-1890ff, 24, 144, 255), .2) 这类半透明蓝色 */
   --lg-rgb-1890ff: 47, 122, 98; --lg-rgb-096dd9: 36, 96, 77;
 }
@@ -432,3 +434,19 @@
 
 /* ===== 页面不可用（components/shared/PageUnavailable）；首次设置页（pages/common/Setup.jsx）的背景用 var(--lg-wallpaper, 原色) ===== */
 [data-skin="liquid-glass"] .page-unavailable { background: var(--lg-wallpaper); background-attachment: fixed; }
+
+/* ===== 学生测验（components/Quiz/student）：课时页里的测验、测验练习（自由练习、错题本、练习记录、未完成测验）
+   都是内容层：不透明白色卡片、浅绿灰描边和阴影；颜色由上面的 --lg-<原色> 变量换成绿色 ===== */
+[data-skin="liquid-glass"] .quiz-side-card.ant-card,
+[data-skin="liquid-glass"] .quiz-practice-card.ant-card,
+[data-skin="liquid-glass"] .free-practice-container .ant-card,
+[data-skin="liquid-glass"] .free-practice-container .timer-card {
+  background: #fff;
+  border-radius: 14px !important;
+  box-shadow: 0 0 0 1px var(--lg-card-border), 0 6px 18px rgba(31, 66, 52, .06) !important;
+}
+[data-skin="liquid-glass"] .quiz-question-no { border-color: #cfe3d8 !important; border-radius: 12px !important; font-weight: 600; }
+[data-skin="liquid-glass"] .quiz-practice-card .ant-tabs-nav::before { border-bottom-color: var(--lg-line); }
+[data-skin="liquid-glass"] .free-practice-container .indicator-btn { border-color: #dde7e1; }
+[data-skin="liquid-glass"] .quiz-result .qr-summary { background: #f6f9f7; border-color: var(--lg-card-border); }
+[data-skin="liquid-glass"] .quiz-result .qr-question { border-color: var(--lg-card-border); }

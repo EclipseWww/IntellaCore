@@ -79,6 +79,7 @@ const QuizPracticeModule = () => {
 
             <Card
                 bordered={false}
+                className="quiz-practice-card"
                 style={{
                     borderRadius: 16,
                     boxShadow: '0 2px 12px rgba(0,0,0,0.05)',

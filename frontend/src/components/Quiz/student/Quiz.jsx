@@ -851,6 +851,7 @@ const Quiz = ({
           <Col xs={24} lg={6} xl={6} xxl={5}>
             <Card
               bordered={false}
+              className="quiz-side-card"
               style={{ borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', position: 'sticky', top: 20 }}
               bodyStyle={{ padding: '20px 12px' }}
             >

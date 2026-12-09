@@ -124,7 +124,7 @@ const PracticeReview = ({ sessionId, onBack }) => {
                             </div>
 
                             <Divider orientation="left" style={{ margin: '12px 0' }}>解析</Divider>
-                            <div style={{ background: '#fafafa', padding: 12, borderRadius: 4 }}>
+                            <div style={{ background: 'var(--lg-fafafa, #fafafa)', padding: 12, borderRadius: 4 }}>
                                 <ReactMarkdown>{q.analysis || '暂无解析'}</ReactMarkdown>
                             </div>
 

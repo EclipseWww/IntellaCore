@@ -114,7 +114,7 @@ const QuizQuestion = ({
               width: '100%',
               marginBottom: '12px'
             }}>
-              <div style={{
+              <div className="quiz-question-no" style={{
                 minWidth: '60px',
                 height: '24px',
                 backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
@@ -187,7 +187,7 @@ const QuizQuestion = ({
               width: '100%',
               marginBottom: '12px'
             }}>
-              <div style={{
+              <div className="quiz-question-no" style={{
                 minWidth: '60px',
                 height: '24px',
                 backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
@@ -295,7 +295,7 @@ const QuizQuestion = ({
                 width: '100%',
                 marginBottom: '16px'
               }}>
-                <div style={{
+                <div className="quiz-question-no" style={{
                   minWidth: '60px',
                   height: '24px',
                   backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
@@ -341,7 +341,7 @@ const QuizQuestion = ({
                     minWidth: '600px'
                   }}>
                     <thead>
-                      <tr style={{ backgroundColor: '#fafafa' }}>
+                      <tr style={{ backgroundColor: 'var(--lg-fafafa, #fafafa)' }}>
                         <th style={{
                           padding: '12px 16px',
                           textAlign: 'left',
@@ -371,7 +371,7 @@ const QuizQuestion = ({
                     <tbody>
                       {question.matrixRows.map((row, rowIndex) => (
                         <tr key={row.id || rowIndex} style={{
-                          backgroundColor: rowIndex % 2 === 0 ? '#fff' : '#fafafa'
+                          backgroundColor: rowIndex % 2 === 0 ? '#fff' : 'var(--lg-fafafa, #fafafa)'
                         }}>
                           <td style={{
                             padding: '12px 16px',
@@ -433,7 +433,7 @@ const QuizQuestion = ({
                 width: '100%',
                 marginBottom: '12px'
               }}>
-                <div style={{
+                <div className="quiz-question-no" style={{
                   minWidth: '60px',
                   height: '24px',
                   backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',

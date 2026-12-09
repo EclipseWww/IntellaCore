@@ -74,7 +74,7 @@ const PendingQuizzes = () => {
                                 <div style={{
                                     width: 40,
                                     height: 40,
-                                    background: '#f0f5ff',
+                                    background: 'var(--lg-f0f5ff, #f0f5ff)',
                                     borderRadius: '50%',
                                     display: 'flex',
                                     alignItems: 'center',

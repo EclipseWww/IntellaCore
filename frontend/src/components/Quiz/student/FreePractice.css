@@ -70,8 +70,8 @@
 }
 
 .indicator-btn.active.answered {
-    background-color: #13c2c2;
-    border-color: #13c2c2;
+    background-color: var(--lg-13c2c2, #13c2c2);
+    border-color: var(--lg-13c2c2, #13c2c2);
     color: white;
 }
 
@@ -91,7 +91,7 @@
 .result-stat-item {
     text-align: center;
     padding: 16px;
-    background: #f5f5f5;
+    background: var(--lg-f5f5f5, #f5f5f5);
     border-radius: 8px;
 }
 
