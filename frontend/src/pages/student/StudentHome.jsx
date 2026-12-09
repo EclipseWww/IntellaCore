@@ -29,17 +29,19 @@ const SUBMISSION_PREVIEW = 8;
 const TYPING_RECENT = 5;
 const TYPING_CHART = 20;
 
+// 活动类型按“学生在做什么”分 4 个颜色家族（只用于类型图标，见 docs/LIQUID_GLASS_GUIDELINES.md 第五条）：
+// doc 文档作业（靛蓝）、answer 答题（玫红）、code 编程（琥珀）、diagram 图表（青），其余为中性灰
 export const ACTIVITY_TYPES = {
-  assignment: { label: '作业', icon: <FileTextOutlined /> },
-  quiz: { label: '测验', icon: <FormOutlined /> },
-  flowchart: { label: '流程图', icon: <PartitionOutlined /> },
-  spreadsheet: { label: '表格', icon: <TableOutlined /> },
-  fillBlank: { label: '填空', icon: <EditOutlined /> },
-  python: { label: 'Python', icon: <CodeOutlined /> },
-  html: { label: 'HTML', icon: <CodeOutlined /> },
-  resource: { label: '资源', icon: <FolderOutlined /> },
-  video: { label: '视频', icon: <VideoCameraOutlined /> },
-  link: { label: '链接', icon: <LinkOutlined /> },
+  assignment: { label: '作业', icon: <FileTextOutlined />, family: 'doc' },
+  quiz: { label: '测验', icon: <FormOutlined />, family: 'answer' },
+  fillBlank: { label: '填空', icon: <EditOutlined />, family: 'answer' },
+  python: { label: 'Python', icon: <CodeOutlined />, family: 'code' },
+  html: { label: 'HTML', icon: <CodeOutlined />, family: 'code' },
+  flowchart: { label: '流程图', icon: <PartitionOutlined />, family: 'diagram' },
+  spreadsheet: { label: '表格', icon: <TableOutlined />, family: 'diagram' },
+  resource: { label: '资源', icon: <FolderOutlined />, family: 'other' },
+  video: { label: '视频', icon: <VideoCameraOutlined />, family: 'other' },
+  link: { label: '链接', icon: <LinkOutlined />, family: 'other' },
 };
 
 const pad = n => String(n).padStart(2, '0');
@@ -271,7 +273,7 @@ const Submissions = ({ state, retry, onViewDetail }) => {
               <div className="sh-day-label">{group.label}</div>
               <ul className="sh-list">
                 {group.items.map(item => {
-                  const type = ACTIVITY_TYPES[item.type] || { label: '活动', icon: <FileTextOutlined /> };
+                  const type = ACTIVITY_TYPES[item.type] || { label: '活动', icon: <FileTextOutlined />, family: 'other' };
                   const result = submissionResult(item);
                   const canOpen = clickable(item);
                   const feedbackLabel = item.gradeSource?.includes('auto') ? '自动评阅' : '评语';
@@ -288,7 +290,7 @@ const Submissions = ({ state, retry, onViewDetail }) => {
                       className={`sh-row${canOpen ? ' is-clickable' : ''}`}
                       onClick={canOpen ? () => openItem(item) : undefined}
                     >
-                      <span className="sh-row-icon">{type.icon}</span>
+                      <span className={`sh-row-icon is-${type.family}`}>{type.icon}</span>
                       <div className="sh-row-main">
                         <div className="sh-row-title">{item.title || type.label}</div>
                         <div className="sh-row-sub">{sub}</div>
@@ -335,7 +337,8 @@ const SpeedTooltip = ({ active, payload }) => {
 
 const Typing = ({ state, retry, onOpenTyping }) => {
   const skin = useSkin();
-  const accent = skin === 'liquid-glass' ? '#2f7a62' : '#1677ff';
+  // 折线用辅助色（玻璃皮肤青色），不和按钮的主色抢
+  const accent = skin === 'liquid-glass' ? '#3b8ea5' : '#1677ff';
   const { records = [], stats = null } = state.data || {};
 
   const chart = useMemo(() => records.slice(0, TYPING_CHART).reverse().map((r, i) => ({

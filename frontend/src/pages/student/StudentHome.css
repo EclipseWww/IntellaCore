@@ -1,10 +1,13 @@
-/* 学生首页：一层浅描边分块，颜色随皮肤（玻璃皮肤下 --lg-* 有定义，显示绿色；默认皮肤用后面的原色） */
+/* 学生首页：一层浅描边分块。颜色分工（见 docs/LIQUID_GLASS_GUIDELINES.md 第五条）：
+   面板、描边、统计块用中性灰；主色（玻璃皮肤绿色、默认蓝色）只用于按钮、链接和选中状态；
+   活动类型图标用 4 个颜色家族；正确率、达标用绿橙红。 */
 .student-home {
   --sh-accent: var(--lg-accent, #1677ff);
   --sh-accent-soft: var(--lg-e6f4ff, #e6f4ff);
-  --sh-border: var(--lg-card-border, #f0f0f0);
-  --sh-line: var(--lg-line, #f5f5f5);
-  --sh-soft: var(--lg-fafafa, #fafafa);
+  --sh-accent-2: var(--lg-accent-2, #4096ff);
+  --sh-border: #ebebe8;
+  --sh-line: #f1f1ee;
+  --sh-soft: #f7f7f5;
   --sh-ink: var(--lg-ink, #262626);
   --sh-muted: var(--lg-muted, #8c8c8c);
   --sh-warn: var(--lg-faad14, #d48806);
@@ -26,9 +29,10 @@
 .sh-course.is-empty { color: var(--sh-muted); font-size: 13px; padding: 18px 20px; }
 .sh-course .ant-skeleton { padding: 2px 4px; }
 .sh-course-icon {
-  width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+  width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  background: var(--sh-accent-soft); color: var(--sh-accent); font-size: 18px;
+  background: linear-gradient(135deg, var(--sh-accent-2), var(--sh-accent)); color: #fff; font-size: 18px;
+  box-shadow: 0 4px 12px rgba(31, 66, 52, .16), inset 0 1px 0 rgba(255, 255, 255, .25);
 }
 .sh-course-main { flex: 1; min-width: 0; }
 .sh-course-meta { display: flex; gap: 6px; color: var(--sh-muted); font-size: 12px; line-height: 18px; white-space: nowrap; overflow: hidden; }
@@ -58,10 +62,16 @@
 .sh-row.is-clickable { cursor: pointer; transition: background .15s; }
 .sh-row.is-clickable:hover { background: var(--sh-soft); }
 .sh-row-icon {
-  width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+  --t: 140, 140, 140;
+  width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  background: var(--sh-accent-soft); color: var(--sh-accent); font-size: 15px;
+  background: rgba(var(--t), .12); color: rgb(var(--t)); font-size: 15px;
 }
+/* 活动类型颜色家族（已用配色校验：两两可区分，含色弱，白底对比度 >= 3:1） */
+.sh-row-icon.is-doc { --t: 85, 99, 214; }      /* #5563d6 作业 */
+.sh-row-icon.is-answer { --t: 210, 79, 128; }  /* #d24f80 测验、填空 */
+.sh-row-icon.is-code { --t: 196, 131, 42; }    /* #c4832a Python、HTML */
+.sh-row-icon.is-diagram { --t: 15, 156, 200; } /* #0f9cc8 流程图、表格 */
 .sh-row-main { flex: 1; min-width: 0; }
 .sh-row-title, .sh-row-sub, .sh-row-feedback { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-row-title { font-size: 14px; line-height: 22px; }

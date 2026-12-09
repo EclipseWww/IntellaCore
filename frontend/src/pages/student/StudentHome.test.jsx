@@ -184,6 +184,8 @@ test('quizzes show correct rate ring; hidden scores show 已提交; type chips f
   expect(rows()[0].textContent).not.toContain('6分');
   expect(rows()[1].textContent).toContain('已提交');
   expect(rows()[2].textContent).toContain('10分');
+  expect(rows()[0].querySelector('.sh-row-icon').className).toContain('is-answer');
+  expect(rows()[2].querySelector('.sh-row-icon').className).toContain('is-code');
   expect(container.textContent).toContain('测验平均正确率');
   const chips = [...container.querySelectorAll('.sh-chip')].map(c => c.textContent);
   expect(chips).toEqual(['全部', '测验', 'Python']);
