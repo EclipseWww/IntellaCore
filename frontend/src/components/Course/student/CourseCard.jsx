@@ -31,7 +31,7 @@ const styles = {
   header: {
     padding: '16px 20px',
     borderBottom: '1px solid #f0f0f0',
-    background: 'linear-gradient(135deg, #f0f7ff 0%, #ffffff 100%)'
+    background: 'linear-gradient(135deg, var(--lg-f0f7ff, #f0f7ff) 0%, #ffffff 100%)'
   },
   title: {
     fontSize: '18px',
@@ -43,7 +43,7 @@ const styles = {
   },
   icon: {
     fontSize: '22px',
-    color: '#1890ff',
+    color: 'var(--lg-1890ff, #1890ff)',
     marginRight: '12px'
   },
   content: {

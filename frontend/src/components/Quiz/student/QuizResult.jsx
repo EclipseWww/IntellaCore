@@ -67,7 +67,7 @@ const QuizResult = ({ submission, quiz, settings, mode, canAttemptAgain, attempt
         }}>
           <div style={{ display: 'flex', alignItems: 'center' }}>
             <Text type="secondary" style={{ marginRight: '8px', fontSize: '13px' }}>得分</Text>
-            <Text strong style={{ fontSize: '16px', color: '#1890ff' }}>{score}</Text>
+            <Text strong style={{ fontSize: '16px', color: 'var(--lg-1890ff, #1890ff)' }}>{score}</Text>
           </div>
           <div style={{ display: 'flex', alignItems: 'center' }}>
             <Text type="secondary" style={{ marginRight: '8px', fontSize: '13px' }}>正确率</Text>

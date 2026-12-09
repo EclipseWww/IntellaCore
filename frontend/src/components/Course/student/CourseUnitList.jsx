@@ -33,7 +33,7 @@ const styles = {
   },
   unitIcon: {
     fontSize: '22px',
-    color: '#1890ff',
+    color: 'var(--lg-1890ff, #1890ff)',
     marginRight: '12px'
   },
   unitTitle: {
@@ -57,12 +57,12 @@ const styles = {
     border: '1px solid #f0f0f0'
   },
   lessonItemActive: {
-    backgroundColor: '#e6f7ff',
-    borderColor: '#91d5ff'
+    backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
+    borderColor: 'var(--lg-91d5ff, #91d5ff)'
   },
   lessonIcon: {
     fontSize: '18px',
-    color: '#1890ff',
+    color: 'var(--lg-1890ff, #1890ff)',
     marginRight: '12px'
   },
   lessonTitle: {
@@ -88,9 +88,9 @@ const styles = {
     border: '1px solid #b7eb8f'
   },
   statusTagInProgress: {
-    backgroundColor: '#e6f7ff',
-    color: '#1890ff',
-    border: '1px solid #91d5ff',
+    backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
+    color: 'var(--lg-1890ff, #1890ff)',
+    border: '1px solid var(--lg-91d5ff, #91d5ff)',
     minWidth: '70px'
   },
   objectives: {

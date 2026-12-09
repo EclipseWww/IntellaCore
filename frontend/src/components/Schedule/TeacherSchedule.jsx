@@ -517,8 +517,8 @@ const ScheduleGrid = ({ config, classes, courses }) => {
                         : setCell({ occ: null, date, weekday, period: p.index, cancelAdjustment: cancelled.find(a => a.date === date && a.period === p.index) })}
                       style={{
                         minHeight: 78, padding: 6, cursor: 'pointer', borderBottom: '1px solid #eef1ef', borderLeft: '1px solid #eef1ef',
-                        background: over === key ? '#e6f4ff' : (date === today && view === 'week' ? '#fbfdfb' : '#fff'),
-                        outline: over === key ? '2px dashed #1677ff' : 'none', outlineOffset: -3
+                        background: over === key ? 'var(--lg-e6f4ff, #e6f4ff)' : (date === today && view === 'week' ? '#fbfdfb' : '#fff'),
+                        outline: over === key ? '2px dashed var(--lg-1677ff, #1677ff)' : 'none', outlineOffset: -3
                       }}>
                       {view === 'template' ? renderTemplateCell(weekday, p) : renderWeekCell(date, weekday, p)}
                     </div>

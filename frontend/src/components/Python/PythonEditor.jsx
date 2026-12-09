@@ -410,7 +410,7 @@ const PythonEditor = ({
             <Modal
                 title={
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <BookOutlined style={{ color: '#1890ff' }} />
+                        <BookOutlined style={{ color: 'var(--lg-1890ff, #1890ff)' }} />
                         <span>语法参考</span>
                     </div>
                 }
@@ -422,7 +422,7 @@ const PythonEditor = ({
             >
                 {selectedSyntax && (
                     <div className="syntax-reference-content">
-                        <h3 style={{ color: '#1890ff', marginBottom: 8 }}>{selectedSyntax.title}</h3>
+                        <h3 style={{ color: 'var(--lg-1890ff, #1890ff)', marginBottom: 8 }}>{selectedSyntax.title}</h3>
                         <p style={{ color: '#666', marginBottom: 16 }}>{selectedSyntax.description}</p>
                         <div style={{ marginBottom: 16 }}>
                             <div style={{ fontWeight: 500, marginBottom: 8, color: '#333' }}>基本语法</div>

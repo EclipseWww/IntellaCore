@@ -353,7 +353,7 @@ const QuestionGenerator = () => {
                     <Badge
                       count={index + 1}
                       style={{
-                        backgroundColor: '#1890ff',
+                        backgroundColor: 'var(--lg-1890ff, #1890ff)',
                         marginRight: '8px'
                       }}
                     />
@@ -633,7 +633,7 @@ const QuestionGenerator = () => {
                 <Text strong>知识点：</Text>
                 <div style={{
                   marginTop: '0.5rem',
-                  background: '#f0f7ff',
+                  background: 'var(--lg-f0f7ff, #f0f7ff)',
                   padding: '8px 12px',
                   borderRadius: '6px',
                   border: '1px solid #e6f0ff'

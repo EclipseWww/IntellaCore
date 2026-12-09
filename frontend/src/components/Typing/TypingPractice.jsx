@@ -482,7 +482,7 @@ const TypingPractice = ({
                       notificationDescription += `，获得积分：${formatPoints(response.pointsEarned)}`;
                     }
 
-                    notificationIcon = <RocketOutlined style={{ color: '#1890ff' }} />;
+                    notificationIcon = <RocketOutlined style={{ color: 'var(--lg-1890ff, #1890ff)' }} />;
                   }
                 } else if (response.speed >= targetSpeed * 1.2) {
                   // 如果没有历史记录但成绩特别好（超过目标的120%）
@@ -641,7 +641,7 @@ const TypingPractice = ({
                 notificationDescription += `，获得积分：${formatPoints(response.pointsEarned)}`;
               }
 
-              notificationIcon = <RocketOutlined style={{ color: '#1890ff' }} />;
+              notificationIcon = <RocketOutlined style={{ color: 'var(--lg-1890ff, #1890ff)' }} />;
             }
           } else if (response.speed >= targetSpeed * 1.2) {
             notificationMessage = '惊人的表现！';
@@ -905,10 +905,10 @@ const TypingPractice = ({
                 <Col span={24}>
                   <Space size="large">
                     <Text type="secondary">
-                      目标速度：<Text strong style={{ color: '#1890ff' }}>{targetSpeed}</Text> 字/分钟
+                      目标速度：<Text strong style={{ color: 'var(--lg-1890ff, #1890ff)' }}>{targetSpeed}</Text> 字/分钟
                     </Text>
                     <Text type="secondary">
-                      目标准确率：<Text strong style={{ color: '#1890ff' }}>{targetAccuracy}</Text>%
+                      目标准确率：<Text strong style={{ color: 'var(--lg-1890ff, #1890ff)' }}>{targetAccuracy}</Text>%
                     </Text>
                   </Space>
                 </Col>
@@ -969,7 +969,7 @@ const TypingPractice = ({
                 padding: '8px 16px',
                 background: completionResult.isPassed
                   ? 'linear-gradient(135deg, rgba(82, 196, 26, 0.95), rgba(56, 158, 13, 0.95))'
-                  : 'linear-gradient(135deg, rgba(24, 144, 255, 0.95), rgba(9, 109, 217, 0.95))',
+                  : 'linear-gradient(135deg, rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.95), rgba(var(--lg-rgb-096dd9, 9, 109, 217), 0.95))',
                 borderRadius: '8px 8px 0 0',
                 zIndex: 1,
                 gap: '12px',

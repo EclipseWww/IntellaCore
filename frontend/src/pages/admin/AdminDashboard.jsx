@@ -1295,7 +1295,7 @@ const AdminDashboard = () => {
                             fontSize: '16px',
                             fontWeight: 'bold',
                             marginBottom: 12,
-                            color: '#1890ff',
+                            color: 'var(--lg-1890ff, #1890ff)',
                             borderBottom: '1px solid #f0f0f0',
                             paddingBottom: 8
                           }}>

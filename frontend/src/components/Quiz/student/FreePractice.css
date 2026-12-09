@@ -58,9 +58,9 @@
 }
 
 .indicator-btn.active {
-    background-color: #1890ff;
+    background-color: var(--lg-1890ff, #1890ff);
     color: white;
-    border-color: #1890ff;
+    border-color: var(--lg-1890ff, #1890ff);
 }
 
 .indicator-btn.answered {

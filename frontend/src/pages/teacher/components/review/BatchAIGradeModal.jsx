@@ -68,7 +68,7 @@ const BatchAIGradeModal = ({ allSubmissions, batchAICompleted, batchAIModalVisib
     <Modal
       title={
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <ThunderboltOutlined style={{ color: '#1890ff', marginRight: 8 }} />
+          <ThunderboltOutlined style={{ color: 'var(--lg-1890ff, #1890ff)', marginRight: 8 }} />
           批量AI评阅Python作业
           {selectedClass && <Tag color="blue" style={{ marginLeft: 8 }}>{selectedClass}</Tag>}
         </div>

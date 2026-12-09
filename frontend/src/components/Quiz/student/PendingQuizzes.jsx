@@ -80,7 +80,7 @@ const PendingQuizzes = () => {
                                     alignItems: 'center',
                                     justifyContent: 'center'
                                 }}>
-                                    <FileTextOutlined style={{ color: '#1890ff', fontSize: 20 }} />
+                                    <FileTextOutlined style={{ color: 'var(--lg-1890ff, #1890ff)', fontSize: 20 }} />
                                 </div>
                                 <Space direction="vertical" size={0}>
                                     <Text strong>{item.title}</Text>

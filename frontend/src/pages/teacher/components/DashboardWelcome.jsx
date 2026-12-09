@@ -17,7 +17,7 @@ const DashboardWelcome = () => {
             padding: '40px'
         }}>
             <Result
-                icon={<AppstoreOutlined style={{ color: '#1890ff', fontSize: '72px' }} />}
+                icon={<AppstoreOutlined style={{ color: 'var(--lg-1890ff, #1890ff)', fontSize: '72px' }} />}
                 title={
                     <Title level={2} style={{ marginBottom: '16px' }}>
                         欢迎来到教师工作台

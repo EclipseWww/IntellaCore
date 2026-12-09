@@ -55,7 +55,7 @@
 .rich-text-editor .ql-snow .ql-toolbar .ql-picker-item:hover,
 .rich-text-editor .ql-snow.ql-toolbar .ql-picker-item.ql-selected,
 .rich-text-editor .ql-snow .ql-toolbar .ql-picker-item.ql-selected {
-  color: #1890ff;
+  color: var(--lg-1890ff, #1890ff);
 }
 
 .rich-text-editor .ql-snow.ql-toolbar button:hover .ql-stroke,
@@ -66,7 +66,7 @@
 .rich-text-editor .ql-snow .ql-toolbar button.ql-active .ql-stroke,
 .rich-text-editor .ql-snow.ql-toolbar .ql-picker-label:hover .ql-stroke,
 .rich-text-editor .ql-snow .ql-toolbar .ql-picker-label:hover .ql-stroke {
-  stroke: #1890ff;
+  stroke: var(--lg-1890ff, #1890ff);
 }
 
 .rich-text-editor .ql-snow.ql-toolbar button:hover .ql-fill,
@@ -78,7 +78,7 @@
 .rich-text-editor .ql-snow.ql-toolbar .ql-picker-label:hover .ql-fill,
 .rich-text-editor .ql-snow .ql-toolbar .ql-picker-label:hover .ql-fill,
 .rich-text-editor .ql-snow.ql-toolbar button.ql-active .ql-stroke.ql-fill {
-  fill: #1890ff;
+  fill: var(--lg-1890ff, #1890ff);
 }
 
 /* 代码块样式 */
@@ -94,10 +94,10 @@
 
 /* 图片调整手柄样式 */
 .rich-text-editor .ql-editor .image-resizer {
-  border: 1px dashed #1890ff;
+  border: 1px dashed var(--lg-1890ff, #1890ff);
 }
 
 .rich-text-editor .ql-editor .image-resizer .handle {
-  background-color: #1890ff;
+  background-color: var(--lg-1890ff, #1890ff);
   border: 1px solid #fff;
 }

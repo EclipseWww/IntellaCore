@@ -219,7 +219,7 @@ const CrowdfundingListView = ({ onViewDetails, isEmbedded = false, maxDisplay })
           {/* 奖励信息 */}
           <div style={{ fontSize: '12px', marginBottom: '8px' }}>
             <Space>
-              <TrophyOutlined style={{ color: item.status === 'expired' ? '#d9d9d9' : '#1890ff' }} />
+              <TrophyOutlined style={{ color: item.status === 'expired' ? '#d9d9d9' : 'var(--lg-1890ff, #1890ff)' }} />
               {item.reward && item.reward.type === 'network_time' && (
                 <Tag color={item.status === 'expired' ? 'default' : 'blue'} style={{ margin: 0 }}>
                   {`上网时间 ${item.reward.duration || 0} 分钟`}
@@ -254,7 +254,7 @@ const CrowdfundingListView = ({ onViewDetails, isEmbedded = false, maxDisplay })
             justifyContent: 'space-between',
             alignItems: 'center'
           }}>
-            <Text style={{ fontSize: '13px', color: '#1890ff' }}>
+            <Text style={{ fontSize: '13px', color: 'var(--lg-1890ff, #1890ff)' }}>
               目标: <Text strong>{item.targetPoints}</Text> 积分
             </Text>
             <Button 

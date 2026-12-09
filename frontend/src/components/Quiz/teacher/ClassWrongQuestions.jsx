@@ -11,7 +11,7 @@ const { Text, Title } = Typography;
 const TYPE_LABELS = { SINGLE_CHOICE: '单选', TRUE_FALSE: '判断', MULTIPLE_CHOICE: '多选' };
 
 // 错误率颜色：越高越红
-const rateColor = (rate) => (rate >= 60 ? '#ff4d4f' : rate >= 30 ? '#fa8c16' : '#1677ff');
+const rateColor = (rate) => (rate >= 60 ? '#ff4d4f' : rate >= 30 ? '#fa8c16' : 'var(--lg-1677ff, #1677ff)');
 
 // 展开行：题目全文、各选项被选人次、仍未掌握的学生
 const QuestionDetail = ({ item }) => {
@@ -188,7 +188,7 @@ const ClassWrongQuestions = () => {
                         { label: '自由练习', value: 'practice' }
                     ]}
                 />
-                <ReloadOutlined onClick={fetchStats} style={{ cursor: 'pointer', color: '#1677ff' }} title="刷新" />
+                <ReloadOutlined onClick={fetchStats} style={{ cursor: 'pointer', color: 'var(--lg-1677ff, #1677ff)' }} title="刷新" />
             </Space>
             <Table
                 rowKey="questionId"

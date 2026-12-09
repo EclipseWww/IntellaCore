@@ -922,7 +922,7 @@ const ClassroomManagement = () => {
       {loadingActivities ? (
         <div style={{
           padding: '12px',
-          background: '#f0f7ff',
+          background: 'var(--lg-f0f7ff, #f0f7ff)',
           borderRadius: '8px',
           border: '1px solid #d6e8ff',
           display: 'flex',
@@ -936,7 +936,7 @@ const ClassroomManagement = () => {
       ) : activities.length > 0 ? (
         <div className="classroom-activities" style={{
           padding: '12px',
-          background: '#f0f7ff',
+          background: 'var(--lg-f0f7ff, #f0f7ff)',
           borderRadius: '8px',
           border: '1px solid #d6e8ff',
           marginBottom: '16px'
@@ -1005,7 +1005,7 @@ const ClassroomManagement = () => {
       ) : (
         <div style={{
           padding: '12px',
-          background: '#f0f7ff',
+          background: 'var(--lg-f0f7ff, #f0f7ff)',
           borderRadius: '8px',
           border: '1px solid #d6e8ff',
           display: 'flex',

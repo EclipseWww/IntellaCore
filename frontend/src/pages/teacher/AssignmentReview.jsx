@@ -1513,7 +1513,7 @@ const AssignmentReview = () => {
 
         const gradeColors = {
           'A': '#52c41a',
-          'B': '#1890ff',
+          'B': 'var(--lg-1890ff, #1890ff)',
           'C': '#faad14',
           'D': '#ff7a45',
           'E': '#ff4d4f',
@@ -1595,7 +1595,7 @@ const AssignmentReview = () => {
   const getScoreBorderColor = (score) => {
     if (score === undefined) return '#d9d9d9';
     if (score >= 9) return '#389e0d';
-    if (score >= 7) return '#096dd9';
+    if (score >= 7) return 'var(--lg-096dd9, #096dd9)';
     if (score >= 5) return '#d48806';
     if (score >= 3) return '#d4380d';
     if (score >= 1) return '#cf1322';
@@ -2381,8 +2381,8 @@ const AssignmentReview = () => {
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            backgroundColor: spreadsheetCurrentIndex === index ? '#e6f7ff' : 'transparent',
-                            borderLeft: spreadsheetCurrentIndex === index ? '3px solid #1890ff' : '3px solid transparent'
+                            backgroundColor: spreadsheetCurrentIndex === index ? 'var(--lg-e6f7ff, #e6f7ff)' : 'transparent',
+                            borderLeft: spreadsheetCurrentIndex === index ? '3px solid var(--lg-1890ff, #1890ff)' : '3px solid transparent'
                           }}
                         >
                           <Space>
@@ -2773,7 +2773,7 @@ const AssignmentReview = () => {
                             onClick={handleSortChange}
                             icon={<SortAscendingOutlined style={{ 
                                 transform: sortMode === 'desc' ? 'rotate(180deg)' : 'none',
-                                color: sortMode !== 'none' ? '#1890ff' : 'inherit'
+                                color: sortMode !== 'none' ? 'var(--lg-1890ff, #1890ff)' : 'inherit'
                             }}/>}
                             title="切换排序 (默认/降序/升序)"
                         />
@@ -2796,8 +2796,8 @@ const AssignmentReview = () => {
                             onClick={() => handlePreview(submission, index)}
                             style={{
                               padding: '12px',
-                              backgroundColor: isSelected ? '#e6f7ff' : '#fff',
-                              borderLeft: isSelected ? '3px solid #1890ff' : '3px solid transparent',
+                              backgroundColor: isSelected ? 'var(--lg-e6f7ff, #e6f7ff)' : '#fff',
+                              borderLeft: isSelected ? '3px solid var(--lg-1890ff, #1890ff)' : '3px solid transparent',
                               cursor: 'pointer',
                               display: 'flex',
                               alignItems: 'center',
@@ -2841,7 +2841,7 @@ const AssignmentReview = () => {
                                       position: 'absolute',
                                       top: -5,
                                       right: -5,
-                                      backgroundColor: '#1890ff',
+                                      backgroundColor: 'var(--lg-1890ff, #1890ff)',
                                       borderRadius: '50%',
                                       width: '16px',
                                       height: '16px',

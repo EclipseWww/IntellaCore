@@ -187,7 +187,7 @@ const Logs = ({ embedded = false }) => {
     if (l.includes('error')) return { color: '#ff4d4f', bg: '#fff2f0', icon: <CloseCircleOutlined />, text: 'ERROR' };
     if (l.includes('warn')) return { color: '#faad14', bg: '#fffbe6', icon: <WarningOutlined />, text: 'WARN' };
     if (l.includes('debug')) return { color: '#8c8c8c', bg: '#fafafa', icon: <BugOutlined />, text: 'DEBUG' };
-    return { color: '#1890ff', bg: '#e6f7ff', icon: <InfoCircleOutlined />, text: 'INFO' };
+    return { color: 'var(--lg-1890ff, #1890ff)', bg: 'var(--lg-e6f7ff, #e6f7ff)', icon: <InfoCircleOutlined />, text: 'INFO' };
   };
 
   // 格式化时间
@@ -234,7 +234,7 @@ const Logs = ({ embedded = false }) => {
             <Statistic
               title="总日志条数"
               value={logStats.total}
-              valueStyle={{ color: '#1890ff' }}
+              valueStyle={{ color: 'var(--lg-1890ff, #1890ff)' }}
               prefix={<FileTextOutlined />}
             />
           </Card>
@@ -316,7 +316,7 @@ const Logs = ({ embedded = false }) => {
                   cursor: 'pointer',
                   transition: 'all 0.2s',
                 }}
-                onMouseEnter={(e) => e.currentTarget.style.borderColor = '#1890ff'}
+                onMouseEnter={(e) => e.currentTarget.style.borderColor = 'var(--lg-1890ff, #1890ff)'}
                 onMouseLeave={(e) => e.currentTarget.style.borderColor = '#f0f0f0'}
               >
                 <div style={{ fontWeight: 500, marginBottom: 8 }}>{item.name}</div>
@@ -366,7 +366,7 @@ const Logs = ({ embedded = false }) => {
           <Space style={{ width: '100%', justifyContent: 'space-between' }}>
             <Space>
               <span>实时日志</span>
-              <Badge count={filteredLogs.length} style={{ backgroundColor: '#1890ff' }} />
+              <Badge count={filteredLogs.length} style={{ backgroundColor: 'var(--lg-1890ff, #1890ff)' }} />
             </Space>
             <Space>
               <Tooltip title="自动刷新 (5秒)">

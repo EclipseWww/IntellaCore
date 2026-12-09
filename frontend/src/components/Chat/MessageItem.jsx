@@ -16,7 +16,7 @@ style.textContent = `
     display: inline-block;
     width: 2px;
     height: 1.2em;
-    background-color: #1890ff;
+    background-color: var(--lg-1890ff, #1890ff);
     vertical-align: text-bottom;
     animation: blink 1s step-end infinite;
     margin-left: 1px;
@@ -31,13 +31,13 @@ style.textContent = `
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
   .user-message {
-    border-left: 3px solid #1890ff;
+    border-left: 3px solid var(--lg-1890ff, #1890ff);
   }
   .ai-message {
     border-left: 3px solid #52c41a;
   }
   .system-message {
-    border-left: 3px solid #722ed1;
+    border-left: 3px solid var(--lg-722ed1, #722ed1);
   }
   .message-type-badge {
     position: absolute;
@@ -65,18 +65,18 @@ style.textContent = `
     margin-left: 8px;
     border-radius: 4px;
     background: #f0f5ff;
-    color: #1890ff;
+    color: var(--lg-1890ff, #1890ff);
     border: 1px solid #d6e4ff;
   }
   .course-badge {
-    background: #1890ff;
+    background: var(--lg-1890ff, #1890ff);
     color: white;
     padding: 2px 8px;
     border-radius: 12px;
     font-size: 12px;
     font-weight: bold;
     margin-left: 10px;
-    box-shadow: 0 2px 5px rgba(24, 144, 255, 0.3);
+    box-shadow: 0 2px 5px rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.3);
   }
 `;
 document.head.appendChild(style);
@@ -224,8 +224,8 @@ const MessageItem = ({ message = {}, currentResponse, onApprove, onReject, showA
           className="message-card system-message"
           style={{ 
             marginBottom: 12, 
-            background: '#f9f0ff', 
-            borderColor: '#efdbff'
+            background: 'var(--lg-f9f0ff, #f9f0ff)', 
+            borderColor: 'var(--lg-efdbff, #efdbff)'
           }}
         >
           <div style={{ padding: '4px 0' }}>
@@ -252,8 +252,8 @@ const MessageItem = ({ message = {}, currentResponse, onApprove, onReject, showA
                   <Avatar 
                     icon={<UserOutlined />} 
                     style={{ 
-                      background: 'linear-gradient(135deg, #1890ff, #096dd9)',
-                      boxShadow: '0 2px 5px rgba(24, 144, 255, 0.3)'
+                      background: 'linear-gradient(135deg, var(--lg-1890ff, #1890ff), var(--lg-096dd9, #096dd9))',
+                      boxShadow: '0 2px 5px rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.3)'
                     }}
                   />
                   <div style={{ flex: 1 }}>

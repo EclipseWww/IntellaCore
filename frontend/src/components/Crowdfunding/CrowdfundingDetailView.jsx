@@ -258,7 +258,7 @@ const CrowdfundingDetailView = ({ crowdfundingId, onBack }) => {
                     <TrophyOutlined style={{ 
                       fontSize: '20px', 
                       marginRight: '10px', 
-                      color: crowdfunding.status === 'expired' ? '#d9d9d9' : '#1890ff' 
+                      color: crowdfunding.status === 'expired' ? '#d9d9d9' : 'var(--lg-1890ff, #1890ff)' 
                     }} />
                     <div>
                       <Text type="secondary">奖励</Text>
@@ -348,10 +348,10 @@ const CrowdfundingDetailView = ({ crowdfundingId, onBack }) => {
             {/* 用户参与情况 */}
             {userParticipation.hasParticipated && (
               <div style={{ 
-                background: '#e6f7ff', 
+                background: 'var(--lg-e6f7ff, #e6f7ff)', 
                 padding: '15px', 
                 borderRadius: '8px',
-                border: '1px solid #91d5ff'
+                border: '1px solid var(--lg-91d5ff, #91d5ff)'
               }}>
                 <Title level={5}>我的参与</Title>
                 <Row gutter={[16, 8]}>
@@ -461,7 +461,7 @@ const CrowdfundingDetailView = ({ crowdfundingId, onBack }) => {
                             <Text type="secondary">{formatDateTime(item.latestContribution)}</Text>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <div style={{ color: '#1890ff', fontWeight: 'bold' }}>
+                            <div style={{ color: 'var(--lg-1890ff, #1890ff)', fontWeight: 'bold' }}>
                               +{formatPoints(item.latestPoints)} 积分
                             </div>
                             {item.latestMessage && (

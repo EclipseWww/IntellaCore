@@ -46,10 +46,10 @@ const styles = {
     position: 'relative'
   },
   occupiedSeat: {
-    borderColor: '#91d5ff'
+    borderColor: 'var(--lg-91d5ff, #91d5ff)'
   },
   onlineSeat: {
-    borderColor: '#91d5ff'
+    borderColor: 'var(--lg-91d5ff, #91d5ff)'
   },
   offlineSeat: {
     borderColor: '#d9d9d9',
@@ -454,7 +454,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
                 student.submissionStats?.total || 0
               ) : '#f0f0f0' : // 未在线学生使用灰色背景
               'white',
-            borderColor: isOnline ? '#91d5ff' : '#d9d9d9'  // 未在线学生和空座位都使用灰色边框
+            borderColor: isOnline ? 'var(--lg-91d5ff, #91d5ff)' : '#d9d9d9'  // 未在线学生和空座位都使用灰色边框
           }}
           onClick={() => student && handleStudentClick(student)}
         >

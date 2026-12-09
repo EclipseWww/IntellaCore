@@ -229,7 +229,7 @@ const GameContainer = ({
       {/* 顶部控制栏 */}
       <div style={{ 
         padding: '10px 20px',
-        background: 'linear-gradient(90deg, #1890ff, #096dd9)',
+        background: 'linear-gradient(90deg, var(--lg-1890ff, #1890ff), var(--lg-096dd9, #096dd9))',
         color: 'white',
         display: 'flex',
         justifyContent: 'space-between',
@@ -289,8 +289,8 @@ const GameContainer = ({
         strokeWidth={4}
         style={{ margin: 0 }}
         strokeColor={{
-          from: timeRemaining < 60 ? '#ff4d4f' : timeRemaining < 300 ? '#faad14' : '#1890ff',
-          to: timeRemaining < 60 ? '#ff7875' : timeRemaining < 300 ? '#ffc53d' : '#69c0ff',
+          from: timeRemaining < 60 ? '#ff4d4f' : timeRemaining < 300 ? '#faad14' : 'var(--lg-1890ff, #1890ff)',
+          to: timeRemaining < 60 ? '#ff7875' : timeRemaining < 300 ? '#ffc53d' : 'var(--lg-69c0ff, #69c0ff)',
         }}
       />
       

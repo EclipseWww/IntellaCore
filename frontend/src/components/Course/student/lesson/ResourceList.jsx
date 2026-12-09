@@ -28,7 +28,7 @@ const fileIcon = (resource) => {
   if (ext === 'txt') return <FileTextOutlined style={{ color: '#73777a' }} />;
   const kind = resourceKind(resource);
   if (kind === 'image') return <FileImageOutlined style={{ color: '#36cfc9' }} />;
-  if (kind === 'video') return <VideoCameraOutlined style={{ color: '#1677ff' }} />;
+  if (kind === 'video') return <VideoCameraOutlined style={{ color: 'var(--lg-1677ff, #1677ff)' }} />;
   if (kind === 'html') return <Html5Outlined style={{ color: '#e44d26' }} />;
   return <FileOutlined style={{ color: '#8c8c8c' }} />;
 };

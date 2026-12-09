@@ -409,8 +409,8 @@ const LessonPlanner = () => {
               key={index}
               style={{
                 padding: '12px 16px',
-                background: item.isCurrent ? '#e6f7ff' : '#fafafa',
-                border: item.isCurrent ? '2px solid #1890ff' : '1px solid #f0f0f0',
+                background: item.isCurrent ? 'var(--lg-e6f7ff, #e6f7ff)' : '#fafafa',
+                border: item.isCurrent ? '2px solid var(--lg-1890ff, #1890ff)' : '1px solid #f0f0f0',
                 borderRadius: 8,
                 flex: '1 1 calc(50% - 6px)',
                 minWidth: 240
@@ -464,12 +464,12 @@ const LessonPlanner = () => {
             <Col xs={24} md={12}>
               <div style={{
                 padding: 16,
-                background: '#e6f7ff',
+                background: 'var(--lg-e6f7ff, #e6f7ff)',
                 borderRadius: 8,
-                borderLeft: '4px solid #1890ff',
+                borderLeft: '4px solid var(--lg-1890ff, #1890ff)',
                 height: '100%'
               }}>
-                <Text strong style={{ color: '#1890ff', display: 'block', marginBottom: 8 }}>
+                <Text strong style={{ color: 'var(--lg-1890ff, #1890ff)', display: 'block', marginBottom: 8 }}>
                   🔗 与本课关联
                 </Text>
                 <Paragraph style={{ marginBottom: 0, lineHeight: 1.8 }}>
@@ -543,11 +543,11 @@ const LessonPlanner = () => {
                   {/* 教师活动 */}
                   {step.teacherActivities?.length > 0 && (
                     <div style={{ marginBottom: 16 }}>
-                      <Text strong style={{ color: '#1890ff' }}>👨‍🏫 教师活动：</Text>
+                      <Text strong style={{ color: 'var(--lg-1890ff, #1890ff)' }}>👨‍🏫 教师活动：</Text>
                       {step.teacherActivities.map((a, i) => (
                         <div key={i} style={{
-                          marginTop: 8, padding: '8px 12px', background: '#e6f7ff',
-                          borderRadius: 6, borderLeft: '3px solid #1890ff', lineHeight: 1.6
+                          marginTop: 8, padding: '8px 12px', background: 'var(--lg-e6f7ff, #e6f7ff)',
+                          borderRadius: 6, borderLeft: '3px solid var(--lg-1890ff, #1890ff)', lineHeight: 1.6
                         }}>
                           {a}
                         </div>
@@ -592,7 +592,7 @@ const LessonPlanner = () => {
                   {/* 代码示例 */}
                   {step.codeExample && (
                     <div style={{ marginBottom: 16 }}>
-                      <Text strong style={{ color: '#722ed1' }}><CodeOutlined /> 代码示例：</Text>
+                      <Text strong style={{ color: 'var(--lg-722ed1, #722ed1)' }}><CodeOutlined /> 代码示例：</Text>
                       <pre style={{
                         marginTop: 8, padding: 12, background: '#282c34', color: '#abb2bf',
                         borderRadius: 6, overflow: 'auto', fontSize: 13, lineHeight: 1.5
@@ -611,13 +611,13 @@ const LessonPlanner = () => {
                     <div style={{
                       marginBottom: 16,
                       padding: 16,
-                      background: 'linear-gradient(135deg, #f0f5ff 0%, #e6f7ff 100%)',
+                      background: 'linear-gradient(135deg, #f0f5ff 0%, var(--lg-e6f7ff, #e6f7ff) 100%)',
                       borderRadius: 8,
-                      border: '1px solid #91d5ff'
+                      border: '1px solid var(--lg-91d5ff, #91d5ff)'
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
-                        <FormOutlined style={{ marginRight: 8, color: '#1890ff' }} />
-                        <Text strong style={{ color: '#1890ff' }}>{step.exercise.title}</Text>
+                        <FormOutlined style={{ marginRight: 8, color: 'var(--lg-1890ff, #1890ff)' }} />
+                        <Text strong style={{ color: 'var(--lg-1890ff, #1890ff)' }}>{step.exercise.title}</Text>
                         {step.exercise.difficulty && (
                           <Tag
                             color={step.exercise.difficulty === '基础' ? 'green' : step.exercise.difficulty === '提高' ? 'orange' : 'red'}
@@ -751,7 +751,7 @@ const LessonPlanner = () => {
     if (!homework || homework.length === 0) return null;
 
     return (
-      <Card title={<><FileTextOutlined style={{ marginRight: 8, color: '#1890ff' }} />课后作业</>} style={{ marginBottom: 16 }}>
+      <Card title={<><FileTextOutlined style={{ marginRight: 8, color: 'var(--lg-1890ff, #1890ff)' }} />课后作业</>} style={{ marginBottom: 16 }}>
         {Array.isArray(homework) && typeof homework[0] === 'object' ? (
           homework.map((hw, i) => (
             <div key={i} style={{ marginBottom: i < homework.length - 1 ? 12 : 0 }}>
@@ -779,7 +779,7 @@ const LessonPlanner = () => {
 
     return (
       <Card
-        title={<><InfoCircleOutlined style={{ marginRight: 8, color: '#1890ff' }} />参考资料 ({refs.length}条)</>}
+        title={<><InfoCircleOutlined style={{ marginRight: 8, color: 'var(--lg-1890ff, #1890ff)' }} />参考资料 ({refs.length}条)</>}
         style={{ marginBottom: 16 }}
       >
         {refs.map((ref, index) => {
@@ -789,7 +789,7 @@ const LessonPlanner = () => {
           return (
             <div key={index} style={{
               marginBottom: index < refs.length - 1 ? 12 : 0,
-              padding: 12, background: '#fafafa', borderRadius: 6, borderLeft: '3px solid #1890ff'
+              padding: 12, background: '#fafafa', borderRadius: 6, borderLeft: '3px solid var(--lg-1890ff, #1890ff)'
             }}>
               {title && <Text strong style={{ display: 'block', marginBottom: 4 }}>{title}</Text>}
               <Text type="secondary" style={{ lineHeight: 1.6 }}>
@@ -849,7 +849,7 @@ const LessonPlanner = () => {
             <Row gutter={24}>
               {lessonPlan.preparation.teacher?.length > 0 && (
                 <Col xs={24} md={8}>
-                  <Text strong style={{ color: '#1890ff' }}>教师准备</Text>
+                  <Text strong style={{ color: 'var(--lg-1890ff, #1890ff)' }}>教师准备</Text>
                   {lessonPlan.preparation.teacher.map((item, i) => (
                     <div key={i} style={{ marginTop: 6, lineHeight: 1.6 }}>• {item}</div>
                   ))}
@@ -898,7 +898,7 @@ const LessonPlanner = () => {
 
         {/* 教学反思 */}
         {lessonPlan.reflection && (
-          <Card title={<><BulbOutlined style={{ marginRight: 8, color: '#722ed1' }} />教学反思</>} style={{ marginBottom: 16 }}>
+          <Card title={<><BulbOutlined style={{ marginRight: 8, color: 'var(--lg-722ed1, #722ed1)' }} />教学反思</>} style={{ marginBottom: 16 }}>
             <pre style={{ whiteSpace: 'pre-wrap', margin: 0, fontFamily: 'inherit' }}>
               {lessonPlan.reflection.replace(/\\n/g, '\n')}
             </pre>

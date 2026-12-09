@@ -41,9 +41,9 @@ const styles = {
     cursor: 'not-allowed'
   },
   selectedSeat: {
-    backgroundColor: '#1890ff',
+    backgroundColor: 'var(--lg-1890ff, #1890ff)',
     color: 'white',
-    border: '1px solid #1890ff'
+    border: '1px solid var(--lg-1890ff, #1890ff)'
   },
   seatNumberText: {
     fontWeight: 'bold'

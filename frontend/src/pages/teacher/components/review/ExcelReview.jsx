@@ -346,7 +346,7 @@ const ExcelReview = ({
                                 onClick={onSortChange}
                                 icon={<SortAscendingOutlined style={{ 
                                     transform: sortMode === 'desc' ? 'rotate(180deg)' : 'none',
-                                    color: sortMode !== 'none' ? '#1890ff' : 'inherit'
+                                    color: sortMode !== 'none' ? 'var(--lg-1890ff, #1890ff)' : 'inherit'
                                 }}/>}
                                 title="切换排序 (默认/降序/升序)"
                             />
@@ -367,8 +367,8 @@ const ExcelReview = ({
                                         padding: '8px 10px',
                                         borderBottom: '1px solid #f0f0f0',
                                         cursor: 'pointer',
-                                        background: isSelected ? '#e6f7ff' : 'transparent',
-                                        borderLeft: isSelected ? '3px solid #1890ff' : '3px solid transparent'
+                                        background: isSelected ? 'var(--lg-e6f7ff, #e6f7ff)' : 'transparent',
+                                        borderLeft: isSelected ? '3px solid var(--lg-1890ff, #1890ff)' : '3px solid transparent'
                                     }}
                                 >
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -450,7 +450,7 @@ const ExcelReview = ({
                     {autoResult ? <>
                         <Space><Tag color="blue">自动评分 {autoResult.score}/10 · 通过 {autoResult.passedCount}/{autoResult.totalRules}</Tag><Switch checked={onlyErrors} onChange={setOnlyErrors} checkedChildren="仅看错题" unCheckedChildren="全部得分点" /></Space>
                         <Table size="small" rowKey="id" pagination={{pageSize: 10}} scroll={{x:720}} expandable={{showExpandColumn:false,expandRowByClick:true,expandedRowKeys:expandedRuleKeys,onExpandedRowsChange:setExpandedRuleKeys,rowExpandable:r=>!!r.details?.length, expandedRowRender:r=><Table size="small" rowKey="id" pagination={{pageSize:10}} dataSource={r.details.filter(d=>!onlyErrors || !d.passed)} columns={[{title:'单元格',dataIndex:'address'},{title:'属性',dataIndex:'property'},{title:'详情',dataIndex:'message'}]} />}} dataSource={(autoResult.results || []).filter(r => !onlyErrors || !r.passed)} columns={[
-                            {title:'得分点',dataIndex:'title',render:(text,row)=><span>{row.details?.length ? <span style={{marginRight:6,color:'#1677ff'}}>{expandedRuleKeys.includes(row.id) ? '−' : '+'}</span> : null}{text}</span>}, {title:'得分',width:120,render:(_,r)=> <span style={{whiteSpace:'nowrap'}}>{r.score}/{r.maxScore}</span>},
+                            {title:'得分点',dataIndex:'title',render:(text,row)=><span>{row.details?.length ? <span style={{marginRight:6,color:'var(--lg-1677ff, #1677ff)'}}>{expandedRuleKeys.includes(row.id) ? '−' : '+'}</span> : null}{text}</span>}, {title:'得分',width:120,render:(_,r)=> <span style={{whiteSpace:'nowrap'}}>{r.score}/{r.maxScore}</span>},
                             {title:'结果',render:(_,r)=><Tag color={r.passed ? 'green' : 'red'}>{r.passed ? '正确' : '错误'}</Tag>}, {title:'详情',dataIndex:'message'}
                         ]} />
                     </> : !reportLoading && !reportError && <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

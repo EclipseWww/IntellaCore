@@ -67,7 +67,7 @@ const ReviewStatistics = ({ allSubmissions, fillBlankSubmissions, flowchartSubmi
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <span style={{ marginRight: '8px', fontWeight: 'bold', color: '#722ed1' }}>
+          <span style={{ marginRight: '8px', fontWeight: 'bold', color: 'var(--lg-722ed1, #722ed1)' }}>
             未评阅: {stats.ungraded}
           </span>
           <span>|</span>
@@ -76,7 +76,7 @@ const ReviewStatistics = ({ allSubmissions, fillBlankSubmissions, flowchartSubmi
               <Tag color="#52c41a" style={{ margin: '0 2px' }}>A: {stats.A}</Tag>
             </Tooltip>
             <Tooltip title={`B等级: ${stats.B}人 (${total > 0 ? Math.round((stats.B / total) * 100) : 0}%)`}>
-              <Tag color="#1890ff" style={{ margin: '0 2px' }}>B: {stats.B}</Tag>
+              <Tag color="var(--lg-1890ff, #1890ff)" style={{ margin: '0 2px' }}>B: {stats.B}</Tag>
             </Tooltip>
             <Tooltip title={`C等级: ${stats.C}人 (${total > 0 ? Math.round((stats.C / total) * 100) : 0}%)`}>
               <Tag color="#faad14" style={{ margin: '0 2px' }}>C: {stats.C}</Tag>

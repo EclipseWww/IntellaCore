@@ -57,7 +57,7 @@ const EmailAccountSetup = ({ onSuccess, domain = 'learnsite.edu' }) => {
                         </Button>
                     </div>
                     <div style={{ textAlign: 'center' }}>
-                        <MailOutlined style={{ fontSize: 48, color: '#1890ff', marginBottom: 16 }} />
+                        <MailOutlined style={{ fontSize: 48, color: 'var(--lg-1890ff, #1890ff)', marginBottom: 16 }} />
                         <Title level={3} style={{ margin: 0 }}>注册邮箱账号</Title>
                         <Paragraph type="secondary" style={{ marginTop: 8 }}>
                             创建您的个人邮箱，与同学和老师交流

@@ -17,11 +17,11 @@
 
 /* 填空卡片 - 现代渐变设计 */
 .fillblank-card {
-    background: linear-gradient(135deg, #ffffff 0%, #f8faff 50%, #f0f7ff 100%);
+    background: linear-gradient(135deg, #ffffff 0%, #f8faff 50%, var(--lg-f0f7ff, #f0f7ff) 100%);
     border-radius: 16px;
-    border: 1px solid rgba(24, 144, 255, 0.12);
+    border: 1px solid rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.12);
     box-shadow:
-        0 4px 16px rgba(24, 144, 255, 0.06),
+        0 4px 16px rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.06),
         0 1px 4px rgba(0, 0, 0, 0.02),
         inset 0 1px 0 rgba(255, 255, 255, 0.8);
     overflow: hidden;
@@ -35,7 +35,7 @@
     left: 0;
     right: 0;
     height: 4px;
-    background: linear-gradient(90deg, #1890ff 0%, #36cfc9 50%, #73d13d 100%);
+    background: linear-gradient(90deg, var(--lg-1890ff, #1890ff) 0%, #36cfc9 50%, #73d13d 100%);
     border-radius: 16px 16px 0 0;
 }
 
@@ -88,14 +88,14 @@
     text-align: center;
     border: none;
     border-bottom: 2px solid;
-    border-image: linear-gradient(90deg, #1890ff, #36cfc9) 1;
+    border-image: linear-gradient(90deg, var(--lg-1890ff, #1890ff), #36cfc9) 1;
     border-radius: 0;
-    background: rgba(24, 144, 255, 0.03);
+    background: rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.03);
     outline: none;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     vertical-align: baseline;
     box-sizing: content-box;
-    color: #1890ff;
+    color: var(--lg-1890ff, #1890ff);
 }
 
 /* 隐藏的测量span，用于自动宽度计算 */
@@ -113,9 +113,9 @@
 }
 
 .fillblank-input:focus {
-    border-image: linear-gradient(90deg, #40a9ff, #5cdbd3) 1;
-    background: rgba(24, 144, 255, 0.08);
-    box-shadow: 0 4px 12px rgba(24, 144, 255, 0.15);
+    border-image: linear-gradient(90deg, var(--lg-40a9ff, #40a9ff), #5cdbd3) 1;
+    background: rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.08);
+    box-shadow: 0 4px 12px rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.15);
     transform: translateY(-1px);
 }
 
@@ -172,10 +172,10 @@
 }
 
 .fillblank-input.neutral {
-    background: rgba(24, 144, 255, 0.05);
+    background: rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.05);
     border-image: none;
-    border-bottom: 2px solid #1890ff;
-    color: #1890ff;
+    border-bottom: 2px solid var(--lg-1890ff, #1890ff);
+    color: var(--lg-1890ff, #1890ff);
 }
 
 .fillblank-input:disabled {
@@ -252,7 +252,7 @@
 }
 
 .fillblank-content tr:hover td {
-    background: rgba(24, 144, 255, 0.02);
+    background: rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.02);
 }
 
 .fillblank-content td .fillblank-input-inline {

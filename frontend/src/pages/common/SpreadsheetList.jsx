@@ -102,7 +102,7 @@ const SpreadsheetList = () => {
             render: (isPublic) => (
                 <Tooltip title={isPublic ? '公开' : '私有'}>
                     {isPublic ? (
-                        <GlobalOutlined style={{ color: '#1890ff' }} />
+                        <GlobalOutlined style={{ color: 'var(--lg-1890ff, #1890ff)' }} />
                     ) : (
                         <LockOutlined style={{ color: '#999' }} />
                     )}

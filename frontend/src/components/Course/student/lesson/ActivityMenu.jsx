@@ -28,14 +28,14 @@ const ICONS = {
   practice: <FileDoneOutlined style={{ color: '#fa8c16' }} />,
   typing: <FontSizeOutlined style={{ color: '#eb2f96' }} />,
   python: <CodeOutlined style={{ color: '#3776ab' }} />,
-  quiz: <CheckSquareOutlined style={{ color: '#722ed1' }} />,
+  quiz: <CheckSquareOutlined style={{ color: 'var(--lg-722ed1, #722ed1)' }} />,
   fillblank: <EditOutlined style={{ color: '#fa541c' }} />,
   flowchart: <ApartmentOutlined style={{ color: '#c41d7f' }} />,
   spreadsheet: <TableOutlined style={{ color: '#389e0d' }} />,
   html: <Html5Outlined style={{ color: '#e44d26' }} />
 };
 
-export const activityIcon = (activity) => ICONS[activity?.type] || <BookOutlined style={{ color: '#1677ff' }} />;
+export const activityIcon = (activity) => ICONS[activity?.type] || <BookOutlined style={{ color: 'var(--lg-1677ff, #1677ff)' }} />;
 
 /** 完成状态标记：已完成为绿色对勾，进行中为半圆，待完成为空圈（不用 emoji） */
 const StatusMark = ({ status }) => {

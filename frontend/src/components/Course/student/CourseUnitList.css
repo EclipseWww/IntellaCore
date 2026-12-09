@@ -39,7 +39,7 @@
   content: "•";
   position: absolute;
   left: 0;
-  color: #1890ff;
+  color: var(--lg-1890ff, #1890ff);
 }
 
 /* 课时列表样式 */
@@ -56,13 +56,13 @@
 }
 
 .course-lesson-item:hover {
-  background: #f0f7ff;
+  background: var(--lg-f0f7ff, #f0f7ff);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .course-lesson-item.active {
-  border-left: 3px solid #1890ff !important;
+  border-left: 3px solid var(--lg-1890ff, #1890ff) !important;
 }
 
 .course-lesson-item .ant-space {
@@ -108,7 +108,7 @@
 }
 
 .course-unit-list .ant-collapse-header:hover {
-  background-color: #f0f7ff;
+  background-color: var(--lg-f0f7ff, #f0f7ff);
 }
 
 .course-unit-list .ant-collapse-content {
@@ -140,8 +140,8 @@
 }
 
 .lesson-status.completed {
-  background: #e6f7ff;
-  color: #1890ff;
+  background: var(--lg-e6f7ff, #e6f7ff);
+  color: var(--lg-1890ff, #1890ff);
 }
 
 .lesson-status.in-progress {

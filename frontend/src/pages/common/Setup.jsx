@@ -6,7 +6,7 @@ import api from '../../services/api';
 import useInitializationStatus from '../../hooks/useInitializationStatus';
 
 const { Title, Paragraph, Text } = Typography;
-const frame = { minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 16px', background: '#f0f4fa' };
+const frame = { minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 16px', background: 'var(--lg-wallpaper, #f0f4fa)' };
 
 export default function Setup() {
   const { loading, status, error: connectionError, retry } = useInitializationStatus();
@@ -40,7 +40,7 @@ export default function Setup() {
   if (!loading && status?.initialized) return <Navigate to="/login" replace />;
 
   return <div style={frame}><Card style={{ width: '100%', maxWidth: 520, borderRadius: 16 }}>
-    <SafetyCertificateOutlined style={{ fontSize: 36, color: '#4158d0' }} />
+    <SafetyCertificateOutlined style={{ fontSize: 36, color: 'var(--lg-4158d0, #4158d0)' }} />
     <Title level={2} style={{ marginTop: 16 }}>欢迎使用 AI 辅助教育平台</Title>
     <Paragraph type="secondary">首次使用，请设置管理员账号。完成后，你可以在后台创建教师账号，由教师或管理员批量导入学生。</Paragraph>
     {loading ? <Spin tip="正在检查系统状态…"><div style={{ height: 120 }} /></Spin> : connectionError ?

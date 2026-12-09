@@ -304,8 +304,8 @@ const Messages = () => {
             const mine = String(msg.sender?._id) === String(user?._id || user?.id);
             return (
               <div key={msg._id || msg.createdAt} style={{ display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start', marginBottom: 10 }}>
-                {!mine && <Avatar size={32} icon={<UserOutlined />} style={{ marginRight: 8, background: '#e6f4ff', color: '#1677ff' }} />}
-                <div style={{ maxWidth: '72%', background: mine ? '#1677ff' : '#fff', color: mine ? '#fff' : '#333', padding: '10px 14px', borderRadius: 16, boxShadow: '0 2px 8px rgba(0,0,0,0.06)', position: 'relative' }}>
+                {!mine && <Avatar size={32} icon={<UserOutlined />} style={{ marginRight: 8, background: 'var(--lg-e6f4ff, #e6f4ff)', color: 'var(--lg-1677ff, #1677ff)' }} />}
+                <div style={{ maxWidth: '72%', background: mine ? 'var(--lg-1677ff, #1677ff)' : '#fff', color: mine ? '#fff' : '#333', padding: '10px 14px', borderRadius: 16, boxShadow: '0 2px 8px rgba(0,0,0,0.06)', position: 'relative' }}>
                   {!mine && (
                     <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>{msg.sender?.name || msg.sender?.username || msg.sender?._id}</div>
                   )}

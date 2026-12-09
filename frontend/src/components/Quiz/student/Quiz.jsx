@@ -694,7 +694,7 @@ const Quiz = ({
                   <Col>
                     <Card size="small" style={{ textAlign: 'center', minWidth: '120px' }}>
                       <Paragraph style={{ margin: 0 }}>题目数量</Paragraph>
-                      <Title level={3} style={{ margin: 0, color: '#1890ff' }}>{quiz.questions.length}</Title>
+                      <Title level={3} style={{ margin: 0, color: 'var(--lg-1890ff, #1890ff)' }}>{quiz.questions.length}</Title>
                     </Card>
                   </Col>
 
@@ -702,7 +702,7 @@ const Quiz = ({
                     <Col>
                       <Card size="small" style={{ textAlign: 'center', minWidth: '120px' }}>
                         <Paragraph style={{ margin: 0 }}>时间限制</Paragraph>
-                        <Title level={3} style={{ margin: 0, color: '#1890ff' }}>{quizSettings.timeLimit}分钟</Title>
+                        <Title level={3} style={{ margin: 0, color: 'var(--lg-1890ff, #1890ff)' }}>{quizSettings.timeLimit}分钟</Title>
                       </Card>
                     </Col>
                   )}
@@ -711,7 +711,7 @@ const Quiz = ({
                     <Col>
                       <Card size="small" style={{ textAlign: 'center', minWidth: '120px' }}>
                         <Paragraph style={{ margin: 0 }}>最大尝试次数</Paragraph>
-                        <Title level={3} style={{ margin: 0, color: '#1890ff' }}>
+                        <Title level={3} style={{ margin: 0, color: 'var(--lg-1890ff, #1890ff)' }}>
                           {attemptNumber}/{quizSettings.maxAttempts}
                         </Title>
                       </Card>
@@ -884,7 +884,7 @@ const Quiz = ({
                 <>
                   <div style={{ textAlign: 'center', marginBottom: 24 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-                      <span style={{ fontSize: 28, fontWeight: 'bold', color: '#1890ff' }}>
+                      <span style={{ fontSize: 28, fontWeight: 'bold', color: 'var(--lg-1890ff, #1890ff)' }}>
                         {formatTimeLeft(timeLeft)}
                       </span>
                     </div>
@@ -892,7 +892,7 @@ const Quiz = ({
                       percent={(timeLeft / (quizSettings.timeLimit * 60)) * 100}
                       showInfo={false}
                       size="small"
-                      strokeColor="#1890ff"
+                      strokeColor="var(--lg-1890ff, #1890ff)"
                     />
                     <div style={{ marginTop: 8, fontSize: 12, color: '#999' }}>剩余时间</div>
                   </div>
@@ -904,7 +904,7 @@ const Quiz = ({
               <div style={{ textAlign: 'center', marginBottom: 16 }}>
                 <Text type="secondary" style={{ fontSize: 13 }}>答题进度</Text>
                 <div style={{ fontSize: 16, fontWeight: 500, marginTop: 4 }}>
-                  <span style={{ color: '#1890ff' }}>{Object.keys(answers).filter(k => answers[k] !== undefined && answers[k] !== null && answers[k] !== '').length}</span> / {orderedQuestions.length}
+                  <span style={{ color: 'var(--lg-1890ff, #1890ff)' }}>{Object.keys(answers).filter(k => answers[k] !== undefined && answers[k] !== null && answers[k] !== '').length}</span> / {orderedQuestions.length}
                 </div>
               </div>
 
@@ -922,8 +922,8 @@ const Quiz = ({
                         width: '100%',
                         aspectRatio: '1',
                         borderRadius: 8,
-                        border: `1px solid ${isActive ? '#1890ff' : isAnswered ? '#52c41a' : '#d9d9d9'}`,
-                        background: isActive ? '#1890ff' : isAnswered ? '#f6ffed' : '#fff',
+                        border: `1px solid ${isActive ? 'var(--lg-1890ff, #1890ff)' : isAnswered ? '#52c41a' : '#d9d9d9'}`,
+                        background: isActive ? 'var(--lg-1890ff, #1890ff)' : isAnswered ? '#f6ffed' : '#fff',
                         color: isActive ? '#fff' : isAnswered ? '#52c41a' : '#666',
                         cursor: 'pointer',
                         fontSize: 14,
@@ -932,7 +932,7 @@ const Quiz = ({
                         alignItems: 'center',
                         justifyContent: 'center',
                         transition: 'all 0.3s',
-                        boxShadow: isActive ? '0 4px 10px rgba(24, 144, 255, 0.2)' : 'none'
+                        boxShadow: isActive ? '0 4px 10px rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.2)' : 'none'
                       }}
                     >
                       {idx + 1}
@@ -1067,9 +1067,9 @@ const Quiz = ({
                       </Card>
                     </Col>
                     <Col span={8}>
-                      <Card size="small" style={{ textAlign: 'center', backgroundColor: '#e6f7ff', border: '1px solid #91d5ff' }}>
-                        <div style={{ color: '#1890ff', fontWeight: 'bold', fontSize: '24px' }}>{totalQuestions}</div>
-                        <div style={{ color: '#1890ff' }}>总题数</div>
+                      <Card size="small" style={{ textAlign: 'center', backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)', border: '1px solid var(--lg-91d5ff, #91d5ff)' }}>
+                        <div style={{ color: 'var(--lg-1890ff, #1890ff)', fontWeight: 'bold', fontSize: '24px' }}>{totalQuestions}</div>
+                        <div style={{ color: 'var(--lg-1890ff, #1890ff)' }}>总题数</div>
                       </Card>
                     </Col>
                   </Row>
@@ -1100,14 +1100,14 @@ const Quiz = ({
               <Title level={4} style={{ marginBottom: '8px' }}>剩余时间</Title>
               <div style={{
                 padding: '12px',
-                backgroundColor: timeLeft <= 300 ? '#fff1f0' : '#e6f7ff',
+                backgroundColor: timeLeft <= 300 ? '#fff1f0' : 'var(--lg-e6f7ff, #e6f7ff)',
                 borderRadius: '6px',
-                border: `1px solid ${timeLeft <= 300 ? '#ffccc7' : '#91d5ff'}`,
+                border: `1px solid ${timeLeft <= 300 ? '#ffccc7' : 'var(--lg-91d5ff, #91d5ff)'}`,
                 textAlign: 'center'
               }}>
                 <Text strong style={{
                   fontSize: '18px',
-                  color: timeLeft <= 300 ? '#ff4d4f' : '#1890ff'
+                  color: timeLeft <= 300 ? '#ff4d4f' : 'var(--lg-1890ff, #1890ff)'
                 }}>
                   {formatTimeLeft(timeLeft)}
                 </Text>

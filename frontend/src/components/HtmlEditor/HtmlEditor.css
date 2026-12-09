@@ -61,7 +61,7 @@
 }
 
 .editor-title .anticon {
-    color: #667eea;
+    color: var(--lg-667eea, #667eea);
 }
 
 .title-edit-icon {
@@ -129,7 +129,7 @@
 }
 
 .panel-header .anticon {
-    color: #667eea;
+    color: var(--lg-667eea, #667eea);
 }
 
 .auto-refresh-hint {
@@ -166,7 +166,7 @@
 }
 
 .panel-title .anticon {
-    color: #667eea;
+    color: var(--lg-667eea, #667eea);
 }
 
 .quick-tags-inline {
@@ -189,9 +189,9 @@
 }
 
 .quick-tag-btn:hover {
-    background: #667eea;
+    background: var(--lg-667eea, #667eea);
     color: #fff;
-    border-color: #667eea;
+    border-color: var(--lg-667eea, #667eea);
 }
 
 /* 代码编辑区 */
@@ -279,7 +279,7 @@
 
 .editor-divider:hover,
 .editor-divider.dragging {
-    background: #667eea;
+    background: var(--lg-667eea, #667eea);
 }
 
 .divider-handle {
@@ -342,7 +342,7 @@
 
 .editor-row-divider:hover .divider-handle,
 .editor-row-divider.dragging .divider-handle {
-    background: #667eea;
+    background: var(--lg-667eea, #667eea);
 }
 
 .side-panel-section {
@@ -386,7 +386,7 @@
     width: 40px;
     height: 40px;
     border: 3px solid #f0f0f0;
-    border-top-color: #667eea;
+    border-top-color: var(--lg-667eea, #667eea);
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }
@@ -419,14 +419,14 @@
 
 .template-item:hover {
     background: #e8f4ff;
-    border-color: #667eea;
+    border-color: var(--lg-667eea, #667eea);
     transform: translateY(-2px);
 }
 
 .template-icon {
     width: 50px;
     height: 50px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--lg-667eea, #667eea) 0%, var(--lg-764ba2, #764ba2) 100%);
     border-radius: 12px;
     display: flex;
     align-items: center;
@@ -607,7 +607,7 @@
 
 /* 检查元素按钮：开启时高亮 */
 .browser-refresh.inspect-toggle.active {
-    background: #1677ff;
+    background: var(--lg-1677ff, #1677ff);
     color: #fff;
 }
 
@@ -615,8 +615,8 @@
     flex-shrink: 0;
     padding: 0 6px;
     border-radius: 3px;
-    background: #e6f4ff;
-    color: #1677ff;
+    background: var(--lg-e6f4ff, #e6f4ff);
+    color: var(--lg-1677ff, #1677ff);
     font-family: 'Consolas', 'Monaco', monospace;
     font-size: 12px;
     line-height: 18px;
@@ -666,7 +666,7 @@
 .editor-divider.dragging .divider-handle,
 .editor-row-divider:hover .divider-handle,
 .editor-row-divider.dragging .divider-handle {
-    background: #667eea;
+    background: var(--lg-667eea, #667eea);
 }
 
 @media (max-width: 768px) {
@@ -741,7 +741,7 @@
     align-items: center;
     justify-content: center;
     font-size: 20px;
-    color: #667eea;
+    color: var(--lg-667eea, #667eea);
 }
 
 .asset-panel .asset-name {

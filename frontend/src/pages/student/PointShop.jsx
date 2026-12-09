@@ -162,7 +162,7 @@ const ItemCard = ({ item, onRedeem, userPoints }) => {
         }}>
           {/* 积分 */}
           <div style={{ 
-            color: '#1890ff', 
+            color: 'var(--lg-1890ff, #1890ff)', 
             fontWeight: 'bold',
             fontSize: '14px'
           }}>
@@ -233,8 +233,8 @@ const RedemptionCard = ({ record, onUseNetworkTime, onAddGameTime }) => {
       };
     } else if (isCompleted) {
       return { 
-        background: 'linear-gradient(135deg, #e6f7ff 0%, #f0f5ff 100%)',
-        borderColor: '#91d5ff'
+        background: 'linear-gradient(135deg, var(--lg-e6f7ff, #e6f7ff) 0%, #f0f5ff 100%)',
+        borderColor: 'var(--lg-91d5ff, #91d5ff)'
       };
     } else {
       return { 
@@ -271,9 +271,9 @@ const RedemptionCard = ({ record, onUseNetworkTime, onAddGameTime }) => {
           <div>
             <Text style={{ fontSize: 18, fontWeight: 'bold' }}>{record.itemName}</Text>
               <Tag color={
-                  record.itemType === 'network_time' ? '#1890ff' :
+                  record.itemType === 'network_time' ? 'var(--lg-1890ff, #1890ff)' :
                   record.itemType === 'game' ? '#52c41a' :
-                  record.itemType === 'badge' ? '#722ed1' : '#fa8c16'
+                  record.itemType === 'badge' ? 'var(--lg-722ed1, #722ed1)' : '#fa8c16'
                 } style={{ marginLeft: 8 }}>
                   {record.itemType === 'network_time' ? '上网时间' :
                    record.itemType === 'game' ? '游戏时长' :
@@ -308,7 +308,7 @@ const RedemptionCard = ({ record, onUseNetworkTime, onAddGameTime }) => {
           <Col span={12}>
             <div style={{ fontSize: 13 }}>
               <Text style={{ color: '#666' }}>价值:</Text>
-              <div style={{ marginTop: 2 }}><Text strong style={{ color: '#1890ff' }}>{record.pointCost}</Text> 积分</div>
+              <div style={{ marginTop: 2 }}><Text strong style={{ color: 'var(--lg-1890ff, #1890ff)' }}>{record.pointCost}</Text> 积分</div>
             </div>
           </Col>
           <Col span={12}>
@@ -850,7 +850,7 @@ const PointShop = () => {
           display: 'flex', 
           alignItems: 'center', 
           marginBottom: 16,
-          borderLeft: '4px solid #1890ff',
+          borderLeft: '4px solid var(--lg-1890ff, #1890ff)',
           paddingLeft: 10
         }}>
           {icon}
@@ -905,7 +905,7 @@ const PointShop = () => {
           display: 'flex', 
           alignItems: 'center', 
           marginBottom: 16,
-          borderLeft: '4px solid #1890ff',
+          borderLeft: '4px solid var(--lg-1890ff, #1890ff)',
           paddingLeft: 10
         }}>
           <TeamOutlined />
@@ -1083,13 +1083,13 @@ const PointShop = () => {
       }}>
         <Title level={3} style={{ margin: 0 }}>积分商店</Title>
         <div style={{ 
-          background: '#e6f7ff', 
+          background: 'var(--lg-e6f7ff, #e6f7ff)', 
           padding: '8px 16px', 
           borderRadius: '4px',
-          border: '1px solid #91d5ff'
+          border: '1px solid var(--lg-91d5ff, #91d5ff)'
         }}>
           <Text style={{ fontSize: 16 }}>
-            当前积分: <Text style={{ color: '#1890ff', fontWeight: 'bold', fontSize: 18 }}>{formatPoints(userPoints)}</Text>
+            当前积分: <Text style={{ color: 'var(--lg-1890ff, #1890ff)', fontWeight: 'bold', fontSize: 18 }}>{formatPoints(userPoints)}</Text>
           </Text>
                         </div>
       </div>
@@ -1125,8 +1125,8 @@ const PointShop = () => {
         {confirmDialog.item && (
           <div>
             <p>您确定要兑换 <Text strong>{confirmDialog.item.name}</Text> 吗？</p>
-            <p>这将消耗您 <Text style={{ color: '#1890ff' }}>{confirmDialog.item.pointCost}</Text> 积分。</p>
-            <p>您当前有 <Text style={{ color: '#1890ff' }}>{formatPoints(userPoints)}</Text> 积分。</p>
+            <p>这将消耗您 <Text style={{ color: 'var(--lg-1890ff, #1890ff)' }}>{confirmDialog.item.pointCost}</Text> 积分。</p>
+            <p>您当前有 <Text style={{ color: 'var(--lg-1890ff, #1890ff)' }}>{formatPoints(userPoints)}</Text> 积分。</p>
           </div>
         )}
       </Modal>

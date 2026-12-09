@@ -91,12 +91,12 @@ const PointsDisplay = ({ size = 'default', showIcon = true, onPointsChange = nul
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center' }}>
       {showIcon && (
-        <GiftOutlined style={{ marginRight: 6, color: '#1890ff' }} />
+        <GiftOutlined style={{ marginRight: 6, color: 'var(--lg-1890ff, #1890ff)' }} />
       )}
       <Badge
         count={Math.trunc(formatPoints(points))}
         showZero
-        color="#1890ff"
+        color="var(--lg-1890ff, #1890ff)"
         overflowCount={99999}
         style={{ fontWeight: 'bold', fontSize: fontSizeMap[size] }}
       />

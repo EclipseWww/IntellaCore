@@ -35,8 +35,8 @@
 }
 
 .exam-steps .ant-steps-item-process .ant-steps-item-icon {
-    background: #1890ff;
-    border-color: #1890ff;
+    background: var(--lg-1890ff, #1890ff);
+    border-color: var(--lg-1890ff, #1890ff);
 }
 
 .exam-steps .ant-steps-item-finish .ant-steps-item-icon {
@@ -50,12 +50,12 @@
 
 /* Weight Progress Card */
 .weight-progress-card {
-    background: #1890ff;
+    background: var(--lg-1890ff, #1890ff);
     border-radius: 10px;
     padding: 14px 20px;
     margin-bottom: 20px;
     color: white;
-    box-shadow: 0 2px 8px rgba(24, 144, 255, 0.25);
+    box-shadow: 0 2px 8px rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.25);
 }
 
 .weight-progress-card .weight-title {
@@ -134,7 +134,7 @@
 }
 
 .stat-card.avg {
-    border-top: 3px solid #1890ff;
+    border-top: 3px solid var(--lg-1890ff, #1890ff);
 }
 
 .stat-card.max {
@@ -146,7 +146,7 @@
 }
 
 .stat-card.pass {
-    border-top: 3px solid #722ed1;
+    border-top: 3px solid var(--lg-722ed1, #722ed1);
 }
 
 .stat-card .stat-value {
@@ -182,9 +182,9 @@
     align-items: center;
     gap: 8px;
     padding: 8px 16px;
-    background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%);
+    background: linear-gradient(135deg, var(--lg-e6f7ff, #e6f7ff) 0%, var(--lg-bae7ff, #bae7ff) 100%);
     border-radius: 20px;
-    color: #1890ff;
+    color: var(--lg-1890ff, #1890ff);
     font-weight: 500;
     margin-top: 12px;
 }
@@ -211,23 +211,23 @@
 }
 
 .action-buttons .ant-btn-primary {
-    background: #1890ff;
+    background: var(--lg-1890ff, #1890ff);
     border: none;
 }
 
 .action-buttons .ant-btn-primary:hover {
-    background: #40a9ff;
+    background: var(--lg-40a9ff, #40a9ff);
 }
 
 .action-buttons .ant-btn-default {
-    border: 1px solid #1890ff;
-    color: #1890ff;
+    border: 1px solid var(--lg-1890ff, #1890ff);
+    color: var(--lg-1890ff, #1890ff);
 }
 
 .action-buttons .ant-btn-default:hover {
-    background: #e6f7ff;
-    border-color: #40a9ff;
-    color: #40a9ff;
+    background: var(--lg-e6f7ff, #e6f7ff);
+    border-color: var(--lg-40a9ff, #40a9ff);
+    color: var(--lg-40a9ff, #40a9ff);
 }
 
 /* Results Table Enhancement */
@@ -283,12 +283,12 @@
 .weight-info-alert {
     border-radius: 10px;
     border: none;
-    background: linear-gradient(135deg, #e6f7ff 0%, #f0f5ff 100%);
+    background: linear-gradient(135deg, var(--lg-e6f7ff, #e6f7ff) 0%, #f0f5ff 100%);
 }
 
 .weight-info-alert .ant-alert-message {
     font-weight: 600;
-    color: #1890ff;
+    color: var(--lg-1890ff, #1890ff);
 }
 
 /* Responsive */

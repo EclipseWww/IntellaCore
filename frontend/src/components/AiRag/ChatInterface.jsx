@@ -388,7 +388,7 @@ const ChatInterface = () => {
               renderItem={(ref, index) => (
                 <List.Item style={{ padding: '4px 0', border: 'none' }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start' }}>
-                    <Text style={{ marginRight: 8, color: '#1890ff', minWidth: '16px' }}>{index + 1}</Text>
+                    <Text style={{ marginRight: 8, color: 'var(--lg-1890ff, #1890ff)', minWidth: '16px' }}>{index + 1}</Text>
                     <Text style={{ color: '#595959' }}>{ref}</Text>
                   </div>
                 </List.Item>
@@ -443,7 +443,7 @@ const ChatInterface = () => {
                         <Avatar 
                           icon={msg.role === 'user' ? <UserOutlined /> : <RobotOutlined />} 
                           style={{ 
-                            backgroundColor: msg.role === 'user' ? '#1890ff' : '#52c41a',
+                            backgroundColor: msg.role === 'user' ? 'var(--lg-1890ff, #1890ff)' : '#52c41a',
                             marginRight: msg.role === 'user' ? 0 : 8,
                             marginLeft: msg.role === 'user' ? 8 : 0
                           }} 
@@ -452,8 +452,8 @@ const ChatInterface = () => {
                           maxWidth: '80%',
                           padding: '10px 14px',
                           borderRadius: 8,
-                          backgroundColor: msg.role === 'user' ? '#e6f7ff' : '#f6ffed',
-                          border: `1px solid ${msg.role === 'user' ? '#91d5ff' : '#b7eb8f'}`
+                          backgroundColor: msg.role === 'user' ? 'var(--lg-e6f7ff, #e6f7ff)' : '#f6ffed',
+                          border: `1px solid ${msg.role === 'user' ? 'var(--lg-91d5ff, #91d5ff)' : '#b7eb8f'}`
                         }}>
                           {msg.role === 'system' ? (
                             <Text type="danger">{msg.content}</Text>

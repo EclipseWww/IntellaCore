@@ -71,15 +71,15 @@ const QuestionItem = ({
       }}>
         <div style={{ flex: 1 }}>
           <div style={{ marginBottom: '8px' }}>
-            <span style={{ fontWeight: 'bold', marginRight: '8px', color: '#1890ff' }}>
+            <span style={{ fontWeight: 'bold', marginRight: '8px', color: 'var(--lg-1890ff, #1890ff)' }}>
               {index + 1}.
             </span>
             <span style={{
               display: 'inline-block',
               margin: '0 4px 4px 0',
               padding: '2px 8px',
-              background: '#e6f7ff',
-              color: '#1890ff',
+              background: 'var(--lg-e6f7ff, #e6f7ff)',
+              color: 'var(--lg-1890ff, #1890ff)',
               borderRadius: '12px',
               fontSize: '12px'
             }}>
@@ -103,8 +103,8 @@ const QuestionItem = ({
                 display: 'inline-block',
                 margin: '0 4px 4px 0',
                 padding: '2px 8px',
-                background: '#f9f0ff',
-                color: '#722ed1',
+                background: 'var(--lg-f9f0ff, #f9f0ff)',
+                color: 'var(--lg-722ed1, #722ed1)',
                 borderRadius: '12px',
                 fontSize: '12px'
               }}>
@@ -225,7 +225,7 @@ const QuestionItem = ({
 
       {question.type === 'PSYCHOLOGICAL_SCALE' ? (
         <div style={{ marginTop: '12px', padding: '0 12px' }}>
-          <div style={{ marginBottom: '8px', fontWeight: 'bold', color: '#722ed1' }}>量表选项：</div>
+          <div style={{ marginBottom: '8px', fontWeight: 'bold', color: 'var(--lg-722ed1, #722ed1)' }}>量表选项：</div>
           {Array.isArray(question.matrixRows) && question.matrixRows.length > 0 ? (
             <div style={{ overflowX: 'auto', background: '#fff', border: '1px solid #e8e8e8', borderRadius: '6px' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '500px' }}>
@@ -258,9 +258,9 @@ const QuestionItem = ({
           ) : (
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', background: '#fff', border: '1px solid #e8e8e8', borderRadius: '6px', padding: '12px' }}>
               {Array.from({ length: question.scaleLevel || 5 }, (_, i) => (
-                <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 60, padding: '8px', background: '#f9f0ff', borderRadius: '4px' }}>
+                <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 60, padding: '8px', background: 'var(--lg-f9f0ff, #f9f0ff)', borderRadius: '4px' }}>
                   <div style={{ marginBottom: 4, fontSize: '16px' }}>○</div>
-                  <div style={{ fontSize: 14, fontWeight: 'bold', color: '#722ed1' }}>{i + 1}</div>
+                  <div style={{ fontSize: 14, fontWeight: 'bold', color: 'var(--lg-722ed1, #722ed1)' }}>{i + 1}</div>
                   <div style={{ fontSize: 12, color: '#666', textAlign: 'center' }}>{question.scaleLabels?.[i] || ''}</div>
                 </div>
               ))}
@@ -298,8 +298,8 @@ const QuestionItem = ({
                 style={{
                   padding: '8px 12px',
                   marginBottom: '8px',
-                  background: option.isCorrect ? '#e6f7ff' : '#fff',
-                  border: `1px solid ${option.isCorrect ? '#91d5ff' : '#d9d9d9'}`,
+                  background: option.isCorrect ? 'var(--lg-e6f7ff, #e6f7ff)' : '#fff',
+                  border: `1px solid ${option.isCorrect ? 'var(--lg-91d5ff, #91d5ff)' : '#d9d9d9'}`,
                   borderRadius: '4px'
                 }}
               >
@@ -311,7 +311,7 @@ const QuestionItem = ({
                   <div style={{ display: 'flex', alignItems: 'flex-start', flex: 1 }}>
                     <span style={{
                       minWidth: '20px',
-                      color: option.isCorrect ? '#1890ff' : '#595959',
+                      color: option.isCorrect ? 'var(--lg-1890ff, #1890ff)' : '#595959',
                       fontWeight: 'bold',
                       marginRight: '8px',
                       marginTop: '2px' // align with first line of markdown
@@ -319,7 +319,7 @@ const QuestionItem = ({
                       {String.fromCharCode(65 + optIndex)}.
                     </span>
                     <span style={{
-                      color: option.isCorrect ? '#1890ff' : '#262626',
+                      color: option.isCorrect ? 'var(--lg-1890ff, #1890ff)' : '#262626',
                       fontWeight: option.isCorrect ? '500' : 'normal',
                       flex: 1
                     }}>
@@ -332,9 +332,9 @@ const QuestionItem = ({
                     {option.isCorrect && (
                       <span style={{
                         marginLeft: '8px',
-                        color: '#1890ff',
+                        color: 'var(--lg-1890ff, #1890ff)',
                         fontSize: '12px',
-                        background: '#e6f7ff',
+                        background: 'var(--lg-e6f7ff, #e6f7ff)',
                         padding: '2px 8px',
                         borderRadius: '12px'
                       }}>
@@ -1041,8 +1041,8 @@ const QuizManagement = () => {
                   style={{
                     padding: '12px',
                     cursor: 'pointer',
-                    background: selectedQuiz?._id === item._id ? '#f0f7ff' : '#fff',
-                    border: selectedQuiz?._id === item._id ? '1px solid #1890ff' : '1px solid transparent',
+                    background: selectedQuiz?._id === item._id ? 'var(--lg-f0f7ff, #f0f7ff)' : '#fff',
+                    border: selectedQuiz?._id === item._id ? '1px solid var(--lg-1890ff, #1890ff)' : '1px solid transparent',
                     borderRadius: '4px',
                     marginBottom: '8px'
                   }}
@@ -1067,8 +1067,8 @@ const QuizManagement = () => {
                         </span>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <span style={{
-                            background: '#e6f7ff',
-                            color: '#1890ff',
+                            background: 'var(--lg-e6f7ff, #e6f7ff)',
+                            color: 'var(--lg-1890ff, #1890ff)',
                             borderRadius: '12px',
                             padding: '2px 8px',
                             fontSize: '12px',
@@ -1206,8 +1206,8 @@ const QuizManagement = () => {
                         <h3 style={{ margin: 0 }}>{selectedQuiz.title}</h3>
                         <div>
                           <span style={{
-                            background: '#e6f7ff',
-                            color: '#1890ff',
+                            background: 'var(--lg-e6f7ff, #e6f7ff)',
+                            color: 'var(--lg-1890ff, #1890ff)',
                             borderRadius: '12px',
                             padding: '4px 8px',
                             marginLeft: '8px',
@@ -1247,7 +1247,7 @@ const QuizManagement = () => {
                           gap: '12px'
                         }}>
                           <div style={{ fontWeight: 'bold', color: '#333' }}>
-                            共 <span style={{ color: '#1890ff', fontSize: '18px' }}>{allQuestions.length}</span> 题
+                            共 <span style={{ color: 'var(--lg-1890ff, #1890ff)', fontSize: '18px' }}>{allQuestions.length}</span> 题
                           </div>
                           <div style={{ height: '20px', width: '1px', background: '#d9d9d9' }} />
                           {Object.entries(typeStats).map(([type, count]) => (
@@ -1285,7 +1285,7 @@ const QuizManagement = () => {
                                   <div style={{
                                     minWidth: '24px',
                                     height: '24px',
-                                    backgroundColor: '#1890ff',
+                                    backgroundColor: 'var(--lg-1890ff, #1890ff)',
                                     color: 'white',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -1375,8 +1375,8 @@ const QuizManagement = () => {
                                           display: 'inline-block',
                                           margin: '0 4px 4px 0',
                                           padding: '2px 6px',
-                                          background: '#e6f7ff',
-                                          color: '#1890ff',
+                                          background: 'var(--lg-e6f7ff, #e6f7ff)',
+                                          color: 'var(--lg-1890ff, #1890ff)',
                                           borderRadius: '12px',
                                           fontSize: '12px'
                                         }}>
@@ -1452,8 +1452,8 @@ const QuizManagement = () => {
                                           style={{
                                             padding: '8px 12px',
                                             marginBottom: '4px',
-                                            background: option.isCorrect ? '#e6f7ff' : '#fff',
-                                            border: `1px solid ${option.isCorrect ? '#91d5ff' : '#d9d9d9'}`,
+                                            background: option.isCorrect ? 'var(--lg-e6f7ff, #e6f7ff)' : '#fff',
+                                            border: `1px solid ${option.isCorrect ? 'var(--lg-91d5ff, #91d5ff)' : '#d9d9d9'}`,
                                             borderRadius: '4px',
                                             display: 'flex',
                                             alignItems: 'center'
@@ -1461,12 +1461,12 @@ const QuizManagement = () => {
                                         >
                                           <span style={{
                                             width: '20px',
-                                            color: option.isCorrect ? '#1890ff' : '#595959'
+                                            color: option.isCorrect ? 'var(--lg-1890ff, #1890ff)' : '#595959'
                                           }}>
                                             {String.fromCharCode(65 + optIndex)}.
                                           </span>
                                           <span style={{
-                                            color: option.isCorrect ? '#1890ff' : '#262626',
+                                            color: option.isCorrect ? 'var(--lg-1890ff, #1890ff)' : '#262626',
                                             fontWeight: option.isCorrect ? '500' : 'normal'
                                           }}>
                                             {option.content}
@@ -1474,7 +1474,7 @@ const QuizManagement = () => {
                                           {option.isCorrect && (
                                             <span style={{
                                               marginLeft: 'auto',
-                                              color: '#1890ff',
+                                              color: 'var(--lg-1890ff, #1890ff)',
                                               fontSize: '12px'
                                             }}>
                                               正确答案

@@ -335,7 +335,7 @@ const QuestionBank = () => {
     if (record.mediaType === 'video') {
       return (
         <div style={{ width: 50, height: 50, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f0f0f0' }}>
-          <VideoCameraOutlined style={{ fontSize: 24, color: '#1890ff' }} />
+          <VideoCameraOutlined style={{ fontSize: 24, color: 'var(--lg-1890ff, #1890ff)' }} />
         </div>
       );
     } else {
@@ -1078,7 +1078,7 @@ const QuestionBank = () => {
                     <Space>
                       自定义标签（可选）
                       <Tooltip title="为量表级数定义自定义文字标签。如果不填写，将使用数字标签（1、2、3...）。每行一个标签，标签数量需要与量表级数匹配">
-                        <QuestionCircleOutlined style={{ color: '#1890ff' }} />
+                        <QuestionCircleOutlined style={{ color: 'var(--lg-1890ff, #1890ff)' }} />
                       </Tooltip>
                     </Space>
                   }
@@ -1102,7 +1102,7 @@ const QuestionBank = () => {
                   <Space>
                     矩阵行项目（可选）
                     <Tooltip title="添加多个评估项目可创建矩阵量表，学生需要对每个项目进行评分。例如：教学质量、课程内容、学习体验等">
-                      <QuestionCircleOutlined style={{ color: '#1890ff' }} />
+                      <QuestionCircleOutlined style={{ color: 'var(--lg-1890ff, #1890ff)' }} />
                     </Tooltip>
                   </Space>
                 }>
@@ -1150,7 +1150,7 @@ const QuestionBank = () => {
                               </Form.Item>
 
                               <Tooltip title="项目ID用于唯一标识每个评估项目，用于数据存储和统计分析。建议使用简短的英文标识，如：quality（质量）、content（内容）、experience（体验）等">
-                                <QuestionCircleOutlined style={{ color: '#1890ff', cursor: 'help', fontSize: '14px' }} />
+                                <QuestionCircleOutlined style={{ color: 'var(--lg-1890ff, #1890ff)', cursor: 'help', fontSize: '14px' }} />
                               </Tooltip>
 
                               <MinusCircleOutlined
@@ -1581,11 +1581,11 @@ const QuestionBank = () => {
               ) : questionAnalytics && questionAnalytics.stats ? (
                 <div style={{
                   padding: '8px 12px',
-                  background: '#f9f0ff',
+                  background: 'var(--lg-f9f0ff, #f9f0ff)',
                   borderRadius: '4px',
                   marginBottom: '12px'
                 }}>
-                  <div style={{ fontWeight: 'bold', color: '#722ed1', marginBottom: '8px' }}>题目统计</div>
+                  <div style={{ fontWeight: 'bold', color: 'var(--lg-722ed1, #722ed1)', marginBottom: '8px' }}>题目统计</div>
                   <Row gutter={16}>
                     <Col span={8}>
                       <Statistic
@@ -1969,7 +1969,7 @@ const QuestionBank = () => {
               <Text strong>知识点：</Text>
               <div style={{
                 marginTop: '0.5rem',
-                background: '#f0f7ff',
+                background: 'var(--lg-f0f7ff, #f0f7ff)',
                 padding: '8px 12px',
                 borderRadius: '6px',
                 border: '1px solid #e6f0ff'
@@ -2144,8 +2144,8 @@ const QuestionBank = () => {
                       style={{
                         padding: '12px',
                         cursor: 'pointer',
-                        background: isSelected ? '#e6f7ff' : '#fff',
-                        border: isSelected ? '1px solid #1890ff' : '1px solid #f0f0f0',
+                        background: isSelected ? 'var(--lg-e6f7ff, #e6f7ff)' : '#fff',
+                        border: isSelected ? '1px solid var(--lg-1890ff, #1890ff)' : '1px solid #f0f0f0',
                         borderRadius: '4px',
                         marginBottom: '8px',
                         transition: 'all 0.3s'
@@ -2153,7 +2153,7 @@ const QuestionBank = () => {
                     >
                       <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                          <span style={{ fontWeight: 'bold', color: isSelected ? '#1890ff' : '#262626' }}>
+                          <span style={{ fontWeight: 'bold', color: isSelected ? 'var(--lg-1890ff, #1890ff)' : '#262626' }}>
                             题目 {globalIndex + 1}
                           </span>
                           <span style={{ 

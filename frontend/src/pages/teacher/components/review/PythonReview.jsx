@@ -305,7 +305,7 @@ const PythonReview = ({
                                     onClick={onSortChange}
                                     icon={<SortAscendingOutlined style={{ 
                                         transform: sortMode === 'desc' ? 'rotate(180deg)' : 'none',
-                                        color: sortMode !== 'none' ? '#1890ff' : 'inherit'
+                                        color: sortMode !== 'none' ? 'var(--lg-1890ff, #1890ff)' : 'inherit'
                                     }}/>}
                                     title="切换排序 (默认/降序/升序)"
                                 />
@@ -327,8 +327,8 @@ const PythonReview = ({
                                             padding: '8px 10px',
                                             borderBottom: '1px solid #f0f0f0',
                                             cursor: 'pointer',
-                                            background: isSelected ? '#e6f7ff' : 'transparent',
-                                            borderLeft: isSelected ? '3px solid #1890ff' : '3px solid transparent'
+                                            background: isSelected ? 'var(--lg-e6f7ff, #e6f7ff)' : 'transparent',
+                                            borderLeft: isSelected ? '3px solid var(--lg-1890ff, #1890ff)' : '3px solid transparent'
                                         }}
                                     >
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

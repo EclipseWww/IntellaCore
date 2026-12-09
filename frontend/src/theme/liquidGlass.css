@@ -25,6 +25,39 @@
     linear-gradient(135deg, #ebf3ee, #f1f5f6 50%, #f6f3ec);
 }
 
+/* ===== 写死的蓝色、紫色换成绿色 =====
+   页面里原来写死的颜色包成 var(--lg-<原色>, 原色)（如 'var(--lg-1890ff, #1890ff)'）：
+   默认皮肤下这些变量没有定义，按原色显示；玻璃皮肤下在这里统一换成绿色系。蓝色换主色绿，紫色换青色，
+   原来蓝、紫并列区分的地方换完仍能分清。图表、SVG 属性和网络实验、流程图里表示含义的颜色不换。 */
+[data-skin="liquid-glass"] {
+  --lg-1890ff: #2f7a62; --lg-1677ff: #2f7a62; --lg-4096ff: #2f7a62; --lg-2f54eb: #2f7a62; --lg-597ef7: #2f7a62;
+  --lg-40a9ff: #3f8d72; --lg-69c0ff: #6aa992;
+  --lg-096dd9: #24604d; --lg-1d39c4: #24604d;
+  --lg-e6f7ff: #eef6f2; --lg-e6f4ff: #eef6f2; --lg-f0f7ff: #f4f8f6;
+  --lg-bae7ff: #cfe3d8; --lg-91d5ff: #cfe3d8;
+  --lg-667eea: #2f7a62; --lg-4158d0: #2f7a62;
+  --lg-764ba2: #3b8ea5; --lg-c850c0: #3b8ea5;
+  --lg-722ed1: #3b8ea5; --lg-9254de: #4f9db2;
+  --lg-f9f0ff: #edf5f7; --lg-efdbff: #cde3e8;
+  /* rgba(var(--lg-rgb-1890ff, 24, 144, 255), .2) 这类半透明蓝色 */
+  --lg-rgb-1890ff: 47, 122, 98; --lg-rgb-096dd9: 36, 96, 77;
+}
+
+/* ===== 所有弹窗和抽屉：不透明白色面板，遮罩只压暗不模糊（规范第二、四条） =====
+   个别弹窗（登录页、作业得分详情、机房）有自己的标题栏样式，见各自的段落 */
+[data-skin="liquid-glass"] .ant-modal-mask,
+[data-skin="liquid-glass"] .ant-drawer-mask { background: rgba(24, 48, 38, .32) !important; backdrop-filter: none !important; }
+[data-skin="liquid-glass"] .ant-modal .ant-modal-content {
+  background: #fff; border-radius: 16px;
+  box-shadow: 0 0 0 1px rgba(47, 122, 98, .1), 0 20px 50px rgba(31, 66, 52, .2);
+}
+[data-skin="liquid-glass"] .ant-modal .ant-modal-header { background: transparent; }
+[data-skin="liquid-glass"] .ant-modal .ant-modal-title { color: var(--lg-ink); }
+[data-skin="liquid-glass"] .ant-drawer .ant-drawer-content { background: #fff; }
+[data-skin="liquid-glass"] .ant-drawer .ant-drawer-header { border-bottom-color: var(--lg-line); }
+[data-skin="liquid-glass"] .ant-drawer-right > .ant-drawer-content-wrapper { box-shadow: -12px 0 40px rgba(31, 66, 52, .16); }
+[data-skin="liquid-glass"] .ant-drawer-left > .ant-drawer-content-wrapper { box-shadow: 12px 0 40px rgba(31, 66, 52, .16); }
+
 /* ===== 液态玻璃药丸（components/shared/LiquidGlassPill.jsx） =====
    sizer 撑出尺寸，玻璃绝对定位居中叠在上面 */
 .lg-pill { position: relative; display: inline-grid; height: 40px; flex-shrink: 0; color: var(--lg-ink); font-size: 13px; }
@@ -396,3 +429,6 @@
 }
 [data-skin="liquid-glass"] .room-modal .ant-modal-header { background: transparent; }
 [data-skin="liquid-glass"] .room-modal .ant-modal-title { color: var(--lg-ink); font-weight: 600; }
+
+/* ===== 页面不可用（components/shared/PageUnavailable）；首次设置页（pages/common/Setup.jsx）的背景用 var(--lg-wallpaper, 原色) ===== */
+[data-skin="liquid-glass"] .page-unavailable { background: var(--lg-wallpaper); background-attachment: fixed; }

@@ -43,7 +43,7 @@ const BatchGradeModal = ({ batchGradeModalVisible, batchGradeProgress, batchGrad
     >
       <div style={{ marginBottom: 16 }}>
         <div style={{ marginBottom: 8 }}>
-          当前有 <span style={{ fontWeight: 'bold', color: '#1890ff' }}>{ungradedCount}</span> 份未评阅作业
+          当前有 <span style={{ fontWeight: 'bold', color: 'var(--lg-1890ff, #1890ff)' }}>{ungradedCount}</span> 份未评阅作业
           {selectedClass && <Tag color="blue" style={{ marginLeft: 8 }}>{selectedClass}</Tag>}
         </div>
 

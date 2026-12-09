@@ -42,7 +42,7 @@
 
 /* Cell selection */
 .fortune-sheet-cell-selected {
-  border: 2px solid #1890ff !important;
+  border: 2px solid var(--lg-1890ff, #1890ff) !important;
 }
 
 /* Header styles */

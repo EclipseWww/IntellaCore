@@ -469,7 +469,7 @@ const StudentDailyScoreComponent = ({
                 <Statistic
                   title="打字记录总数"
                   value={dailyScore.typing.details?.totalRecords || 0}
-                  valueStyle={{ color: '#1890ff' }}
+                  valueStyle={{ color: 'var(--lg-1890ff, #1890ff)' }}
                 />
               </Card>
             </Col>
@@ -513,7 +513,7 @@ const StudentDailyScoreComponent = ({
                 <Statistic
                   title="有评分作业"
                   value={dailyScore.assignment.count || 0}
-                  valueStyle={{ color: '#1890ff' }}
+                  valueStyle={{ color: 'var(--lg-1890ff, #1890ff)' }}
                 />
               </Card>
             </Col>
@@ -558,7 +558,7 @@ const StudentDailyScoreComponent = ({
                 <Statistic
                   title="完成不同测验数"
                   value={dailyScore.quiz.count || 0}
-                  valueStyle={{ color: '#1890ff' }}
+                  valueStyle={{ color: 'var(--lg-1890ff, #1890ff)' }}
                 />
               </Card>
             </Col>

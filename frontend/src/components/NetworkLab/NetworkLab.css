@@ -308,7 +308,7 @@
 
 .droppable-area.active {
     background: rgba(24, 144, 255, 0.08);
-    border-color: #1890ff;
+    border-color: var(--lg-1890ff, #1890ff);
     box-shadow: 0 0 20px rgba(24, 144, 255, 0.1);
 }
 
@@ -432,7 +432,7 @@
 
 .lab-workspace .ant-slider-track,
 .experiment-content .ant-slider-track {
-    background-color: #1890ff;
+    background-color: var(--lg-1890ff, #1890ff);
 }
 
 .lab-workspace .ant-switch,
@@ -442,7 +442,7 @@
 
 .lab-workspace .ant-switch-checked,
 .experiment-content .ant-switch-checked {
-    background-color: #1890ff;
+    background-color: var(--lg-1890ff, #1890ff);
 }
 
 /* ====== 协议分析实验 ====== */
@@ -477,7 +477,7 @@
 .sample-item:hover,
 .sample-item.active {
     background: rgba(24, 144, 255, 0.15);
-    border-color: #1890ff;
+    border-color: var(--lg-1890ff, #1890ff);
 }
 
 .sample-item .name {
@@ -711,8 +711,8 @@
 
 .ip-class-card:hover,
 .ip-class-card.active {
-    background: rgba(24, 144, 255, 0.15);
-    border-color: #1890ff;
+    background: rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.15);
+    border-color: var(--lg-1890ff, #1890ff);
     transform: translateY(-2px);
 }
 
@@ -723,7 +723,7 @@
     left: 0;
     right: 0;
     height: 3px;
-    background: #1890ff;
+    background: var(--lg-1890ff, #1890ff);
 }
 
 .class-header {

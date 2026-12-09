@@ -682,7 +682,7 @@ const PointShopManagement = () => {
       render: (text, record) => (
         <Space>
           <Avatar 
-            style={{ backgroundColor: record.avatar ? 'transparent' : '#1890ff' }}
+            style={{ backgroundColor: record.avatar ? 'transparent' : 'var(--lg-1890ff, #1890ff)' }}
             src={record.avatar} 
             icon={!record.avatar && <UserOutlined />}
           />
@@ -1610,7 +1610,7 @@ const PointShopManagement = () => {
                           />
                           <div style={{ marginTop: 'auto' }}>
                             <Divider style={{ margin: '12px 0' }} />
-                            <Text strong style={{ color: '#1890ff', fontSize: 18 }}>
+                            <Text strong style={{ color: 'var(--lg-1890ff, #1890ff)', fontSize: 18 }}>
                               {pointCost || 0} 积分
                             </Text>
                           </div>
@@ -1952,7 +1952,7 @@ const PointShopManagement = () => {
                   <Statistic 
                     title="当前积分" 
                     value={studentDetail.totalPoints} 
-                    valueStyle={{ color: '#1890ff' }}
+                    valueStyle={{ color: 'var(--lg-1890ff, #1890ff)' }}
                   />
                 </div>
               </div>
@@ -2250,7 +2250,7 @@ const PointShopManagement = () => {
                 <Statistic
                   title="当前积分"
                   value={adjustingStudent.totalPoints || 0}
-                  valueStyle={{ color: '#1890ff' }}
+                  valueStyle={{ color: 'var(--lg-1890ff, #1890ff)' }}
                 />
               </div>
             </div>

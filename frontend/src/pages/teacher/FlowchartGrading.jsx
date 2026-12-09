@@ -215,7 +215,7 @@ const FlowchartGrading = () => {
     // Quick grade buttons
     const quickGrades = [
         { label: 'A (100)', score: 100, color: '#52c41a' },
-        { label: 'B (80)', score: 80, color: '#1890ff' },
+        { label: 'B (80)', score: 80, color: 'var(--lg-1890ff, #1890ff)' },
         { label: 'C (60)', score: 60, color: '#faad14' },
         { label: 'D (40)', score: 40, color: '#fa8c16' },
         { label: 'F (0)', score: 0, color: '#f5222d' }
@@ -315,8 +315,8 @@ const FlowchartGrading = () => {
                                         style={{
                                             cursor: 'pointer',
                                             padding: '8px 12px',
-                                            backgroundColor: currentIndex === index ? '#e6f7ff' : 'transparent',
-                                            borderLeft: currentIndex === index ? '3px solid #1890ff' : '3px solid transparent'
+                                            backgroundColor: currentIndex === index ? 'var(--lg-e6f7ff, #e6f7ff)' : 'transparent',
+                                            borderLeft: currentIndex === index ? '3px solid var(--lg-1890ff, #1890ff)' : '3px solid transparent'
                                         }}
                                     >
                                         <Space>

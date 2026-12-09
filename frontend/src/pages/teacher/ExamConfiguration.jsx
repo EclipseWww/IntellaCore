@@ -574,7 +574,7 @@ const ExamConfiguration = () => {
                 <span>
                     成绩占比 (%)
                     <Tooltip title="每个课时在总成绩中的占比，所有课时加平时分必须等于100%">
-                        <InfoCircleOutlined style={{ marginLeft: 6, color: '#1890ff' }} />
+                        <InfoCircleOutlined style={{ marginLeft: 6, color: 'var(--lg-1890ff, #1890ff)' }} />
                     </Tooltip>
                 </span>
             ),
@@ -726,7 +726,7 @@ const ExamConfiguration = () => {
             <Card
                 title={
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <BarChartOutlined style={{ color: '#1890ff' }} />
+                        <BarChartOutlined style={{ color: 'var(--lg-1890ff, #1890ff)' }} />
                         考试成绩导出
                     </span>
                 }
@@ -1025,7 +1025,7 @@ const ExamConfiguration = () => {
                     gradeResults.length > 0 && (
                         <div className="results-section">
                             <h3>
-                                <FileTextOutlined style={{ color: '#1890ff' }} />
+                                <FileTextOutlined style={{ color: 'var(--lg-1890ff, #1890ff)' }} />
                                 成绩预览
                             </h3>
 

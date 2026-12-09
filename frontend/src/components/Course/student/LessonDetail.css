@@ -61,7 +61,7 @@
 }
 
 .lesson-back:hover {
-  color: #1677ff;
+  color: var(--lg-1677ff, #1677ff);
 }
 
 .lesson-progress-summary {

@@ -31,7 +31,7 @@
 
 .page-title {
     margin: 0 !important;
-    color: #667eea;
+    color: var(--lg-667eea, #667eea);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -104,7 +104,7 @@
     width: 80px;
     height: 80px;
     margin: 0 auto 12px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--lg-667eea, #667eea) 0%, var(--lg-764ba2, #764ba2) 100%);
     border-radius: 16px;
     display: flex;
     align-items: center;

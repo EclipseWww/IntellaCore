@@ -53,7 +53,8 @@ Apple 的原话是：Liquid Glass 是给导航和控件用的独立功能层，�
 ## 五、颜色
 
 - 主色只有一个：绿色 `--lg-accent #2f7a62`，渐变搭配 `--lg-accent-2 #3b8ea5`；antd 的 `colorPrimary / colorInfo / colorLink` 在玻璃皮肤下由 App.jsx 的 `GLASS_THEME` 统一为绿色
-- 页面里写死的蓝色、紫色（`#1890ff`、`#4158D0 → #C850C0` 渐变等）在玻璃皮肤下要覆盖成绿色
+- 页面里写死的蓝色、紫色（`#1890ff`、`#4158D0 → #C850C0` 渐变等）在玻璃皮肤下要覆盖成绿色：蓝色换主色绿，紫色换青色 `--lg-accent-2`，原来蓝紫并列区分的地方换完仍能分清
+- 图表（recharts 的 `fill`/`stroke`）、SVG 属性、网络实验和流程图里表示含义的颜色（节点类型、数据包）不换，只换选中和控件的颜色
 - 提示色（警告、错误）用柔和的浅色底：浅暖黄 `#faf6ec`、浅红 `#fbf3f1`，不用刺眼的纯黄、纯红底
 - 灰色色块（`#f5f5f5`）和浅蓝色块（`#f0f7ff`）在玻璃皮肤下换成浅绿灰 `#f4f8f6` 或白色
 
@@ -71,5 +72,7 @@ Apple 的原话是：Liquid Glass 是给导航和控件用的独立功能层，�
 - 公共样式和学生、登录、页面外框在 `frontend/src/theme/liquidGlass.css`；教师工作台和管理员控制台在 `frontend/src/pages/teacher/LiquidGlassSkin.css`
 - 没有专门样式的页面用 `SkinFrame` 包一层（`card`：放进白色内容面板；`bare`：只换背景）
 - 原页面是行内样式的，加 className 后在 CSS 里用 `!important` 覆盖，不改默认皮肤的行内样式
+- 行内样式或页面 CSS 里写死的蓝色、紫色，包成 `var(--lg-<原色>, 原色)`，如 `'var(--lg-1890ff, #1890ff)'`、`rgba(var(--lg-rgb-1890ff, 24, 144, 255), .2)`：默认皮肤下变量没有定义，显示原色；玻璃皮肤下的对应颜色统一在 `liquidGlass.css` 开头定义。新加的颜色先在那里补一行变量。不能用在 SVG 的 `fill`/`stroke` 属性、图表配置和拼接透明度的写法（如 `` `${color}20` ``）上
+- 弹窗和抽屉由 `liquidGlass.css` 的全局规则统一为不透明白色面板、遮罩只压暗，不用逐个加样式；需要特别标题栏的弹窗再加自己的 className
 - 学生页面不用 emoji（Win7 显示不正常），图标用 antd 图标或 SVG
 - 颜色、阴影、描边用 `--lg-*` 变量，不新写一套数值

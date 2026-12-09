@@ -59,7 +59,7 @@
 .grade-result-item__advice { margin: 10px 0 0 24px; color: #8e4141; font-size: 13px; line-height: 1.7; }
 .grade-result-item--detail { background: transparent; border-left: 0; border-bottom: 1px solid #eadede; border-radius: 0; padding: 12px 0; }
 .grade-result-item--detail:last-child { border-bottom: 0; }
-.grade-result-item__toggle { padding: 8px 0; border: 0; background: transparent; color: #1677ff; font-size: 12px; cursor: pointer; text-align: left; }
+.grade-result-item__toggle { padding: 8px 0; border: 0; background: transparent; color: var(--lg-1677ff, #1677ff); font-size: 12px; cursor: pointer; text-align: left; }
 .grade-result-group--passed > .ant-collapse-item > .ant-collapse-header { padding-left: 0; font-weight: 600; }
 @media (max-width: 600px) {
  .grade-result-item__location, .grade-result-item__instruction, .grade-result-item__advice { margin-left: 0; }

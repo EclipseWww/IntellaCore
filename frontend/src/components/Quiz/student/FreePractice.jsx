@@ -183,7 +183,7 @@ const FreePractice = ({ mode = 'free', onExit }) => {
         return (
             <div style={{ padding: '40px 20px', textAlign: 'center' }}>
                 <Card style={{ maxWidth: 600, margin: '0 auto', borderRadius: 16 }}>
-                    <Title level={2} style={{ color: '#1890ff' }}>
+                    <Title level={2} style={{ color: 'var(--lg-1890ff, #1890ff)' }}>
                         <PlayCircleOutlined /> 自由练习
                     </Title>
                     <div style={{ margin: '30px 0' }}>
@@ -308,7 +308,7 @@ const FreePractice = ({ mode = 'free', onExit }) => {
                             {/* Timer */}
                             <div style={{ textAlign: 'center', marginBottom: 24 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-                                    <ClockCircleOutlined style={{ fontSize: 24, color: timeRemaining < 60 ? '#ff4d4f' : '#1890ff', marginRight: 8 }} />
+                                    <ClockCircleOutlined style={{ fontSize: 24, color: timeRemaining < 60 ? '#ff4d4f' : 'var(--lg-1890ff, #1890ff)', marginRight: 8 }} />
                                     <span style={{ fontSize: 28, fontWeight: 'bold', color: timeRemaining < 60 ? '#ff4d4f' : '#333' }}>
                                         {Math.floor(timeRemaining / 60)}:{(timeRemaining % 60).toString().padStart(2, '0')}
                                     </span>
@@ -317,7 +317,7 @@ const FreePractice = ({ mode = 'free', onExit }) => {
                                     percent={(timeRemaining / initialTimeLimit) * 100}
                                     showInfo={false}
                                     size="small"
-                                    strokeColor={timeRemaining < 60 ? '#ff4d4f' : '#1890ff'}
+                                    strokeColor={timeRemaining < 60 ? '#ff4d4f' : 'var(--lg-1890ff, #1890ff)'}
                                 />
                                 <div style={{ marginTop: 8, fontSize: 12, color: '#999' }}>剩余时间</div>
                             </div>
@@ -337,7 +337,7 @@ const FreePractice = ({ mode = 'free', onExit }) => {
                             <div style={{ textAlign: 'center', marginBottom: 16 }}>
                                 <Text type="secondary" style={{ fontSize: 13 }}>答题进度</Text>
                                 <div style={{ fontSize: 16, fontWeight: 500, marginTop: 4 }}>
-                                    <span style={{ color: '#1890ff' }}>{Object.keys(answers).length}</span> / {questions.length}
+                                    <span style={{ color: 'var(--lg-1890ff, #1890ff)' }}>{Object.keys(answers).length}</span> / {questions.length}
                                 </div>
                             </div>
 
@@ -410,20 +410,20 @@ const FreePractice = ({ mode = 'free', onExit }) => {
                     justify-content: center;
                 }
                 .indicator-btn-small:hover {
-                    border-color: #1890ff;
-                    color: #1890ff;
+                    border-color: var(--lg-1890ff, #1890ff);
+                    color: var(--lg-1890ff, #1890ff);
                 }
                 .indicator-btn-small.active {
-                    background: #1890ff;
+                    background: var(--lg-1890ff, #1890ff);
                     color: #fff;
-                    border-color: #1890ff;
+                    border-color: var(--lg-1890ff, #1890ff);
                     font-weight: bold;
-                    box-shadow: 0 4px 10px rgba(24, 144, 255, 0.2);
+                    box-shadow: 0 4px 10px rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.2);
                 }
                 .indicator-btn-small.answered:not(.active) {
-                    background: #e6f7ff;
-                    border-color: #91d5ff;
-                    color: #1890ff;
+                    background: var(--lg-e6f7ff, #e6f7ff);
+                    border-color: var(--lg-91d5ff, #91d5ff);
+                    color: var(--lg-1890ff, #1890ff);
                 }
                 @media (max-width: 991px) {
                     .practice-right-panel {

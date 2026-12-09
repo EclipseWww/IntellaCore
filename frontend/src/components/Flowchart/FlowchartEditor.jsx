@@ -755,7 +755,7 @@ const FlowchartEditor = ({
           cursor: pointer;
         }
         .react-flow__node.selected {
-          box-shadow: 0 0 0 2px #1890ff;
+          box-shadow: 0 0 0 2px var(--lg-1890ff, #1890ff);
         }
       `}</style>
     </div >

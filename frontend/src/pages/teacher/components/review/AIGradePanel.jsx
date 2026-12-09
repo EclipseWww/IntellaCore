@@ -60,14 +60,14 @@ const AIGradePanel = ({ aiGrade, handleRequestAIGrade, loadingSubmissions, selec
                 justifyContent: 'center',
                 gap: '16px'
               }}>
-                <div style={{ fontSize: '16px', color: '#1890ff' }}>
+                <div style={{ fontSize: '16px', color: 'var(--lg-1890ff, #1890ff)' }}>
                   AI 正在评阅作业...
                 </div>
                 <div style={{ color: '#666' }}>
                   预计需要 30-60 秒，请耐心等待
                 </div>
                 <div style={{
-                  color: '#1890ff',
+                  color: 'var(--lg-1890ff, #1890ff)',
                   fontSize: '20px',
                   fontWeight: 'bold',
                   marginTop: '8px'

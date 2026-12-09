@@ -221,13 +221,13 @@ const AiChat = () => {
                       <Avatar 
                         icon={role === 'user' ? <UserOutlined /> : <RobotOutlined />}
                         style={{ 
-                          backgroundColor: role === 'user' ? '#1890ff' : '#52c41a',
+                          backgroundColor: role === 'user' ? 'var(--lg-1890ff, #1890ff)' : '#52c41a',
                           marginRight: role === 'user' ? 0 : 10,
                           marginLeft: role === 'user' ? 10 : 0
                         }}
                       />
                       <div style={{ 
-                        background: role === 'user' ? '#e6f7ff' : '#f6ffed',
+                        background: role === 'user' ? 'var(--lg-e6f7ff, #e6f7ff)' : '#f6ffed',
                         padding: 10,
                         borderRadius: 8,
                         wordBreak: 'break-word'

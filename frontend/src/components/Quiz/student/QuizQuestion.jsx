@@ -117,8 +117,8 @@ const QuizQuestion = ({
               <div style={{
                 minWidth: '60px',
                 height: '24px',
-                backgroundColor: '#e6f7ff',
-                color: '#1890ff',
+                backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
+                color: 'var(--lg-1890ff, #1890ff)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -190,8 +190,8 @@ const QuizQuestion = ({
               <div style={{
                 minWidth: '60px',
                 height: '24px',
-                backgroundColor: '#e6f7ff',
-                color: '#1890ff',
+                backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
+                color: 'var(--lg-1890ff, #1890ff)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -235,8 +235,8 @@ const QuizQuestion = ({
                     >
                       <div style={{
                         padding: '8px 12px',
-                        background: (value || []).includes(option._id) ? '#e6f7ff' : '#fff',
-                        border: `1px solid ${(value || []).includes(option._id) ? '#91d5ff' : '#d9d9d9'}`,
+                        background: (value || []).includes(option._id) ? 'var(--lg-e6f7ff, #e6f7ff)' : '#fff',
+                        border: `1px solid ${(value || []).includes(option._id) ? 'var(--lg-91d5ff, #91d5ff)' : '#d9d9d9'}`,
                         borderRadius: '4px',
                         display: 'flex',
                         alignItems: 'center',
@@ -245,12 +245,12 @@ const QuizQuestion = ({
                       }}>
                         <span style={{
                           width: '20px',
-                          color: (value || []).includes(option._id) ? '#1890ff' : '#595959'
+                          color: (value || []).includes(option._id) ? 'var(--lg-1890ff, #1890ff)' : '#595959'
                         }}>
                           {String.fromCharCode(65 + optIndex)}.
                         </span>
                         <span style={{
-                          color: (value || []).includes(option._id) ? '#1890ff' : '#262626',
+                          color: (value || []).includes(option._id) ? 'var(--lg-1890ff, #1890ff)' : '#262626',
                           fontWeight: (value || []).includes(option._id) ? '500' : 'normal'
                         }}>
                           <span className="quiz-option-content">
@@ -298,8 +298,8 @@ const QuizQuestion = ({
                 <div style={{
                   minWidth: '60px',
                   height: '24px',
-                  backgroundColor: '#e6f7ff',
-                  color: '#1890ff',
+                  backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
+                  color: 'var(--lg-1890ff, #1890ff)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -403,7 +403,7 @@ const QuizQuestion = ({
                                 disabled={disabled}
                                 style={{
                                   transform: 'scale(1.2)',
-                                  color: '#1890ff'
+                                  color: 'var(--lg-1890ff, #1890ff)'
                                 }}
                               />
                             </td>
@@ -436,8 +436,8 @@ const QuizQuestion = ({
                 <div style={{
                   minWidth: '60px',
                   height: '24px',
-                  backgroundColor: '#e6f7ff',
-                  color: '#1890ff',
+                  backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
+                  color: 'var(--lg-1890ff, #1890ff)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

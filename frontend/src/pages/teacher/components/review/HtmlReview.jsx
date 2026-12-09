@@ -185,8 +185,8 @@ const HtmlReview = ({
                                     padding: '10px 12px',
                                     borderBottom: '1px solid #f0f0f0',
                                     cursor: 'pointer',
-                                    background: isSelected ? '#e6f7ff' : 'transparent',
-                                    borderLeft: isSelected ? '3px solid #1890ff' : '3px solid transparent'
+                                    background: isSelected ? 'var(--lg-e6f7ff, #e6f7ff)' : 'transparent',
+                                    borderLeft: isSelected ? '3px solid var(--lg-1890ff, #1890ff)' : '3px solid transparent'
                                 }}
                             >
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

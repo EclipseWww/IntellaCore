@@ -234,7 +234,7 @@ const HtmlEditorModule = ({
                     >
                       <div style={{
                         height: 100,
-                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                        background: 'linear-gradient(135deg, var(--lg-667eea, #667eea) 0%, var(--lg-764ba2, #764ba2) 100%)',
                         borderRadius: 8,
                         marginBottom: 12,
                         display: 'flex',
@@ -796,7 +796,7 @@ const StudentDashboard = () => {
                 <Col span={24}>
                   <Button type="link" onClick={() => handleResourceDownload(file)} style={{ padding: 0, height: 'auto', whiteSpace: 'normal', textAlign: 'left' }}>
                     <Space>
-                      <DownloadOutlined style={{ color: '#1890ff' }} />
+                      <DownloadOutlined style={{ color: 'var(--lg-1890ff, #1890ff)' }} />
                       <Text strong>{formatFileName(file.originalName)}</Text>
                       {file.size && <Text type="secondary">({formatFileSize(file.size)})</Text>}
                     </Space>
@@ -922,7 +922,7 @@ const StudentDashboard = () => {
                   height: '100%'
                 }}
                 headStyle={{
-                  background: record.isPassed ? '#f0f7ff' : '#fff7e6',
+                  background: record.isPassed ? 'var(--lg-f0f7ff, #f0f7ff)' : '#fff7e6',
                   borderTopLeftRadius: '8px',
                   borderTopRightRadius: '8px',
                   padding: '8px 16px'
@@ -1033,11 +1033,11 @@ const StudentDashboard = () => {
             </Card>
           </Col>
           <Col xs={12} sm={6}>
-            <Card bordered={false} size="small" style={{ background: '#e6f7ff', borderRadius: '8px' }}>
+            <Card bordered={false} size="small" style={{ background: 'var(--lg-e6f7ff, #e6f7ff)', borderRadius: '8px' }}>
               <Statistic
                 title={<Space><TeamOutlined /> 总练习时间</Space>}
                 value={formatTotalTime(typingStats.totalPracticeTime || 0)}
-                valueStyle={{ color: '#1890ff' }}
+                valueStyle={{ color: 'var(--lg-1890ff, #1890ff)' }}
               />
             </Card>
           </Col>
@@ -1054,14 +1054,14 @@ const StudentDashboard = () => {
             </Card>
           </Col>
           <Col xs={12} sm={6}>
-            <Card bordered={false} size="small" style={{ background: '#f9f0ff', borderRadius: '8px' }}>
+            <Card bordered={false} size="small" style={{ background: 'var(--lg-f9f0ff, #f9f0ff)', borderRadius: '8px' }}>
               <Statistic
                 title="平均准确率"
                 value={(typingStats.averages?.avgAccuracy > 0)
                   ? Number(typingStats.averages.avgAccuracy).toFixed(1)
                   : '0.0'}
                 suffix="%"
-                valueStyle={{ color: '#722ed1' }}
+                valueStyle={{ color: 'var(--lg-722ed1, #722ed1)' }}
               />
             </Card>
           </Col>
@@ -1073,7 +1073,7 @@ const StudentDashboard = () => {
             size="small"
             style={{ marginTop: '16px', borderRadius: '8px' }}
             bordered={false}
-            headStyle={{ background: '#f0f5ff', color: '#1890ff', borderTopLeftRadius: '8px', borderTopRightRadius: '8px' }}
+            headStyle={{ background: '#f0f5ff', color: 'var(--lg-1890ff, #1890ff)', borderTopLeftRadius: '8px', borderTopRightRadius: '8px' }}
           >
             <Row gutter={16} align="middle">
               <Col span={12}>
@@ -1101,7 +1101,7 @@ const StudentDashboard = () => {
                       title="速度"
                       value={typingStats.bestRecord.speed}
                       suffix="字/分"
-                      valueStyle={{ color: '#1890ff', fontSize: '16px' }}
+                      valueStyle={{ color: 'var(--lg-1890ff, #1890ff)', fontSize: '16px' }}
                     />
                     <Text type="secondary" style={{ fontSize: '12px' }}>
                       目标: {typingStats.bestRecord.targetSpeed}
@@ -1194,7 +1194,7 @@ const StudentDashboard = () => {
                         <Badge status="processing" text="当前课时" />
                         <Text
                           strong
-                          style={{ marginLeft: 8, cursor: 'pointer', color: '#1890ff' }}
+                          style={{ marginLeft: 8, cursor: 'pointer', color: 'var(--lg-1890ff, #1890ff)' }}
                           onClick={handleContinueLearning}
                         >
                           {currentCourse.currentLesson.title}
@@ -1323,7 +1323,7 @@ const StudentDashboard = () => {
                             ].filter(Boolean)}
                           >
                             <List.Item.Meta
-                              avatar={<Avatar icon={typeInfo.icon} style={{ backgroundColor: '#1890ff' }} />}
+                              avatar={<Avatar icon={typeInfo.icon} style={{ backgroundColor: 'var(--lg-1890ff, #1890ff)' }} />}
                               title={
                                 <Space wrap>
                                   <Tag color={typeInfo.color}>{typeInfo.label}</Tag>

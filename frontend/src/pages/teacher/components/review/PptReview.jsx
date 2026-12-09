@@ -540,7 +540,7 @@ const PptReview = ({
             dataIndex: 'title',
             key: 'title',
             width: '35%',
-            render: (text,record) => <span style={{ fontWeight: 500 }}>{record.details?.length ? <span style={{marginRight:6,color:'#1677ff'}}>{expandedRuleKeys.includes(record.key) ? '−' : '+'}</span> : null}{text}</span>
+            render: (text,record) => <span style={{ fontWeight: 500 }}>{record.details?.length ? <span style={{marginRight:6,color:'var(--lg-1677ff, #1677ff)'}}>{expandedRuleKeys.includes(record.key) ? '−' : '+'}</span> : null}{text}</span>
         },
         {
             title: '结果/反馈',
@@ -630,7 +630,7 @@ const PptReview = ({
                                 onClick={onSortChange}
                                 icon={<SortAscendingOutlined style={{
                                     transform: sortMode === 'desc' ? 'rotate(180deg)' : 'none',
-                                    color: sortMode !== 'none' ? '#1890ff' : 'inherit'
+                                    color: sortMode !== 'none' ? 'var(--lg-1890ff, #1890ff)' : 'inherit'
                                 }}/>}
                                 title="切换排序 (默认/降序/升序)"
                             />
@@ -650,8 +650,8 @@ const PptReview = ({
                                         padding: '6px 10px',
                                         borderBottom: '1px solid #f0f0f0',
                                         cursor: 'pointer',
-                                        background: isSelected ? '#e6f7ff' : 'transparent',
-                                        borderLeft: isSelected ? '3px solid #1890ff' : '3px solid transparent'
+                                        background: isSelected ? 'var(--lg-e6f7ff, #e6f7ff)' : 'transparent',
+                                        borderLeft: isSelected ? '3px solid var(--lg-1890ff, #1890ff)' : '3px solid transparent'
                                     }}
                                 >
                                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>

@@ -410,7 +410,7 @@ const GameCenter = () => {
                   <div style={{
                     height: 180,
                     width: '100%',
-                    background: '#1890ff',
+                    background: 'var(--lg-1890ff, #1890ff)',
                     display: 'flex',
                     justifyContent: 'center',
                     alignItems: 'center',

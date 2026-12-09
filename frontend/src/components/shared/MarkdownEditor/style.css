@@ -53,11 +53,11 @@
 }
 
 .markdown-editor .rc-md-editor .rc-md-navigation .button-wrap .button:hover {
-  color: #1890ff;
+  color: var(--lg-1890ff, #1890ff);
 }
 
 .markdown-editor .rc-md-editor .rc-md-navigation .button-wrap .button.active {
-  color: #1890ff;
+  color: var(--lg-1890ff, #1890ff);
 }
 
 /* Markdown渲染样式 */
@@ -208,7 +208,7 @@
 
 /* 工具图标悬浮效果 */
 .markdown-editor .button-type-menu:hover {
-  color: #1890ff;
+  color: var(--lg-1890ff, #1890ff);
 }
 
 /* 增高工具栏 */
