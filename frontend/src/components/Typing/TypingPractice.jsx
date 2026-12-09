@@ -718,7 +718,7 @@ const TypingPractice = ({
     if (remainingTime === 0) return;
 
     // 粘贴、拖放或脚本造出来的输入（绕过了粘贴拦截），不接受
-    if (isBlockedInput(e.nativeEvent, input.length - userInputRef.current.length)) {
+    if (isBlockedInput(e.nativeEvent, userInputRef.current, input)) {
       notification.warning({ message: '不允许粘贴', placement: 'topRight', duration: 3 });
       return;
     }

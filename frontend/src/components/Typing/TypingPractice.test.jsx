@@ -11,7 +11,7 @@ jest.mock('./TypingLeaderboard', () => () => null);
 // jsdom 里脚本派发的事件都是 isTrusted=false，这里按真实键盘输入处理，只检查 inputType（isTrusted 在 typingGuard.test 里测）
 jest.mock('./typingGuard', () => {
   const actual = jest.requireActual('./typingGuard');
-  return { ...actual, isBlockedInput: (e, added) => actual.isBlockedInput({ inputType: e.inputType }, added) };
+  return { ...actual, isBlockedInput: (e, prev, next) => actual.isBlockedInput({ type: 'input', isTrusted: true, inputType: e.inputType }, prev, next) };
 });
 
 const TEXT = '春眠不觉晓处处闻啼鸟夜来风雨声花落知多少春眠不觉晓处处闻啼鸟夜来风雨声花落知多少';

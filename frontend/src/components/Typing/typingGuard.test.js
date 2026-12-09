@@ -1,20 +1,30 @@
 import { isBlockedInput, markText, HIDDEN_MARK } from './typingGuard';
 
+const input = (inputType, isTrusted = true) => ({ type: 'input', inputType, isTrusted });
+
 test('normal typing and input method commits are allowed', () => {
-  expect(isBlockedInput({ isTrusted: true, inputType: 'insertText' }, 1)).toBe(false);
-  expect(isBlockedInput({ isTrusted: true, inputType: 'insertCompositionText' }, 40)).toBe(false);
-  expect(isBlockedInput({ isTrusted: true, inputType: 'deleteContentBackward' }, -1)).toBe(false);
+  expect(isBlockedInput(input('insertText'), '春', '春眠')).toBe(false);
+  expect(isBlockedInput(input('insertCompositionText'), '春', '春chunmian')).toBe(false);
+  expect(isBlockedInput(input('insertCompositionText'), '春', '春' + '眠'.repeat(40))).toBe(false);
+  expect(isBlockedInput(input('deleteContentBackward'), '春眠', '春')).toBe(false);
 });
 
-test('paste, drop and script-made events are blocked', () => {
-  expect(isBlockedInput({ isTrusted: true, inputType: 'insertFromPaste' }, 2)).toBe(true);
-  expect(isBlockedInput({ isTrusted: true, inputType: 'insertFromDrop' }, 2)).toBe(true);
-  expect(isBlockedInput({ isTrusted: false, inputType: 'insertText' }, 1)).toBe(true);
+test('the extra change antd sends after an input method commit is allowed even if untrusted', () => {
+  expect(isBlockedInput({ type: 'compositionend', isTrusted: false }, '春眠', '春眠')).toBe(false);
+  expect(isBlockedInput({ type: 'compositionend', isTrusted: false }, '春', '春眠不觉晓')).toBe(false);
 });
 
-test('without inputType, a large jump is treated as paste', () => {
-  expect(isBlockedInput({ isTrusted: true }, 5)).toBe(false);
-  expect(isBlockedInput({ isTrusted: true }, 31)).toBe(true);
+test('paste, drop and script-made input events are blocked', () => {
+  expect(isBlockedInput(input('insertFromPaste'), '', '春眠')).toBe(true);
+  expect(isBlockedInput(input('insertFromDrop'), '', '春眠')).toBe(true);
+  expect(isBlockedInput(input('insertText', false), '', '春')).toBe(true);
+});
+
+test('a large jump without inputType, or from a non-input event, is treated as paste', () => {
+  const big = '春'.repeat(31);
+  expect(isBlockedInput({ type: 'input', isTrusted: true }, '', '春眠')).toBe(false);
+  expect(isBlockedInput({ type: 'input', isTrusted: true }, '', big)).toBe(true);
+  expect(isBlockedInput({ type: 'compositionend', isTrusted: false }, '', big)).toBe(true);
 });
 
 test('marks every character', () => {

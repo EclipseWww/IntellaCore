@@ -17,12 +17,16 @@ export const MAX_INSERT_PER_INPUT = 30;
 
 /**
  * 这次输入是否应当拒绝。
- * nativeEvent：浏览器原生的 input 事件；addedLength：这次比上次多出的字数。
+ * nativeEvent：触发这次修改的浏览器事件；prevValue / nextValue：修改前后的内容。
+ * antd 的 TextArea 在输入法上屏（compositionend）后会再触发一次 onChange，这个事件 isTrusted 可能为 false，
+ * 所以只对真正的 input 事件检查来源；其他事件内容没变就放行，变了只按字数兜底。
  */
-export function isBlockedInput(nativeEvent, addedLength) {
-  if (!nativeEvent) return false;
+export function isBlockedInput(nativeEvent, prevValue, nextValue) {
+  if (!nativeEvent || nextValue === prevValue) return false;
+  const added = nextValue.length - prevValue.length;
+  if (nativeEvent.type !== 'input') return added > MAX_INSERT_PER_INPUT;
   if (nativeEvent.isTrusted === false) return true; // 控制台脚本造出来的事件
   const type = nativeEvent.inputType;
   if (typeof type === 'string') return BLOCKED_INPUT_TYPES.has(type);
-  return addedLength > MAX_INSERT_PER_INPUT;
+  return added > MAX_INSERT_PER_INPUT;
 }
