@@ -1072,7 +1072,12 @@ exports.start = async (req, res) => {
           optionOrderMap: Object.fromEntries(existingSubmission.optionOrderMap || new Map()),
           answers: answersMap,
           startTime: existingSubmission.startTime,
-          lastSaveTime: existingSubmission.lastSaveTime
+          lastSaveTime: existingSubmission.lastSaveTime,
+          // 剩余时间由服务器计算，避免学生机时钟不准（如停在 2017 年）导致倒计时异常
+          remainingSeconds: quizSettings.timeLimit > 0
+            ? Math.max(0, quizSettings.timeLimit * 60 - Math.floor((Date.now() - new Date(existingSubmission.startTime).getTime()) / 1000))
+            : null,
+          serverTime: new Date()
         }
       });
     }
@@ -1161,6 +1166,7 @@ exports.start = async (req, res) => {
         optionOrderMap: Object.fromEntries(optionOrderMap),
         answers: {},
         startTime,
+        serverTime: startTime,
         remainingAttempts: quizSettings.allowMultipleAttempts
           ? quizSettings.maxAttempts - submissionCount - 1
           : 0

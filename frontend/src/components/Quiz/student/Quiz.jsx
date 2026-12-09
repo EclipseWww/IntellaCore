@@ -288,7 +288,11 @@ const Quiz = ({
       }
 
       setSubmissionId(data.submissionId);
-      setStartTime(new Date(data.startTime));
+      // 学生机时钟可能严重不准（如停在 2017 年），用服务器时间算出偏移量，
+      // 把服务器的 startTime 换算到本机时钟，后续 Date.now() - startTime 才是真实用时
+      const clockOffset = data.serverTime ? new Date(data.serverTime).getTime() - Date.now() : 0;
+      const localStartMs = new Date(data.startTime).getTime() - clockOffset;
+      setStartTime(new Date(localStartMs));
       setQuestionOrder(data.questionOrder);
       setOptionOrderMap(data.optionOrderMap || {});
 
@@ -299,8 +303,10 @@ const Quiz = ({
 
         // 计算剩余时间（如果有时间限制）- 后端已处理超时情况
         if (quizSettings.timeLimit > 0) {
-          const elapsed = Math.floor((Date.now() - new Date(data.startTime).getTime()) / 1000);
-          const remaining = Math.max(0, quizSettings.timeLimit * 60 - elapsed);
+          const elapsed = Math.floor((Date.now() - localStartMs) / 1000);
+          const remaining = typeof data.remainingSeconds === 'number'
+            ? data.remainingSeconds
+            : Math.min(quizSettings.timeLimit * 60, Math.max(0, quizSettings.timeLimit * 60 - elapsed));
           console.log('恢复进度时间计算:', { timeLimit: quizSettings.timeLimit, elapsed, remaining });
           setTimeLeft(remaining);
         } else {
