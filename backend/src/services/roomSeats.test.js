@@ -161,3 +161,40 @@ test('学生不能选已确认为另一台电脑的座位', async () => {
   // 待确认的座位仍然可以选
   assert.equal(await service.checkStudentSeat(CLASS, '10.0.0.9', 'C1'), null);
 });
+
+test('登记窗口按学生座位推断电脑座位：人数足够且一致才算可靠，冲突和已确认的电脑另行处理', async () => {
+  const query = result => ({ select: () => query(result), populate: () => query(result), lean: async () => result });
+  const login = ip => [{ ip, classId: CLASS, timestamp: new Date() }];
+  const students = [
+    // 10.0.0.1：3 人都坐 A1 → 可靠
+    ...['甲', '乙', '丙'].map((name, i) => ({ _id: id(10 + i), name, classId: CLASS, seatNumber: 'A1', loginHistory: login('10.0.0.1') })),
+    // 10.0.0.2：A2、A2、B2 → 2/3 不到 70%
+    ...['A2', 'A2', 'B2'].map((seat, i) => ({ _id: id(20 + i), name: `丁${i}`, classId: CLASS, seatNumber: seat, loginHistory: login('10.0.0.2') })),
+    // 10.0.0.3：只有 1 人 → 太少
+    { _id: id(30), name: '戊', classId: CLASS, seatNumber: 'C1', loginHistory: login('10.0.0.3') },
+    // 10.0.0.4：推断 B1，但 B1 已确认是 10.0.0.9
+    ...[0, 1].map(i => ({ _id: id(40 + i), name: `己${i}`, classId: CLASS, seatNumber: 'B1', loginHistory: login('10.0.0.4') })),
+    // 10.0.0.9：已确认的电脑，不在打开登记页的电脑里 → 不列出
+    ...[0, 1].map(i => ({ _id: id(50 + i), name: `庚${i}`, classId: CLASS, seatNumber: 'B1', loginHistory: login('10.0.0.9') }))
+  ];
+  const layout = room([{ row: 0, col: 1, ip: '10.0.0.9' }]);
+  const service = load(require.resolve('./roomSeats'), {
+    mongoose,
+    '../models/ClassroomLayout': { findById: () => query(layout), countDocuments: async () => 1, find: () => query([]) },
+    '../models/Class': { find: () => query([{ _id: CLASS, type: 'admin', grade: 2024, name: '3' }]) },
+    '../models/User': { find: () => query(students) },
+    '../models/ClassMembership': {},
+    '../utils/className': require('../utils/className')
+  });
+  const rows = await service.computerCandidates(ROOM, ['10.0.0.5']);
+  const byIp = Object.fromEntries(rows.map(r => [r.ip, r]));
+  assert.equal(JSON.stringify(rows.map(r => r.ip)), JSON.stringify(['10.0.0.1', '10.0.0.2', '10.0.0.3', '10.0.0.4', '10.0.0.5']));
+  assert.equal(byIp['10.0.0.1'].reliable, true);
+  assert.equal(byIp['10.0.0.1'].suggestedSeat, 'A1');
+  assert.equal(byIp['10.0.0.1'].agree, 3);
+  assert.match(byIp['10.0.0.2'].problem, /不一致/);
+  assert.match(byIp['10.0.0.3'].problem, /太少/);
+  assert.match(byIp['10.0.0.4'].problem, /另一台电脑/);
+  assert.equal(byIp['10.0.0.5'].online, true);
+  assert.match(byIp['10.0.0.5'].problem, /没有学生座位/);
+});

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Space, message, Popconfirm, Alert, Typography, Tooltip, Tag } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Space, message, Popconfirm, Alert, Typography, Tooltip, Tag, Select } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, DesktopOutlined, CheckOutlined, CloseOutlined, QrcodeOutlined } from '@ant-design/icons';
 import { classroomLayoutAPI } from '../../services/api';
 
@@ -269,22 +269,30 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
 };
 
 /**
- * 登记电脑：开启后得到登记码和登记页地址。把地址推送到学生电脑（或逐台打开），
- * 在每台电脑上点它所在的座位并确认，直接为已确认。2 小时后自动失效。
+ * 登记电脑：开启后得到登记码和登记页地址。可用教室管理软件把地址推送到所有学生电脑，
+ * 打开登记页的电脑会出现在下面的“待确认的电脑”里，老师在教师机上逐台或一次确认；
+ * 也可以在学生电脑上点座位确认。没开登记时，列表里也有按学生绑定推断出来的电脑。2 小时后自动失效。
  */
 const RegistrationModal = ({ layout, open, onClose }) => {
   const [reg, setReg] = useState(null);
   const [progress, setProgress] = useState(null);
+  const [computers, setComputers] = useState(null);
+  const [edits, setEdits] = useState({});
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(null);
 
-  const refreshProgress = async () => {
+  const refresh = async () => {
     try {
-      const detail = await classroomLayoutAPI.getLayout(layout._id);
+      const [detail, list] = await Promise.all([
+        classroomLayoutAPI.getLayout(layout._id),
+        classroomLayoutAPI.getComputers(layout._id)
+      ]);
       const seats = (detail.seats || []).filter(s => s.row < detail.rows && s.col < detail.cols);
       const confirmed = seats.filter(s => s.status === 'confirmed').length;
       setProgress({ confirmed, pending: seats.length - confirmed, total: detail.rows * detail.cols });
       const active = detail.registration?.code && new Date(detail.registration.expiresAt) > new Date();
       setReg(active ? { code: detail.registration.code, expiresAt: detail.registration.expiresAt } : null);
+      setComputers(list.computers || []);
     } catch (e) {
       // 忽略，下次再刷新
     }
@@ -292,13 +300,24 @@ const RegistrationModal = ({ layout, open, onClose }) => {
 
   useEffect(() => {
     if (!open || !layout) return undefined;
-    refreshProgress();
-    const timer = setInterval(refreshProgress, 5000);
+    setEdits({});
+    refresh();
+    const timer = setInterval(refresh, 5000);
     return () => clearInterval(timer);
   }, [open, layout]);
 
   if (!layout) return null;
   const link = reg ? `${window.location.origin}/room-register?code=${reg.code}` : '';
+  const seatOptions = [];
+  for (let r = 0; r < layout.rows; r++) {
+    for (let c = 0; c < layout.cols; c++) seatOptions.push({ value: seatLabel(r, c), label: seatLabel(r, c) });
+  }
+  const list = computers || [];
+  const isConfirmedRow = row => row.current?.status === 'confirmed';
+  const defaultSeat = row => (isConfirmedRow(row) ? row.current.seat : (row.suggestedSeat || row.current?.seat || null));
+  const seatOf = row => edits[row.ip] ?? defaultSeat(row);
+  // 一次确认：推断可靠、还没确认、老师没有改过座位的电脑
+  const bulkRows = list.filter(row => row.reliable && !isConfirmedRow(row) && (edits[row.ip] ?? row.suggestedSeat) === row.suggestedSeat);
 
   const start = async () => {
     setBusy(true);
@@ -323,11 +342,141 @@ const RegistrationModal = ({ layout, open, onClose }) => {
     }
   };
 
+  const confirm = async (items, key, replace = false) => {
+    setConfirming(key);
+    try {
+      const res = await classroomLayoutAPI.confirmComputers(layout._id, items, replace);
+      const failed = res.results.filter(r => !r.ok);
+      if (items.length === 1 && failed.length === 1 && failed[0].conflict) {
+        Modal.confirm({
+          title: '确认替换',
+          className: 'room-modal',
+          rootClassName: 'room-modal-root',
+          content: failed[0].message,
+          okText: '替换',
+          cancelText: '取消',
+          onOk: () => confirm(items, key, true)
+        });
+        return;
+      }
+      const synced = res.synced ? `，${res.synced} 名学生的座位随之更新` : '';
+      if (failed.length) {
+        Modal.warning({
+          title: `已确认 ${res.confirmed} 台，${failed.length} 台没有确认`,
+          className: 'room-modal',
+          rootClassName: 'room-modal-root',
+          content: (
+            <div style={{ maxHeight: 240, overflowY: 'auto' }}>
+              {failed.map(f => <div key={f.ip}>{f.ip} → {f.seat}：{f.message}</div>)}
+              <div style={{ marginTop: 8, color: '#8c8c8c' }}>可以在列表里单独确认这些电脑。</div>
+            </div>
+          )
+        });
+      } else {
+        message.success(`已确认 ${res.confirmed} 台电脑${synced}`);
+      }
+      setEdits(prev => {
+        const next = { ...prev };
+        res.results.filter(r => r.ok).forEach(r => delete next[r.ip]);
+        return next;
+      });
+      refresh();
+    } catch (e) {
+      message.error(errorText(e, '确认失败'));
+    } finally {
+      setConfirming(null);
+    }
+  };
+
+  const columns = [
+    {
+      title: '电脑',
+      key: 'ip',
+      width: 170,
+      render: (_, row) => (
+        <>
+          <Text code>{row.ip}</Text>
+          {row.online && <div><Tag color="green" style={{ marginTop: 4 }}>登记页已打开</Tag></div>}
+        </>
+      )
+    },
+    {
+      title: '当前记录',
+      key: 'current',
+      width: 110,
+      render: (_, row) => {
+        if (row.current) {
+          return isConfirmedRow(row)
+            ? <Text type="success">{row.current.seat} 已确认</Text>
+            : <Text type="warning">{row.current.seat} 待确认</Text>;
+        }
+        return row.otherRoom ? <Text type="secondary">在“{row.otherRoom}”</Text> : <Text type="secondary">没有</Text>;
+      }
+    },
+    {
+      title: '按学生座位推断',
+      key: 'suggest',
+      render: (_, row) => (
+        <Tooltip
+          title={row.students.length
+            ? row.students.map((st, i) => <div key={i}>{st.className} {st.name}：{st.seat || '没有座位'}</div>)
+            : '没有学生绑定这台电脑'}
+        >
+          <div style={{ cursor: 'default' }}>
+            {row.suggestedSeat
+              ? <><Text strong>{row.suggestedSeat}</Text><Text type="secondary">（{row.agree}/{row.seated} 人）</Text></>
+              : <Text type="secondary">—</Text>}
+            {row.reliable
+              ? <Tag color="green" style={{ marginLeft: 6 }}>可靠</Tag>
+              : <div><Text type="warning" style={{ fontSize: 12 }}>{row.problem}</Text></div>}
+          </div>
+        </Tooltip>
+      )
+    },
+    {
+      title: '座位',
+      key: 'seat',
+      width: 110,
+      render: (_, row) => (
+        <Select
+          size="small"
+          showSearch
+          style={{ width: 90 }}
+          placeholder="选择"
+          value={seatOf(row) || undefined}
+          options={seatOptions}
+          onChange={v => setEdits(prev => ({ ...prev, [row.ip]: v }))}
+        />
+      )
+    },
+    {
+      title: '',
+      key: 'action',
+      width: 80,
+      render: (_, row) => {
+        const seat = seatOf(row);
+        const same = isConfirmedRow(row) && seat === row.current.seat;
+        return (
+          <Button
+            size="small"
+            type={same ? 'default' : 'primary'}
+            disabled={!seat || same}
+            loading={confirming === row.ip}
+            onClick={() => confirm([{ ip: row.ip, seat }], row.ip)}
+          >
+            {same ? '已确认' : '确认'}
+          </Button>
+        );
+      }
+    }
+  ];
+
   return (
-    <Modal title={`登记电脑：${layout.name}`} open={open} onCancel={onClose} footer={null} width={620} className="room-modal" rootClassName="room-modal-root">
+    <Modal title={`登记电脑：${layout.name}`} open={open} onCancel={onClose} footer={null} width={920} className="room-modal" rootClassName="room-modal-root">
       <Paragraph>
-        在每台学生电脑上打开登记页：页面会显示这台电脑的 IP；已有记录时显示记录的座位（待确认的可以改）。
-        点这台电脑所在的座位，再点“确认”，就登记为已确认。登记后，绑定这台电脑的学生座位随之更新。
+        开启登记后，用教室管理软件把登记页地址推送到所有学生电脑。打开登记页的电脑会出现在下面的列表里，
+        在这里核对座位后点“确认”，或一次确认所有推断可靠的电脑；也可以在学生电脑上点座位确认。
+        确认后，绑定这台电脑的学生座位随之更新。
       </Paragraph>
       {progress && (
         <Paragraph>
@@ -349,14 +498,43 @@ const RegistrationModal = ({ layout, open, onClose }) => {
             <Text code copyable={{ text: link }}>{link}</Text>
           </Paragraph>
           <Paragraph type="secondary">也可以在学生电脑浏览器里打开 <Text code>{window.location.origin}/room-register</Text>，再输入登记码。</Paragraph>
-          <Space>
+          <Space style={{ marginBottom: 16 }}>
             <Button onClick={start} loading={busy}>延长 2 小时</Button>
             <Button danger onClick={stop} loading={busy}>结束登记</Button>
           </Space>
         </>
       ) : (
-        <Button type="primary" icon={<QrcodeOutlined />} onClick={start} loading={busy}>开启登记（2 小时内有效）</Button>
+        <div style={{ marginBottom: 16 }}>
+          <Button type="primary" icon={<QrcodeOutlined />} onClick={start} loading={busy}>开启登记（2 小时内有效）</Button>
+        </div>
       )}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0', flexWrap: 'wrap', gap: 8 }}>
+        <Text strong>待确认的电脑（{list.length} 台）</Text>
+        <Popconfirm
+          title={`按推断确认 ${bulkRows.length} 台电脑？`}
+          description="只确认推断可靠（至少 2 名学生、70% 以上坐同一座位、没有冲突）且还没确认的电脑。"
+          okText="确认"
+          cancelText="取消"
+          disabled={!bulkRows.length}
+          onConfirm={() => confirm(bulkRows.map(row => ({ ip: row.ip, seat: row.suggestedSeat })), 'bulk')}
+        >
+          <Button type="primary" disabled={!bulkRows.length} loading={confirming === 'bulk'}>
+            全部按推断确认（{bulkRows.length} 台）
+          </Button>
+        </Popconfirm>
+      </div>
+      <Paragraph type="secondary" style={{ fontSize: 12 }}>
+        列出打开着登记页的电脑，以及有学生绑定、还没确认的电脑。推断座位是绑定这台电脑的学生中人数最多的座位，鼠标移到上面可查看学生。
+      </Paragraph>
+      <Table
+        size="small"
+        rowKey="ip"
+        loading={computers === null}
+        dataSource={list}
+        columns={columns}
+        pagination={list.length > 20 ? { pageSize: 20, showSizeChanger: false } : false}
+        locale={{ emptyText: reg ? '还没有电脑打开登记页' : '没有待确认的电脑' }}
+      />
     </Modal>
   );
 };

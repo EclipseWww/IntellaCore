@@ -273,5 +273,7 @@ router.delete('/:id', auth, teacherOnly, classroomLayoutController.deleteLayout)
 
 router.post('/:id/registration', auth, teacherOnly, classroomLayoutController.startRegistration);
 router.delete('/:id/registration', auth, teacherOnly, classroomLayoutController.stopRegistration);
+router.get('/:id/computers', auth, teacherOnly, classroomLayoutController.getComputers);
+router.post('/:id/computers/confirm', auth, teacherOnly, classroomLayoutController.confirmComputers);
 
 module.exports = router; 

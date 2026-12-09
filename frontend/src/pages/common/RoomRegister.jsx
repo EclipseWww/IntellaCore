@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, Input, Modal, Result, Spin, Typography, message } from 'antd';
 import { classroomLayoutAPI } from '../../services/api';
@@ -33,26 +33,43 @@ const RoomRegister = () => {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(null);
 
-  const load = useCallback(async () => {
+  // 本机记录变化（如老师在教师机上确认了这台电脑）时才重设选中的座位，刷新不打断正在核对的老师
+  const currentKey = useRef(null);
+
+  const load = useCallback(async (silent = false) => {
     if (!code) return;
-    setLoading(true);
-    setError('');
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const res = await classroomLayoutAPI.getRegistration(code);
       setData(res);
-      if (res.skin) previewSkin(res.skin);
-      // 默认选中：已确认的座位；否则绑定这台电脑的学生中人数最多的座位；再否则待确认记录的座位
-      const confirmed = res.current && res.current.status === 'confirmed' ? res.current.seat : null;
-      setSelected(confirmed || res.suggestedSeat || (res.current ? res.current.seat : null));
+      if (!silent && res.skin) previewSkin(res.skin);
+      const key = res.current ? `${res.current.seat}:${res.current.status}` : '';
+      if (!silent || key !== currentKey.current) {
+        // 默认选中：已确认的座位；否则绑定这台电脑的学生中人数最多的座位；再否则待确认记录的座位
+        const confirmed = res.current && res.current.status === 'confirmed' ? res.current.seat : null;
+        setSelected(confirmed || res.suggestedSeat || (res.current ? res.current.seat : null));
+      }
+      currentKey.current = key;
     } catch (e) {
-      setData(null);
-      setError(e?.response?.data?.message || '无法打开登记页，请检查网络');
+      if (!silent) {
+        setData(null);
+        setError(e?.response?.data?.message || '无法打开登记页，请检查网络');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [code]);
 
   useEffect(() => { load(); }, [load]);
+  // 每 15 秒刷新：老师在教师机的“登记电脑”窗口能看到这台电脑，确认后这里随之显示
+  useEffect(() => {
+    if (!code || error || done) return undefined;
+    const timer = setInterval(() => load(true), 15000);
+    return () => clearInterval(timer);
+  }, [code, error, done, load]);
 
   const submit = async (replace = false) => {
     if (!selected) return;
@@ -233,6 +250,11 @@ const RoomRegister = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
         <Title level={3} style={{ margin: 0 }}>电脑登记：{data.roomName}</Title>
         <Text>本机 IP：<Text strong code>{data.ip}</Text></Text>
+      </div>
+      <div className="room-register-seat" style={{ marginTop: 12, fontSize: 15 }}>
+        {current && current.status === 'confirmed'
+          ? <>这台电脑：<Text strong type="success" style={{ fontSize: 30 }}>{current.seat}</Text>（已确认）</>
+          : <>推断座位：<Text strong style={{ fontSize: 30 }}>{data.suggestedSeat || (current ? current.seat : '—')}</Text>（待确认，老师可在这里或教师机“登记电脑”窗口确认）</>}
       </div>
       <div style={{ margin: '16px 0 12px' }}>{statusAlert}</div>
       {studentPanel}

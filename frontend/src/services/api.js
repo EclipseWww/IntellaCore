@@ -1669,6 +1669,9 @@ export const classroomLayoutAPI = {
   // 电脑登记：老师开启 / 结束
   startRegistration: async (layoutId) => (await api.post(`/classroom-layout/${layoutId}/registration`)).data,
   stopRegistration: async (layoutId) => (await api.delete(`/classroom-layout/${layoutId}/registration`)).data,
+  // 登记窗口：待确认的电脑（打开着登记页的、按学生绑定推断的），老师在教师机上确认
+  getComputers: async (layoutId) => (await api.get(`/classroom-layout/${layoutId}/computers`)).data,
+  confirmComputers: async (layoutId, items, replace = false) => (await api.post(`/classroom-layout/${layoutId}/computers/confirm`, { items, replace })).data,
   // 登记页（不需要登录，凭登记码）
   getRegistration: async (code) => (await api.get(`/classroom-layout/register/${code}`)).data,
   registerSeat: async (code, seat, replace = false) => (await api.post(`/classroom-layout/register/${code}`, { seat, replace })).data

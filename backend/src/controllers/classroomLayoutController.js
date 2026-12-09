@@ -189,6 +189,22 @@ exports.deleteLayout = async (req, res) => {
 // ============================================================
 
 const REGISTRATION_MS = 2 * 60 * 60 * 1000;
+// 打开着登记页的电脑（登记页每 15 秒刷新一次）：roomId -> Map(ip -> 最后刷新时间)。只放在内存里，结束登记即清空
+const ONLINE_MS = 45 * 1000;
+const presence = new Map();
+function markOnline(roomId, ip) {
+  if (!roomSeats.isValidIp(ip)) return;
+  const key = String(roomId);
+  if (!presence.has(key)) presence.set(key, new Map());
+  presence.get(key).set(ip, Date.now());
+}
+function onlineIps(roomId) {
+  const map = presence.get(String(roomId));
+  if (!map) return [];
+  const now = Date.now();
+  for (const [ip, at] of map) if (now - at > ONLINE_MS) map.delete(ip);
+  return [...map.keys()];
+}
 const activeRegistration = code => ({ 'registration.code': code, 'registration.expiresAt': { $gt: new Date() } });
 
 /**
@@ -225,6 +241,7 @@ exports.stopRegistration = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: '机房不存在' });
     await ClassroomLayout.updateOne({ _id: req.params.id }, { $set: { registration: { code: null, expiresAt: null, startedBy: null } } });
+    presence.delete(String(req.params.id));
     res.json({ message: '已结束登记' });
   } catch (error) {
     logger.error('结束电脑登记失败', { error: error.message });
@@ -245,6 +262,7 @@ exports.getRegistration = async (req, res) => {
     const layout = await ClassroomLayout.findOne(activeRegistration(req.params.code)).select('name rows cols seats registration').lean();
     if (!layout) return invalidCode(res);
     const ip = roomSeats.normalizeIp(require('../utils/getClientIp').getClientIp(req));
+    markOnline(layout._id, ip);
     const mine = (layout.seats || []).find(s => s.ip === ip);
     const elsewhere = mine ? null : await ClassroomLayout.findOne({ _id: { $ne: layout._id }, 'seats.ip': ip }).select('name').lean();
     // 登记页用开启登记的老师的界面皮肤（学生电脑上没有人登录）
@@ -301,5 +319,54 @@ exports.registerSeat = async (req, res) => {
   } catch (error) {
     logger.error('登记电脑座位失败', { error: error.message });
     res.status(500).json({ message: '登记失败' });
+  }
+};
+
+/**
+ * 老师在登记窗口核对的电脑：打开着登记页的电脑，和有学生绑定、还没确认的电脑，附按学生座位推断的座位
+ * GET /api/classroom-layout/:id/computers
+ */
+exports.getComputers = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: '机房不存在' });
+    if (!await ClassroomLayout.exists({ _id: req.params.id })) return res.status(404).json({ message: '机房不存在' });
+    res.json({ computers: await roomSeats.computerCandidates(req.params.id, onlineIps(req.params.id)) });
+  } catch (error) {
+    logger.error('读取待确认电脑失败', { error: error.message });
+    res.status(500).json({ message: '读取失败' });
+  }
+};
+
+/**
+ * 老师在登记窗口确认电脑的座位（可一次确认多台），直接为已确认
+ * POST /api/classroom-layout/:id/computers/confirm  { items: [{ ip, seat }], replace }
+ * 返回 { results: [{ ip, seat, ok, conflict, message }], confirmed, synced }
+ */
+exports.confirmComputers = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: '机房不存在' });
+    if (!await ClassroomLayout.exists({ _id: req.params.id })) return res.status(404).json({ message: '机房不存在' });
+    const items = Array.isArray(req.body.items) ? req.body.items.slice(0, 400) : [];
+    if (!items.length) return res.status(400).json({ message: '没有要确认的电脑' });
+    const note = `${req.user.name || '老师'}在登记窗口确认`;
+    const results = [];
+    let synced = 0;
+    for (const item of items) {
+      const ip = roomSeats.normalizeIp(item && item.ip);
+      const seat = String((item && item.seat) || '');
+      const r = await roomSeats.registerComputer(req.params.id, ip, seat, { replace: req.body.replace === true, note });
+      if (r.error) results.push({ ip, seat, ok: false, message: r.error });
+      else if (r.conflict) results.push({ ip, seat, ok: false, conflict: r.conflict, message: r.message });
+      else {
+        results.push({ ip, seat, ok: true });
+        synced += r.synced || 0;
+      }
+    }
+    const confirmed = results.filter(r => r.ok).length;
+    logger.info('登记窗口确认电脑座位', { layoutId: req.params.id, userId: req.user._id, confirmed, failed: results.length - confirmed, synced });
+    res.json({ results, confirmed, synced });
+  } catch (error) {
+    logger.error('确认电脑座位失败', { error: error.message });
+    res.status(500).json({ message: '确认失败' });
   }
 };

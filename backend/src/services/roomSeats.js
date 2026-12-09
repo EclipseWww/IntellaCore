@@ -345,39 +345,122 @@ async function recordStudentPick(classOrId, ip, seat, studentName) {
 }
 
 /**
- * 登记页现场统计：使用这个机房的各班中，绑定这台电脑的学生和他们的座位。
- * 返回 { students: [{ className, name, seat }], suggestedSeat }，suggestedSeat 为人数最多的座位。
+ * 使用这个机房的各班学生最后绑定的电脑：[{ ip, className, name, seat }]。
+ * 传 ip 时只看绑定这台电脑的学生。
  */
-async function bindingsOfIp(roomId, ip) {
-  const value = normalizeIp(ip);
+async function roomBindings(roomId, { ip = null } = {}) {
+  const value = ip ? normalizeIp(ip) : null;
   const classes = await classesOfRoom(roomId);
-  if (!classes.length || !value) return { students: [], suggestedSeat: null };
+  if (!classes.length || (ip && !value)) return [];
   const names = new Map((await Class.find({ _id: { $in: classes.map(c => c._id) } }).select('type grade name title').lean())
     .map(c => [String(c._id), formatClassName(c, { fallback: '' })]));
-  const students = [];
+  const result = [];
 
   const electiveIds = classes.filter(c => c.type === 'elective').map(c => c._id);
   if (electiveIds.length) {
-    const members = await ClassMembership.find({ class: { $in: electiveIds }, boundIp: value })
-      .select('class student seatNumber').populate('student', 'name').lean();
-    members.forEach(m => students.push({ className: names.get(String(m.class)) || '', name: m.student ? m.student.name : '', seat: m.seatNumber || null }));
+    const members = await ClassMembership.find({ class: { $in: electiveIds }, boundIp: value || { $nin: [null, ''] } })
+      .select('class student boundIp seatNumber').populate('student', 'name').lean();
+    members.forEach(m => result.push({
+      ip: normalizeIp(m.boundIp), className: names.get(String(m.class)) || '', name: m.student ? m.student.name : '', seat: m.seatNumber || null
+    }));
   }
   const adminIds = classes.filter(c => c.type !== 'elective').map(c => c._id);
   if (adminIds.length) {
-    const users = await User.find({ classId: { $in: adminIds }, role: 'student', 'loginHistory.ip': value })
+    const users = await User.find({ classId: { $in: adminIds }, role: 'student', ...(value && { 'loginHistory.ip': value }) })
       .select('name classId seatNumber loginHistory').lean();
     users.forEach(u => {
       // 只看在本班最后一次登录（绑定）的电脑
       const rec = (u.loginHistory || []).find(r => sameId(r.classId || u.classId, u.classId));
-      if (rec && rec.ip === value) students.push({ className: names.get(String(u.classId)) || '', name: u.name, seat: u.seatNumber || null });
+      const recIp = rec && normalizeIp(rec.ip);
+      if (recIp && (!value || recIp === value)) {
+        result.push({ ip: recIp, className: names.get(String(u.classId)) || '', name: u.name, seat: u.seatNumber || null });
+      }
     });
   }
+  return result;
+}
 
+/** 绑定同一台电脑的学生中人数最多的座位：{ suggestedSeat, agree, seated } */
+function majoritySeat(students) {
   const counts = new Map();
   students.forEach(s => { if (s.seat) counts.set(s.seat, (counts.get(s.seat) || 0) + 1); });
-  const suggestedSeat = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || null;
-  students.sort((a, b) => String(a.seat || '~').localeCompare(String(b.seat || '~')) || a.className.localeCompare(b.className, 'zh-CN'));
-  return { students, suggestedSeat };
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  return { suggestedSeat: top ? top[0] : null, agree: top ? top[1] : 0, seated: [...counts.values()].reduce((a, b) => a + b, 0) };
+}
+
+const sortStudents = list => list.sort((a, b) => String(a.seat || '~').localeCompare(String(b.seat || '~')) || a.className.localeCompare(b.className, 'zh-CN'));
+
+/**
+ * 登记页现场统计：使用这个机房的各班中，绑定这台电脑的学生和他们的座位。
+ * 返回 { students: [{ className, name, seat }], suggestedSeat }，suggestedSeat 为人数最多的座位。
+ */
+async function bindingsOfIp(roomId, ip) {
+  const students = (await roomBindings(roomId, { ip })).map(({ ip: _ip, ...rest }) => rest);
+  return { students: sortStudents(students), suggestedSeat: majoritySeat(students).suggestedSeat };
+}
+
+/** 自动推断可靠的条件：至少 2 名有座位的学生绑定这台电脑，且至少 70% 坐在同一个座位 */
+const MIN_AGREE = 2;
+const MIN_RATIO = 0.7;
+
+/**
+ * 老师在登记窗口核对的电脑列表：打开了登记页的电脑（onlineIps），
+ * 以及有学生绑定、但在本机房还没确认的电脑。每台给出按学生座位推断的座位和是否可靠。
+ * 返回 [{ ip, online, current, otherRoom, students, suggestedSeat, agree, seated, reliable, problem }]
+ */
+async function computerCandidates(roomId, onlineIps = []) {
+  const room = await ClassroomLayout.findById(roomId).select('rows cols seats').lean();
+  if (!room) return [];
+  const seats = (room.seats || []).filter(s => inRoom(room, s.row, s.col));
+  const recordOf = new Map(seats.map(s => [s.ip, s]));
+  const confirmedCell = new Map(seats.filter(isConfirmed).map(s => [seatLabel(s.row, s.col), s.ip]));
+  const online = new Set(onlineIps.map(normalizeIp).filter(isValidIp));
+
+  const byIp = new Map();
+  (await roomBindings(room._id)).forEach(b => {
+    if (!isValidIp(b.ip)) return;
+    if (!byIp.has(b.ip)) byIp.set(b.ip, []);
+    byIp.get(b.ip).push({ className: b.className, name: b.name, seat: b.seat });
+  });
+  const ips = new Set([...online, ...[...byIp.keys()].filter(ip => !isConfirmed(recordOf.get(ip)))]);
+  const others = new Map((await ipsUsedByOtherRooms(room._id, [...ips])).map(u => [u.ip, u.roomName]));
+
+  const rows = [...ips].map(ip => {
+    const students = sortStudents(byIp.get(ip) || []);
+    const { suggestedSeat, agree, seated } = majoritySeat(students);
+    const rec = recordOf.get(ip);
+    const pos = parseSeatLabel(suggestedSeat);
+    let problem = null;
+    if (!suggestedSeat) problem = '没有学生座位可参考';
+    else if (!pos || !inRoom(room, pos.row, pos.col)) problem = `${suggestedSeat} 不在这个机房的座位范围内`;
+    else if (confirmedCell.has(suggestedSeat) && confirmedCell.get(suggestedSeat) !== ip) problem = `${suggestedSeat} 已确认是另一台电脑`;
+    else if (others.has(ip)) problem = `这台电脑登记在机房“${others.get(ip)}”`;
+    else if (agree < MIN_AGREE) problem = '参考的学生太少';
+    else if (agree / seated < MIN_RATIO) problem = '学生座位不一致';
+    return {
+      ip,
+      online: online.has(ip),
+      current: rec ? { seat: seatLabel(rec.row, rec.col), status: isConfirmed(rec) ? 'confirmed' : 'pending' } : null,
+      otherRoom: others.get(ip) || null,
+      students,
+      suggestedSeat,
+      agree,
+      seated,
+      reliable: !problem,
+      problem
+    };
+  });
+  // 两台电脑推断到同一个座位：都不算可靠
+  const bySeat = new Map();
+  rows.filter(r => r.reliable).forEach(r => bySeat.set(r.suggestedSeat, (bySeat.get(r.suggestedSeat) || 0) + 1));
+  rows.forEach(r => {
+    if (r.reliable && bySeat.get(r.suggestedSeat) > 1) {
+      r.reliable = false;
+      r.problem = `另一台电脑也推断在 ${r.suggestedSeat}`;
+    }
+  });
+  const ipKey = ip => ip.split('.').map(n => n.padStart(3, '0')).join('.');
+  return rows.sort((a, b) => ipKey(a.ip).localeCompare(ipKey(b.ip)));
 }
 
 /**
@@ -435,7 +518,9 @@ module.exports = {
   bindToSeat,
   classesOfRoom,
   syncRoomSeats,
+  roomBindings,
   bindingsOfIp,
+  computerCandidates,
   registerComputer,
   recordStudentPick,
   classLabel
