@@ -245,7 +245,7 @@
 
 /* 首页内容（pages/student/StudentHome.jsx）：样式用 --lg-* 变量随皮肤，这里只补未达标的柔和橙色、
    面板的浅绿阴影和菜单分组标题 */
-[data-skin="liquid-glass"] .student-home { --lg-faad14: #b07a2a; }
+[data-skin="liquid-glass"] .student-home { --lg-faad14: #b07a2a; --lg-low: #b5534a; }
 [data-skin="liquid-glass"] .student-home .sh-course,
 [data-skin="liquid-glass"] .student-home .sh-panel { box-shadow: 0 2px 10px rgba(31, 66, 52, .05); }
 [data-skin="liquid-glass"] .student-sider .ant-menu-item-group-title { color: #7d8c84; font-size: 12px; padding: 12px 16px 4px; }

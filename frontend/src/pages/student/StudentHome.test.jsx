@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import StudentHome, { formatWhen, formatDuration, submissionResult, toHistorySubmission } from './StudentHome';
+import StudentHome, { formatWhen, formatDuration, submissionResult, toHistorySubmission, dayLabel, accuracyTier, submissionSummary } from './StudentHome';
 import { isManualGrade } from '../../utils/submissionGrading';
 import { courseManagementAPI, typingAPI, classAPI } from '../../services/api';
 
@@ -83,8 +83,9 @@ test('shows compact course row, newest submissions first and collapses long list
   const rows = () => container.querySelectorAll('[data-testid="sh-submission"]');
   expect(rows().length).toBe(8);
   expect(rows()[0].textContent).toContain('测验0');
-  expect(rows()[0].textContent).toContain('今天 10:05');
-  expect(rows()[1].textContent).toContain('昨天');
+  expect(rows()[0].textContent).toContain('10:05');
+  const days = [...container.querySelectorAll('.sh-day-label')].map(d => d.textContent);
+  expect(days.slice(0, 2)).toEqual(['今天', '昨天']);
   const more = [...container.querySelectorAll('.sh-more')][0];
   expect(more.textContent).toBe('显示全部 10 条');
   await act(async () => more.click());
@@ -150,4 +151,43 @@ test('clicking a file assignment opens the detail modal with activity, file, sco
   expect(text).toContain('老师评语');
   expect(text).toContain('结构清楚');
   expect(text).not.toContain('AI 评分');
+});
+
+test('day labels, accuracy tiers and summary', () => {
+  const ref = new Date(2026, 11, 9, 15, 0);
+  expect(dayLabel(new Date(2026, 11, 9, 8), ref)).toBe('今天');
+  expect(dayLabel(new Date(2026, 11, 8, 8), ref)).toBe('昨天');
+  expect(dayLabel(new Date(2026, 11, 6, 8), ref)).toBe('12月6日 周日');
+  expect(dayLabel(new Date(2025, 11, 6), ref)).toBe('2025年12月6日');
+  expect([accuracyTier(80), accuracyTier(79), accuracyTier(59)]).toEqual(['good', 'fine', 'low']);
+  expect(submissionResult({ accuracy: 75, score: 6 })).toEqual({ accuracy: 75 });
+  expect(submissionResult({ scoreHidden: true, score: 6 })).toEqual({ text: '已提交' });
+  const sum = submissionSummary([
+    { submittedAt: new Date(2026, 11, 9), accuracy: 90 },
+    { submittedAt: new Date(2026, 11, 3), accuracy: 70 },
+    { submittedAt: new Date(2026, 11, 1), score: 8 },
+    { submittedAt: new Date(2026, 11, 9), status: 'submitted' },
+  ], ref);
+  expect(sum).toEqual({ recent: 3, avgAccuracy: 80, graded: 3 });
+});
+
+test('quizzes show correct rate ring; hidden scores show 已提交; type chips filter rows', async () => {
+  setup({ submissions: [
+    { id: 'q1', type: 'quiz', title: '课堂小测', status: 'submitted', score: 6, accuracy: 75, correctCount: 3, questionCount: 4, submitTime: daysAgo(0) },
+    { id: 'q2', type: 'quiz', title: '隐藏分数', status: 'submitted', scoreHidden: true, submitTime: daysAgo(0) },
+    { id: 'p1', type: 'python', title: '计算平均分', status: 'graded', score: 10, submitTime: daysAgo(1) },
+  ] });
+  await render();
+  const rows = () => [...container.querySelectorAll('[data-testid="sh-submission"]')];
+  expect(rows()[0].querySelector('.sh-ring.is-fine').textContent).toBe('75%');
+  expect(rows()[0].textContent).toContain('答对 3/4 题');
+  expect(rows()[0].textContent).not.toContain('6分');
+  expect(rows()[1].textContent).toContain('已提交');
+  expect(rows()[2].textContent).toContain('10分');
+  expect(container.textContent).toContain('测验平均正确率');
+  const chips = [...container.querySelectorAll('.sh-chip')].map(c => c.textContent);
+  expect(chips).toEqual(['全部', '测验', 'Python']);
+  await act(async () => container.querySelectorAll('.sh-chip')[2].click());
+  expect(rows().length).toBe(1);
+  expect(rows()[0].textContent).toContain('计算平均分');
 });

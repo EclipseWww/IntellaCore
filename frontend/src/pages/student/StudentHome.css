@@ -8,8 +8,10 @@
   --sh-ink: var(--lg-ink, #262626);
   --sh-muted: var(--lg-muted, #8c8c8c);
   --sh-warn: var(--lg-faad14, #d48806);
+  --sh-good: var(--lg-accent, #389e0d);
+  --sh-fine: var(--lg-faad14, #d48806);
+  --sh-low: var(--lg-low, #cf1322);
   color: var(--sh-ink);
-  max-width: 1280px;
 }
 .sh-muted { color: var(--sh-muted); }
 .sh-state { padding: 48px 16px; text-align: center; color: var(--sh-muted); font-size: 13px; }
@@ -58,17 +60,51 @@
 .sh-row-icon {
   width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  background: var(--sh-soft); color: var(--sh-muted); font-size: 15px;
+  background: var(--sh-accent-soft); color: var(--sh-accent); font-size: 15px;
 }
-.sh-row.is-clickable:hover .sh-row-icon { color: var(--sh-accent); }
 .sh-row-main { flex: 1; min-width: 0; }
 .sh-row-title, .sh-row-sub, .sh-row-feedback { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-row-title { font-size: 14px; line-height: 22px; }
 .sh-row-sub { color: var(--sh-muted); font-size: 12px; line-height: 18px; }
 .sh-row-feedback { color: var(--sh-muted); font-size: 12px; line-height: 18px; margin-top: 2px; }
-.sh-row-result { flex-shrink: 0; min-width: 52px; text-align: right; font-size: 13px; }
-.sh-row-result b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--sh-ink); }
-.sh-row-result small { margin-left: 2px; color: var(--sh-muted); font-size: 12px; }
+.sh-row-result { flex-shrink: 0; min-width: 56px; display: flex; justify-content: flex-end; font-size: 13px; }
+.sh-score b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--sh-ink); }
+.sh-score small { margin-left: 2px; color: var(--sh-muted); font-size: 12px; }
+.sh-pill { padding: 1px 10px; border-radius: 10px; background: var(--sh-soft); border: 1px solid var(--sh-border); color: var(--sh-muted); font-size: 12px; line-height: 20px; white-space: nowrap; }
+
+/* 测验正确率圆环 */
+.sh-ring { position: relative; width: 40px; height: 40px; display: inline-block; }
+.sh-ring svg { display: block; }
+.sh-ring circle { fill: none; stroke-width: 3.5; }
+.sh-ring-track { stroke: var(--sh-line); }
+.sh-ring-bar { stroke-linecap: round; }
+.sh-ring.is-good .sh-ring-bar { stroke: var(--sh-good); }
+.sh-ring.is-fine .sh-ring-bar { stroke: var(--sh-fine); }
+.sh-ring.is-low .sh-ring-bar { stroke: var(--sh-low); }
+.sh-ring b {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; color: var(--sh-ink); font-variant-numeric: tabular-nums; letter-spacing: -.2px;
+}
+.sh-ring b small { font-size: 8px; font-weight: 500; margin-left: 1px; color: var(--sh-muted); }
+.sh-stat b.is-good { color: var(--sh-good); }
+.sh-stat b.is-fine { color: var(--sh-fine); }
+.sh-stat b.is-low { color: var(--sh-low); }
+
+/* 提交记录：顶部概览、类型筛选、按天分组 */
+.sh-sub-top { padding-bottom: 12px; }
+.sh-stats.sh-stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sh-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.sh-chip {
+  padding: 2px 12px; border: 1px solid var(--sh-border); border-radius: 14px; background: #fff;
+  color: var(--sh-muted); font: inherit; font-size: 12px; line-height: 22px; cursor: pointer; transition: all .15s;
+}
+.sh-chip:hover { color: var(--sh-ink); border-color: var(--sh-muted); }
+.sh-chip.is-active { background: var(--sh-accent-soft); border-color: transparent; color: var(--sh-accent); font-weight: 600; }
+.sh-day-label {
+  padding: 8px 20px 6px; border-top: 1px solid var(--sh-line); background: var(--sh-soft);
+  font-size: 12px; font-weight: 600; color: var(--sh-muted);
+}
+.sh-day .sh-row:first-child { border-top: 1px solid var(--sh-line); }
 .sh-row-arrow { color: #bfbfbf; font-size: 11px; flex-shrink: 0; }
 .sh-row:not(.is-clickable) .sh-row-result { margin-right: 23px; }
 .sh-more {
@@ -84,7 +120,7 @@
 .sh-stat b { font-size: 20px; font-weight: 600; line-height: 28px; font-variant-numeric: tabular-nums; }
 .sh-stat small { margin-left: 3px; color: var(--sh-muted); font-size: 12px; }
 @media (min-width: 1200px) and (max-width: 1439px) {
-  .sh-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sh-stats:not(.sh-stats-3) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .sh-chart { margin-top: 16px; }

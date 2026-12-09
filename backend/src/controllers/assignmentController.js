@@ -1044,6 +1044,23 @@ exports.getExcelData = async (req, res) => {
 };
 
 // 获取学生的所有作业提交记录（聚合所有活动类型，不含打字）
+/**
+ * 学生首页的测验结果：按答对题数算正确率（各测验题数和分值不同，分数不好比较）；
+ * 老师设置“提交后不显示分数”时不返回分数和正确率；问卷、量表没有对错，不算正确率。
+ */
+const quizSubmissionSummary = (sub) => {
+  const activity = (sub.lessonId?.activities || []).find(a => a?._id && sub.activityId && String(a._id) === String(sub.activityId));
+  const showScore = activity?.quizSettings?.showScoreAfterSubmit !== false;
+  const judged = (sub.answers || []).filter(a => typeof a?.isCorrect === 'boolean');
+  const correctCount = judged.filter(a => a.isCorrect).length;
+  if (!showScore) return { scoreHidden: true };
+  return {
+    score: sub.score,
+    ...(judged.length ? { accuracy: Math.round((correctCount / judged.length) * 100), correctCount, questionCount: judged.length } : {})
+  };
+};
+exports.quizSubmissionSummary = quizSubmissionSummary;
+
 exports.getStudentSubmissions = async (req, res) => {
   try {
     const studentId = req.user._id;
@@ -1160,7 +1177,7 @@ exports.getStudentSubmissions = async (req, res) => {
         lessonName: info?.lessonName || sub.lessonId?.title || null,
         courseName: info?.lessonName || sub.lessonId?.title || '课程测验',
         status: 'submitted',
-        score: sub.score,
+        ...quizSubmissionSummary(sub),
         submitTime: sub.submitTime,
         feedback: null,
         content: null,

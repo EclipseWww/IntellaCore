@@ -69,11 +69,63 @@ export const formatDuration = (seconds = 0) => {
 
 const hasScore = item => item.score !== undefined && item.score !== null;
 
-/** 右侧结果：有分数显示分数，否则显示状态 */
+/** 右侧结果：测验显示正确率（各测验题数、分值不同），其他有分数显示分数，否则显示状态 */
 export const submissionResult = (item) => {
-  if (hasScore(item)) return { score: item.score };
+  if (item.accuracy !== undefined && item.accuracy !== null) return { accuracy: item.accuracy };
+  if (!item.scoreHidden && hasScore(item)) return { score: item.score };
   if (item.status === 'graded' || item.status === 'reviewed' || item.status === 'completed') return { text: '已完成' };
   return { text: '已提交' };
+};
+
+/** 正确率分档：80% 以上绿色，60% 以上橙色，以下红色（与测验答题记录一致） */
+export const accuracyTier = pct => (pct >= 80 ? 'good' : pct >= 60 ? 'fine' : 'low');
+
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const dayStart = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+
+/** 按天分组的标题：今天 / 昨天 / 12月7日 周日 / 2025年12月7日 */
+export const dayLabel = (value, now = new Date()) => {
+  const d = new Date(value);
+  if (!value || Number.isNaN(d.getTime())) return '更早';
+  const days = Math.round((dayStart(now) - dayStart(d)) / 86400000);
+  if (days === 0) return '今天';
+  if (days === 1) return '昨天';
+  if (d.getFullYear() === now.getFullYear()) return `${d.getMonth() + 1}月${d.getDate()}日 ${WEEKDAYS[d.getDay()]}`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+};
+
+const timeOf = (value) => {
+  const d = new Date(value);
+  return !value || Number.isNaN(d.getTime()) ? '' : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+/** 提交记录概览：近 7 天提交次数、测验平均正确率、已评分项数 */
+export const submissionSummary = (items, now = new Date()) => {
+  const weekAgo = dayStart(now) - 6 * 86400000;
+  const recent = items.filter(i => i.submittedAt && new Date(i.submittedAt).getTime() >= weekAgo).length;
+  const rates = items.map(i => i.accuracy).filter(v => typeof v === 'number');
+  const graded = items.filter(i => submissionResult(i).text === undefined).length;
+  return {
+    recent,
+    avgAccuracy: rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null,
+    graded,
+  };
+};
+
+/** 正确率圆环 */
+const AccuracyRing = ({ value }) => {
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(100, value));
+  return (
+    <span className={`sh-ring is-${accuracyTier(pct)}`} title={`正确率 ${pct}%`}>
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <circle className="sh-ring-track" cx="20" cy="20" r={r} />
+        <circle className="sh-ring-bar" cx="20" cy="20" r={r} strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 20 20)" />
+      </svg>
+      <b>{pct}<small>%</small></b>
+    </span>
+  );
 };
 
 const loadCourse = async () => {
@@ -150,8 +202,21 @@ const CourseStrip = ({ state, retry }) => {
 const Submissions = ({ state, retry, onViewDetail }) => {
   const navigate = useNavigate();
   const [showAll, setShowAll] = useState(false);
+  const [filter, setFilter] = useState('all');
   const items = state.data || [];
-  const shown = showAll ? items : items.slice(0, SUBMISSION_PREVIEW);
+  const types = useMemo(() => Object.keys(ACTIVITY_TYPES).filter(t => items.some(i => i.type === t)), [items]);
+  const filtered = filter === 'all' ? items : items.filter(i => i.type === filter);
+  const shown = showAll ? filtered : filtered.slice(0, SUBMISSION_PREVIEW);
+  const summary = useMemo(() => submissionSummary(items), [items]);
+  const groups = useMemo(() => {
+    const out = [];
+    shown.forEach(item => {
+      const label = dayLabel(item.submittedAt);
+      if (!out.length || out[out.length - 1].label !== label) out.push({ label, items: [] });
+      out[out.length - 1].items.push(item);
+    });
+    return out;
+  }, [shown]);
 
   const openItem = (item) => {
     const viewable = item.content?.file && (item.type === 'assignment' || item.pptAutoGrade?.score != null || item.excelAutoGrade?.score != null);
@@ -166,7 +231,6 @@ const Submissions = ({ state, retry, onViewDetail }) => {
     <section className="sh-panel">
       <header className="sh-panel-head">
         <h3>提交记录</h3>
-        {items.length > 0 && <span className="sh-count">{items.length}</span>}
       </header>
       {state.loading ? (
         <div className="sh-pad"><Skeleton active avatar paragraph={{ rows: 1 }} /><Skeleton active avatar paragraph={{ rows: 1 }} /></div>
@@ -176,44 +240,79 @@ const Submissions = ({ state, retry, onViewDetail }) => {
         <div className="sh-state">暂无提交记录</div>
       ) : (
         <>
-          <ul className="sh-list">
-            {shown.map(item => {
-              const type = ACTIVITY_TYPES[item.type] || { label: '活动', icon: <FileTextOutlined /> };
-              const result = submissionResult(item);
-              const canOpen = clickable(item);
-              const feedbackLabel = item.gradeSource?.includes('auto') ? '自动评阅' : '评语';
-              return (
-                <li
-                  key={item.id}
-                  data-testid="sh-submission"
-                  className={`sh-row${canOpen ? ' is-clickable' : ''}`}
-                  onClick={canOpen ? () => openItem(item) : undefined}
-                >
-                  <span className="sh-row-icon">{type.icon}</span>
-                  <div className="sh-row-main">
-                    <div className="sh-row-title">{item.title || type.label}</div>
-                    <div className="sh-row-sub">
-                      {[type.label, item.lessonName, formatWhen(item.submittedAt)].filter(Boolean).join(' · ')}
-                    </div>
-                    {item.feedback && (
-                      <Tooltip title={item.feedback} placement="bottomLeft" overlayStyle={{ maxWidth: 420 }}>
-                        <div className="sh-row-feedback">{feedbackLabel}：{item.feedback}</div>
-                      </Tooltip>
-                    )}
-                  </div>
-                  <div className="sh-row-result">
-                    {result.score !== undefined
-                      ? <><b>{result.score}</b><small>分</small></>
-                      : <span className="sh-muted">{result.text}</span>}
-                  </div>
-                  {canOpen && <RightOutlined className="sh-row-arrow" />}
-                </li>
-              );
-            })}
-          </ul>
-          {items.length > SUBMISSION_PREVIEW && (
+          <div className="sh-pad sh-sub-top">
+            <div className="sh-stats sh-stats-3">
+              <div className="sh-stat"><span>近 7 天提交</span><b>{summary.recent}</b><small>次</small></div>
+              <div className="sh-stat">
+                <span>测验平均正确率</span>
+                {summary.avgAccuracy === null ? <b className="sh-muted">-</b> : <><b className={`is-${accuracyTier(summary.avgAccuracy)}`}>{summary.avgAccuracy}</b><small>%</small></>}
+              </div>
+              <div className="sh-stat"><span>已评分</span><b>{summary.graded}</b><small>/ {items.length}</small></div>
+            </div>
+            {types.length > 1 && (
+              <div className="sh-chips" role="tablist">
+                {[['all', '全部'], ...types.map(t => [t, ACTIVITY_TYPES[t].label])].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={filter === key}
+                    className={`sh-chip${filter === key ? ' is-active' : ''}`}
+                    onClick={() => { setFilter(key); setShowAll(false); }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {groups.map(group => (
+            <div key={group.label} className="sh-day">
+              <div className="sh-day-label">{group.label}</div>
+              <ul className="sh-list">
+                {group.items.map(item => {
+                  const type = ACTIVITY_TYPES[item.type] || { label: '活动', icon: <FileTextOutlined /> };
+                  const result = submissionResult(item);
+                  const canOpen = clickable(item);
+                  const feedbackLabel = item.gradeSource?.includes('auto') ? '自动评阅' : '评语';
+                  const sub = [
+                    type.label,
+                    item.lessonName,
+                    item.questionCount ? `答对 ${item.correctCount}/${item.questionCount} 题` : null,
+                    timeOf(item.submittedAt),
+                  ].filter(Boolean).join(' · ');
+                  return (
+                    <li
+                      key={item.id}
+                      data-testid="sh-submission"
+                      className={`sh-row${canOpen ? ' is-clickable' : ''}`}
+                      onClick={canOpen ? () => openItem(item) : undefined}
+                    >
+                      <span className="sh-row-icon">{type.icon}</span>
+                      <div className="sh-row-main">
+                        <div className="sh-row-title">{item.title || type.label}</div>
+                        <div className="sh-row-sub">{sub}</div>
+                        {item.feedback && (
+                          <Tooltip title={item.feedback} placement="bottomLeft" overlayStyle={{ maxWidth: 420 }}>
+                            <div className="sh-row-feedback">{feedbackLabel}：{item.feedback}</div>
+                          </Tooltip>
+                        )}
+                      </div>
+                      <div className="sh-row-result">
+                        {result.accuracy !== undefined ? <AccuracyRing value={result.accuracy} />
+                          : result.score !== undefined ? <span className="sh-score"><b>{result.score}</b><small>分</small></span>
+                            : <span className="sh-pill">{result.text}</span>}
+                      </div>
+                      {canOpen && <RightOutlined className="sh-row-arrow" />}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+          {filtered.length > SUBMISSION_PREVIEW && (
             <button type="button" className="sh-more" onClick={() => setShowAll(v => !v)}>
-              {showAll ? '收起' : `显示全部 ${items.length} 条`}
+              {showAll ? '收起' : `显示全部 ${filtered.length} 条`}
             </button>
           )}
         </>
@@ -355,6 +454,10 @@ const StudentHome = ({ onOpenTyping }) => {
         content: a.content,
         aiGrade: a.aiGrade,
         gradeSource: a.gradeSource,
+        accuracy: a.accuracy,
+        correctCount: a.correctCount,
+        questionCount: a.questionCount,
+        scoreHidden: !!a.scoreHidden,
         pptAutoGrade: a.pptAutoGrade,
         excelAutoGrade: a.excelAutoGrade,
         lessonId: a.lessonId,
