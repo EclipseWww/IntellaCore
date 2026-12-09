@@ -207,17 +207,37 @@ function computerSeatLabels(room) {
     .map(s => seatLabel(s.row, s.col));
 }
 
+/** 同班同学已占的座位号 */
+async function takenSeats(cls) {
+  const seats = cls.type === 'elective'
+    ? await ClassMembership.find({ class: cls._id, seatNumber: { $nin: [null, ''] } }).distinct('seatNumber')
+    : await User.find({ classId: cls._id, role: 'student', seatNumber: { $nin: [null, ''] } }).distinct('seatNumber');
+  return seats.filter(Boolean);
+}
+
 /**
  * 没有座位的学生要不要进选座页：班级没有机房时照旧选座；
- * 这台电脑登记在别的机房（学生不在这个机房）、或座位都已确认了电脑（没有可选的座位）时不用选。
+ * 这台电脑登记在别的机房（学生不在这个机房）、或没有可选的座位
+ * （每个座位都已确认是其他电脑或有同班同学）时不用选。
  */
 async function canPickSeat(classOrId, ip) {
   try {
-    const room = await roomForClass(classOrId);
+    let cls = classOrId;
+    if (!cls || cls.type === undefined || cls.selectedClassroomLayout === undefined) {
+      cls = await Class.findById(toId(classOrId)).select('type selectedClassroomLayout').lean();
+    }
+    if (!cls) return true;
+    const room = await roomForClass(cls);
     if (!room) return true;
     const value = normalizeIp(ip);
     if (value && (await ipsUsedByOtherRooms(room._id, [value])).length) return false;
-    return new Set(computerSeatLabels(room)).size < room.rows * room.cols;
+    const unavailable = new Set([...computerSeatLabels(room), ...await takenSeats(cls)]);
+    for (let row = 0; row < room.rows; row++) {
+      for (let col = 0; col < room.cols; col++) {
+        if (!unavailable.has(seatLabel(row, col))) return true;
+      }
+    }
+    return false;
   } catch (error) {
     logger.warn('检查能否选座失败', { error: error.message });
     return true;

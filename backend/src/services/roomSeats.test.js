@@ -13,6 +13,7 @@ function setup({ students = [], members = [], rooms = [], classDoc = { _id: CLAS
   const matches = (doc, filter) => Object.entries(filter).every(([k, v]) => {
     if (v && typeof v === 'object' && '$ne' in v) return String(doc[k]) !== String(v.$ne);
     if (v && typeof v === 'object' && '$in' in v) return v.$in.map(String).includes(String(doc[k]));
+    if (v && typeof v === 'object' && '$nin' in v) return !v.$nin.includes(doc[k] ?? null);
     return String(doc[k]) === String(v);
   });
   const key = { User: '_id', ClassMembership: 'student' };
@@ -229,13 +230,21 @@ test('教学班学生用机房外的电脑登录：清空成员记录里的座�
   assert.equal(members[0].seatNumber, null);
 });
 
-test('能否选座：这台电脑在别的机房或座位都已确认电脑时不用选', async () => {
+test('能否选座：这台电脑在别的机房或没有可选的座位时不用选', async () => {
   const seats = [{ row: 0, col: 0, ip: '10.0.0.1' }, { row: 0, col: 1, ip: '10.0.0.2' }];
   const small = { rows: 1, cols: 2 };
   // 两个座位都确认了电脑：没有可选的座位
   assert.equal(await setup({ rooms: [room(seats, small)] }).service.canPickSeat(CLASS, '10.0.0.9'), false);
   // 还有空座位：可以选
   assert.equal(await setup({ rooms: [room(seats.slice(0, 1), small)] }).service.canPickSeat(CLASS, '10.0.0.9'), true);
+  // 剩下的座位有同班同学：没有可选的座位
+  const seated = [{ _id: id(2), classId: CLASS, role: 'student', seatNumber: 'B1' }];
+  assert.equal(await setup({ students: seated, rooms: [room(seats.slice(0, 1), small)] }).service.canPickSeat(CLASS, '10.0.0.9'), false);
+  // 教学班看成员记录里的座位
+  const elective = { _id: CLASS, type: 'elective', selectedClassroomLayout: ROOM };
+  const members = [{ class: CLASS, student: id(2), seatNumber: 'B1' }];
+  assert.equal(await setup({ members, students: seated, rooms: [room(seats.slice(0, 1), small)], classDoc: elective }).service.canPickSeat(CLASS, '10.0.0.9'), false);
+  assert.equal(await setup({ students: seated, rooms: [room(seats.slice(0, 1), small)], classDoc: elective }).service.canPickSeat(CLASS, '10.0.0.9'), true);
   // 这台电脑登记在别的机房
   const other = room([{ row: 0, col: 0, ip: '10.0.0.9' }], { _id: id(201), name: '二号机房' });
   assert.equal(await setup({ rooms: [room([]), other] }).service.canPickSeat(CLASS, '10.0.0.9'), false);
