@@ -13,7 +13,7 @@ import ReactFlow, {
 import 'reactflow/dist/style.css';
 import {
   Card, Button, Space, Typography, message, Modal, Input,
-  Tooltip, Popconfirm, Tag, Divider, Row, Col, Alert
+  Tooltip, Popconfirm, Tag, Row, Col, Alert
 } from 'antd';
 import MarkdownRenderer from '../shared/MarkdownRenderer';
 import {
@@ -423,6 +423,11 @@ const FlowchartEditor = ({
           <Col span={4}>
             <Card
               title="节点工具"
+              extra={(
+                <Tooltip placement="right" title={<>拖到画布或点击添加节点<br />双击节点编辑文字<br />从节点边缘拖出连线</>}>
+                  <QuestionCircleOutlined style={{ color: '#8c8c8c', cursor: 'help' }} />
+                </Tooltip>
+              )}
               size="small"
               style={{ height: '100%', overflowY: 'auto' }}
             >
@@ -539,19 +544,6 @@ const FlowchartEditor = ({
                 ))}
               </Space>
 
-              <Divider />
-
-              <Space direction="vertical" style={{ width: '100%' }}>
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  💡 拖拽节点到画布或点击添加
-                </Text>
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  💡 双击节点可编辑文字
-                </Text>
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  💡 从节点边缘拖出连线
-                </Text>
-              </Space>
             </Card>
           </Col>
         )}

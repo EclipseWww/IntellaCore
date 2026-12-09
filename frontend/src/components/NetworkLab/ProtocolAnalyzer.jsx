@@ -1,747 +1,284 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Button, Steps, Select, Input, Card, Tag, message, Divider, Collapse, Table } from 'antd';
+import React, { useState } from 'react';
+import { Button, Input, Select, Segmented, message } from 'antd';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-    CodeOutlined,
-    ApartmentOutlined,
-    SearchOutlined,
-    ConsoleSqlOutlined,
-    ArrowRightOutlined,
-    CheckCircleOutlined,
-    CloseCircleOutlined,
-    GlobalOutlined,
-    SwapOutlined,
-    WifiOutlined,
-    LinkOutlined,
-    ThunderboltOutlined,
-    ShoppingOutlined,
-    CarOutlined,
-    FileTextOutlined,
-    DropboxOutlined
-} from '@ant-design/icons';
+import { SendOutlined, ReloadOutlined, CheckOutlined, PlusOutlined, MinusOutlined, AimOutlined } from '@ant-design/icons';
+import { LabPanel, LabHint, useLab } from './labKit';
 
-const { Option } = Select;
-const { TextArea } = Input;
-const { Panel } = Collapse;
+export const meta = {
+    tasks: [
+        { id: 'encode', text: '双方用同一种编码规则，成功传送一段文字' },
+        { id: 'mismatch', text: '让双方的编码规则不一致，观察出现乱码' },
+        { id: 'encap', text: '在发送方逐层封装，再在接收方逐层解封' },
+        { id: 'capture', text: '在抓到的数据包里完成 3 个识别挑战' },
+    ],
+    knowledge: [
+        { term: '网络协议', text: '通信双方事先约定的规则，例如数据怎样编码、按什么格式、按什么顺序收发。' },
+        { term: 'TCP/IP 四层', text: '应用层、传输层、网络层、网络接口层，每层解决一类问题。' },
+        { term: '封装与解封', text: '发送时每层在数据前加上本层的头部；接收时按相反顺序逐层去掉。' },
+        { term: '端口号', text: '传输层用端口区分不同的程序，如 80 是 HTTP，443 是 HTTPS，53 是 DNS。' },
+    ],
+    quiz: [
+        { q: '双方编码规则不一致时会出现什么现象？', options: ['传得更快', '收到的是乱码', '自动纠正', '数据变多'], answer: 1, explain: '没有共同的协议，接收方无法正确解读数据。' },
+        { q: '发送数据时，哪一层最先给数据加上头部？', options: ['网络接口层', '网络层', '传输层', '应用层'], answer: 2, explain: '应用层产生数据后，由传输层最先加头部，然后是网络层、网络接口层。' },
+        { q: 'IP 地址写在哪一层的头部里？', options: ['应用层', '传输层', '网络层', '网络接口层'], answer: 2, explain: '网络层负责寻址，IP 头部里有源 IP 和目的 IP。' },
+    ],
+};
 
-const ProtocolAnalyzer = ({ onComplete }) => {
-    const [currentStage, setCurrentStage] = useState(0);
+/* ---------- 活动 1：编码与解码 ---------- */
+const RULES = {
+    ascii: { label: 'ASCII 编码', encode: c => c, decode: c => c },
+    shift: { label: '移位编码（+1）', encode: c => c + 1, decode: c => c - 1 },
+    invert: { label: '取反编码', encode: c => 255 - c, decode: c => 255 - c },
+};
+const toBits = n => (n & 255).toString(2).padStart(8, '0');
+const printable = n => (n >= 32 && n < 127 ? String.fromCharCode(n) : '?');
 
-    // --- Stage 1: Encoding State ---
-    const [encodingInput, setEncodingInput] = useState('Hello');
-    const [senderProtocol, setSenderProtocol] = useState('utf8');
-    const [receiverProtocol, setReceiverProtocol] = useState('utf8');
-    const [encodedData, setEncodedData] = useState('');
-    const [decodedData, setDecodedData] = useState('');
-    const [encodingStatus, setEncodingStatus] = useState('idle');
+const EncodingActivity = () => {
+    const { done } = useLab();
+    const [text, setText] = useState('Hi!');
+    const [sender, setSender] = useState('ascii');
+    const [receiver, setReceiver] = useState('ascii');
+    const [result, setResult] = useState(null);
 
-    // --- Stage 2: Layering State ---
-    const [layeringStep, setLayeringStep] = useState(0);
-
-    // --- Stage 3: Analysis State ---
-    const [selectedPacketId, setSelectedPacketId] = useState('http');
-
-    // --- Stage 4: Netstat State ---
-    const [terminalInput, setTerminalInput] = useState('');
-    const [terminalOutput, setTerminalOutput] = useState([]);
-    const terminalEndRef = useRef(null);
-
-    // --- Logic: Stage 1 Encoding ---
-    const handleEncodingSend = () => {
-        if (!encodingInput) return message.warning('请输入要发送的信息');
-        setEncodingStatus('sent');
-
-        // Simulate Encoding
-        let binary = '';
-        if (senderProtocol === 'utf8') {
-            for (let i = 0; i < encodingInput.length; i++) {
-                binary += encodingInput.charCodeAt(i).toString(2).padStart(8, '0') + ' ';
-            }
-        } else if (senderProtocol === 'custom1') {
-            // Simple Shift
-            for (let i = 0; i < encodingInput.length; i++) {
-                binary += (encodingInput.charCodeAt(i) + 1).toString(2).padStart(8, '0') + ' ';
-            }
+    const send = () => {
+        const chars = [...text].filter(ch => ch.charCodeAt(0) < 128);
+        if (!chars.length) {
+            message.warning('输入英文字母、数字或符号');
+            return;
         }
-        setEncodedData(binary.trim());
-
-        setTimeout(() => {
-            if (senderProtocol === receiverProtocol) {
-                setDecodedData(encodingInput);
-                message.success('通信成功！协议一致。');
-            } else {
-                // Garbage generation
-                let garbage = '';
-                for (let i = 0; i < encodingInput.length; i++) {
-                    garbage += String.fromCharCode(Math.floor(Math.random() * 26) + 65); // Random A-Z
-                }
-                setDecodedData(garbage + ' (乱码??)');
-                message.error('通信失败！解码规则不匹配。');
-            }
-            setEncodingStatus('received');
-        }, 1200);
+        const rows = chars.map(ch => {
+            const code = RULES[sender].encode(ch.charCodeAt(0)) & 255;
+            const back = RULES[receiver].decode(code) & 255;
+            return { ch, code, bits: toBits(code), out: printable(back) };
+        });
+        const ok = rows.every(r => r.out === r.ch);
+        setResult({ rows, ok });
+        done(ok ? 'encode' : 'mismatch');
     };
 
-    // --- Logic: Stage 4 Netstat ---
-    const handleTerminalCommand = (e) => {
-        if (e.key === 'Enter') {
-            const cmd = terminalInput.trim().toLowerCase();
-            const newOutput = [...terminalOutput, `C:\\Users\\Student> ${terminalInput}`];
-
-            if (cmd === 'netstat -an') {
-                newOutput.push(
-                    'Active Connections',
-                    '',
-                    '  Proto  Local Address          Foreign Address        State',
-                    '  TCP    192.168.1.105:52431    203.0.113.1:80         ESTABLISHED',
-                    '  TCP    192.168.1.105:52432    198.51.100.2:443       TIME_WAIT',
-                    '  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING',
-                    '  UDP    0.0.0.0:445            *:*                    ',
-                    '  UDP    127.0.0.1:1900         *:*                    '
-                );
-            } else if (cmd === 'help') {
-                newOutput.push('可用命令: netstat -an, cls (清屏)');
-            } else if (cmd === 'cls') {
-                setTerminalOutput([]);
-                setTerminalInput('');
-                return;
-            } else {
-                newOutput.push(`'${cmd}' 不是内部或外部命令，也不是可运行的程序。`);
-            }
-
-            setTerminalOutput(newOutput);
-            setTerminalInput('');
-
-            // Auto scroll
-            setTimeout(() => {
-                terminalEndRef.current?.scrollIntoView({ behavior: "smooth" });
-            }, 100);
-        }
-    };
-
-    // --- Renderers (Refined for Dark Theme) ---
-
-    // Common Card Style for Dark Theme
-    const cardStyle = {
-        background: 'rgba(255, 255, 255, 0.05)',
-        border: '1px solid rgba(255, 255, 255, 0.1)',
-        color: '#fff'
-    };
-
-    const renderStage1 = () => (
-        <div className="stage-content" style={{ background: 'transparent', boxShadow: 'none', padding: 0 }}>
-            <div className="textbook-activity-header">
-                <Tag color="#1890ff" style={{ fontSize: 14, padding: '4px 10px' }}>活动 1</Tag>
-                <div style={{ flex: 1 }}>
-                    <div className="title" style={{ color: '#fff', fontSize: 18 }}>网络协议的作用：编码与解码</div>
-                    <div className="desc" style={{ color: 'rgba(255,255,255,0.65)', marginTop: 8 }}>
-                        计算机底层只认识0和1。不同设备间要通信，必须约定好“如何把文字变成01（编码）”和“如何把01变回文字（解码）”，这个约定就是协议。
-                    </div>
+    const options = Object.entries(RULES).map(([value, r]) => ({ value, label: r.label }));
+    return (
+        <div className="lab-grid">
+            <LabPanel title="发送方" extra={<LabHint title="把文字按规则变成 0 和 1" />}>
+                <div className="lab-field"><label>要发送的文字（英文）</label><Input value={text} maxLength={8} onChange={e => setText(e.target.value)} /></div>
+                <div className="lab-field"><label>编码规则</label><Select value={sender} onChange={setSender} options={options} style={{ width: '100%' }} /></div>
+                <Button type="primary" icon={<SendOutlined />} onClick={send} style={{ marginTop: 8 }}>发送</Button>
+            </LabPanel>
+            <LabPanel title="接收方" extra={<LabHint title="把收到的 0 和 1 按规则还原成文字" />}>
+                <div className="lab-field"><label>解码规则</label><Select value={receiver} onChange={setReceiver} options={options} style={{ width: '100%' }} /></div>
+                <div className="proto-received">
+                    <span className="lab-muted">收到的文字</span>
+                    <strong className={result ? (result.ok ? 'lab-good' : 'lab-bad') : ''}>{result ? result.rows.map(r => r.out).join('') : '—'}</strong>
+                    {result && <span className={result.ok ? 'lab-good' : 'lab-bad'}>{result.ok ? '正确' : '乱码'}</span>}
                 </div>
-            </div>
-
-            <div className="encoding-lab-container" style={{ display: 'flex', gap: 24, alignItems: 'stretch', marginTop: 24 }}>
-                <Card title={<span style={{ color: '#fff' }}>发送者 (Sender)</span>} style={{ ...cardStyle, flex: 1 }} headStyle={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }} bodyStyle={{ minHeight: 280 }}>
-                    <div style={{ marginBottom: 20 }}>
-                        <span className="label" style={{ color: '#40a9ff', display: 'block', marginBottom: 8 }}>输入信息:</span>
-                        <Input
-                            value={encodingInput}
-                            onChange={e => setEncodingInput(e.target.value)}
-                            style={{ background: 'rgba(0,0,0,0.2)', border: '1px solid #434343', color: '#fff' }}
-                        />
-                    </div>
-                    <div style={{ marginBottom: 20 }}>
-                        <span className="label" style={{ color: '#40a9ff', display: 'block', marginBottom: 8 }}>编码协议:</span>
-                        <Select
-                            value={senderProtocol}
-                            onChange={setSenderProtocol}
-                            style={{ width: '100%' }}
-                            dropdownStyle={{ background: '#1f1f2e', border: '1px solid #30303d' }}
-                            popupClassName="protocol-lab-dropdown"
-                        >
-                            <Option value="utf8">标准协议 (UTF-8)</Option>
-                            <Option value="custom1">自定义协议 (移位)</Option>
-                        </Select>
-                    </div>
-                    {encodingStatus !== 'idle' && (
-                        <div className="binary-stream">
-                            <div className="code-label" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, marginBottom: 4 }}>生成的二进制流:</div>
-                            <div className="code-content" style={{ color: '#52c41a', fontFamily: 'monospace', wordBreak: 'break-all' }}>{encodedData}</div>
-                        </div>
-                    )}
-                </Card>
-
-                <div className="transmission-arrow" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 100 }}>
-                    {encodingStatus === 'idle' ? (
-                        <div
-                            onClick={handleEncodingSend}
-                            style={{
-                                width: 60, height: 60, borderRadius: '50%', background: '#1890ff',
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                cursor: 'pointer', boxShadow: '0 0 15px rgba(24,144,255,0.5)',
-                                transition: 'all 0.3s'
-                            }}
-                        >
-                            <ArrowRightOutlined style={{ fontSize: 24, color: '#fff' }} />
-                        </div>
-                    ) : (
-                        <div className={`status-icon ${encodingStatus}`} style={{ textAlign: 'center' }}>
-                            {encodingStatus === 'sent' ? (
-                                <div style={{ color: '#1890ff' }}>传送中...</div>
-                            ) : (
-                                senderProtocol === receiverProtocol ?
-                                    <div style={{ textAlign: 'center' }}>
-                                        <CheckCircleOutlined style={{ color: '#52c41a', fontSize: 32, marginBottom: 8 }} />
-                                        <div style={{ color: '#52c41a' }}>成功</div>
-                                    </div>
-                                    :
-                                    <div style={{ textAlign: 'center' }}>
-                                        <CloseCircleOutlined style={{ color: '#ff4d4f', fontSize: 32, marginBottom: 8 }} />
-                                        <div style={{ color: '#ff4d4f' }}>失败</div>
-                                    </div>
-                            )}
-                            {encodingStatus === 'received' && (
-                                <Button size="small" type="ghost" onClick={() => setEncodingStatus('idle')} style={{ marginTop: 12, color: 'rgba(255,255,255,0.6)', borderColor: 'rgba(255,255,255,0.2)' }}>重置</Button>
-                            )}
-                        </div>
-                    )}
-                </div>
-
-                <Card title={<span style={{ color: '#fff' }}>接收者 (Receiver)</span>} style={{ ...cardStyle, flex: 1 }} headStyle={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }} bodyStyle={{ minHeight: 280 }}>
-                    <div style={{ marginBottom: 20 }}>
-                        <span className="label" style={{ color: '#40a9ff', display: 'block', marginBottom: 8 }}>解码协议:</span>
-                        <Select
-                            value={receiverProtocol}
-                            onChange={setReceiverProtocol}
-                            style={{ width: '100%' }}
-                            dropdownStyle={{ background: '#1f1f2e', border: '1px solid #30303d' }}
-                            popupClassName="protocol-lab-dropdown"
-                        >
-                            <Option value="utf8">标准协议 (UTF-8)</Option>
-                            <Option value="custom1">自定义协议 (移位)</Option>
-                        </Select>
-                    </div>
-                    <div className="receive-box">
-                        <span className="label" style={{ color: '#40a9ff', display: 'block', marginBottom: 8 }}>解码结果:</span>
-                        <div className={`result-display`} style={{
-                            minHeight: 40, padding: 10, borderRadius: 4,
-                            background: encodingStatus === 'received' ? (senderProtocol === receiverProtocol ? 'rgba(82,196,26,0.1)' : 'rgba(255,77,79,0.1)') : 'rgba(0,0,0,0.2)',
-                            border: `1px solid ${encodingStatus === 'received' ? (senderProtocol === receiverProtocol ? '#52c41a' : '#ff4d4f') : 'rgba(255,255,255,0.1)'}`,
-                            color: '#fff'
-                        }}>
-                            {encodingStatus === 'received' ? decodedData : <span style={{ color: 'rgba(255,255,255,0.3)' }}>等待接收...</span>}
-                        </div>
-                    </div>
-                </Card>
-            </div>
-
-            <div className="concept-card">
-                <div className="concept-title"><CodeOutlined /> 知识点：字符集与编码</div>
-                <div className="concept-text">
-                    计算机内部所有信息最终都表示为一个二进制字符串。每一个二进制位（bit）有0和1两种状态。
-                    <b>UTF-8</b> 是一种变长字符编码，可以表示世界上几乎所有的字符。如果发送方和接收方使用的“密码本”（协议）不一致，就会出现乱码。
-                </div>
-            </div>
-        </div>
-    );
-
-    const renderStage2 = () => {
-        const layers = [
-            { name: '应用层 (Data)', color: '#ff7875', icon: <ShoppingOutlined />, analogy: '商品: 书籍' }, // Red-ish
-            { name: '传输层 (TCP)', color: '#ffc53d', icon: <DropboxOutlined />, analogy: '包裹: 防震填充' }, // Yellow
-            { name: '网络层 (IP)', color: '#bae637', icon: <FileTextOutlined />, analogy: '快递单: 地址信息' }, // Lime
-            { name: '接口层 (Frame)', color: '#36cfc9', icon: <CarOutlined />, analogy: '运输车: 物理送达' }, // Cyan
-        ];
-
-        return (
-            <div className="stage-content" style={{ background: 'transparent', padding: 0 }}>
-                <div className="textbook-activity-header">
-                    <Tag color="#1890ff" style={{ fontSize: 14, padding: '4px 10px' }}>活动 2</Tag>
-                    <div style={{ flex: 1 }}>
-                        <div className="title" style={{ color: '#fff', fontSize: 18 }}>网络分层思想：快递包裹的旅程</div>
-                        <div className="desc" style={{ color: 'rgba(255,255,255,0.65)', marginTop: 8 }}>
-                            为了解决复杂的通信问题，我们将网络分为多层。
-                            这就像发快递：商品(数据) &rarr; 打包(传输层) &rarr; 贴单(网络层) &rarr; 装车(接口层)。每一层都给数据加一个“信封”(头部)。
-                        </div>
-                    </div>
-                </div>
-
-                <div className="layer-comparison">
-                    <div className="layer-stack network">
-                        <h4 style={{ color: '#fff', textAlign: 'center', marginBottom: 16 }}>计算机网络协议 (TCP/IP)</h4>
-                        {layers.map((l, i) => (
-                            <div key={i} className={`layer-box ${layeringStep >= i ? 'active' : ''}`} style={{
-                                borderColor: l.color,
-                                background: layeringStep >= i ? `linear-gradient(90deg, ${l.color}22, transparent)` : 'transparent',
-                                opacity: layeringStep >= i ? 1 : 0.3
-                            }}>
-                                <span className="layer-icon" style={{ background: l.color, color: '#000' }}>{l.icon}</span>
-                                <span className="layer-name" style={{ color: '#fff' }}>{l.name}</span>
-                            </div>
+            </LabPanel>
+            <LabPanel title="线路上传输的比特" className="span-full">
+                {!result && <div className="lab-empty">点“发送”后显示每个字符的编码</div>}
+                {result && (
+                    <div className="proto-bits">
+                        {result.rows.map((r, i) => (
+                            <motion.div key={i} className="proto-bit-col" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.12 }}>
+                                <div className="proto-bit-char">{r.ch}</div>
+                                <code>{r.bits}</code>
+                                <div className="lab-muted lab-small">十进制 {r.code}</div>
+                                <div className={`proto-bit-out ${r.out === r.ch ? 'lab-good' : 'lab-bad'}`}>{r.out}</div>
+                            </motion.div>
                         ))}
                     </div>
+                )}
+            </LabPanel>
+        </div>
+    );
+};
 
-                    <div className="layer-controls" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <Button type="primary" shape="circle" icon={<ArrowRightOutlined rotate={90} />} size="large" onClick={() => setLayeringStep(p => p < 3 ? p + 1 : 0)} style={{ marginBottom: 16 }} />
-                        <div style={{ color: 'rgba(255,255,255,0.8)' }}>{layeringStep === 3 ? '重新打包' : '下一步封装'}</div>
-                    </div>
+/* ---------- 活动 2：封装与解封 ---------- */
+const LAYERS = [
+    { id: 'app', name: '应用层', header: 'HTTP', detail: 'GET /index.html', tone: 'l4' },
+    { id: 'tcp', name: '传输层', header: 'TCP 头', detail: '源端口 52310 → 目的端口 80', tone: 'l3' },
+    { id: 'ip', name: '网络层', header: 'IP 头', detail: '192.168.1.5 → 39.156.66.10', tone: 'l2' },
+    { id: 'eth', name: '网络接口层', header: '帧头', detail: 'MAC 00-1A-2B → 00-3C-4D', tone: 'l1' },
+];
 
-                    <div className="layer-stack analogy">
-                        <h4 style={{ color: '#fff', textAlign: 'center', marginBottom: 16 }}>生活类比 (快递配送)</h4>
-                        {layers.map((l, i) => (
-                            <div key={i} className={`layer-box ${layeringStep >= i ? 'active' : ''}`} style={{ borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.3)', opacity: layeringStep >= i ? 1 : 0.3 }}>
-                                <span className="layer-name" style={{ color: '#fff' }}>{l.analogy}</span>
-                                {layeringStep >= i && <CheckCircleOutlined style={{ color: '#52c41a', marginLeft: 'auto' }} />}
-                            </div>
-                        ))}
-                    </div>
-                </div>
+const Nested = ({ layers }) => {
+    if (!layers.length) return null;
+    const [outer, ...inner] = layers;
+    return (
+        <motion.div layout className={`proto-wrap is-${outer.tone}`} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
+            <span className="proto-wrap-tag">{outer.header}</span>
+            {inner.length ? <Nested layers={inner} /> : <span className="proto-data">数据：网页请求</span>}
+        </motion.div>
+    );
+};
 
-                <div className="concept-card">
-                    <div className="concept-title"><ApartmentOutlined /> 知识点：封装与分层</div>
-                    <div className="concept-text">
-                        <b>封装 (Encapsulation)</b>：就像寄快递要套纸箱、贴运单一样，数据在发送前需要经过层层包装，每经过一层及其协议，就加上该层的“头部信息”。
-                        <br />
-                        TCP/IP 模型通常分为四层，从上到下分别是：应用层（处理数据）、传输层（保证可靠传输）、网络层（负责寻址IP）、接口层（物理传输）。
-                    </div>
-                </div>
-            </div>
-        );
+const EncapsulationActivity = () => {
+    const { done } = useLab();
+    // 发送方已经加上的层数（从应用层开始）；sent 后接收方已经去掉的层数
+    const [built, setBuilt] = useState(1);
+    const [sent, setSent] = useState(false);
+    const [removed, setRemoved] = useState(0);
+
+    const senderLayers = LAYERS.slice(0, built).reverse(); // 外层在前
+    const receiverLayers = LAYERS.slice(0, LAYERS.length - removed).reverse();
+
+    const unwrap = () => {
+        const next = removed + 1;
+        setRemoved(next);
+        if (next === LAYERS.length - 1) done('encap');
     };
-
-    const renderStage3 = () => (
-        <div className="stage-content" style={{ background: 'transparent', padding: 0 }}>
-            <div className="textbook-activity-header">
-                <Tag color="#1890ff" style={{ fontSize: 14, padding: '4px 10px' }}>活动 3</Tag>
-                <div style={{ flex: 1 }}>
-                    <div className="title" style={{ color: '#fff', fontSize: 18 }}>网络协议分析：识别数据包</div>
-                    <div className="desc" style={{ color: 'rgba(255,255,255,0.65)', marginTop: 8 }}>
-                        数据包在网络中传输时，包含了各层的头部信息。我们可以通过分析这些头部，知道是谁发的(IP)、什么程序发的(Port)以及要做什么(Protocol)。
-                    </div>
-                </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 24, marginTop: 24 }}>
-                <div style={{ width: 240 }}>
-                    <div style={{ color: '#40a9ff', marginBottom: 8 }}>选择抓取的数据包:</div>
-                    <Select
-                        value={selectedPacketId}
-                        onChange={setSelectedPacketId}
-                        style={{ width: '100%' }}
-                        dropdownStyle={{ background: '#1f1f2e', border: '1px solid #30303d' }}
-                        popupClassName="protocol-lab-dropdown"
-                    >
-                        <Option value="http">HTTP 网页请求包</Option>
-                        <Option value="dns">DNS 域名查询包</Option>
-                    </Select>
-                </div>
-                <div style={{ flex: 1, border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, padding: 24, background: 'rgba(0,0,0,0.2)' }}>
-                    {selectedPacketId === 'http' ? (
-                        <div className="packet-viewer">
-                            <div className="packet-layer" style={{ background: 'rgba(54, 207, 201, 0.2)', border: '1px solid #36cfc9' }}>
-                                <div className="p-title" style={{ color: '#36cfc9' }}><LinkOutlined /> 接口层 (Ethernet)</div>
-                                <div className="p-detail" style={{ color: '#fff' }}>源MAC: A1-B2-C3... &rarr; 目的MAC: D4-E5-F6...</div>
-                            </div>
-                            <div className="packet-layer" style={{ background: 'rgba(186, 230, 55, 0.2)', border: '1px solid #bae637' }}>
-                                <div className="p-title" style={{ color: '#bae637' }}><WifiOutlined /> 网络层 (IP)</div>
-                                <div className="p-detail" style={{ color: '#fff' }}>源IP: 192.168.1.5 &rarr; 目的IP: 142.250.1.1</div>
-                            </div>
-                            <div className="packet-layer" style={{ background: 'rgba(255, 236, 61, 0.2)', border: '1px solid #ffec3d' }}>
-                                <div className="p-title" style={{ color: '#ffec3d' }}><SwapOutlined /> 传输层 (TCP)</div>
-                                <div className="p-detail" style={{ color: '#fff' }}>源端口: 53210 &rarr; 目的端口: 80 (HTTP)</div>
-                            </div>
-                            <div className="packet-layer" style={{ background: 'rgba(255, 120, 117, 0.2)', border: '1px solid #ff7875' }}>
-                                <div className="p-title" style={{ color: '#ff7875' }}><GlobalOutlined /> 应用层 (HTTP)</div>
-                                <div className="p-detail" style={{ color: '#fff' }}>GET /index.html HTTP/1.1</div>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="packet-viewer">
-                            <div className="packet-layer" style={{ background: 'rgba(54, 207, 201, 0.2)', border: '1px solid #36cfc9' }}>
-                                <div className="p-title" style={{ color: '#36cfc9' }}><LinkOutlined /> 接口层 (Ethernet)</div>
-                                <div className="p-detail" style={{ color: '#fff' }}>源MAC: ... &rarr; 目的MAC: ...</div>
-                            </div>
-                            <div className="packet-layer" style={{ background: 'rgba(186, 230, 55, 0.2)', border: '1px solid #bae637' }}>
-                                <div className="p-title" style={{ color: '#bae637' }}><WifiOutlined /> 网络层 (IP)</div>
-                                <div className="p-detail" style={{ color: '#fff' }}>源IP: 192.168.1.5 &rarr; 目的IP: 8.8.8.8</div>
-                            </div>
-                            <div className="packet-layer" style={{ background: 'rgba(255, 236, 61, 0.2)', border: '1px solid #ffec3d' }}>
-                                <div className="p-title" style={{ color: '#ffec3d' }}><SwapOutlined /> 传输层 (UDP)</div>
-                                <div className="p-detail" style={{ color: '#fff' }}>源端口: 45678 &rarr; 目的端口: 53 (DNS)</div>
-                            </div>
-                            <div className="packet-layer" style={{ background: 'rgba(255, 120, 117, 0.2)', border: '1px solid #ff7875' }}>
-                                <div className="p-title" style={{ color: '#ff7875' }}><GlobalOutlined /> 应用层 (DNS)</div>
-                                <div className="p-detail" style={{ color: '#fff' }}>Query: www.google.com (Type A)</div>
-                            </div>
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            <div className="concept-card">
-                <div className="concept-title"><SearchOutlined /> 知识点：协议识别</div>
-                <div className="concept-text">
-                    计算机如何知道接收到的这一串0和1是图片、网页还是邮件？秘密就在<b>端口号</b>和<b>协议头</b>。
-                    例如，<b>Port 80</b> 通常对应 <b>HTTP</b> (网页)，<b>Port 53</b> 对应 <b>DNS</b> (域名解析)。
-                </div>
-            </div>
-        </div>
-    );
-
-    const renderStage4 = () => (
-        <div className="stage-content" style={{ background: 'transparent', padding: 0 }}>
-            <div className="textbook-activity-header">
-                <Tag color="#1890ff" style={{ fontSize: 14, padding: '4px 10px' }}>活动 4</Tag>
-                <div style={{ flex: 1 }}>
-                    <div className="title" style={{ color: '#fff', fontSize: 18 }}>查看网络状态 (Netstat)</div>
-                    <div className="desc" style={{ color: 'rgba(255,255,255,0.65)', marginTop: 8 }}>
-                        想知道你的电脑正在和谁通信吗？在终端输入 <code>netstat -an</code> 命令，可以列出所有正在建立的连接。
-                    </div>
-                </div>
-            </div>
-
-            <div className="netstat-container">
-                <div className="terminal-window">
-                    <div className="terminal-header">
-                        <div className="circle red"></div>
-                        <div className="circle yellow"></div>
-                        <div className="circle green"></div>
-                        <span style={{ marginLeft: 10, fontFamily: 'monospace' }}>Command Prompt - Administrator</span>
-                    </div>
-                    <div className="terminal-body" onClick={() => document.getElementById('cmd-input')?.focus()} style={{ color: '#ccc' }}>
-                        {terminalOutput.map((line, i) => (
-                            <div key={i} className="terminal-line"><pre>{line}</pre></div>
-                        ))}
-                        <div className="input-line">
-                            <span>C:\Users\Student&gt;</span>
-                            <input
-                                id="cmd-input"
-                                type="text"
-                                value={terminalInput}
-                                onChange={e => setTerminalInput(e.target.value)}
-                                onKeyDown={handleTerminalCommand}
-                                autoComplete="off"
-                                autoFocus
-                                style={{ caretColor: '#fff', color: '#fff' }}
-                            />
-                        </div>
-                        <div ref={terminalEndRef}></div>
-                    </div>
-                </div>
-
-                <div className="analysis-panel">
-                    <div className="analysis-card">
-                        <h5><ConsoleSqlOutlined /> 结果解读指南</h5>
-                        <p>
-                            <span className="highlight-term">Active Connections</span>: 当前活动的连接列表。<br /><br />
-                            <span className="highlight-term">Proto</span>: 协议类型 (TCP/UDP)。TCP 是可靠连接，UDP 是快速传输。<br /><br />
-                            <span className="highlight-term">Local Address</span>: 本机地址。IP:端口 (例如 192.168.1.105:52431)。<br /><br />
-                            <span className="highlight-term">Foreign Address</span>: 远程地址。你正在连接的目标。<br /><br />
-                            <span className="highlight-term">State</span>: 连接状态。<br />
-                            - <b>ESTABLISHED</b>: 已建立连接，正在通信。<br />
-                            - <b>LISTENING</b>: 正在监听，等待别人连接。<br />
-                            - <b>TIME_WAIT</b>: 连接已关闭，正在等待结束。
-                        </p>
-                    </div>
-                    <div className="concept-card" style={{ marginTop: 0, background: 'rgba(255,255,255,0.02)', border: '1px dashed rgba(255,255,255,0.1)' }}>
-                        <div className="concept-title" style={{ fontSize: 13 }}>小贴士</div>
-                        <div className="concept-text">
-                            如果你发现有奇怪的 <b>Foreign Address</b> 连接，或者大量 <b>ESTABLISHED</b> 状态的未知连接，可能需要警惕网络安全风险哦！
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-
-    const stages = [
-        { title: '协议基础', icon: <CodeOutlined /> },
-        { title: '分层思想', icon: <ApartmentOutlined /> },
-        { title: '协议分析', icon: <SearchOutlined /> },
-        { title: '网络状态', icon: <ConsoleSqlOutlined /> },
-    ];
+    const restart = () => { setBuilt(1); setSent(false); setRemoved(0); };
 
     return (
-        <div className="lab-workspace protocol-lab">
-
-            {/* Steps Navigation */}
-            <div className="lab-step-bar">
-                <Steps current={currentStage} onChange={setCurrentStage} items={stages} />
-            </div>
-
-            {/* Main Content Area */}
-            <div className="lab-main-content">
-                {currentStage === 0 && renderStage1()}
-                {currentStage === 1 && renderStage2()}
-                {currentStage === 2 && renderStage3()}
-                {currentStage === 3 && renderStage4()}
-            </div>
-
-            {/* Footer Navigation */}
-            <div className="lab-footer">
-                {currentStage > 0 && (
-                    <Button onClick={() => setCurrentStage(c => c - 1)}>上一步</Button>
+        <div className="lab-grid">
+            <LabPanel title="发送方：从上往下逐层封装">
+                <ol className="proto-layer-list">
+                    {LAYERS.map((l, i) => (
+                        <li key={l.id} className={i < built ? `is-on is-${l.tone}` : ''}>
+                            <strong>{l.name}</strong>
+                            <span>{i < built ? l.detail : '—'}</span>
+                        </li>
+                    ))}
+                </ol>
+                <div className="lab-actions">
+                    <Button type="primary" icon={<PlusOutlined />} disabled={built >= LAYERS.length || sent} onClick={() => setBuilt(b => b + 1)}>
+                        {built < LAYERS.length ? `加上${LAYERS[built].header}` : '封装完成'}
+                    </Button>
+                    <Button icon={<SendOutlined />} disabled={built < LAYERS.length || sent} onClick={() => setSent(true)}>发送</Button>
+                    <Button icon={<ReloadOutlined />} onClick={restart}>重来</Button>
+                </div>
+            </LabPanel>
+            <LabPanel title="接收方：从下往上逐层解封">
+                {!sent ? <div className="lab-empty">等待发送方封装完成并发送</div> : (
+                    <>
+                        <ol className="proto-layer-list is-reverse">
+                            {[...LAYERS].reverse().map((l, i) => (
+                                <li key={l.id} className={i < removed ? 'is-done' : `is-on is-${l.tone}`}>
+                                    <strong>{l.name}</strong>
+                                    <span>{i < removed ? '已读取并去掉' : l.detail}</span>
+                                </li>
+                            ))}
+                        </ol>
+                        <div className="lab-actions">
+                            <Button type="primary" icon={<MinusOutlined />} disabled={removed >= LAYERS.length - 1} onClick={unwrap}>
+                                {removed < LAYERS.length - 1 ? `去掉${LAYERS[LAYERS.length - 1 - removed].header}` : '得到原始数据'}
+                            </Button>
+                        </div>
+                    </>
                 )}
-                {currentStage < stages.length - 1 && (
-                    <Button type="primary" onClick={() => setCurrentStage(c => c + 1)}>下一步: {stages[currentStage + 1].title}</Button>
-                )}
-                {currentStage === stages.length - 1 && (
-                    <Button type="primary" style={{ background: '#52c41a', borderColor: '#52c41a' }} onClick={() => onComplete && onComplete({})}>完成实验</Button>
-                )}
-            </div>
+            </LabPanel>
+            <LabPanel title="数据包的样子" className="span-full">
+                <div className="proto-nest">
+                    <AnimatePresence mode="popLayout">
+                        <Nested key={sent ? `r${removed}` : `s${built}`} layers={sent ? receiverLayers : senderLayers} />
+                    </AnimatePresence>
+                </div>
+            </LabPanel>
+        </div>
+    );
+};
 
-            {/* Inline CSS for this page (scoped to class) */}
-            <style jsx>{`
-                /* Global overrides for this component's dropdowns via overlay class */
-                :global(.protocol-lab-dropdown .ant-select-item) {
-                    color: #ffffff !important;
-                    background: transparent;
-                }
-                :global(.protocol-lab-dropdown .ant-select-item-option) {
-                    color: #ffffff !important;
-                }
-                :global(.protocol-lab-dropdown .ant-select-item-option-content) {
-                    color: #ffffff !important;
-                }
-                :global(.protocol-lab-dropdown .ant-select-item-option-selected) {
-                    background-color: #1890ff !important;
-                    color: #ffffff !important;
-                }
-                :global(.protocol-lab-dropdown .ant-select-item-option-active) {
-                    background-color: rgba(255, 255, 255, 0.1) !important;
-                    color: #ffffff !important;
-                }
-                :global(.protocol-lab-dropdown) {
-                    background-color: #1f1f2e !important;
-                    border: 1px solid #30303d;
-                }
+/* ---------- 活动 3：抓包分析 ---------- */
+const CAPTURE = [
+    { no: 1, time: '0.000', src: '192.168.1.5', dst: '114.114.114.114', proto: 'DNS', info: '查询 www.example.cn 的 A 记录',
+        layers: [['网络接口层', '以太网帧 00-1A-2B → 00-3C-4D'], ['网络层', 'IP 192.168.1.5 → 114.114.114.114'], ['传输层', 'UDP 端口 53012 → 53'], ['应用层', 'DNS 查询 www.example.cn']] },
+    { no: 2, time: '0.021', src: '114.114.114.114', dst: '192.168.1.5', proto: 'DNS', info: 'www.example.cn = 39.156.66.10',
+        layers: [['网络接口层', '以太网帧 00-3C-4D → 00-1A-2B'], ['网络层', 'IP 114.114.114.114 → 192.168.1.5'], ['传输层', 'UDP 端口 53 → 53012'], ['应用层', 'DNS 应答 39.156.66.10']] },
+    { no: 3, time: '0.025', src: '192.168.1.5', dst: '39.156.66.10', proto: 'TCP', info: '[SYN] 请求建立连接',
+        layers: [['网络接口层', '以太网帧'], ['网络层', 'IP 192.168.1.5 → 39.156.66.10'], ['传输层', 'TCP 52310 → 80，SYN']] },
+    { no: 4, time: '0.048', src: '39.156.66.10', dst: '192.168.1.5', proto: 'TCP', info: '[SYN, ACK] 同意建立连接',
+        layers: [['网络接口层', '以太网帧'], ['网络层', 'IP 39.156.66.10 → 192.168.1.5'], ['传输层', 'TCP 80 → 52310，SYN ACK']] },
+    { no: 5, time: '0.049', src: '192.168.1.5', dst: '39.156.66.10', proto: 'TCP', info: '[ACK] 连接建立',
+        layers: [['网络接口层', '以太网帧'], ['网络层', 'IP 192.168.1.5 → 39.156.66.10'], ['传输层', 'TCP 52310 → 80，ACK']] },
+    { no: 6, time: '0.050', src: '192.168.1.5', dst: '39.156.66.10', proto: 'HTTP', info: 'GET /index.html',
+        layers: [['网络接口层', '以太网帧'], ['网络层', 'IP 192.168.1.5 → 39.156.66.10'], ['传输层', 'TCP 52310 → 80'], ['应用层', 'HTTP GET /index.html']] },
+    { no: 7, time: '0.093', src: '39.156.66.10', dst: '192.168.1.5', proto: 'HTTP', info: '200 OK（网页内容）',
+        layers: [['网络接口层', '以太网帧'], ['网络层', 'IP 39.156.66.10 → 192.168.1.5'], ['传输层', 'TCP 80 → 52310'], ['应用层', 'HTTP 200 OK，text/html']] },
+];
+const CHALLENGES = [
+    { q: '找出“查询网站 IP 地址”的数据包', answer: 1 },
+    { q: '找出 TCP 三次握手的第二个包', answer: 4 },
+    { q: '找出浏览器“请求网页”的数据包', answer: 6 },
+];
 
-                .protocol-lab .lab-main-content {
-                    padding: 24px;
-                    overflow-y: auto;
-                    background: transparent; /* Inherit global dark background */
-                }
-                .stage-content {
-                    background: transparent;
-                    padding: 30px;
-                    border-radius: 8px;
-                    box-shadow: none;
-                    min-height: 100%;
-                    color: #fff;
-                }
-                .textbook-activity-header {
-                    margin-bottom: 24px;
-                    display: flex;
-                    align-items: flex-start;
-                    gap: 16px;
-                }
-                .textbook-activity-header .title {
-                    font-size: 22px;
-                    font-weight: bold;
-                    color: #fff;
-                    margin-bottom: 8px;
-                }
-                .textbook-activity-header .desc {
-                    color: rgba(255, 255, 255, 0.85);
-                    font-size: 15px;
-                    line-height: 1.6;
-                }
-                
-                .concept-card {
-                    background: rgba(24, 144, 255, 0.1);
-                    border: 1px solid rgba(24, 144, 255, 0.3);
-                    border-radius: 8px;
-                    padding: 16px;
-                    margin-top: 20px;
-                }
-                .concept-title {
-                    color: #40a9ff;
-                    font-weight: bold;
-                    margin-bottom: 8px;
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
-                }
-                .concept-text {
-                    color: rgba(255, 255, 255, 0.8);
-                    font-size: 13px;
-                }
+const CaptureActivity = () => {
+    const { done } = useLab();
+    const [selected, setSelected] = useState(1);
+    const [solved, setSolved] = useState([]);
+    const current = CHALLENGES.findIndex((_, i) => !solved.includes(i));
+    const pkt = CAPTURE.find(p => p.no === selected);
 
-                /* Stage 1 */
-                .binary-stream {
-                    margin-top: 12px;
-                    background: rgba(0, 0, 0, 0.2);
-                    padding: 8px;
-                    border-radius: 4px;
-                    font-family: monospace;
-                    font-size: 12px;
-                    word-break: break-all;
-                    color: #52c41a;
-                }
-                .transmission-arrow {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    width: 120px;
-                }
-                
-                /* Stage 2 */
-                .layer-comparison {
-                    display: flex;
-                    justify-content: center;
-                    align-items: center;
-                    gap: 40px;
-                    margin-top: 30px;
-                }
-                .layer-stack {
-                    width: 280px;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 8px;
-                }
-                .layer-stack h4 { text-align: center; margin-bottom: 15px; color: #fff; font-size: 16px; }
-                .layer-box {
-                    padding: 14px;
-                    border: 2px solid rgba(255, 255, 255, 0.15);
-                    border-radius: 8px;
-                    display: flex;
-                    align-items: center;
-                    gap: 12px;
-                    opacity: 0.3;
-                    transition: all 0.3s;
-                    background: rgba(255,255,255,0.02);
-                }
-                .layer-box.active {
-                    opacity: 1;
-                    transform: scale(1.02);
-                    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-                }
-                .layer-icon {
-                    width: 28px;
-                    height: 28px;
-                    border-radius: 50%;
-                    color: #fff;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-size: 14px;
-                }
-                .layer-name {
-                    color: #fff;
-                    font-weight: 500;
-                }
+    const check = () => {
+        if (current < 0) return;
+        if (selected === CHALLENGES[current].answer) {
+            const next = [...solved, current];
+            setSolved(next);
+            message.success('找对了');
+            if (next.length === CHALLENGES.length) done('capture');
+        } else {
+            message.error('不是这个包，看看协议和说明');
+        }
+    };
 
-                /* Stage 3 */
-                .packet-viewer {
-                    display: flex;
-                    flex-direction: column-reverse; /* Physical at bottom, App at top */
-                    gap: 6px;
-                }
-                .packet-layer {
-                    padding: 14px;
-                    border-radius: 6px;
-                    color: #000;
-                    margin-bottom: 2px;
-                }
-                .p-title { font-weight: bold; margin-bottom: 6px; font-size: 14px; }
-                .p-detail { font-size: 13px; opacity: 0.95; font-family: 'Consolas', monospace; }
+    return (
+        <div className="lab-grid">
+            <LabPanel title="抓到的数据包" className="span-full" extra={<LabHint title="点一行查看这个包每一层的内容" />}>
+                <div className="cap-table-wrap">
+                    <table className="cap-table">
+                        <thead>
+                            <tr><th>序号</th><th>时间(秒)</th><th>源地址</th><th>目的地址</th><th>协议</th><th>说明</th></tr>
+                        </thead>
+                        <tbody>
+                            {CAPTURE.map(p => (
+                                <tr key={p.no} className={`${selected === p.no ? 'is-selected' : ''} is-${p.proto.toLowerCase()}`} onClick={() => setSelected(p.no)}>
+                                    <td>{p.no}</td><td>{p.time}</td><td>{p.src}</td><td>{p.dst}</td><td><span className="cap-proto">{p.proto}</span></td><td>{p.info}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </LabPanel>
+            <LabPanel title={`第 ${selected} 个包的分层内容`}>
+                <div className="cap-layers">
+                    {[...pkt.layers].reverse().map(([layer, detail]) => (
+                        <div key={layer} className="cap-layer">
+                            <strong>{layer}</strong>
+                            <span>{detail}</span>
+                        </div>
+                    ))}
+                </div>
+            </LabPanel>
+            <LabPanel title="识别挑战">
+                <ol className="cap-challenges">
+                    {CHALLENGES.map((c, i) => (
+                        <li key={i} className={solved.includes(i) ? 'is-done' : i === current ? 'is-current' : ''}>
+                            {solved.includes(i) && <CheckOutlined />} {c.q}
+                        </li>
+                    ))}
+                </ol>
+                {current >= 0
+                    ? <Button type="primary" icon={<AimOutlined />} onClick={check}>选中的第 {selected} 个包就是</Button>
+                    : <span className="lab-good"><CheckOutlined /> 全部完成</span>}
+            </LabPanel>
+        </div>
+    );
+};
 
-                /* Stage 4: Netstat Split Layout */
-                .netstat-container {
-                    display: flex;
-                    gap: 24px;
-                    align-items: flex-start;
-                }
-                .terminal-window {
-                    flex: 2;
-                    background: #1e1e1e;
-                    border-radius: 6px;
-                    overflow: hidden;
-                    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-                    font-family: 'Consolas', monospace;
-                    width: 100%;
-                    border: 1px solid #333;
-                }
-                .terminal-header {
-                    background: #2d2d2d;
-                    padding: 8px 12px;
-                    display: flex;
-                    align-items: center;
-                    gap: 6px;
-                    color: #ccc;
-                    font-size: 12px;
-                    border-bottom: 1px solid #333;
-                }
-                .circle { width: 10px; height: 10px; border-radius: 50%; }
-                .red { background: #ff5f56; } .yellow { background: #ffbd2e; } .green { background: #27c93f; }
-                .terminal-body {
-                    padding: 12px;
-                    min-height: 350px;
-                    max-height: 450px;
-                    overflow-y: auto;
-                    color: #f1f1f1;
-                    font-size: 14px;
-                    line-height: 1.5;
-                }
-                .terminal-line pre { 
-                     margin: 0; 
-                     white-space: pre-wrap; 
-                     font-family: inherit;
-                     line-height: 1.4;
-                }
-                .input-line { display: flex; align-items: center; margin-top: 4px; }
-                .input-line input {
-                    background: transparent !important;
-                    border: none !important;
-                    color: #fff;
-                    flex: 1;
-                    margin-left: 8px;
-                    outline: none !important;
-                    font-family: inherit;
-                    caret-color: #fff;
-                    box-shadow: none !important;
-                }
-                .analysis-panel {
-                    flex: 1;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 16px;
-                }
-                .analysis-card {
-                    background: rgba(255, 255, 255, 0.05);
-                    border: 1px solid rgba(255, 255, 255, 0.1);
-                    border-radius: 8px;
-                    padding: 16px;
-                }
-                .analysis-card h5 {
-                    color: #40a9ff;
-                    margin-bottom: 8px;
-                    font-size: 14px;
-                }
-                .analysis-card p {
-                    color: rgba(255, 255, 255, 0.8);
-                    font-size: 13px;
-                    margin: 0;
-                    line-height: 1.5;
-                }
-                .highlight-term {
-                    color: #bae637;
-                    font-family: monospace;
-                    background: rgba(255, 255, 255, 0.1);
-                    padding: 0 4px;
-                    border-radius: 2px;
-                }
-
-                .lab-footer {
-                    display: flex;
-                    justify-content: flex-end;
-                    gap: 12px;
-                    margin-top: 20px;
-                    padding: 20px;
-                    border-top: 1px solid rgba(255, 255, 255, 0.1);
-                    background: rgba(0, 0, 0, 0.2);
-                }
-            `}</style>
+const ProtocolAnalyzer = () => {
+    const [tab, setTab] = useState('encode');
+    return (
+        <div>
+            <Segmented
+                className="lab-tabs"
+                value={tab}
+                onChange={setTab}
+                options={[
+                    { label: '1 编码与解码', value: 'encode' },
+                    { label: '2 封装与解封', value: 'encap' },
+                    { label: '3 抓包分析', value: 'capture' },
+                ]}
+            />
+            {tab === 'encode' && <EncodingActivity />}
+            {tab === 'encap' && <EncapsulationActivity />}
+            {tab === 'capture' && <CaptureActivity />}
         </div>
     );
 };

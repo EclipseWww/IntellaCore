@@ -2,7 +2,7 @@
 const syntaxReferences = [
     {
         key: 'print',
-        label: '📤 print 输出',
+        label: 'print 输出',
         title: 'print 输出语句',
         description: 'print() 函数用于将内容输出到控制台，是Python中最常用的输出方式。',
         syntax: 'print(内容)',
@@ -15,7 +15,7 @@ const syntaxReferences = [
     },
     {
         key: 'input',
-        label: '📥 input 输入',
+        label: 'input 输入',
         title: 'input 输入语句',
         description: 'input() 函数用于接收用户的键盘输入，返回值是字符串类型。',
         syntax: '变量 = input("提示信息")',
@@ -27,7 +27,7 @@ const syntaxReferences = [
     },
     {
         key: 'if',
-        label: '🔀 if 判断',
+        label: 'if 判断',
         title: 'if 条件判断',
         description: 'if语句用于根据条件执行不同的代码块。',
         syntax: 'if 条件:\n    代码块\nelif 其他条件:\n    代码块\nelse:\n    代码块',
@@ -39,7 +39,7 @@ const syntaxReferences = [
     },
     {
         key: 'for',
-        label: '🔁 for 循环',
+        label: 'for 循环',
         title: 'for 循环语句',
         description: 'for循环用于遍历序列（如列表、字符串、range等）中的每个元素。',
         syntax: 'for 变量 in 序列:\n    循环体',
@@ -52,7 +52,7 @@ const syntaxReferences = [
     },
     {
         key: 'while',
-        label: '🔄 while 循环',
+        label: 'while 循环',
         title: 'while 循环语句',
         description: 'while循环在条件为真时重复执行代码块，适合不确定循环次数的场景。',
         syntax: 'while 条件:\n    循环体',

@@ -30,7 +30,7 @@ test('statusOf and errorTypeOf understand legacy results', () => {
 
 test('formatPythonError shows line, translated reason and Chinese punctuation hints', () => {
     const text = formatPythonError({ type: 'SyntaxError', message: "invalid character '（' (U+FF08)", line: 2, text: 'print（"你好，世界"）' });
-    expect(text).toMatch(/第 2 行：语法错误/);
+    expect(text).toMatch(/第 2 行出错：语法错误/);
     expect(text).toMatch(/（ → \(/);
     // 字符串里的中文逗号不算
     expect(text).not.toMatch(/， → ,/);
@@ -39,7 +39,7 @@ test('formatPythonError shows line, translated reason and Chinese punctuation hi
 
 test('describeResultError formats server results', () => {
     expect(describeResultError({ error: 'ZeroDivisionError: division by zero', errorType: 'ZeroDivisionError', errorLine: 3 }))
-        .toMatch(/第 3 行：除零错误/);
+        .toMatch(/第 3 行出错：除零错误/);
     expect(describeResultError({ error: '运行超时（超过 5 秒）' })).toBe('运行超时（超过 5 秒）');
     expect(describeResultError({})).toBeNull();
 });

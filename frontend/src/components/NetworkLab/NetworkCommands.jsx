@@ -1,458 +1,350 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Tag, Tooltip } from 'antd';
-import { motion } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
+import { Button, Segmented, Tag, message } from 'antd';
+import { DesktopOutlined, ApartmentOutlined, ClusterOutlined, CloudServerOutlined, DatabaseOutlined, ReloadOutlined } from '@ant-design/icons';
+import { LabPanel, LabHint, useLab, sleep } from './labKit';
 
-// 预设的网络拓扑（与 RoutingLab 对应）
-const networkTopology = {
-    nodes: ['A', 'B', 'C', 'D', 'E', 'F'],
-    links: {
-        'A': { 'B': 2, 'C': 4 },
-        'B': { 'A': 2, 'D': 3, 'E': 5 },
-        'C': { 'A': 4, 'D': 1, 'F': 6 },
-        'D': { 'B': 3, 'C': 1, 'E': 2, 'F': 4 },
-        'E': { 'B': 5, 'D': 2, 'F': 1 },
-        'F': { 'C': 6, 'D': 4, 'E': 1 }
-    },
-    nodeInfo: {
-        'A': { ip: '192.168.1.1', name: 'Router-A' },
-        'B': { ip: '192.168.1.2', name: 'Router-B' },
-        'C': { ip: '192.168.1.3', name: 'Router-C' },
-        'D': { ip: '192.168.1.4', name: 'Router-D' },
-        'E': { ip: '192.168.1.5', name: 'Router-E' },
-        'F': { ip: '10.0.0.1', name: 'Server-F' }
-    }
+export const meta = {
+    tasks: [
+        { id: 'ipconfig', text: '用 ipconfig 查看本机的 IP 地址和默认网关' },
+        { id: 'ping', text: '用 ping 测试和网关、网站的连通性' },
+        { id: 'tracert', text: '用 tracert 查看到网站经过的路由器' },
+        { id: 'nslookup', text: '用 nslookup 查询一个域名的 IP 地址' },
+        { id: 'diagnose', text: '在“故障排查”中找出 2 次故障原因' },
+    ],
+    knowledge: [
+        { term: 'ipconfig', text: '显示本机的 IP 地址、子网掩码、默认网关等配置。' },
+        { term: 'ping', text: '向目标发送测试包并等待回复，用来判断能不能连通、延迟多大。' },
+        { term: 'tracert', text: '逐跳显示到目标经过的路由器，可以看出在哪一段出了问题。' },
+        { term: 'nslookup', text: '向 DNS 服务器查询域名对应的 IP 地址。' },
+        { term: '排查思路', text: '先看本机配置，再 ping 网关，再 ping 外网 IP，最后 ping 域名，由近到远逐段排查。' },
+    ],
+    quiz: [
+        { q: 'ping 39.156.66.10 能通，ping www.example.cn 提示找不到主机，最可能是？', options: ['网线断了', 'DNS 解析出了问题', '网站关闭了', '网关坏了'], answer: 1, explain: 'IP 能通说明线路正常，域名不行说明解析有问题。' },
+        { q: '想知道本机的默认网关，用哪个命令？', options: ['ping', 'tracert', 'ipconfig', 'nslookup'], answer: 2, explain: 'ipconfig 显示 IP、掩码和默认网关。' },
+        { q: 'tracert 在第 1 跳之后全部超时，问题最可能出在？', options: ['网关之后的线路或网关本身', '本机的显示器', 'DNS 服务器', '网页代码'], answer: 0, explain: '第 1 跳通常是网关，之后不通说明从网关往外出了问题。' },
+    ],
 };
 
-// 模拟DNS记录
-const dnsRecords = {
-    'www.google.com': '142.250.80.100',
-    'www.baidu.com': '220.181.38.148',
-    'www.github.com': '140.82.121.4',
-    'localhost': '127.0.0.1'
+const HOSTS = {
+    pc: { label: '本机', ip: '192.168.1.100', icon: <DesktopOutlined /> },
+    gw: { label: '网关', ip: '192.168.1.1', icon: <ApartmentOutlined /> },
+    isp: { label: '运营商路由器', ip: '10.10.0.1', icon: <ClusterOutlined /> },
+    core: { label: '骨干路由器', ip: '202.97.33.1', icon: <ClusterOutlined /> },
+    web: { label: '网站服务器', ip: '39.156.66.10', icon: <CloudServerOutlined /> },
 };
+const DNS_SERVER = { label: 'DNS 服务器', ip: '114.114.114.114', icon: <DatabaseOutlined /> };
+const DOMAINS = { 'www.example.cn': '39.156.66.10', 'example.cn': '39.156.66.10' };
+const ROUTE = ['gw', 'isp', 'core', 'web'];
 
-// 可用命令列表
-const availableCommands = [
-    { cmd: 'ping <ip/域名>', desc: '测试网络连通性' },
-    { cmd: 'tracert <目标>', desc: '跟踪路由路径' },
-    { cmd: 'ipconfig', desc: '显示本机网络配置' },
-    { cmd: 'nslookup <域名>', desc: 'DNS域名查询' },
-    { cmd: 'netstat', desc: '显示网络连接状态' },
-    { cmd: 'arp -a', desc: '显示ARP缓存表' },
-    { cmd: 'help', desc: '显示帮助信息' },
-    { cmd: 'clear', desc: '清除屏幕' }
+const FAULTS = [
+    { id: 'cable', label: '网线没插好' },
+    { id: 'gateway', label: '网关故障' },
+    { id: 'dns', label: 'DNS 服务器故障' },
+    { id: 'server', label: '网站服务器故障' },
 ];
 
-const NetworkCommands = ({ onComplete }) => {
-    const [commandHistory, setCommandHistory] = useState([]);
-    const [currentInput, setCurrentInput] = useState('');
-    const [historyIndex, setHistoryIndex] = useState(-1);
-    const [inputHistory, setInputHistory] = useState([]);
-    const [highlightedPath, setHighlightedPath] = useState([]);
-    const terminalRef = useRef(null);
+// 某个故障下，本机能到达路线上的第几跳（0 表示连网关都到不了）
+const reachable = (fault) => {
+    if (fault === 'cable') return -1;
+    if (fault === 'gateway') return 0;
+    if (fault === 'server') return 3;
+    return 4;
+};
+
+const ms = () => 8 + Math.floor(Math.random() * 25);
+
+const NetworkCommands = () => {
+    const { done } = useLab();
+    const [mode, setMode] = useState('free');
+    const [fault, setFault] = useState(null);
+    const [lines, setLines] = useState([{ type: 'info', text: '输入 help 查看可用命令' }]);
+    const [input, setInput] = useState('');
+    const [history, setHistory] = useState([]);
+    const [histIdx, setHistIdx] = useState(-1);
+    const [running, setRunning] = useState(false);
+    const [hops, setHops] = useState([]); // tracert/ping 到达或失败的节点 { id, ok }
+    const [solved, setSolved] = useState(0);
+    const [answered, setAnswered] = useState(null);
+    const termRef = useRef(null);
     const inputRef = useRef(null);
+    const alive = useRef(true);
 
-    // 滚动到底部
+    useEffect(() => () => { alive.current = false; }, []);
     useEffect(() => {
-        if (terminalRef.current) {
-            terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
-        }
-    }, [commandHistory]);
+        const term = termRef.current;
+        if (term) term.scrollTop = term.scrollHeight;
+    }, [lines]);
 
-    // 添加输出
-    const addOutput = (content, type = 'normal') => {
-        setCommandHistory(prev => [...prev, { content, type }]);
+    const out = (text, type = 'normal') => alive.current && setLines(prev => [...prev, { text, type }]);
+
+    const newCase = () => {
+        const next = FAULTS[Math.floor(Math.random() * FAULTS.length)].id;
+        setFault(next);
+        setAnswered(null);
+        setHops([]);
+        setLines([{ type: 'warn', text: '同学反映“打不开 www.example.cn”。用命令排查，然后在下方选出原因。' }]);
     };
 
-    // 模拟ping命令
-    const executePing = async (target) => {
-        const ip = dnsRecords[target] || target;
-        const isValidIP = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(ip);
+    const switchMode = (value) => {
+        setMode(value);
+        if (value === 'case') newCase();
+        else {
+            setFault(null);
+            setHops([]);
+            setLines([{ type: 'info', text: '输入 help 查看可用命令' }]);
+        }
+    };
 
-        if (!isValidIP && !dnsRecords[target]) {
-            addOutput(`Ping 请求找不到主机 ${target}。请检查该名称，然后重试。`, 'error');
+    const resolveName = (name) => {
+        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(name)) return { ip: name };
+        if (fault === 'cable' || fault === 'gateway' || fault === 'dns') return { error: true };
+        return DOMAINS[name] ? { ip: DOMAINS[name] } : { missing: true };
+    };
+
+    // 目标 IP 在路线上的位置；不在路线上的外网地址按网站服务器同样的路线
+    const routeIndex = (ip) => {
+        const idx = ROUTE.findIndex(id => HOSTS[id].ip === ip);
+        if (idx >= 0) return idx;
+        if (ip === HOSTS.pc.ip || ip === '127.0.0.1') return -2;
+        if (ip === DNS_SERVER.ip) return 2;
+        return 3;
+    };
+
+    const cmdIpconfig = () => {
+        out('Windows IP 配置', 'info');
+        out('以太网适配器 本地连接:');
+        if (fault === 'cable') {
+            out('   媒体状态  . . . . . . . . . . . . : 媒体已断开连接', 'error');
             return;
         }
+        out(`   IPv4 地址 . . . . . . . . . . . . : ${HOSTS.pc.ip}`, 'ok');
+        out('   子网掩码  . . . . . . . . . . . . : 255.255.255.0');
+        out(`   默认网关. . . . . . . . . . . . . : ${HOSTS.gw.ip}`, 'ok');
+        out(`   DNS 服务器  . . . . . . . . . . . : ${DNS_SERVER.ip}`);
+        done('ipconfig');
+    };
 
-        addOutput(`\n正在 Ping ${target} [${ip}] 具有 32 字节的数据:`, 'info');
-
+    const cmdPing = async (target) => {
+        if (!target) { out('用法: ping <IP 地址或域名>', 'error'); return; }
+        const r = resolveName(target);
+        if (r.error || r.missing) {
+            out(`Ping 请求找不到主机 ${target}。请检查该名称，然后重试。`, 'error');
+            return;
+        }
+        const idx = routeIndex(r.ip);
+        out(`正在 Ping ${target}${target !== r.ip ? ` [${r.ip}]` : ''} 具有 32 字节的数据:`, 'info');
+        const reach = reachable(fault);
+        const ok = idx === -2 || (idx < reach && !(fault === 'dns' && r.ip === DNS_SERVER.ip));
+        let received = 0;
         for (let i = 0; i < 4; i++) {
-            await new Promise(r => setTimeout(r, 300));
-            const time = Math.floor(Math.random() * 50) + 10;
-            const ttl = 64 - Math.floor(Math.random() * 10);
-            addOutput(`来自 ${ip} 的回复: 字节=32 时间=${time}ms TTL=${ttl}`, 'success');
+            await sleep(450);
+            if (fault === 'cable' && idx !== -2) out('PING: 传输失败。常见故障。', 'error');
+            else if (ok) { received += 1; out(`来自 ${r.ip} 的回复: 字节=32 时间=${idx === -2 ? '<1' : ms() * (idx + 1)}ms TTL=${64 - Math.max(idx, 0)}`, 'ok'); }
+            else out('请求超时。', 'error');
         }
-
-        await new Promise(r => setTimeout(r, 200));
-        addOutput(`\n${ip} 的 Ping 统计信息:`, 'info');
-        addOutput(`    数据包: 已发送 = 4，已接收 = 4，丢失 = 0 (0% 丢失)`, 'normal');
-        addOutput(`往返行程的估计时间(以毫秒为单位):`, 'normal');
-        addOutput(`    最短 = 12ms，最长 = 45ms，平均 = 28ms`, 'normal');
+        out(`${r.ip} 的 Ping 统计信息: 已发送 = 4，已接收 = ${received}，丢失 = ${4 - received} (${(4 - received) * 25}% 丢失)`);
+        if (idx >= 0 && fault !== 'cable') setHops(ROUTE.slice(0, idx + 1).map((id, i) => ({ id, ok: i < reach })));
+        done('ping');
     };
 
-    // 模拟tracert命令（与拓扑联动）
-    const executeTracert = async (target) => {
-        // 使用Dijkstra找到从A到目标的路径
-        const findPath = (start, end) => {
-            const distances = {};
-            const previous = {};
-            const unvisited = new Set(networkTopology.nodes);
-
-            networkTopology.nodes.forEach(node => {
-                distances[node] = Infinity;
-                previous[node] = null;
-            });
-            distances[start] = 0;
-
-            while (unvisited.size > 0) {
-                let minNode = null;
-                let minDist = Infinity;
-                unvisited.forEach(node => {
-                    if (distances[node] < minDist) {
-                        minDist = distances[node];
-                        minNode = node;
-                    }
-                });
-
-                if (minNode === null || minNode === end) break;
-                unvisited.delete(minNode);
-
-                for (const neighbor in networkTopology.links[minNode]) {
-                    if (unvisited.has(neighbor)) {
-                        const newDist = distances[minNode] + networkTopology.links[minNode][neighbor];
-                        if (newDist < distances[neighbor]) {
-                            distances[neighbor] = newDist;
-                            previous[neighbor] = minNode;
-                        }
-                    }
-                }
-            }
-
-            const path = [];
-            let current = end;
-            while (current !== null) {
-                path.unshift(current);
-                current = previous[current];
-            }
-            return path[0] === start ? path : [];
-        };
-
-        // 确定目标节点
-        let targetNode = 'F'; // 默认目标
-        if (target.includes('10.0.0.1') || target.toLowerCase().includes('server')) {
-            targetNode = 'F';
-        }
-
-        const path = findPath('A', targetNode);
-        setHighlightedPath(path);
-
-        const ip = dnsRecords[target] || networkTopology.nodeInfo[targetNode]?.ip || target;
-        addOutput(`\n通过最多 30 个跃点跟踪到 ${target} [${ip}] 的路由:\n`, 'info');
-
-        for (let i = 0; i < path.length; i++) {
-            await new Promise(r => setTimeout(r, 500));
-            const node = path[i];
-            const nodeInfo = networkTopology.nodeInfo[node];
-            const time1 = Math.floor(Math.random() * 20) + 5;
-            const time2 = Math.floor(Math.random() * 20) + 5;
-            const time3 = Math.floor(Math.random() * 20) + 5;
-
-            addOutput(
-                `  ${(i + 1).toString().padStart(2)}    ${time1.toString().padStart(3)} ms   ${time2.toString().padStart(3)} ms   ${time3.toString().padStart(3)} ms  ${nodeInfo.ip} [${nodeInfo.name}]`,
-                'success'
-            );
-        }
-
-        addOutput(`\n跟踪完成。`, 'info');
-
-        // 完成实验
-        if (onComplete) {
-            onComplete({
-                items: [
-                    { label: '执行命令', value: `tracert ${target}` },
-                    { label: '跃点数', value: path.length },
-                    { label: '路径', value: path.join(' → ') }
-                ]
-            });
-        }
-    };
-
-    // 模拟ipconfig命令
-    const executeIpconfig = () => {
-        addOutput('\nWindows IP 配置\n', 'info');
-        addOutput('以太网适配器 本地连接:', 'normal');
-        addOutput('', 'normal');
-        addOutput('   连接特定的 DNS 后缀 . . . . . . . : localdomain', 'normal');
-        addOutput('   本地链接 IPv6 地址. . . . . . . . : fe80::1234:5678:abcd:ef01%12', 'normal');
-        addOutput('   IPv4 地址 . . . . . . . . . . . . : 192.168.1.100', 'success');
-        addOutput('   子网掩码  . . . . . . . . . . . . : 255.255.255.0', 'normal');
-        addOutput('   默认网关. . . . . . . . . . . . . : 192.168.1.1', 'normal');
-        addOutput('', 'normal');
-        addOutput('无线局域网适配器 WLAN:', 'normal');
-        addOutput('', 'normal');
-        addOutput('   媒体状态  . . . . . . . . . . . . : 媒体已断开连接', 'normal');
-        addOutput('   连接特定的 DNS 后缀 . . . . . . . : ', 'normal');
-    };
-
-    // 模拟nslookup命令
-    const executeNslookup = async (domain) => {
-        if (!domain) {
-            addOutput('用法: nslookup <域名>', 'error');
+    const cmdTracert = async (target) => {
+        if (!target) { out('用法: tracert <IP 地址或域名>', 'error'); return; }
+        const r = resolveName(target);
+        if (r.error || r.missing) {
+            out(`无法将目标系统名称 ${target} 解析为 IP 地址。`, 'error');
             return;
         }
+        if (fault === 'cable') { out('一般故障。', 'error'); return; }
+        const last = Math.max(routeIndex(r.ip), 0);
+        out(`通过最多 30 个跃点跟踪到 ${target}${target !== r.ip ? ` [${r.ip}]` : ''} 的路由:`, 'info');
+        const reach = reachable(fault);
+        const seen = [];
+        for (let i = 0; i <= last; i++) {
+            await sleep(600);
+            const host = HOSTS[ROUTE[i]];
+            const ip = i === last ? r.ip : host.ip;
+            const ok = i < reach;
+            out(ok
+                ? `  ${i + 1}   ${String(ms() * (i + 1)).padStart(3)} ms  ${String(ms() * (i + 1)).padStart(3)} ms  ${String(ms() * (i + 1)).padStart(3)} ms  ${ip}`
+                : `  ${i + 1}     *        *        *     请求超时。`, ok ? 'ok' : 'error');
+            seen.push({ id: ROUTE[i], ok });
+            setHops([...seen]);
+        }
+        out('跟踪完成。', 'info');
+        done('tracert');
+    };
 
-        addOutput('\n服务器:  dns.localdomain', 'normal');
-        addOutput('Address:  8.8.8.8\n', 'normal');
-
-        await new Promise(r => setTimeout(r, 500));
-
-        const ip = dnsRecords[domain];
-        if (ip) {
-            addOutput('非权威应答:', 'info');
-            addOutput(`名称:    ${domain}`, 'normal');
-            addOutput(`Address:  ${ip}`, 'success');
+    const cmdNslookup = async (name) => {
+        if (!name) { out('用法: nslookup <域名>', 'error'); return; }
+        out(`服务器:  ${DNS_SERVER.ip}`);
+        await sleep(500);
+        if (fault === 'cable' || fault === 'gateway' || fault === 'dns') {
+            out('DNS request timed out.（DNS 请求超时）', 'error');
+            return;
+        }
+        if (DOMAINS[name]) {
+            out('非权威应答:', 'info');
+            out(`名称:    ${name}`);
+            out(`Address:  ${DOMAINS[name]}`, 'ok');
+            done('nslookup');
         } else {
-            addOutput(`*** dns.localdomain 找不到 ${domain}: Non-existent domain`, 'error');
+            out(`*** ${DNS_SERVER.ip} 找不到 ${name}: Non-existent domain`, 'error');
         }
     };
 
-    // 模拟netstat命令
-    const executeNetstat = () => {
-        addOutput('\n活动连接\n', 'info');
-        addOutput('  协议  本地地址          外部地址        状态', 'normal');
-        addOutput('  TCP    192.168.1.100:3389   192.168.1.50:52431   ESTABLISHED', 'success');
-        addOutput('  TCP    192.168.1.100:80     142.250.80.100:443   ESTABLISHED', 'success');
-        addOutput('  TCP    192.168.1.100:443    0.0.0.0:0            LISTENING', 'normal');
-        addOutput('  TCP    192.168.1.100:3306   0.0.0.0:0            LISTENING', 'normal');
-        addOutput('  UDP    192.168.1.100:53     *:*', 'normal');
-        addOutput('  UDP    192.168.1.100:137    *:*', 'normal');
+    const cmdArp = () => {
+        if (fault === 'cable') { out('未找到 ARP 项。', 'error'); return; }
+        out(`接口: ${HOSTS.pc.ip} --- 0xb`, 'info');
+        out('  Internet 地址         物理地址              类型');
+        if (fault !== 'gateway') out(`  ${HOSTS.gw.ip.padEnd(20)} 00-3c-4d-5e-6f-70     动态`, 'ok');
+        out('  192.168.1.255        ff-ff-ff-ff-ff-ff     静态');
     };
 
-    // 模拟arp -a命令
-    const executeArp = () => {
-        addOutput('\n接口: 192.168.1.100 --- 0xc', 'info');
-        addOutput('  Internet 地址         物理地址              类型', 'normal');
-        addOutput('  192.168.1.1          aa-bb-cc-dd-ee-ff     动态', 'success');
-        addOutput('  192.168.1.50         11-22-33-44-55-66     动态', 'normal');
-        addOutput('  192.168.1.255        ff-ff-ff-ff-ff-ff     静态', 'normal');
-        addOutput('  224.0.0.22           01-00-5e-00-00-16     静态', 'normal');
-        addOutput('  255.255.255.255      ff-ff-ff-ff-ff-ff     静态', 'normal');
+    const cmdNetstat = () => {
+        out('活动连接', 'info');
+        out('  协议  本地地址              外部地址               状态');
+        out(`  TCP   ${HOSTS.pc.ip}:52310   ${HOSTS.web.ip}:443    ${fault ? 'SYN_SENT' : 'ESTABLISHED'}`, fault ? 'error' : 'ok');
+        out('  TCP   0.0.0.0:135           0.0.0.0:0              LISTENING');
     };
 
-    // 显示帮助
-    const showHelp = () => {
-        addOutput('\n可用命令:', 'info');
-        availableCommands.forEach(cmd => {
-            addOutput(`  ${cmd.cmd.padEnd(20)} - ${cmd.desc}`, 'normal');
-        });
-        addOutput('', 'normal');
+    const help = () => {
+        [
+            ['ipconfig', '查看本机 IP 配置'],
+            ['ping <目标>', '测试连通性，如 ping 192.168.1.1'],
+            ['tracert <目标>', '跟踪路由，如 tracert www.example.cn'],
+            ['nslookup <域名>', '查询域名，如 nslookup www.example.cn'],
+            ['arp -a', '查看 ARP 缓存'],
+            ['netstat', '查看网络连接'],
+            ['cls', '清屏'],
+        ].forEach(([c, d]) => out(`  ${c.padEnd(18)}${d}`));
     };
 
-    // 处理命令
-    const handleCommand = async (cmd) => {
-        const trimmedCmd = cmd.trim().toLowerCase();
-        if (!trimmedCmd) return;
-
-        addOutput(`C:\\> ${cmd}`, 'prompt');
-        setInputHistory(prev => [...prev, cmd]);
-        setHistoryIndex(-1);
-
-        const parts = trimmedCmd.split(/\s+/);
-        const command = parts[0];
-        const args = parts.slice(1);
-
-        switch (command) {
-            case 'ping':
-                if (args.length === 0) {
-                    addOutput('用法: ping <IP地址或域名>', 'error');
-                } else {
-                    await executePing(args[0]);
-                }
-                break;
-
-            case 'tracert':
-            case 'traceroute':
-                if (args.length === 0) {
-                    addOutput('用法: tracert <目标>', 'error');
-                } else {
-                    await executeTracert(args[0]);
-                }
-                break;
-
-            case 'ipconfig':
-                executeIpconfig();
-                break;
-
-            case 'nslookup':
-                await executeNslookup(args[0]);
-                break;
-
-            case 'netstat':
-                executeNetstat();
-                break;
-
-            case 'arp':
-                executeArp();
-                break;
-
-            case 'help':
-            case '?':
-                showHelp();
-                break;
-
-            case 'clear':
-            case 'cls':
-                setCommandHistory([]);
-                break;
-
-            default:
-                addOutput(`'${command}' 不是内部或外部命令，也不是可运行的程序。`, 'error');
-                addOutput('输入 help 查看可用命令。', 'info');
+    const run = async (raw) => {
+        const text = raw.trim();
+        if (!text || running) return;
+        setHistory(prev => [...prev, text]);
+        setHistIdx(-1);
+        out(`C:\\> ${text}`, 'prompt');
+        const [cmd, arg] = text.toLowerCase().split(/\s+/);
+        setRunning(true);
+        try {
+            if (cmd === 'ipconfig') cmdIpconfig();
+            else if (cmd === 'ping') await cmdPing(arg);
+            else if (cmd === 'tracert' || cmd === 'traceroute') await cmdTracert(arg);
+            else if (cmd === 'nslookup') await cmdNslookup(arg);
+            else if (cmd === 'arp') cmdArp();
+            else if (cmd === 'netstat') cmdNetstat();
+            else if (cmd === 'help' || cmd === '?') help();
+            else if (cmd === 'cls' || cmd === 'clear') setLines([]);
+            else out(`'${cmd}' 不是内部或外部命令，输入 help 查看可用命令。`, 'error');
+        } finally {
+            if (alive.current) setRunning(false);
         }
     };
 
-    // 处理按键
-    const handleKeyDown = (e) => {
-        if (e.key === 'Enter') {
-            handleCommand(currentInput);
-            setCurrentInput('');
-        } else if (e.key === 'ArrowUp') {
+    const onKeyDown = (e) => {
+        if (e.key === 'Enter') { run(input); setInput(''); }
+        else if (e.key === 'ArrowUp' && history.length) {
             e.preventDefault();
-            if (inputHistory.length > 0) {
-                const newIndex = historyIndex < inputHistory.length - 1 ? historyIndex + 1 : historyIndex;
-                setHistoryIndex(newIndex);
-                setCurrentInput(inputHistory[inputHistory.length - 1 - newIndex]);
-            }
+            const i = Math.min(histIdx + 1, history.length - 1);
+            setHistIdx(i);
+            setInput(history[history.length - 1 - i]);
         } else if (e.key === 'ArrowDown') {
             e.preventDefault();
-            if (historyIndex > 0) {
-                const newIndex = historyIndex - 1;
-                setHistoryIndex(newIndex);
-                setCurrentInput(inputHistory[inputHistory.length - 1 - newIndex]);
-            } else if (historyIndex === 0) {
-                setHistoryIndex(-1);
-                setCurrentInput('');
-            }
+            const i = histIdx - 1;
+            setHistIdx(Math.max(i, -1));
+            setInput(i >= 0 ? history[history.length - 1 - i] : '');
         }
     };
 
-    // 点击终端时聚焦输入框
-    const focusInput = () => {
-        inputRef.current?.focus();
+    const answer = (id) => {
+        const ok = id === fault;
+        setAnswered({ id, ok });
+        if (ok) {
+            const s = solved + 1;
+            setSolved(s);
+            message.success('判断正确');
+            if (s >= 2) done('diagnose');
+        } else {
+            message.error('不对，再用命令确认一下');
+        }
     };
 
-    return (
-        <div className="network-commands">
-            {/* 终端区域 */}
-            <div className="terminal-section">
-                <div className="terminal" onClick={focusInput}>
-                    <div className="terminal-header">
-                        <span className="dot red"></span>
-                        <span className="dot yellow"></span>
-                        <span className="dot green"></span>
-                        <span className="title">命令提示符 - 网络诊断模拟器</span>
-                    </div>
-                    <div className="terminal-body" ref={terminalRef}>
-                        <div className="terminal-output">
-                            <div style={{ marginBottom: 16 }}>
-                                Microsoft Windows [版本 10.0.19045.3803]
-                                <br />
-                                (c) Microsoft Corporation。保留所有权利。
-                                <br />
-                                <br />
-                                <span className="info">网络诊断模拟器已启动。输入 help 查看可用命令。</span>
-                            </div>
+    const quick = ['ipconfig', 'ping 192.168.1.1', 'ping 39.156.66.10', 'ping www.example.cn', 'tracert www.example.cn', 'nslookup www.example.cn'];
 
-                            {commandHistory.map((item, index) => (
-                                <div
-                                    key={index}
-                                    className={item.type}
-                                    style={{ whiteSpace: 'pre-wrap' }}
-                                >
-                                    {item.content}
+    return (
+        <div className="lab-grid">
+            <LabPanel title="命令行" className="span-full" extra={
+                <Segmented value={mode} onChange={switchMode} options={[{ label: '自由练习', value: 'free' }, { label: '故障排查', value: 'case' }]} />
+            }>
+                <div className="cmd-term" ref={termRef} onClick={() => inputRef.current?.focus()}>
+                    {lines.map((l, i) => <div key={i} className={`cmd-line is-${l.type}`}>{l.text || '\u00a0'}</div>)}
+                    <div className="cmd-input-row">
+                        <span>C:\&gt;</span>
+                        <input
+                            ref={inputRef}
+                            value={input}
+                            onChange={e => setInput(e.target.value)}
+                            onKeyDown={onKeyDown}
+                            disabled={running}
+                            spellCheck={false}
+                            autoComplete="off"
+                        />
+                    </div>
+                </div>
+                <div className="cmd-quick">
+                    {quick.map(q => <Tag key={q} className="cmd-chip" onClick={() => !running && run(q)}>{q}</Tag>)}
+                </div>
+            </LabPanel>
+
+            <LabPanel title="到网站的路线" extra={<LabHint title="ping 和 tracert 走到哪一站，这里就标到哪一站" />}>
+                <div className="cmd-route">
+                    {['pc', ...ROUTE].map((id, i) => {
+                        const h = hops.find(x => x.id === id);
+                        const state = id === 'pc' ? (fault === 'cable' ? 'bad' : 'ok') : h ? (h.ok ? 'ok' : 'bad') : '';
+                        return (
+                            <React.Fragment key={id}>
+                                {i > 0 && <span className={`cmd-route-link${h ? (h.ok ? ' is-ok' : ' is-bad') : ''}`} />}
+                                <div className={`cmd-route-node${state ? ` is-${state}` : ''}`}>
+                                    <span className="cmd-route-icon">{HOSTS[id].icon}</span>
+                                    <span>{HOSTS[id].label}</span>
+                                    <code>{HOSTS[id].ip}</code>
                                 </div>
+                            </React.Fragment>
+                        );
+                    })}
+                </div>
+                <div className="lab-muted lab-small" style={{ marginTop: 8 }}>DNS 服务器 {DNS_SERVER.ip}，www.example.cn 对应 {HOSTS.web.ip}</div>
+            </LabPanel>
+
+            <LabPanel title={mode === 'case' ? '故障原因是？' : '排查思路'} extra={mode === 'case' && <span className="lab-muted">已找出 {Math.min(solved, 2)}/2</span>}>
+                {mode === 'case' ? (
+                    <>
+                        <div className="cmd-faults">
+                            {FAULTS.map(f => (
+                                <Button
+                                    key={f.id}
+                                    disabled={answered?.ok}
+                                    type={answered?.id === f.id ? 'primary' : 'default'}
+                                    danger={answered?.id === f.id && !answered.ok}
+                                    onClick={() => answer(f.id)}
+                                >
+                                    {f.label}
+                                </Button>
                             ))}
                         </div>
-
-                        <div className="terminal-input-line">
-                            <span className="prompt">C:\&gt;</span>
-                            <input
-                                ref={inputRef}
-                                value={currentInput}
-                                onChange={(e) => setCurrentInput(e.target.value)}
-                                onKeyDown={handleKeyDown}
-                                autoFocus
-                            />
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* 右侧帮助面板 */}
-            <div className="command-help">
-                <h4>📖 命令参考</h4>
-                {availableCommands.map((cmd, index) => (
-                    <div
-                        className="command-item"
-                        key={index}
-                        onClick={() => setCurrentInput(cmd.cmd.split(' ')[0] + ' ')}
-                        style={{ cursor: 'pointer' }}
-                    >
-                        <div className="cmd">{cmd.cmd}</div>
-                        <div className="desc">{cmd.desc}</div>
-                    </div>
-                ))}
-
-                {/* 小地图 - tracert路径联动 */}
-                <div className="mini-topology">
-                    <h4>🗺️ 网络拓扑 (tracert 联动)</h4>
-                    <svg width="100%" height="140" viewBox="0 0 260 130">
-                        {/* 连线 */}
-                        <line x1="30" y1="65" x2="80" y2="30" stroke="#444" strokeWidth="2" />
-                        <line x1="30" y1="65" x2="80" y2="100" stroke="#444" strokeWidth="2" />
-                        <line x1="80" y1="30" x2="130" y2="65" stroke="#444" strokeWidth="2" />
-                        <line x1="80" y1="100" x2="130" y2="65" stroke="#444" strokeWidth="2" />
-                        <line x1="80" y1="30" x2="180" y2="30" stroke="#444" strokeWidth="2" />
-                        <line x1="130" y1="65" x2="180" y2="30" stroke="#444" strokeWidth="2" />
-                        <line x1="130" y1="65" x2="230" y2="100" stroke="#444" strokeWidth="2" />
-                        <line x1="180" y1="30" x2="230" y2="100" stroke="#444" strokeWidth="2" />
-                        <line x1="80" y1="100" x2="230" y2="100" stroke="#444" strokeWidth="2" />
-
-                        {/* 节点 */}
-                        {[
-                            { id: 'A', x: 30, y: 65 },
-                            { id: 'B', x: 80, y: 30 },
-                            { id: 'C', x: 80, y: 100 },
-                            { id: 'D', x: 130, y: 65 },
-                            { id: 'E', x: 180, y: 30 },
-                            { id: 'F', x: 230, y: 100 }
-                        ].map(node => (
-                            <g key={node.id}>
-                                <motion.circle
-                                    cx={node.x}
-                                    cy={node.y}
-                                    r="16"
-                                    fill={highlightedPath.includes(node.id) ? '#2ecc71' : '#3498db'}
-                                    animate={{
-                                        scale: highlightedPath.includes(node.id) ? [1, 1.2, 1] : 1
-                                    }}
-                                    transition={{ duration: 0.5, repeat: highlightedPath.includes(node.id) ? Infinity : 0 }}
-                                />
-                                <text
-                                    x={node.x}
-                                    y={node.y + 5}
-                                    textAnchor="middle"
-                                    fill="#fff"
-                                    fontSize="12"
-                                    fontWeight="bold"
-                                >
-                                    {node.id}
-                                </text>
-                            </g>
-                        ))}
-                    </svg>
-                </div>
-            </div>
+                        {answered?.ok && <Button icon={<ReloadOutlined />} onClick={newCase} style={{ marginTop: 12 }}>下一个案例</Button>}
+                    </>
+                ) : (
+                    <ol className="cmd-steps">
+                        <li><code>ipconfig</code> 看本机有没有 IP、网关是谁</li>
+                        <li><code>ping 192.168.1.1</code> 看能不能到网关</li>
+                        <li><code>ping 39.156.66.10</code> 看能不能到外网</li>
+                        <li><code>ping www.example.cn</code> 看域名能不能解析</li>
+                        <li><code>tracert</code> 看卡在哪一站</li>
+                    </ol>
+                )}
+            </LabPanel>
         </div>
     );
 };

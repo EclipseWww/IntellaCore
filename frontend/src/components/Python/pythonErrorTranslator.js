@@ -42,23 +42,23 @@ const errorMessagePatterns = [
     { pattern: /global name '(.+)' is not defined/, replacement: (m, name) => `全局变量 '${name}' 未定义` },
 
     // 语法错误 - 提供更详细的提示
-    { pattern: /invalid syntax/, replacement: () => '语法无效\n  💡 提示：检查是否有以下问题：\n    • for/if/while/def等语句末尾是否缺少冒号(:)\n    • 括号()、引号""是否匹配\n    • 是否使用了中文标点' },
-    { pattern: /unexpected EOF while parsing/, replacement: () => '代码不完整\n  💡 提示：检查括号()、引号""、冒号:是否完整匹配' },
-    { pattern: /expected an indented block/, replacement: () => '需要缩进块\n  💡 提示：if/for/while/def/class语句后的代码需要缩进（按Tab或4个空格）' },
-    { pattern: /unexpected indent/, replacement: () => '意外的缩进\n  💡 提示：此行不应该有缩进，或缩进与上下文不一致' },
-    { pattern: /unindent does not match any outer indentation level/, replacement: () => '缩进不匹配\n  💡 提示：请使用统一的缩进方式（推荐4个空格）' },
-    { pattern: /EOL while scanning string literal/, replacement: () => '字符串未正确闭合\n  💡 提示：请检查字符串的引号是否配对' },
-    { pattern: /Missing parentheses in call to '(.+)'/, replacement: (m, func) => `调用 '${func}' 时缺少括号\n  💡 提示：Python 3中需要使用 ${func}()` },
-    { pattern: /invalid character/, replacement: () => '无效字符\n  💡 提示：请检查是否使用了中文标点符号（如：，。；等）' },
-    { pattern: /expected ':'/, replacement: () => '缺少冒号 \":\"\n  💡 提示：if/for/while/def/class语句末尾需要加冒号' },
+    { pattern: /invalid syntax/, replacement: () => '语法无效\n  提示：检查是否有以下问题：\n    • for/if/while/def等语句末尾是否缺少冒号(:)\n    • 括号()、引号""是否匹配\n    • 是否使用了中文标点' },
+    { pattern: /unexpected EOF while parsing/, replacement: () => '代码不完整\n  提示：检查括号()、引号""、冒号:是否完整匹配' },
+    { pattern: /expected an indented block/, replacement: () => '需要缩进块\n  提示：if/for/while/def/class语句后的代码需要缩进（按Tab或4个空格）' },
+    { pattern: /unexpected indent/, replacement: () => '意外的缩进\n  提示：此行不应该有缩进，或缩进与上下文不一致' },
+    { pattern: /unindent does not match any outer indentation level/, replacement: () => '缩进不匹配\n  提示：请使用统一的缩进方式（推荐4个空格）' },
+    { pattern: /EOL while scanning string literal/, replacement: () => '字符串未正确闭合\n  提示：请检查字符串的引号是否配对' },
+    { pattern: /Missing parentheses in call to '(.+)'/, replacement: (m, func) => `调用 '${func}' 时缺少括号\n  提示：Python 3中需要使用 ${func}()` },
+    { pattern: /invalid character/, replacement: () => '无效字符\n  提示：请检查是否使用了中文标点符号（如：，。；等）' },
+    { pattern: /expected ':'/, replacement: () => '缺少冒号 \":\"\n  提示：if/for/while/def/class语句末尾需要加冒号' },
     { pattern: /can't assign to function call/, replacement: () => '不能给函数调用赋值' },
-    { pattern: /can't assign to literal/, replacement: () => '不能给字面值赋值\n  💡 提示：= 左边应该是变量名，不是数字或字符串' },
+    { pattern: /can't assign to literal/, replacement: () => '不能给字面值赋值\n  提示：= 左边应该是变量名，不是数字或字符串' },
 
     // 类型错误
     { pattern: /unsupported operand type\(s\) for (.+): '(.+)' and '(.+)'/, replacement: (m, op, t1, t2) => `运算符 ${op} 不支持类型 '${t1}' 和 '${t2}'` },
     { pattern: /can only concatenate (.+) \(not "(.+)"\) to (.+)/, replacement: (m, t1, t2, t3) => `只能将 ${t1} 与 ${t1} 拼接，不能与 ${t2} 拼接` },
-    { pattern: /'(.+)' not supported between instances of '(.+)' and '(.+)'/, replacement: (m, op, t1, t2) => `运算符 '${op}' 不支持 '${t1}' 和 '${t2}' 类型之间的比较\n  💡 提示：如果要比较数字，请确保两边都是数字类型。可以使用 int() 或 float() 转换字符串为数字` },
-    { pattern: /'(.+)' object cannot be interpreted as an integer/, replacement: (m, type) => `'${type}' 类型不能作为整数使用\n  💡 提示：range() 的参数必须是整数，请使用 int() 转换。例如：range(int(2.0), 3)` },
+    { pattern: /'(.+)' not supported between instances of '(.+)' and '(.+)'/, replacement: (m, op, t1, t2) => `运算符 '${op}' 不支持 '${t1}' 和 '${t2}' 类型之间的比较\n  提示：如果要比较数字，请确保两边都是数字类型。可以使用 int() 或 float() 转换字符串为数字` },
+    { pattern: /'(.+)' object cannot be interpreted as an integer/, replacement: (m, type) => `'${type}' 类型不能作为整数使用\n  提示：range() 的参数必须是整数，请使用 int() 转换。例如：range(int(2.0), 3)` },
     { pattern: /(.+) is not callable/, replacement: (m, type) => `${type} 类型不可调用` },
     { pattern: /(.+) object is not callable/, replacement: (m, type) => `${type} 类型对象不可调用` },
     { pattern: /(.+) object is not iterable/, replacement: (m, type) => `${type} 类型对象不可迭代` },
@@ -225,20 +225,20 @@ function findChinesePunctuation(codeLine) {
 
 /**
  * 格式化运行器 / 服务器判题返回的结构化错误 { type, message, line, text }
- * @returns {string} 例如：❌ 第 3 行：值错误\n  原因：...\n  代码：...
+ * @returns {string} 例如：第 3 行出错：值错误\n  原因：...\n  代码：...
  */
 export function formatPythonError(error) {
     if (!error) return '';
-    if (error.type === 'Crash' || error.type === 'InternalError') return `❌ ${error.message}`;
+    if (error.type === 'Crash' || error.type === 'InternalError') return `出错：${error.message}`;
     const typeName = errorTypeTranslations[error.type] || error.type || '错误';
     let reason = translateErrorMessage(error.message || '');
     if (error.type === 'KeyError' && error.message) reason = `键 ${error.message} 不存在`;
-    const lines = [`❌ ${error.line ? `第 ${error.line} 行：` : ''}${typeName}`];
+    const lines = [`${error.line ? `第 ${error.line} 行出错` : '出错'}：${typeName}`];
     if (reason) lines.push(`  原因：${reason}`);
     if (error.text && error.text.trim()) lines.push(`  代码：${error.text.trim()}`);
     const punctuation = findChinesePunctuation(error.text);
     if (punctuation.length) {
-        lines.push(`  💡 检测到中文标点 ${punctuation.map(([zh, en]) => `${zh} → ${en}`).join('，')}，请切换到英文输入法`);
+        lines.push(`  提示：检测到中文标点 ${punctuation.map(([zh, en]) => `${zh} → ${en}`).join('，')}，请切换到英文输入法`);
     }
     return lines.join('\n');
 }

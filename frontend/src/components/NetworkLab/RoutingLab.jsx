@@ -1,417 +1,273 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { Button, InputNumber, Space, Tag, Select, message, Tooltip } from 'antd';
-import ReactFlow, {
-    ReactFlowProvider,
-    addEdge,
-    useNodesState,
-    useEdgesState,
-    Controls,
-    Background,
-    MarkerType
-} from 'reactflow';
-import 'reactflow/dist/style.css';
-import {
-    PlayCircleOutlined,
-    ReloadOutlined,
-    DisconnectOutlined,
-    NodeIndexOutlined,
-    ThunderboltOutlined
-} from '@ant-design/icons';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Segmented, Select, message } from 'antd';
+import { StepForwardOutlined, PlayCircleOutlined, ReloadOutlined, CheckOutlined, UndoOutlined } from '@ant-design/icons';
+import { LabPanel, LabHint, LabStat, useLab } from './labKit';
 
-// 初始节点配置
-const initialNodes = [
-    { id: 'A', position: { x: 50, y: 150 }, data: { label: 'A\n(源)' }, style: { background: '#667eea', color: '#fff', borderRadius: 8, padding: 10 } },
-    { id: 'B', position: { x: 200, y: 50 }, data: { label: 'B' }, style: { background: '#3498db', color: '#fff', borderRadius: 8, padding: 10 } },
-    { id: 'C', position: { x: 200, y: 250 }, data: { label: 'C' }, style: { background: '#3498db', color: '#fff', borderRadius: 8, padding: 10 } },
-    { id: 'D', position: { x: 350, y: 150 }, data: { label: 'D' }, style: { background: '#3498db', color: '#fff', borderRadius: 8, padding: 10 } },
-    { id: 'E', position: { x: 500, y: 50 }, data: { label: 'E' }, style: { background: '#3498db', color: '#fff', borderRadius: 8, padding: 10 } },
-    { id: 'F', position: { x: 500, y: 250 }, data: { label: 'F\n(目标)' }, style: { background: '#2ecc71', color: '#fff', borderRadius: 8, padding: 10 } }
-];
+export const meta = {
+    tasks: [
+        { id: 'guess', text: '自己点出一条从源到目的的最短路径' },
+        { id: 'dijkstra', text: '单步执行最短路径算法，直到算出结果' },
+        { id: 'failure', text: '断开最短路径上的一条链路，看路由重新计算' },
+    ],
+    knowledge: [
+        { term: '路由', text: '路由器根据路由表为每个分组选择下一跳，一站一站把分组送到目的网络。' },
+        { term: '链路代价', text: '每条链路的“距离”，可以表示延迟、带宽等，路径代价是各段之和。' },
+        { term: '最短路径算法', text: '每次从未确定的节点中选距离最小的一个确定下来，再用它更新邻居的距离（Dijkstra 算法）。' },
+        { term: '路由表', text: '记录到每个目的地的下一跳和总代价。链路故障后重新计算，路由表随之更新。' },
+    ],
+    quiz: [
+        { q: 'A→B 代价 2，B→D 代价 3，A→C 代价 1，C→D 代价 5。A 到 D 的最短路径是？', options: ['A→B→D，代价 5', 'A→C→D，代价 6', 'A→D，代价 0', '一样长'], answer: 0, explain: '2 + 3 = 5 小于 1 + 5 = 6。' },
+        { q: '路由表里“下一跳”指的是？', options: ['最终目的地', '分组下一步要交给的路由器', '上一个路由器', '发送方'], answer: 1, explain: '每个路由器只负责交给下一跳。' },
+        { q: '最短路径上的一条链路断开后会怎样？', options: ['网络永远不通', '重新计算，换一条可用的路径', '分组原路返回', '不受影响'], answer: 1, explain: '只要还有其他路径，路由会重新计算。' },
+    ],
+};
 
-// 初始边配置
-const initialEdges = [
-    { id: 'A-B', source: 'A', target: 'B', label: '2', type: 'default', animated: false, style: { stroke: '#00d4ff' }, labelStyle: { fill: '#fff', fontWeight: 700 }, labelBgStyle: { fill: 'rgba(0,0,0,0.7)' } },
-    { id: 'A-C', source: 'A', target: 'C', label: '4', type: 'default', animated: false, style: { stroke: '#00d4ff' }, labelStyle: { fill: '#fff', fontWeight: 700 }, labelBgStyle: { fill: 'rgba(0,0,0,0.7)' } },
-    { id: 'B-D', source: 'B', target: 'D', label: '3', type: 'default', animated: false, style: { stroke: '#00d4ff' }, labelStyle: { fill: '#fff', fontWeight: 700 }, labelBgStyle: { fill: 'rgba(0,0,0,0.7)' } },
-    { id: 'C-D', source: 'C', target: 'D', label: '1', type: 'default', animated: false, style: { stroke: '#00d4ff' }, labelStyle: { fill: '#fff', fontWeight: 700 }, labelBgStyle: { fill: 'rgba(0,0,0,0.7)' } },
-    { id: 'B-E', source: 'B', target: 'E', label: '5', type: 'default', animated: false, style: { stroke: '#00d4ff' }, labelStyle: { fill: '#fff', fontWeight: 700 }, labelBgStyle: { fill: 'rgba(0,0,0,0.7)' } },
-    { id: 'D-E', source: 'D', target: 'E', label: '2', type: 'default', animated: false, style: { stroke: '#00d4ff' }, labelStyle: { fill: '#fff', fontWeight: 700 }, labelBgStyle: { fill: 'rgba(0,0,0,0.7)' } },
-    { id: 'D-F', source: 'D', target: 'F', label: '4', type: 'default', animated: false, style: { stroke: '#00d4ff' }, labelStyle: { fill: '#fff', fontWeight: 700 }, labelBgStyle: { fill: 'rgba(0,0,0,0.7)' } },
-    { id: 'E-F', source: 'E', target: 'F', label: '1', type: 'default', animated: false, style: { stroke: '#00d4ff' }, labelStyle: { fill: '#fff', fontWeight: 700 }, labelBgStyle: { fill: 'rgba(0,0,0,0.7)' } },
-    { id: 'C-F', source: 'C', target: 'F', label: '6', type: 'default', animated: false, style: { stroke: '#00d4ff' }, labelStyle: { fill: '#fff', fontWeight: 700 }, labelBgStyle: { fill: 'rgba(0,0,0,0.7)' } }
-];
+const NODES = {
+    A: { x: 60, y: 170 },
+    B: { x: 200, y: 60 },
+    C: { x: 200, y: 280 },
+    D: { x: 360, y: 170 },
+    E: { x: 500, y: 60 },
+    F: { x: 500, y: 280 },
+    G: { x: 640, y: 170 },
+};
+const LINKS = [
+    ['A', 'B', 2], ['A', 'C', 5], ['B', 'D', 4], ['C', 'D', 1], ['B', 'E', 7],
+    ['D', 'E', 2], ['D', 'F', 3], ['C', 'F', 8], ['E', 'G', 3], ['F', 'G', 2],
+].map(([a, b, w]) => ({ id: `${a}${b}`, a, b, w }));
+const IDS = Object.keys(NODES);
+const W = 700;
+const H = 340;
 
-const RoutingLab = ({ onComplete }) => {
-    const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-    const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
-    const [sourceNode, setSourceNode] = useState('A');
-    const [targetNode, setTargetNode] = useState('F');
-    const [isCalculating, setIsCalculating] = useState(false);
-    const [shortestPath, setShortestPath] = useState(null);
-    const [pathCost, setPathCost] = useState(0);
-    const [algorithmSteps, setAlgorithmSteps] = useState([]);
-    const [disabledEdges, setDisabledEdges] = useState(new Set());
+const linkBetween = (x, y) => LINKS.find(l => (l.a === x && l.b === y) || (l.a === y && l.b === x));
 
-    // 构建邻接表
-    const buildGraph = useCallback(() => {
-        const graph = {};
-        nodes.forEach(node => {
-            graph[node.id] = {};
-        });
-
-        edges.forEach(edge => {
-            if (!disabledEdges.has(edge.id)) {
-                const weight = parseInt(edge.label) || 1;
-                graph[edge.source][edge.target] = weight;
-                graph[edge.target][edge.source] = weight; // 无向图
+// Dijkstra，记录每一步的快照用于单步演示
+const runDijkstra = (source, broken) => {
+    const dist = Object.fromEntries(IDS.map(id => [id, Infinity]));
+    const prev = Object.fromEntries(IDS.map(id => [id, null]));
+    const fixed = new Set();
+    dist[source] = 0;
+    const snap = (current, relaxed, text) => ({ current, relaxed, text, dist: { ...dist }, prev: { ...prev }, fixed: new Set(fixed) });
+    const steps = [snap(null, [], `开始：${source} 的距离为 0，其余为 ∞`)];
+    while (fixed.size < IDS.length) {
+        let u = null;
+        IDS.forEach(id => { if (!fixed.has(id) && dist[id] < Infinity && (u === null || dist[id] < dist[u])) u = id; });
+        if (u === null) break;
+        fixed.add(u);
+        const relaxed = [];
+        const notes = [];
+        LINKS.forEach(l => {
+            if (broken.includes(l.id)) return;
+            const v = l.a === u ? l.b : l.b === u ? l.a : null;
+            if (!v || fixed.has(v)) return;
+            if (dist[u] + l.w < dist[v]) {
+                notes.push(`${v}：${dist[v] === Infinity ? '∞' : dist[v]} → ${dist[u] + l.w}`);
+                dist[v] = dist[u] + l.w;
+                prev[v] = u;
+                relaxed.push(l.id);
             }
         });
+        steps.push(snap(u, relaxed, `确定 ${u}（距离 ${dist[u]}）${notes.length ? `，更新 ${notes.join('，')}` : '，没有可更新的邻居'}`));
+    }
+    return { steps, dist, prev };
+};
 
-        return graph;
-    }, [nodes, edges, disabledEdges]);
+const pathTo = (prev, source, target) => {
+    const path = [];
+    for (let n = target; n; n = prev[n]) path.unshift(n);
+    return path[0] === source ? path : [];
+};
 
-    // Dijkstra算法
-    const dijkstra = useCallback(async (start, end) => {
-        const graph = buildGraph();
-        const distances = {};
-        const previous = {};
-        const unvisited = new Set();
-        const steps = [];
+const RoutingLab = () => {
+    const { done } = useLab();
+    const [source, setSource] = useState('A');
+    const [target, setTarget] = useState('G');
+    const [broken, setBroken] = useState([]);
+    const [mode, setMode] = useState('guess');
+    const [picked, setPicked] = useState(['A']);
+    const [stepIndex, setStepIndex] = useState(0);
+    const [playing, setPlaying] = useState(false);
+    const brokeShortest = useRef(false);
 
-        // 初始化
-        nodes.forEach(node => {
-            distances[node.id] = Infinity;
-            previous[node.id] = null;
-            unvisited.add(node.id);
-        });
-        distances[start] = 0;
+    const result = useMemo(() => runDijkstra(source, broken), [source, broken]);
+    const best = pathTo(result.prev, source, target);
+    const bestCost = result.dist[target];
+    const snap = result.steps[Math.min(stepIndex, result.steps.length - 1)];
+    const finishedSteps = stepIndex >= result.steps.length - 1;
 
-        steps.push({ type: 'init', text: `初始化: 源节点 ${start} 距离设为 0，其他节点设为 ∞` });
+    useEffect(() => { setPicked([source]); setStepIndex(0); setPlaying(false); }, [source, target, broken]);
+    useEffect(() => {
+        if (!playing) return undefined;
+        if (finishedSteps) { setPlaying(false); return undefined; }
+        const t = setTimeout(() => setStepIndex(i => i + 1), 900);
+        return () => clearTimeout(t);
+    }, [playing, stepIndex, finishedSteps]);
+    useEffect(() => {
+        if (mode === 'dijkstra' && finishedSteps && stepIndex > 0) done('dijkstra');
+    }, [mode, finishedSteps, stepIndex, done]);
+    useEffect(() => {
+        if (brokeShortest.current && best.length) { done('failure'); brokeShortest.current = false; }
+    }, [best, done]);
 
-        while (unvisited.size > 0) {
-            // 找到距离最小的未访问节点
-            let minNode = null;
-            let minDist = Infinity;
-            unvisited.forEach(node => {
-                if (distances[node] < minDist) {
-                    minDist = distances[node];
-                    minNode = node;
-                }
-            });
+    const pickedCost = picked.slice(1).reduce((sum, id, i) => sum + (linkBetween(picked[i], id)?.w || 0), 0);
 
-            if (minNode === null || minDist === Infinity) break;
-            if (minNode === end) {
-                steps.push({ type: 'found', text: `✓ 到达目标节点 ${end}!` });
-                break;
-            }
-
-            unvisited.delete(minNode);
-            steps.push({ type: 'visit', text: `访问节点 ${minNode} (当前距离: ${distances[minNode]})` });
-
-            // 更新相邻节点
-            for (const neighbor in graph[minNode]) {
-                if (unvisited.has(neighbor)) {
-                    const newDist = distances[minNode] + graph[minNode][neighbor];
-                    if (newDist < distances[neighbor]) {
-                        distances[neighbor] = newDist;
-                        previous[neighbor] = minNode;
-                        steps.push({
-                            type: 'update',
-                            text: `  更新 ${neighbor}: ${distances[neighbor] === Infinity ? '∞' : distances[neighbor]} → ${newDist} (经过 ${minNode})`
-                        });
-                    }
-                }
-            }
-
-            // 可视化当前节点
-            setAlgorithmSteps([...steps]);
-            await new Promise(r => setTimeout(r, 500));
+    const clickNode = id => {
+        if (mode !== 'guess') return;
+        const last = picked[picked.length - 1];
+        if (last === target) return;
+        const link = linkBetween(last, id);
+        if (!link || broken.includes(link.id) || picked.includes(id)) {
+            message.info('只能走到相邻、没有断开的节点');
+            return;
         }
+        setPicked([...picked, id]);
+    };
 
-        // 重建路径
-        const path = [];
-        let current = end;
-        while (current !== null) {
-            path.unshift(current);
-            current = previous[current];
+    const checkGuess = () => {
+        if (picked[picked.length - 1] !== target) {
+            message.warning(`先走到 ${target}`);
+            return;
         }
-
-        if (path[0] !== start) {
-            steps.push({ type: 'error', text: `✗ 无法找到从 ${start} 到 ${end} 的路径` });
-            return { path: [], cost: Infinity, steps };
-        }
-
-        steps.push({ type: 'result', text: `最短路径: ${path.join(' → ')} (总距离: ${distances[end]})` });
-        return { path, cost: distances[end], steps };
-    }, [buildGraph, nodes]);
-
-    // 运行算法
-    const runAlgorithm = async () => {
-        setIsCalculating(true);
-        setShortestPath(null);
-        setAlgorithmSteps([]);
-
-        // 重置边的样式
-        setEdges(eds => eds.map(e => ({
-            ...e,
-            animated: false,
-            style: {
-                ...e.style,
-                stroke: disabledEdges.has(e.id) ? '#666' : '#00d4ff',
-                strokeWidth: 2,
-                strokeDasharray: disabledEdges.has(e.id) ? '5,5' : 'none'
-            }
-        })));
-
-        const result = await dijkstra(sourceNode, targetNode);
-
-        if (result.path.length > 0) {
-            setShortestPath(result.path);
-            setPathCost(result.cost);
-
-            // 高亮路径上的边
-            const pathEdges = [];
-            for (let i = 0; i < result.path.length - 1; i++) {
-                const from = result.path[i];
-                const to = result.path[i + 1];
-                pathEdges.push(`${from}-${to}`);
-                pathEdges.push(`${to}-${from}`);
-            }
-
-            setEdges(eds => eds.map(e => ({
-                ...e,
-                animated: pathEdges.includes(e.id),
-                style: {
-                    ...e.style,
-                    stroke: pathEdges.includes(e.id) ? '#2ecc71' : (disabledEdges.has(e.id) ? '#666' : '#00d4ff'),
-                    strokeWidth: pathEdges.includes(e.id) ? 4 : 2
-                }
-            })));
-
-            // 高亮路径上的节点
-            setNodes(nds => nds.map(n => ({
-                ...n,
-                style: {
-                    ...n.style,
-                    background: result.path.includes(n.id) ? '#2ecc71' :
-                        n.id === sourceNode ? '#667eea' :
-                            n.id === targetNode ? '#2ecc71' : '#3498db',
-                    boxShadow: result.path.includes(n.id) ? '0 0 15px #2ecc71' : 'none'
-                }
-            })));
-        }
-
-        setAlgorithmSteps(result.steps);
-        setIsCalculating(false);
-
-        if (onComplete && result.path.length > 0) {
-            onComplete({
-                items: [
-                    { label: '源节点', value: sourceNode },
-                    { label: '目标节点', value: targetNode },
-                    { label: '最短路径', value: result.path.join(' → ') },
-                    { label: '路径总权重', value: result.cost },
-                    { label: '使用算法', value: 'Dijkstra' }
-                ]
-            });
+        if (pickedCost === bestCost) {
+            message.success(`代价 ${pickedCost}，就是最短的`);
+            done('guess');
+        } else {
+            message.error(`代价 ${pickedCost}，还有更短的路径`);
         }
     };
 
-    // 切换边的禁用状态（模拟链路故障）
-    const toggleEdgeDisabled = (edgeId) => {
-        setDisabledEdges(prev => {
-            const newSet = new Set(prev);
-            if (newSet.has(edgeId)) {
-                newSet.delete(edgeId);
-            } else {
-                newSet.add(edgeId);
-            }
-            return newSet;
-        });
-
-        setEdges(eds => eds.map(e => ({
-            ...e,
-            style: {
-                ...e.style,
-                stroke: disabledEdges.has(e.id) && e.id !== edgeId ? '#666' :
-                    !disabledEdges.has(e.id) && e.id === edgeId ? '#666' : '#00d4ff',
-                strokeDasharray: (disabledEdges.has(e.id) && e.id !== edgeId) ||
-                    (!disabledEdges.has(e.id) && e.id === edgeId) ? '5,5' : 'none'
-            }
-        })));
-
-        setShortestPath(null);
-        setAlgorithmSteps([]);
+    const toggleLink = link => {
+        if (mode !== 'failure') return;
+        const onBest = best.some((n, i) => i > 0 && linkBetween(best[i - 1], n)?.id === link.id);
+        const next = broken.includes(link.id) ? broken.filter(id => id !== link.id) : [...broken, link.id];
+        if (onBest && !broken.includes(link.id)) brokeShortest.current = true;
+        setBroken(next);
     };
 
-    // 重置
-    const reset = () => {
-        setNodes(initialNodes);
-        setEdges(initialEdges);
-        setDisabledEdges(new Set());
-        setShortestPath(null);
-        setPathCost(0);
-        setAlgorithmSteps([]);
-    };
+    // 当前要高亮的路径
+    const shownPath = mode === 'guess' ? picked : (mode === 'dijkstra' && !finishedSteps ? [] : best);
+    const onShown = l => shownPath.some((n, i) => i > 0 && linkBetween(shownPath[i - 1], n)?.id === l.id);
+    const nodeOptions = IDS.map(id => ({ value: id, label: `路由器 ${id}` }));
 
-    const nodeOptions = nodes.map(n => ({ value: n.id, label: n.id }));
+    const table = IDS.filter(id => id !== source).map(id => {
+        const p = pathTo(result.prev, source, id);
+        return { id, next: p[1] || '—', cost: result.dist[id] };
+    });
 
     return (
-        <div className="routing-lab">
-            {/* 工具栏 */}
-            <div className="routing-toolbar">
-                <Space wrap>
-                    <span style={{ color: 'rgba(255,255,255,0.8)' }}>源节点:</span>
-                    <Select
-                        value={sourceNode}
-                        onChange={setSourceNode}
-                        options={nodeOptions}
-                        style={{ width: 80 }}
-                    />
-                    <span style={{ color: 'rgba(255,255,255,0.8)' }}>目标节点:</span>
-                    <Select
-                        value={targetNode}
-                        onChange={setTargetNode}
-                        options={nodeOptions}
-                        style={{ width: 80 }}
-                    />
-                    <Button
-                        type="primary"
-                        icon={<PlayCircleOutlined />}
-                        onClick={runAlgorithm}
-                        loading={isCalculating}
-                    >
-                        运行 Dijkstra
-                    </Button>
-                    <Button
-                        icon={<ReloadOutlined />}
-                        onClick={reset}
-                    >
-                        重置
-                    </Button>
-                </Space>
-
-                <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <DisconnectOutlined style={{ color: '#e74c3c' }} />
-                    <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>
-                        点击下方链路切断连接，模拟故障
-                    </span>
+        <div className="lab-grid">
+            <LabPanel title="网络" className="span-full" extra={
+                <div className="lab-form-row" style={{ margin: 0 }}>
+                    <span className="lab-muted">源</span>
+                    <Select size="small" value={source} options={nodeOptions} onChange={setSource} style={{ width: 100 }} />
+                    <span className="lab-muted">目的</span>
+                    <Select size="small" value={target} options={nodeOptions.filter(o => o.value !== source)} onChange={setTarget} style={{ width: 100 }} />
                 </div>
-            </div>
-
-            {/* 网络拓扑图 */}
-            <div className="routing-canvas">
-                <ReactFlowProvider>
-                    <ReactFlow
-                        nodes={nodes}
-                        edges={edges}
-                        onNodesChange={onNodesChange}
-                        onEdgesChange={onEdgesChange}
-                        onEdgeClick={(_, edge) => toggleEdgeDisabled(edge.id)}
-                        fitView
-                        attributionPosition="bottom-left"
-                        style={{ background: 'rgba(0,0,0,0.3)' }}
-                    >
-                        <Controls />
-                        <Background color="#444" gap={16} />
-                    </ReactFlow>
-                </ReactFlowProvider>
-            </div>
-
-            {/* 结果显示 */}
-            <div className="routing-info">
-                <div style={{ display: 'flex', gap: 24 }}>
-                    {/* 算法步骤 */}
-                    <div style={{ flex: 1 }}>
-                        <h4 style={{ color: '#00d4ff', marginBottom: 12 }}>
-                            <NodeIndexOutlined style={{ marginRight: 8 }} />
-                            算法执行步骤
-                        </h4>
-                        <div style={{
-                            background: 'rgba(0,0,0,0.3)',
-                            borderRadius: 8,
-                            padding: 12,
-                            maxHeight: 200,
-                            overflow: 'auto',
-                            fontSize: 12,
-                            fontFamily: 'Consolas, monospace'
-                        }}>
-                            {algorithmSteps.map((step, index) => (
-                                <div
-                                    key={index}
-                                    style={{
-                                        color: step.type === 'found' || step.type === 'result' ? '#2ecc71' :
-                                            step.type === 'error' ? '#e74c3c' :
-                                                step.type === 'update' ? '#f1c40f' :
-                                                    'rgba(255,255,255,0.8)',
-                                        marginBottom: 4
-                                    }}
-                                >
-                                    {step.text}
-                                </div>
-                            ))}
-                            {algorithmSteps.length === 0 && (
-                                <div style={{ color: 'rgba(255,255,255,0.4)' }}>
-                                    点击"运行 Dijkstra"查看算法执行过程
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* 最短路径 */}
-                    <div style={{ flex: 1 }}>
-                        <h4 style={{ color: '#00d4ff', marginBottom: 12 }}>
-                            <ThunderboltOutlined style={{ marginRight: 8 }} />
-                            最短路径
-                        </h4>
-                        {shortestPath ? (
-                            <div>
-                                <div className="routing-path">
-                                    {shortestPath.map((node, index) => (
-                                        <React.Fragment key={node}>
-                                            <span className="node">{node}</span>
-                                            {index < shortestPath.length - 1 && (
-                                                <span className="arrow">→</span>
-                                            )}
-                                        </React.Fragment>
-                                    ))}
-                                </div>
-                                <div style={{ marginTop: 12 }}>
-                                    <Tag color="green" style={{ fontSize: 14 }}>
-                                        总距离: {pathCost}
-                                    </Tag>
-                                </div>
-                            </div>
-                        ) : (
-                            <div style={{ color: 'rgba(255,255,255,0.4)' }}>
-                                尚未计算
-                            </div>
-                        )}
-
-                        {/* 已禁用的链路 */}
-                        {disabledEdges.size > 0 && (
-                            <div style={{ marginTop: 16 }}>
-                                <div style={{ color: '#e74c3c', marginBottom: 8 }}>
-                                    <DisconnectOutlined style={{ marginRight: 8 }} />
-                                    已断开的链路:
-                                </div>
-                                <Space wrap>
-                                    {Array.from(disabledEdges).map(edgeId => (
-                                        <Tag
-                                            key={edgeId}
-                                            color="error"
-                                            closable
-                                            onClose={() => toggleEdgeDisabled(edgeId)}
-                                        >
-                                            {edgeId}
-                                        </Tag>
-                                    ))}
-                                </Space>
-                            </div>
-                        )}
-                    </div>
+            }>
+                <Segmented
+                    className="lab-tabs"
+                    value={mode}
+                    onChange={setMode}
+                    options={[
+                        { label: '1 自己选路', value: 'guess' },
+                        { label: '2 算法演示', value: 'dijkstra' },
+                        { label: '3 链路故障', value: 'failure' },
+                    ]}
+                />
+                <div className="rt-map">
+                    <svg viewBox={`0 0 ${W} ${H}`} className="rt-svg">
+                        {LINKS.map(l => {
+                            const p = NODES[l.a];
+                            const q = NODES[l.b];
+                            const isBroken = broken.includes(l.id);
+                            const relaxed = mode === 'dijkstra' && snap.relaxed.includes(l.id);
+                            return (
+                                <g key={l.id} className={`rt-link${isBroken ? ' is-broken' : ''}${onShown(l) ? ' is-path' : ''}${relaxed ? ' is-relaxed' : ''}${mode === 'failure' ? ' is-clickable' : ''}`} onClick={() => toggleLink(l)}>
+                                    <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} className="rt-hit" />
+                                    <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} className="rt-line" />
+                                    <circle cx={(p.x + q.x) / 2} cy={(p.y + q.y) / 2} r="13" className="rt-weight-bg" />
+                                    <text x={(p.x + q.x) / 2} y={(p.y + q.y) / 2 + 4} className="rt-weight">{isBroken ? '×' : l.w}</text>
+                                </g>
+                            );
+                        })}
+                        {IDS.map(id => {
+                            const n = NODES[id];
+                            const cls = [
+                                'rt-node',
+                                id === source && 'is-source',
+                                id === target && 'is-target',
+                                mode === 'dijkstra' && snap.fixed.has(id) && 'is-fixed',
+                                mode === 'dijkstra' && snap.current === id && 'is-current',
+                                mode === 'guess' && picked.includes(id) && 'is-picked',
+                            ].filter(Boolean).join(' ');
+                            const d = snap.dist[id];
+                            return (
+                                <g key={id} className={cls} onClick={() => clickNode(id)}>
+                                    <circle cx={n.x} cy={n.y} r="24" />
+                                    <text x={n.x} y={n.y + 6} className="rt-node-label">{id}</text>
+                                    {mode === 'dijkstra' && (
+                                        <text x={n.x} y={n.y - 32} className="rt-node-dist">{d === Infinity ? '∞' : d}</text>
+                                    )}
+                                </g>
+                            );
+                        })}
+                    </svg>
                 </div>
-            </div>
+
+                {mode === 'guess' && (
+                    <div className="lab-actions">
+                        <span>已选：<b>{picked.join(' → ')}</b>，代价 <b>{pickedCost}</b></span>
+                        <Button icon={<UndoOutlined />} disabled={picked.length < 2} onClick={() => setPicked(picked.slice(0, -1))}>退一步</Button>
+                        <Button type="primary" icon={<CheckOutlined />} onClick={checkGuess}>检查</Button>
+                        <LabHint title={`从 ${source} 开始，依次点相邻的路由器，走到 ${target}`} />
+                    </div>
+                )}
+                {mode === 'dijkstra' && (
+                    <div className="lab-actions">
+                        <Button icon={<StepForwardOutlined />} disabled={finishedSteps} onClick={() => setStepIndex(i => i + 1)}>下一步</Button>
+                        <Button icon={<PlayCircleOutlined />} disabled={finishedSteps || playing} onClick={() => setPlaying(true)}>自动播放</Button>
+                        <Button icon={<ReloadOutlined />} onClick={() => { setStepIndex(0); setPlaying(false); }}>重来</Button>
+                        <span className="rt-step-text">{snap.text}</span>
+                    </div>
+                )}
+                {mode === 'failure' && (
+                    <div className="lab-actions">
+                        <span className="lab-muted">点链路可以断开或恢复</span>
+                        <Button icon={<ReloadOutlined />} disabled={!broken.length} onClick={() => setBroken([])}>全部恢复</Button>
+                    </div>
+                )}
+
+                <div className="lab-stats-row">
+                    <LabStat label="最短路径" value={best.length ? best.join(' → ') : '不通'} tone={best.length ? 'good' : 'bad'} />
+                    <LabStat label="总代价" value={best.length ? bestCost : '∞'} />
+                    <LabStat label="断开的链路" value={broken.length} tone={broken.length ? 'warn' : undefined} />
+                </div>
+            </LabPanel>
+
+            {mode === 'dijkstra' && (
+                <LabPanel title="距离表" className="span-full">
+                    <table className="lab-table">
+                        <thead><tr><th>节点</th>{IDS.map(id => <th key={id}>{id}</th>)}</tr></thead>
+                        <tbody>
+                            <tr><td>距离</td>{IDS.map(id => <td key={id} className={snap.fixed.has(id) ? 'is-fixed' : ''}>{snap.dist[id] === Infinity ? '∞' : snap.dist[id]}</td>)}</tr>
+                            <tr><td>前一跳</td>{IDS.map(id => <td key={id}>{snap.prev[id] || '—'}</td>)}</tr>
+                        </tbody>
+                    </table>
+                </LabPanel>
+            )}
+
+            <LabPanel title={`路由器 ${source} 的路由表`} className="span-full">
+                <table className="lab-table">
+                    <thead><tr><th>目的</th><th>下一跳</th><th>总代价</th></tr></thead>
+                    <tbody>
+                        {table.map(row => (
+                            <tr key={row.id} className={row.id === target ? 'is-highlight' : ''}>
+                                <td>{row.id}</td><td>{row.next}</td><td>{row.cost === Infinity ? '不可达' : row.cost}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </LabPanel>
         </div>
     );
 };

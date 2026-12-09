@@ -1361,7 +1361,6 @@ const QuizAnalysis = () => {
                 }}
                 settings={{ showAnswerAfterSubmit: true, showScoreAfterSubmit: true }}
                 answerLabel="学生答案"
-                mode="preview"
               />
             ) : (
               <Empty description="无详情数据" />

@@ -250,7 +250,11 @@ const PythonActivity = ({
 
     const statusTags = (
         <Space wrap size={[4, 4]}>
-            {locked && <Tag icon={<LockOutlined />} color="purple">老师已评分</Tag>}
+            {locked && (
+                <Tooltip title="可以继续练习，不能再提交；需要重交请找老师">
+                    <Tag icon={<LockOutlined />} color="purple">老师已评分</Tag>
+                </Tooltip>
+            )}
             {!locked && isSubmitted && <Tag icon={<CheckCircleOutlined />} color="success">已提交</Tag>}
             {!isSubmitted && <Tag icon={<ClockCircleOutlined />} color="processing">草稿</Tag>}
             {hasUnsubmittedChanges && <Tag icon={<EditOutlined />} color="orange">有未提交的修改</Tag>}
@@ -271,18 +275,10 @@ const PythonActivity = ({
 
                     <div style={{ marginBottom: 8 }}>{statusTags}</div>
 
-                    {locked && (
-                        <Alert
-                            type="info"
-                            showIcon
-                            style={{ marginTop: 16 }}
-                            message="老师已评分，作业已锁定"
-                            description="可以继续在编辑器里练习，但不能再提交。如需重新提交，请联系老师清除评分。"
-                        />
-                    )}
-
                     {isGraded && submission.feedback && submission.feedback !== '自动评测' && (
-                        <Alert message="教师评语" description={submission.feedback} type="info" showIcon style={{ marginTop: 16 }} />
+                        <Card size="small" title="老师评语" className="python-feedback-card" style={{ marginTop: 16 }}>
+                            <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7 }}>{submission.feedback}</div>
+                        </Card>
                     )}
 
                     {serverResults && (

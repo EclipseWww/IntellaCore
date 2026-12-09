@@ -75,3 +75,95 @@
   margin-bottom: 6px !important;
   line-height: 1.7 !important;
 } 
+/* ===== 测验结果（QuizResult.jsx） =====
+   主色用 var(--lg-accent, 原蓝色)：默认皮肤为 antd 蓝，液态玻璃皮肤为绿色；答对/答错用固定的绿、红 */
+.quiz-result { --qr-accent: var(--lg-accent, #1677ff); --qr-accent-bg: var(--lg-e6f4ff, #e6f4ff); --qr-line: #edf0ee; }
+
+.qr-summary {
+  display: flex; align-items: center; gap: 28px; flex-wrap: wrap;
+  padding: 20px 24px; border: 1px solid var(--qr-line); border-radius: 14px; background: #fafcfb;
+}
+.qr-ring-text { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.2; color: #1f2d27; }
+.qr-ring-text strong { font-size: 24px; font-weight: 600; }
+.qr-ring-text small { margin-top: 2px; font-size: 12px; color: #8c8c8c; }
+.qr-summary-main { flex: 1; min-width: 220px; }
+.qr-summary-title { font-size: 20px; font-weight: 600; color: #1f2d27; margin-bottom: 8px; }
+.qr-score { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.qr-score span { color: #8c8c8c; font-size: 14px; }
+.qr-score strong { font-size: 36px; line-height: 1; font-weight: 600; color: var(--qr-accent); }
+.qr-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; color: #595959; font-size: 14px; }
+.qr-stat { display: inline-flex; align-items: center; gap: 6px; }
+.qr-stat .anticon { color: #8c8c8c; }
+.qr-stat.is-correct .anticon { color: #52c41a; }
+.qr-stat.is-wrong .anticon { color: #ff4d4f; }
+.qr-retry { margin-left: auto; }
+
+/* 答题卡 */
+.qr-toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 18px 0 6px; }
+.qr-sheet { display: flex; flex-wrap: wrap; gap: 6px; }
+.qr-sheet-cell {
+  width: 32px; height: 32px; padding: 0; border: 1px solid #d9e0dc; border-radius: 8px;
+  background: #fff; color: #595959; font-size: 13px; cursor: pointer; transition: transform .15s, box-shadow .15s;
+}
+.qr-sheet-cell:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0, 0, 0, .08); }
+.qr-sheet-cell.is-correct { border-color: #b7eb8f; background: #f6ffed; color: #389e0d; }
+.qr-sheet-cell.is-wrong { border-color: #ffccc7; background: #fff1f0; color: #cf1322; }
+
+/* 每道题 */
+.qr-list { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+.qr-question {
+  position: relative; padding: 16px 20px 18px; border: 1px solid var(--qr-line); border-radius: 14px; background: #fff;
+  scroll-margin-top: 80px;
+}
+.qr-question::before { content: ''; position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 0 3px 3px 0; background: transparent; }
+.qr-question.is-correct::before { background: #52c41a; }
+.qr-question.is-wrong::before { background: #ff4d4f; }
+.qr-question-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.qr-question-no {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px;
+  border-radius: 13px; background: var(--qr-accent-bg); color: var(--qr-accent); font-weight: 600; font-size: 13px;
+}
+.qr-question-type { padding: 1px 8px; border-radius: 10px; background: #f3f5f4; color: #8c8c8c; font-size: 12px; }
+.qr-question-status { margin-left: auto; }
+.qr-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 12px; font-size: 13px; background: #f3f5f4; color: #8c8c8c; }
+.qr-badge.is-correct { background: #f6ffed; color: #389e0d; }
+.qr-badge.is-wrong { background: #fff1f0; color: #cf1322; }
+.qr-question-content { font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+
+.qr-options { display: flex; flex-direction: column; gap: 8px; }
+.qr-option {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+  border: 1px solid #e6ebe8; border-radius: 10px; background: #fff;
+}
+.qr-option-letter {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+  border-radius: 50%; background: #f3f5f4; color: #595959; font-weight: 600; font-size: 13px;
+}
+.qr-option-body { flex: 1; min-width: 0; }
+.qr-option-marks { flex: none; display: inline-flex; gap: 6px; }
+.qr-mark { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
+.qr-option.is-correct { border-color: #b7eb8f; background: #f6ffed; }
+.qr-option.is-correct .qr-option-letter { background: #52c41a; color: #fff; }
+.qr-option.is-correct .qr-mark { color: #389e0d; }
+.qr-option.is-wrong { border-color: #ffccc7; background: #fff1f0; }
+.qr-option.is-wrong .qr-option-letter { background: #ff4d4f; color: #fff; }
+.qr-option.is-wrong .qr-mark { color: #cf1322; }
+.qr-option.is-picked { border-color: var(--qr-accent); background: var(--qr-accent-bg); }
+.qr-option.is-picked .qr-option-letter { background: var(--qr-accent); color: #fff; }
+.qr-option.is-picked .qr-mark { color: var(--qr-accent); }
+
+.qr-explanation { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #f6f8f7; }
+.qr-explanation-title { margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--qr-accent); }
+
+/* 量表 */
+.qr-dot { display: inline-block; width: 14px; height: 14px; border: 2px solid #c9d1cd; border-radius: 50%; vertical-align: middle; }
+.qr-dot.is-on, .qr-scale-item.is-on .qr-dot { border-color: var(--qr-accent); background: var(--qr-accent); box-shadow: inset 0 0 0 2px #fff; }
+.qr-scale { display: flex; flex-wrap: wrap; gap: 8px; }
+.qr-scale-item { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 64px; padding: 8px 10px; border: 1px solid #e6ebe8; border-radius: 10px; }
+.qr-scale-item.is-on { border-color: var(--qr-accent); background: var(--qr-accent-bg); }
+.qr-scale-label { font-size: 12px; color: #595959; text-align: center; }
+.qr-scale-table-wrap { overflow-x: auto; }
+.qr-scale-table { width: 100%; min-width: 420px; border-collapse: collapse; }
+.qr-scale-table th, .qr-scale-table td { padding: 8px; border-bottom: 1px solid #eef1ef; text-align: center; font-size: 13px; }
+.qr-scale-table th { color: #8c8c8c; font-weight: 500; }
+.qr-scale-table td:first-child { text-align: left; }

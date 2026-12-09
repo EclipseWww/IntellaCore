@@ -1,560 +1,256 @@
-import React from 'react';
-import { Card, List, Typography, Space, Button, Tag } from 'antd';
+import React, { useMemo, useState } from 'react';
+import { Card, Typography, Button, Progress, Segmented, Empty, Tooltip } from 'antd';
+import { CheckOutlined, CloseOutlined, ClockCircleOutlined, RedoOutlined } from '@ant-design/icons';
 import MarkdownRenderer from '../../shared/MarkdownRenderer';
 import './QuizResult.css';
 import { getResultQuestions } from './resultQuestions';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
-// 字母选项标识数组
 const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+const TYPE_LABELS = {
+  SINGLE_CHOICE: '单选',
+  MULTIPLE_CHOICE: '多选',
+  TRUE_FALSE: '判断',
+  PSYCHOLOGICAL_SCALE: '量表',
+};
 
-const QuizResult = ({ submission, quiz, settings, mode, canAttemptAgain, attemptNumber, answerLabel = '你的答案' }) => {
+const formatTime = (time) => (time ? new Date(time).toLocaleString() : '');
+
+// 量表选项标签
+const getScaleOptions = (question) => {
+  const level = question?.scaleLevel || (Array.isArray(question?.scaleLabels) ? question.scaleLabels.length : 5);
+  if (Array.isArray(question?.scaleLabels) && question.scaleLabels.length === level) return question.scaleLabels;
+  return Array.from({ length: level }, (_, i) => `${i + 1}`);
+};
+
+// 选中的全部选项 ID（多选题有多个，旧记录只有 selectedOption）
+const selectedIdsOf = (answer) => (answer.selectedOptions?.length
+  ? answer.selectedOptions.map(String)
+  : (answer.selectedOption ? [String(answer.selectedOption)] : []));
+
+/** 量表题：单题显示评分点，矩阵题显示表格 */
+const ScaleAnswer = ({ question, answer }) => {
+  const labels = getScaleOptions(question);
+  if (answer.matrixAnswers) {
+    return (
+      <div className="qr-scale-table-wrap">
+        <table className="qr-scale-table">
+          <thead>
+            <tr>
+              <th />
+              {labels.map((label, i) => <th key={i}>{label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(answer.matrixAnswers).map(([rowKey, idx]) => (
+              <tr key={rowKey}>
+                <td>{(question.matrixRows || []).find(x => String(x.id || '') === rowKey)?.content || rowKey}</td>
+                {labels.map((_, i) => (
+                  <td key={i}><span className={`qr-dot${Number(idx) === i ? ' is-on' : ''}`} /></td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  return (
+    <div className="qr-scale">
+      {labels.map((label, i) => (
+        <div key={i} className={`qr-scale-item${Number(answer.scaleValue) - 1 === i ? ' is-on' : ''}`}>
+          <span className="qr-dot" />
+          <span className="qr-scale-label">{label}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/** 一道选择题/判断题的选项列表 */
+const OptionList = ({ question, answer, showAnswers, answerLabel }) => {
+  const selectedIds = selectedIdsOf(answer);
+  return (
+    <div className="qr-options">
+      {(question.options || []).map((option, index) => {
+        const isCorrect = showAnswers && option.isCorrect;
+        const isSelected = selectedIds.includes(String(option._id));
+        let state = '';
+        if (isCorrect) state = 'is-correct';
+        else if (isSelected) state = showAnswers ? 'is-wrong' : 'is-picked';
+        return (
+          <div key={option._id || index} className={`qr-option ${state}`}>
+            <span className="qr-option-letter">{OPTION_LABELS[index]}</span>
+            <div className="qr-option-body quiz-markdown-content">
+              <MarkdownRenderer content={option.content} hideCopyButton />
+            </div>
+            <span className="qr-option-marks">
+              {isSelected && (
+                <span className="qr-mark is-picked">
+                  {showAnswers && (isCorrect ? <CheckOutlined /> : <CloseOutlined />)}
+                  {answerLabel}
+                </span>
+              )}
+              {isCorrect && !isSelected && <span className="qr-mark is-answer"><CheckOutlined />正确答案</span>}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+const QuizResult = ({ submission, quiz, settings, canAttemptAgain, answerLabel = '你的答案' }) => {
+  const [filter, setFilter] = useState('all');
+
+  const submissionData = submission?.submission || submission || {};
+  const { score, submitTime } = submissionData;
+  const answers = useMemo(() => submissionData.answers || [], [submissionData.answers]);
+  const questions = useMemo(
+    () => getResultQuestions(quiz?.questions || [], answers, submission?.questions || []),
+    [quiz?.questions, answers, submission?.questions]
+  );
+
   if (!submission || !quiz) {
-    return <Card><Text>加载中...</Text></Card>;
+    return <Card loading />;
   }
 
-  // 根据数据结构获取数据
-  const submissionData = submission.submission || submission;
-  const { score, submitTime, answers } = submissionData;
-
-  // 如果是查看详情的场景，使用 submission 中的统计数据
-  const totalCount = submission.totalCount || quiz.questions?.length || 0;
-  const correctCount = submission.correctCount ?? score ?? answers?.filter(a => a.isCorrect)?.length ?? 0;
-  const accuracy = submission.accuracy || (totalCount > 0 ? (correctCount / totalCount) * 100 : 0);
-
-  // 确保questions存在
-  const questions = getResultQuestions(quiz.questions || [], answers || [], submission.questions || []);
-
-  // 是否为量表测试（仅依据测验配置，不因混合题而整体隐藏）
+  const quizSettings = quiz.settings || {};
+  const showAnswers = settings?.showAnswerAfterSubmit ?? quizSettings.showAnswerAfterSubmit;
+  const showScore = settings?.showScoreAfterSubmit ?? quizSettings.showScoreAfterSubmit;
   const isScaleTest = Boolean(quiz.isScaleTest);
 
-  // 工具：生成量表选项标签
-  const getScaleOptions = (question) => {
-    const level = question?.scaleLevel || (Array.isArray(question?.scaleLabels) ? question.scaleLabels.length : 5);
-    if (Array.isArray(question?.scaleLabels) && question.scaleLabels.length === level) {
-      return question.scaleLabels;
-    }
-    return Array.from({ length: level }, (_, i) => `${i + 1}`);
-  };
+  // 每道题：题目、答案、是否计对错
+  const items = answers.map((answer, index) => {
+    const question = questions.find(q => String(q.originalQuestionId) === String(answer.questionId));
+    const graded = !isScaleTest && question?.type !== 'PSYCHOLOGICAL_SCALE';
+    return { index, answer, question, graded, correct: graded && !!answer.isCorrect };
+  });
+  const gradedItems = items.filter(item => item.graded);
+  const correctCount = gradedItems.filter(item => item.correct).length;
+  const wrongCount = gradedItems.length - correctCount;
+  const totalCount = submission.totalCount || gradedItems.length || quiz.questions?.length || 0;
+  const accuracy = submission.accuracy ?? (totalCount > 0 ? (correctCount / totalCount) * 100 : 0);
+  const showDetails = showAnswers || showScore;
+  const showMarks = showScore && !isScaleTest;
+  const visibleItems = filter === 'wrong' ? items.filter(item => item.graded && !item.correct) : items;
 
-  // 获取测验设置
-  const quizSettings = quiz.settings || {};
-  // 判断是否显示答案 - 优先使用传入的 settings，如果没有则使用 quiz.settings
-  const showAnswers = settings?.showAnswerAfterSubmit !== undefined
-    ? settings.showAnswerAfterSubmit
-    : quizSettings.showAnswerAfterSubmit;
-
-  // 判断是否显示分数 - 优先使用传入的 settings，如果没有则使用 quiz.settings
-  const showScore = settings?.showScoreAfterSubmit !== undefined
-    ? settings.showScoreAfterSubmit
-    : quizSettings.showScoreAfterSubmit;
-
-  const handleAttemptAgain = () => {
-    window.location.reload();
+  const scrollTo = (index) => {
+    if (filter === 'wrong' && items[index]?.correct) setFilter('all');
+    setTimeout(() => document.getElementById(`qr-q-${index}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   };
 
   return (
-    <Card>
-      <Title level={4} style={{ marginTop: '8px' }}>测验结果</Title>
-      {showScore && !isScaleTest ? (
-        <div style={{
-          display: 'flex',
-          gap: '24px',
-          padding: '12px 0',
-          borderBottom: '1px solid #f0f0f0',
-          marginBottom: '16px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <Text type="secondary" style={{ marginRight: '8px', fontSize: '13px' }}>得分</Text>
-            <Text strong style={{ fontSize: '16px', color: 'var(--lg-1890ff, #1890ff)' }}>{score}</Text>
+    <div className="quiz-result">
+      {/* 成绩概览 */}
+      <div className="qr-summary">
+        {showMarks ? (
+          <>
+            <Progress
+              type="circle"
+              size={104}
+              percent={Math.round(accuracy)}
+              status={accuracy >= 100 ? 'success' : 'normal'}
+              format={p => <span className="qr-ring-text"><strong>{p}%</strong><small>正确率</small></span>}
+            />
+            <div className="qr-summary-main">
+              <div className="qr-score"><span>得分</span><strong>{score}</strong></div>
+              <div className="qr-stats">
+                <span className="qr-stat is-correct"><CheckOutlined />答对 {correctCount}</span>
+                <span className="qr-stat is-wrong"><CloseOutlined />答错 {wrongCount}</span>
+                <span className="qr-stat"><ClockCircleOutlined />{formatTime(submitTime)}</span>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="qr-summary-main">
+            <div className="qr-summary-title">{isScaleTest ? '问卷已提交' : '已提交'}</div>
+            <div className="qr-stats">
+              <span className="qr-stat"><ClockCircleOutlined />{formatTime(submitTime)}</span>
+              <Text type="secondary">{isScaleTest ? '不计对错和分数' : '成绩暂未公布'}</Text>
+            </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <Text type="secondary" style={{ marginRight: '8px', fontSize: '13px' }}>正确率</Text>
-            <Text strong style={{ fontSize: '16px', color: '#52c41a' }}>{accuracy.toFixed(1)}%</Text>
+        )}
+        {canAttemptAgain && (
+          <Button type="primary" icon={<RedoOutlined />} className="qr-retry" onClick={() => window.location.reload()}>
+            再次作答
+          </Button>
+        )}
+      </div>
+
+      {/* 答题卡：点题号跳到该题 */}
+      {showDetails && items.length > 0 && (
+        <div className="qr-toolbar">
+          <div className="qr-sheet">
+            {items.map(item => (
+              <Tooltip key={item.index} title={`第 ${item.index + 1} 题`} mouseEnterDelay={0.4}>
+                <button
+                  type="button"
+                  className={`qr-sheet-cell${showMarks && item.graded ? (item.correct ? ' is-correct' : ' is-wrong') : ''}`}
+                  onClick={() => scrollTo(item.index)}
+                >
+                  {item.index + 1}
+                </button>
+              </Tooltip>
+            ))}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <Text type="secondary" style={{ marginRight: '8px', fontSize: '13px' }}>提交时间</Text>
-            <Text style={{ fontSize: '14px' }}>{new Date(submitTime).toLocaleString()}</Text>
-          </div>
-        </div>
-      ) : showScore && isScaleTest ? (
-        // 量表测试：显示提交时间和提示，不显示分数/正确率
-        <div style={{
-          padding: '12px 0',
-          borderBottom: '1px solid #f0f0f0',
-          marginBottom: '16px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <Text type="secondary" style={{ marginRight: '8px', fontSize: '13px' }}>提交时间</Text>
-            <Text style={{ fontSize: '14px' }}>{new Date(submitTime).toLocaleString()}</Text>
-          </div>
-          <div style={{ marginTop: '12px' }}>
-            <Text type="secondary" style={{ fontSize: '14px' }}>
-              本次为问卷测验：系统将记录你的选择用于统计分析，不计对错、分数与积分。
-            </Text>
-          </div>
-        </div>
-      ) : (
-        <div style={{
-          padding: '12px 0',
-          borderBottom: '1px solid #f0f0f0',
-          marginBottom: '16px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <Text type="secondary" style={{ marginRight: '8px', fontSize: '13px' }}>提交时间</Text>
-            <Text style={{ fontSize: '14px' }}>{new Date(submitTime).toLocaleString()}</Text>
-          </div>
-          <div style={{ marginTop: '12px' }}>
-            <Text type="secondary" style={{ fontSize: '14px' }}>
-              您已完成测验，但系统设置为不显示得分。请等待老师公布结果。
-            </Text>
-          </div>
+          {showMarks && wrongCount > 0 && (
+            <Segmented
+              size="small"
+              value={filter}
+              onChange={setFilter}
+              options={[{ label: '全部', value: 'all' }, { label: `只看错题 ${wrongCount}`, value: 'wrong' }]}
+            />
+          )}
         </div>
       )}
 
-      {canAttemptAgain && (
-        <Button type="primary" onClick={handleAttemptAgain} style={{ marginTop: '16px' }}>再次作答</Button>
-      )}
+      {/* 每道题 */}
+      {showDetails && (
+        <div className="qr-list">
+          {visibleItems.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有错题" />}
+          {visibleItems.map(({ index, answer, question, graded, correct }) => (
+            <section key={index} id={`qr-q-${index}`} className={`qr-question${showMarks && graded ? (correct ? ' is-correct' : ' is-wrong') : ''}`}>
+              <header className="qr-question-head">
+                <span className="qr-question-no">{index + 1}</span>
+                {question && TYPE_LABELS[question.type] && <span className="qr-question-type">{TYPE_LABELS[question.type]}</span>}
+                <span className="qr-question-status">
+                  {!showMarks || !graded ? (
+                    showScore && <span className="qr-badge">已记录</span>
+                  ) : correct ? (
+                    <span className="qr-badge is-correct"><CheckOutlined />答对</span>
+                  ) : (
+                    <span className="qr-badge is-wrong"><CloseOutlined />答错</span>
+                  )}
+                </span>
+              </header>
 
-      {/* 显示完整答题详情（包括正确答案） */}
-      {showAnswers ? (
-        <>
-          <Title level={5}>答题详情</Title>
-          <List
-            dataSource={answers || []}
-            renderItem={answer => {
-              // 查找对应的题目
-              const question = questions.find(q => q.originalQuestionId === answer.questionId);
-
-              if (!question) {
-                return (
-                  <List.Item>
-                    <Text type="warning">题目信息不可用</Text>
-                  </List.Item>
-                );
-              }
-
-              const correctOption = (question.options || []).find(opt => opt.isCorrect);
-              const selectedOption = (question.options || []).find(opt =>
-                opt._id?.toString() === answer.selectedOption
-              );
-              // 选中的全部选项ID（多选题有多个，旧记录只有 selectedOption）
-              const selectedIds = answer.selectedOptions?.length
-                ? answer.selectedOptions.map(String)
-                : (answer.selectedOption ? [String(answer.selectedOption)] : []);
-
-              // 判断题特殊处理
-              const userSelectedTrue = question.type === 'TRUE_FALSE' &&
-                selectedOption &&
-                selectedOption.content === '正确';
-
-              return (
-                <List.Item style={{ marginBottom: '16px', padding: '16px', border: '1px solid #d9d9d9', borderRadius: '8px', background: '#f9f9f9' }}>
-                  <Space direction="vertical" style={{ width: '100%' }}>
-                    <div style={{ fontSize: '16px', color: '#333', fontWeight: 'bold' }}>
-                      <div className="quiz-markdown-content">
-                        <MarkdownRenderer content={question.content} hideCopyButton={true} />
+              {!question ? (
+                <Text type="secondary">题目信息不可用</Text>
+              ) : (
+                <>
+                  <div className="qr-question-content quiz-markdown-content">
+                    <MarkdownRenderer content={question.content} hideCopyButton />
+                  </div>
+                  {question.type === 'PSYCHOLOGICAL_SCALE'
+                    ? <ScaleAnswer question={question} answer={answer} />
+                    : <OptionList question={question} answer={answer} showAnswers={showAnswers && !isScaleTest} answerLabel={answerLabel} />}
+                  {showAnswers && question.explanation && (
+                    <div className="qr-explanation">
+                      <div className="qr-explanation-title">解析</div>
+                      <div className="quiz-markdown-content explanation">
+                        <MarkdownRenderer content={question.explanation} hideCopyButton />
                       </div>
                     </div>
-                    <Space direction="vertical" style={{ width: '100%' }}>
-                      {question.type === 'PSYCHOLOGICAL_SCALE' ? (
-                        // 量表题：展示用户评分（单个）或矩阵评分
-                        <div style={{ marginTop: '8px' }}>
-                          {answer.matrixAnswers ? (
-                            <div style={{ overflowX: 'auto' }}>
-                              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '420px' }}>
-                                <thead>
-                                  <tr style={{ background: '#fafafa' }}>
-                                    <th style={{ textAlign: 'left', padding: '6px 8px', border: '1px solid #e8e8e8' }}></th>
-                                    {getScaleOptions(question).map((label, i) => (
-                                      <th key={i} style={{ textAlign: 'center', padding: '6px 8px', border: '1px solid #e8e8e8' }}>{label}</th>
-                                    ))}
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {Object.entries(answer.matrixAnswers).map(([rowKey, idx], r) => (
-                                    <tr key={rowKey}>
-                                      <td style={{ padding: '6px 8px', border: '1px solid #e8e8e8' }}>{
-                                        (question.matrixRows || []).find(x => (x.id || '').toString() === rowKey)?.content || rowKey
-                                      }</td>
-                                      {getScaleOptions(question).map((_, i) => (
-                                        <td key={i} style={{ textAlign: 'center', padding: '6px 8px', border: '1px solid #e8e8e8' }}>
-                                          {Number(idx) === i ? '●' : '○'}
-                                        </td>
-                                      ))}
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          ) : (
-                            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                              {getScaleOptions(question).map((label, i) => (
-                                <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                                  <div>{Number(answer.scaleValue) - 1 === i ? '●' : '○'}</div>
-                                  <div style={{ fontSize: '12px', color: '#666' }}>{i + 1}</div>
-                                  <div style={{ fontSize: '12px' }}>{label}</div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ) : question.type === 'TRUE_FALSE' ? (
-                        <Space direction="vertical" style={{ width: '100%' }}>
-                          {/* 正确选项 */}
-                          {(() => {
-                            const isCorrectA = correctOption?.content === '正确';
-                            const isSelectedA = userSelectedTrue;
-                            let bgColorA = 'white';
-                            let borderColorA = '#d9d9d9';
-                            let borderWidthA = '1px';
-
-                            if (isCorrectA && isSelectedA) {
-                              bgColorA = '#f6ffed';
-                              borderColorA = '#52c41a';
-                              borderWidthA = '2px';
-                            } else if (isCorrectA) {
-                              bgColorA = '#f6ffed';
-                              borderColorA = '#52c41a';
-                              borderWidthA = '2px';
-                            } else if (isSelectedA) {
-                              bgColorA = '#fff2f0';
-                              borderColorA = '#ff4d4f';
-                              borderWidthA = '2px';
-                            }
-
-                            return (
-                              <div style={{
-                                padding: '10px 12px',
-                                border: `${borderWidthA} solid ${borderColorA}`,
-                                borderRadius: '6px',
-                                background: bgColorA,
-                                marginBottom: '8px',
-                                display: 'flex',
-                                alignItems: 'center'
-                              }}>
-                                <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
-                                  <Text style={{ marginRight: '8px', color: isCorrectA ? '#52c41a' : isSelectedA ? '#ff4d4f' : '#333' }}><strong>A.</strong></Text>
-                                  <Text>正确</Text>
-                                </div>
-                                <Space size={4}>
-                                  {!isScaleTest && isCorrectA && (
-                                    <Tag color="success" style={{ margin: 0, fontWeight: 'bold' }}>正确答案</Tag>
-                                  )}
-                                  {isSelectedA && (
-                                    <Tag color={isCorrectA ? 'success' : 'error'} style={{ margin: 0 }}>
-                                      {isCorrectA ? '✓ 你的选择' : '✗ 你的选择'}
-                                    </Tag>
-                                  )}
-                                </Space>
-                              </div>
-                            );
-                          })()}
-                          {/* 错误选项 */}
-                          {(() => {
-                            const isCorrectB = correctOption?.content === '错误';
-                            const isSelectedB = question.type === 'TRUE_FALSE' && selectedOption?.content === '错误';
-                            let bgColorB = 'white';
-                            let borderColorB = '#d9d9d9';
-                            let borderWidthB = '1px';
-
-                            if (isCorrectB && isSelectedB) {
-                              bgColorB = '#f6ffed';
-                              borderColorB = '#52c41a';
-                              borderWidthB = '2px';
-                            } else if (isCorrectB) {
-                              bgColorB = '#f6ffed';
-                              borderColorB = '#52c41a';
-                              borderWidthB = '2px';
-                            } else if (isSelectedB) {
-                              bgColorB = '#fff2f0';
-                              borderColorB = '#ff4d4f';
-                              borderWidthB = '2px';
-                            }
-
-                            return (
-                              <div style={{
-                                padding: '10px 12px',
-                                border: `${borderWidthB} solid ${borderColorB}`,
-                                borderRadius: '6px',
-                                background: bgColorB,
-                                marginBottom: '8px',
-                                display: 'flex',
-                                alignItems: 'center'
-                              }}>
-                                <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
-                                  <Text style={{ marginRight: '8px', color: isCorrectB ? '#52c41a' : isSelectedB ? '#ff4d4f' : '#333' }}><strong>B.</strong></Text>
-                                  <Text>错误</Text>
-                                </div>
-                                <Space size={4}>
-                                  {!isScaleTest && isCorrectB && (
-                                    <Tag color="success" style={{ margin: 0, fontWeight: 'bold' }}>正确答案</Tag>
-                                  )}
-                                  {isSelectedB && (
-                                    <Tag color={isCorrectB ? 'success' : 'error'} style={{ margin: 0 }}>
-                                      {isCorrectB ? '✓ 你的选择' : '✗ 你的选择'}
-                                    </Tag>
-                                  )}
-                                </Space>
-                              </div>
-                            );
-                          })()}
-                        </Space>
-                      ) : (
-                        // 保持选项的原始顺序并添加字母标识
-                        question.options.map((option, index) => {
-                          const isCorrect = option.isCorrect;
-                          const isUserSelected = selectedIds.includes(String(option._id));
-
-                          // 确定背景色和边框色
-                          let bgColor = 'white';
-                          let borderColor = '#d9d9d9';
-                          let borderWidth = '1px';
-
-                          if (isCorrect && isUserSelected) {
-                            // 选对了
-                            bgColor = '#f6ffed';
-                            borderColor = '#52c41a';
-                            borderWidth = '2px';
-                          } else if (isCorrect) {
-                            // 正确答案（用户没选）
-                            bgColor = '#f6ffed';
-                            borderColor = '#52c41a';
-                            borderWidth = '2px';
-                          } else if (isUserSelected) {
-                            // 用户选的（但不是正确答案）
-                            bgColor = '#fff2f0';
-                            borderColor = '#ff4d4f';
-                            borderWidth = '2px';
-                          }
-
-                          return (
-                            <div key={option._id} style={{
-                              padding: '10px 12px',
-                              border: `${borderWidth} solid ${borderColor}`,
-                              borderRadius: '6px',
-                              background: bgColor,
-                              marginBottom: '8px',
-                              display: 'flex',
-                              alignItems: 'center'
-                            }}>
-                              <div style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
-                                <Text strong style={{ marginRight: '8px', display: 'inline-block', width: '20px', color: isCorrect ? '#52c41a' : isUserSelected ? '#ff4d4f' : '#333' }}>{OPTION_LABELS[index]}.</Text>
-                                <div className="quiz-markdown-content" style={{ flex: 1, display: 'inline-block' }}>
-                                  <MarkdownRenderer content={option.content} hideCopyButton={true} />
-                                </div>
-                              </div>
-                              <Space size={4}>
-                                {!isScaleTest && isCorrect && (
-                                  <Tag color="success" style={{ margin: 0, fontWeight: 'bold' }}>正确答案</Tag>
-                                )}
-                                {isUserSelected && (
-                                  <Tag color={isCorrect ? 'success' : 'error'} style={{ margin: 0 }}>
-                                    {isCorrect ? '✓ 你的选择' : '✗ 你的选择'}
-                                  </Tag>
-                                )}
-                              </Space>
-                            </div>
-                          );
-                        })
-                      )}
-                    </Space>
-
-                    {/* 如果题目有解析，显示解析 */}
-                    {question.explanation && (
-                      <div style={{
-                        marginTop: '12px',
-                        padding: '12px',
-                        background: '#f6ffed',
-                        border: '1px solid #b7eb8f',
-                        borderRadius: '4px'
-                      }}>
-                        <Text strong style={{ display: 'block', marginBottom: '4px' }}>解析：</Text>
-                        <div className="quiz-markdown-content explanation">
-                          <MarkdownRenderer content={question.explanation} hideCopyButton={true} />
-                        </div>
-                      </div>
-                    )}
-                  </Space>
-                </List.Item>
-              );
-            }}
-          />
-        </>
-      ) : showScore ? (
-        // 仅显示对错情况，不显示正确答案
-        <>
-          <Title level={5}>答题情况</Title>
-          <List
-            dataSource={answers || []}
-            renderItem={(answer, index) => {
-              // 查找对应的题目
-              const question = questions.find(q => q.originalQuestionId === answer.questionId);
-
-              if (!question) {
-                return (
-                  <List.Item>
-                    <Text type="warning">题目信息不可用</Text>
-                  </List.Item>
-                );
-              }
-
-              const selectedOption = (question.options || []).find(opt =>
-                opt._id?.toString() === answer.selectedOption
-              );
-              // 选中的全部选项ID（多选题有多个，旧记录只有 selectedOption）
-              const selectedIds = answer.selectedOptions?.length
-                ? answer.selectedOptions.map(String)
-                : (answer.selectedOption ? [String(answer.selectedOption)] : []);
-
-              // 判断题特殊处理
-              const userSelectedTrue = question.type === 'TRUE_FALSE' &&
-                selectedOption &&
-                selectedOption.content === '正确';
-
-              return (
-                <List.Item style={{
-                  marginBottom: '16px',
-                  padding: '16px',
-                  border: '1px solid #d9d9d9',
-                  borderRadius: '8px',
-                  background: '#f9f9f9'
-                }}>
-                  <Space direction="vertical" style={{ width: '100%' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <div style={{ fontSize: '16px', color: '#333', fontWeight: 'bold', flex: 1 }}>
-                        <Text>第 {index + 1} 题</Text>
-                        <div className="quiz-markdown-content">
-                          <MarkdownRenderer content={question.content} hideCopyButton={true} />
-                        </div>
-                      </div>
-                      <div>
-                        {isScaleTest || question.type === 'PSYCHOLOGICAL_SCALE' ? (
-                          <Tag color="blue" style={{ fontSize: '14px', padding: '2px 8px' }}>已记录</Tag>
-                        ) : answer.isCorrect ? (
-                          <Tag color="success" style={{ fontSize: '14px', padding: '2px 8px' }}>回答正确</Tag>
-                        ) : (
-                          <Tag color="error" style={{ fontSize: '14px', padding: '2px 8px' }}>回答错误</Tag>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* 显示所有选项，但不标明正确答案，只标明用户的选择；量表题单独处理 */}
-                    <Space direction="vertical" style={{ width: '100%', marginTop: '12px' }}>
-                      {question.type === 'PSYCHOLOGICAL_SCALE' ? (
-                        <div>
-                          {answer.matrixAnswers ? (
-                            <div style={{ overflowX: 'auto' }}>
-                              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '420px' }}>
-                                <thead>
-                                  <tr style={{ background: '#fafafa' }}>
-                                    <th style={{ textAlign: 'left', padding: '6px 8px', border: '1px solid #e8e8e8' }}></th>
-                                    {getScaleOptions(question).map((label, i) => (
-                                      <th key={i} style={{ textAlign: 'center', padding: '6px 8px', border: '1px solid #e8e8e8' }}>{label}</th>
-                                    ))}
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {Object.entries(answer.matrixAnswers).map(([rowKey, idx], r) => (
-                                    <tr key={rowKey}>
-                                      <td style={{ padding: '6px 8px', border: '1px solid #e8e8e8' }}>{
-                                        (question.matrixRows || []).find(x => (x.id || '').toString() === rowKey)?.content || rowKey
-                                      }</td>
-                                      {getScaleOptions(question).map((_, i) => (
-                                        <td key={i} style={{ textAlign: 'center', padding: '6px 8px', border: '1px solid #e8e8e8' }}>
-                                          {Number(idx) === i ? '●' : '○'}
-                                        </td>
-                                      ))}
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          ) : (
-                            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                              {getScaleOptions(question).map((label, i) => (
-                                <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                                  <div>{Number(answer.scaleValue) - 1 === i ? '●' : '○'}</div>
-                                  <div style={{ fontSize: '12px', color: '#666' }}>{i + 1}</div>
-                                  <div style={{ fontSize: '12px' }}>{label}</div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ) : question.type === 'TRUE_FALSE' ? (
-                        <Space direction="vertical" style={{ width: '100%' }}>
-                          <div style={{
-                            padding: '8px',
-                            border: '1px solid #d9d9d9',
-                            borderRadius: '4px',
-                            background: 'white',
-                            marginBottom: '8px',
-                            display: 'flex',
-                            alignItems: 'center'
-                          }}>
-                            <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
-                              <Text style={{ marginRight: '4px' }}><strong>A.</strong></Text>
-                              <Text>正确</Text>
-                            </div>
-                            {userSelectedTrue && <Text style={{ marginLeft: '8px' }}>{answerLabel}</Text>}
-                          </div>
-                          <div style={{
-                            padding: '8px',
-                            border: '1px solid #d9d9d9',
-                            borderRadius: '4px',
-                            background: 'white',
-                            marginBottom: '8px',
-                            display: 'flex',
-                            alignItems: 'center'
-                          }}>
-                            <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
-                              <Text style={{ marginRight: '4px' }}><strong>B.</strong></Text>
-                              <Text>错误</Text>
-                            </div>
-                            {selectedOption?.content === '错误' && <Text style={{ marginLeft: '8px' }}>{answerLabel}</Text>}
-                          </div>
-                        </Space>
-                      ) : (
-                        // 显示所有选项，但不标明正确答案
-                        question.options.map((option, index) => {
-                          const isUserSelected = selectedIds.includes(String(option._id));
-                          return (
-                            <div key={option._id} style={{
-                              padding: '8px',
-                              border: '1px solid #d9d9d9',
-                              borderRadius: '4px',
-                              background: isUserSelected ? '#f6ffed' : 'white',
-                              marginBottom: '8px',
-                              display: 'flex',
-                              alignItems: 'center'
-                            }}>
-                              <div style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
-                                <Text strong style={{ marginRight: '4px', display: 'inline-block', width: '18px' }}>{OPTION_LABELS[index]}.</Text>
-                                <div className="quiz-markdown-content" style={{ flex: 1, display: 'inline-block' }}>
-                                  <MarkdownRenderer content={option.content} hideCopyButton={true} />
-                                </div>
-                              </div>
-                              {isUserSelected && <Text style={{ marginLeft: '8px' }}>{answerLabel}</Text>}
-                            </div>
-                          );
-                        })
-                      )}
-                    </Space>
-                  </Space>
-                </List.Item>
-              );
-            }}
-          />
-        </>
-      ) : (
-        // 当既不显示答案也不显示分数时，显示友好提示
-        <div style={{ textAlign: 'center', padding: '24px 0' }}>
-          <Text type="secondary">答案和得分暂未公布，请稍后查看。</Text>
+                  )}
+                </>
+              )}
+            </section>
+          ))}
         </div>
       )}
-    </Card>
+    </div>
   );
 };
 

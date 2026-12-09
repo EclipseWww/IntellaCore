@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Typography, Progress, Button, Spin, Tag, Row, Col, Modal, Input, List, Avatar, message as messageApi, Divider, Alert, Table } from 'antd';
+import { Card, Typography, Progress, Button, Spin, Tag, Row, Col, Modal, Input, List, Avatar, message as messageApi, Divider, Table, Tooltip } from 'antd';
 import { getCrowdfundingDetail, contributeToCrowdfunding } from '../../services/crowdfundingService';
 import { UserOutlined, TrophyOutlined, CalendarOutlined, TeamOutlined } from '@ant-design/icons';
 import { formatPoints } from '../../utils/points';
@@ -57,6 +57,12 @@ const CrowdfundingDetailView = ({ crowdfundingId, onBack }) => {
     ready_to_complete: '目标已达成',
     completed: '已完成',
     expired: '已过期'
+  };
+
+  const statusHintMap = {
+    ready_to_complete: '等老师发放奖励',
+    completed: '奖励已发放',
+    expired: '截止前没有达成目标'
   };
 
   // 参与众筹
@@ -189,37 +195,6 @@ const CrowdfundingDetailView = ({ crowdfundingId, onBack }) => {
         {/* 左侧众筹信息部分 */}
         <Col xs={24} md={14}>
           <Card bordered={false} className="crowdfunding-info-card">
-            {/* 状态提示 */}
-            {crowdfunding.status === 'completed' && (
-              <Alert
-                message="众筹已完成"
-                description="该众筹活动已成功完成，参与者已获得奖励。"
-                type="success"
-                showIcon
-                style={{ marginBottom: '20px' }}
-              />
-            )}
-            
-            {crowdfunding.status === 'expired' && (
-              <Alert
-                message="众筹已过期"
-                description="该众筹活动未能在截止日期前达成目标，已自动结束。"
-                type="warning"
-                showIcon
-                style={{ marginBottom: '20px' }}
-              />
-            )}
-            
-            {crowdfunding.status === 'ready_to_complete' && (
-              <Alert
-                message="众筹目标已达成"
-                description="该众筹活动已达成目标，正在等待老师确认发放奖励。"
-                type="info"
-                showIcon
-                style={{ marginBottom: '20px' }}
-              />
-            )}
-            
             {/* 众筹图片 */}
             {crowdfunding.image && (
               <div style={{ marginBottom: '20px' }}>
@@ -240,9 +215,11 @@ const CrowdfundingDetailView = ({ crowdfundingId, onBack }) => {
             {/* 标题和状态 */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <Title level={3} style={{ margin: 0 }}>{crowdfunding.title}</Title>
-              <Tag color={statusColorMap[crowdfunding.status]} style={{ fontSize: '14px', padding: '4px 8px' }}>
-                {statusNameMap[crowdfunding.status]}
-              </Tag>
+              <Tooltip title={statusHintMap[crowdfunding.status]}>
+                <Tag color={statusColorMap[crowdfunding.status]} style={{ fontSize: '14px', padding: '4px 8px' }}>
+                  {statusNameMap[crowdfunding.status]}
+                </Tag>
+              </Tooltip>
             </div>
             
             {/* 众筹描述 */}

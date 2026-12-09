@@ -1,371 +1,296 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Button, Input, Slider, Switch, Steps, Collapse, Progress, Tag, message, Tooltip, Modal } from 'antd';
+import React, { useEffect, useRef, useState } from 'react';
+import { Button, Input, Slider, Switch, message } from 'antd';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-    SendOutlined,
-    DesktopOutlined,
-    CloudServerOutlined,
-    ReloadOutlined,
-    ThunderboltOutlined,
-    QuestionCircleOutlined,
-    CheckCircleOutlined,
-    FileTextOutlined,
-    RightOutlined,
-    PauseOutlined,
-    CaretRightOutlined,
-    DragOutlined
-} from '@ant-design/icons';
-import {
-    DndContext,
-    closestCenter,
-    KeyboardSensor,
-    PointerSensor,
-    useSensor,
-    useSensors,
-    DragOverlay
-} from '@dnd-kit/core';
-import {
-    arrayMove,
-    SortableContext,
-    sortableKeyboardCoordinates,
-    horizontalListSortingStrategy,
-    useSortable
-} from '@dnd-kit/sortable';
+import { DesktopOutlined, CloudServerOutlined, SendOutlined, ReloadOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
+import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { LabPanel, LabLog, LabHint, LabStat, useLab, sleep } from './labKit';
 
-const { TextArea } = Input;
-const { Panel } = Collapse;
+export const meta = {
+    tasks: [
+        { id: 'send', text: '把一段文字分包发送出去' },
+        { id: 'reorder', text: '按序号把乱序到达的数据包重组成原文' },
+        { id: 'retransmit', text: '打开“丢包”，找出丢失的包并请求重传' },
+    ],
+    knowledge: [
+        { term: '分包', text: '较长的数据被切成多个小数据包分别发送，每个包都带有包头。' },
+        { term: '序号', text: '包头里的序号标明这个包在原数据中的位置，接收方按序号重组。' },
+        { term: '乱序到达', text: '不同的包可能走不同的路径，到达顺序和发送顺序不一定相同。' },
+        { term: '确认与重传', text: '接收方发现缺少某个序号时请求重传，发送方重新发送这个包（TCP 的可靠传输）。' },
+    ],
+    quiz: [
+        { q: '接收方靠什么把乱序到达的数据包还原成原来的顺序？', options: ['到达的先后', '包头里的序号', '包的大小', '发送方的 IP'], answer: 1, explain: '每个包都带序号，按序号排列就能还原。' },
+        { q: '“Hello World!” 共 12 个字符，每包 5 个字符，需要几个包？', options: ['2 个', '3 个', '5 个', '12 个'], answer: 1, explain: '12 ÷ 5 = 2 余 2，需要 3 个包。' },
+        { q: '接收方发现缺少序号 3 的包，应该怎么做？', options: ['直接丢掉全部数据', '用其他包的数据补上', '请求发送方重传 3 号包', '等下一次通信'], answer: 2, explain: '发现缺包就请求重传，这是可靠传输的关键。' },
+    ],
+};
 
-// 可排序的 packet 组件
+const now = () => new Date().toLocaleTimeString('zh-CN', { hour12: false });
+
+const PacketCard = ({ packet, dim }) => (
+    <div className={`pkt-card${dim ? ' is-dim' : ''}`}>
+        <div className="pkt-card-head">#{packet.seq}</div>
+        <div className="pkt-card-data">{packet.data.replace(/ /g, '␣')}</div>
+    </div>
+);
+
 const SortablePacket = ({ packet }) => {
-    const {
-        attributes,
-        listeners,
-        setNodeRef,
-        transform,
-        transition,
-        isDragging
-    } = useSortable({ id: packet.id });
-
-    const style = {
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.5 : 1,
-        zIndex: isDragging ? 999 : 1,
-    };
-
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: packet.id });
     return (
         <div
             ref={setNodeRef}
-            style={style}
+            style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1, cursor: 'grab' }}
             {...attributes}
             {...listeners}
-            className="sortable-item"
         >
-            <div className="packet-seq">#{packet.seq}</div>
-            <div className="packet-data">{packet.data}</div>
-            <DragOutlined style={{ fontSize: 10, color: '#999', marginTop: 4 }} />
+            <PacketCard packet={packet} />
         </div>
     );
 };
 
-const PacketSimulator = ({ onComplete }) => {
-    const [inputText, setInputText] = useState('Hello World!');
-    const [packetSize, setPacketSize] = useState(4);
+const PacketSimulator = () => {
+    const { done } = useLab();
+    const [text, setText] = useState('Hello World!');
+    const [size, setSize] = useState(4);
+    const [shuffle, setShuffle] = useState(true);
+    const [loss, setLoss] = useState(false);
+    const [phase, setPhase] = useState('idle'); // idle | sending | receive | done
     const [packets, setPackets] = useState([]);
-    const [receivedPackets, setReceivedPackets] = useState([]);
-    const [isTransmitting, setIsTransmitting] = useState(false);
-    const [isPaused, setIsPaused] = useState(false);
-    const [showOutOfOrder, setShowOutOfOrder] = useState(true);
-    const [simulateLoss, setSimulateLoss] = useState(false);
-    const [currentStep, setCurrentStep] = useState(0);
-    const [transmissionProgress, setTransmissionProgress] = useState(0);
-    const [experimentComplete, setExperimentComplete] = useState(false);
-    const [isDragMode, setIsDragMode] = useState(false);
-    const pauseRef = useRef(false);
+    const [flying, setFlying] = useState([]); // 正在网络中的包 { ...packet, lost, key }
+    const [received, setReceived] = useState([]);
+    const [lostSeqs, setLostSeqs] = useState([]);
+    const [logs, setLogs] = useState([]);
+    const [stats, setStats] = useState({ sent: 0, lost: 0, resent: 0 });
+    const alive = useRef(true);
+    const pending = useRef(0);
+    const usedLoss = useRef(false);
+
+    useEffect(() => () => { alive.current = false; }, []);
 
     const sensors = useSensors(
-        useSensor(PointerSensor),
-        useSensor(KeyboardSensor, {
-            coordinateGetter: sortableKeyboardCoordinates,
-        })
+        useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+        useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
     );
 
-    const stepDescriptions = [
-        { title: '输入数据', description: '输入文本并分包' },
-        { title: '网络传输', description: '模拟网络传输过程' },
-        { title: '接收重组', description: '拖拽数据包完成重排' },
-        { title: '验证完成', description: '验证数据完整性' }
-    ];
+    const log = (type, content) => setLogs(prev => [...prev, { type, text: content, time: now() }]);
 
-    // 分包逻辑 (返回生成的包以便立即使用)
-    const generatePackets = (text, size) => {
-        const newPackets = [];
-        for (let i = 0; i < text.length; i += size) {
-            newPackets.push({
-                id: `pkt-${i}`,
-                seq: Math.floor(i / size) + 1,
-                data: text.substring(i, i + size),
-                status: 'pending',
-                x: 0
-            });
-        }
-        return newPackets;
+    const reset = () => {
+        setPhase('idle');
+        setPackets([]);
+        setFlying([]);
+        setReceived([]);
+        setLostSeqs([]);
+        setLogs([]);
+        setStats({ sent: 0, lost: 0, resent: 0 });
     };
 
-    // 拖拽结束处理
-    const handleDragEnd = (event) => {
-        const { active, over } = event;
-
-        if (active.id !== over.id) {
-            setReceivedPackets((items) => {
-                const oldIndex = items.findIndex((item) => item.id === active.id);
-                const newIndex = items.findIndex((item) => item.id === over.id);
-                return arrayMove(items, oldIndex, newIndex);
-            });
-        }
-    };
-
-    // 验证重组结果
-    const verifyReassembly = () => {
-        const reassembled = receivedPackets.map(p => p.data).join('');
-        const expect = inputText.trim();
-
-        if (reassembled === expect) {
-            message.success('恭喜！数据重组正确且完整！');
-            setCurrentStep(3);
-            setExperimentComplete(true);
+    // 一个包飞到终点（或在中途丢失）
+    const landed = (pkt) => {
+        setFlying(prev => prev.filter(p => p.key !== pkt.key));
+        if (pkt.lost) {
+            setLostSeqs(prev => [...prev, pkt.seq]);
+            log('error', `#${pkt.seq} 在网络中丢失`);
         } else {
-            Modal.error({
-                title: '数据重组错误',
-                content: (
-                    <div>
-                        <p>重组后的数据与原始数据不一致。</p>
-                        <p><strong>预期:</strong> {expect}</p>
-                        <p><strong>实际:</strong> {reassembled}</p>
-                        <p>请检查数据包的序列号顺序是否正确。</p>
-                    </div>
-                )
-            });
+            setReceived(prev => [...prev, pkt]);
+            setLostSeqs(prev => prev.filter(s => s !== pkt.seq));
+            log('ok', `收到 #${pkt.seq}「${pkt.data}」`);
+        }
+        pending.current -= 1;
+        if (pending.current === 0) setPhase('receive');
+    };
+
+    const launch = async (list, { allowLoss }) => {
+        pending.current += list.length;
+        for (let i = 0; i < list.length; i++) {
+            if (!alive.current) return;
+            const lost = allowLoss && Math.random() < 0.3;
+            setFlying(prev => [...prev, { ...list[i], lost, key: `${list[i].id}-${Date.now()}-${i}` }]);
+            if (lost) setStats(s => ({ ...s, lost: s.lost + 1 }));
+            await sleep(420);
         }
     };
 
-    // 传输逻辑
-    const startTransmission = async () => {
-        // 1. 准备数据
-        let activePackets = packets;
-        if (activePackets.length === 0) {
-            const text = inputText.trim();
-            if (!text) return;
-            activePackets = generatePackets(text, packetSize);
-            // 立即更新状态显示分包结果
-            setPackets(activePackets);
-            setReceivedPackets([]);
+    const send = async () => {
+        const source = text.trim();
+        if (!source) {
+            message.warning('先输入要发送的文字');
+            return;
         }
-
-        setIsTransmitting(true);
-        setCurrentStep(1); // 移动到传输步骤
-        setReceivedPackets([]);
-        setTransmissionProgress(0);
-        setIsDragMode(false);
-        pauseRef.current = false;
-        setIsPaused(false);
-
-        // 2. 乱序逻辑
-        let sendOrder = activePackets.map((_, i) => i);
-        if (showOutOfOrder) {
-            sendOrder.sort(() => Math.random() - 0.5);
+        const list = [];
+        for (let i = 0; i < source.length; i += size) {
+            list.push({ id: `p${i}`, seq: list.length + 1, data: source.slice(i, i + size) });
         }
+        let order = list.slice();
+        if (shuffle) order = order.sort(() => Math.random() - 0.5);
+        // 丢包时至少丢一个，保证能练习重传
+        let forcedLoss = null;
+        if (loss) forcedLoss = order[Math.floor(Math.random() * order.length)].id;
 
-        // 3. 模拟传输循环
-        const receivedBuffer = [];
+        setPackets(list);
+        setReceived([]);
+        setLostSeqs([]);
+        setLogs([]);
+        setStats({ sent: list.length, lost: 0, resent: 0 });
+        setPhase('sending');
+        usedLoss.current = loss;
+        log('info', `分成 ${list.length} 个包，每包最多 ${size} 个字符`);
 
-        // 使用 activePackets 而不是依赖 state 中的 packets
-        for (let i = 0; i < sendOrder.length; i++) {
-            await new Promise(r => setTimeout(r, 800)); // 传输延迟
-
-            const packetIndex = sendOrder[i];
-            const packet = activePackets[packetIndex];
-
-            // 更新发送端状态 (动画)
-            setPackets(prev => prev.map((p, idx) =>
-                idx === packetIndex ? { ...p, status: 'sent', x: 100 } : p
-            ));
-
-            // 更新接收端
-            const receivedPacket = { ...packet, status: 'received' };
-            receivedBuffer.push(receivedPacket);
-
-            // 重要：这里需要更新 receivedPackets 状态以触发渲染
-            setReceivedPackets([...receivedBuffer]);
-            setTransmissionProgress(Math.round(((i + 1) / sendOrder.length) * 100));
+        pending.current = 0;
+        pending.current += order.length;
+        for (let i = 0; i < order.length; i++) {
+            if (!alive.current) return;
+            const lost = loss && (order[i].id === forcedLoss || Math.random() < 0.2);
+            setFlying(prev => [...prev, { ...order[i], lost, key: `${order[i].id}-${i}` }]);
+            if (lost) setStats(s => ({ ...s, lost: s.lost + 1 }));
+            await sleep(420);
         }
-
-        // 4. 完成传输
-        await new Promise(r => setTimeout(r, 500));
-        setIsTransmitting(false);
-        setIsDragMode(true);
-        setCurrentStep(2);
-        message.success('传输完成！请手动拖拽数据包进行重组。');
+        done('send');
     };
 
-    const exportReport = () => {
-        if (onComplete) {
-            onComplete({
-                items: [
-                    { label: '原始文本长度', value: `${inputText.length} 字符` },
-                    { label: '数据包数量', value: `${packets.length} 个` },
-                    { label: '每包大小', value: `${packetSize} 字符` },
-                    { label: '乱序传输', value: showOutOfOrder ? '是' : '否' },
-                    { label: '最终状态', value: '验证通过' }
-                ]
-            });
+    const resend = async (seq) => {
+        const pkt = packets.find(p => p.seq === seq);
+        if (!pkt) return;
+        log('warn', `请求重传 #${seq}`);
+        setLostSeqs(prev => prev.filter(s => s !== seq));
+        setStats(s => ({ ...s, resent: s.resent + 1 }));
+        setPhase('sending');
+        await launch([pkt], { allowLoss: false });
+    };
+
+    const handleDragEnd = ({ active, over }) => {
+        if (!over || active.id === over.id) return;
+        setReceived(items => {
+            const from = items.findIndex(i => i.id === active.id);
+            const to = items.findIndex(i => i.id === over.id);
+            return arrayMove(items, from, to);
+        });
+    };
+
+    const missing = packets.filter(p => !received.some(r => r.seq === p.seq)).map(p => p.seq);
+    const assembled = received.map(p => p.data).join('');
+
+    const verify = () => {
+        if (missing.length) {
+            message.warning(`还缺 ${missing.map(s => `#${s}`).join('、')}，先请求重传`);
+            return;
+        }
+        if (assembled === text.trim()) {
+            setPhase('done');
+            log('ok', '重组正确，数据完整');
+            done('reorder');
+            if (usedLoss.current && stats.resent > 0) done('retransmit');
+        } else {
+            message.error('顺序不对，按序号从小到大排列');
         }
     };
+
+    const busy = phase === 'sending';
 
     return (
-        <div className="lab-workspace">
-            {/* 步骤条 */}
-            <div className="lab-step-bar">
-                <Steps
-                    current={currentStep}
-                    items={stepDescriptions.map(s => ({
-                        title: <span style={{ color: '#fff' }}>{s.title}</span>,
-                        description: <span style={{ color: 'rgba(255,255,255,0.6)' }}>{s.description}</span>
-                    }))}
-                />
-            </div>
-
-            <div className="lab-main-content">
-                {/* 左侧控制面板 */}
-                <div className="lab-control-panel">
-                    <div className="control-group">
-                        <label>输入文本</label>
-                        <TextArea
-                            value={inputText}
-                            onChange={e => setInputText(e.target.value)}
-                            disabled={currentStep > 0 && !experimentComplete}
-                            rows={3}
-                            style={{ background: '#fff', color: '#000' }}
-                        />
+        <div className="lab-grid">
+            <LabPanel title="发送设置" className="span-full">
+                <div className="lab-form-row">
+                    <div className="lab-field grow">
+                        <label>要发送的文字</label>
+                        <Input value={text} maxLength={40} onChange={e => setText(e.target.value)} disabled={phase !== 'idle'} />
                     </div>
-
-                    <div className="control-group">
-                        <label>分包大小: {packetSize}</label>
-                        <Slider
-                            min={2}
-                            max={10}
-                            value={packetSize}
-                            onChange={setPacketSize}
-                            disabled={currentStep > 0}
-                        />
+                    <div className="lab-field" style={{ width: 200 }}>
+                        <label>每包字符数：{size}</label>
+                        <Slider min={2} max={8} value={size} onChange={setSize} disabled={phase !== 'idle'} />
                     </div>
-
-                    <div className="switch-group">
-                        <div className="switch-item">
-                            <span>乱序传输</span>
-                            <Switch checked={showOutOfOrder} onChange={setShowOutOfOrder} disabled={currentStep > 0} />
-                        </div>
+                    <div className="lab-field">
+                        <label>乱序到达 <LabHint title="包走不同路径，到达顺序被打乱" /></label>
+                        <Switch checked={shuffle} onChange={setShuffle} disabled={phase !== 'idle'} />
                     </div>
-
-                    <div className="action-buttons" style={{ display: 'flex', gap: '12px' }}>
-                        {currentStep === 0 && (
-                            <Button type="primary" block style={{ flex: 1 }} onClick={startTransmission}>开始传输实验</Button>
-                        )}
-                        {currentStep === 2 && (
-                            <Button type="primary" block style={{ flex: 1 }} onClick={verifyReassembly}>验证重组结果</Button>
-                        )}
-                        {experimentComplete && (
-                            <Button type="primary" block style={{ flex: 1, background: '#52c41a', borderColor: '#52c41a' }} onClick={exportReport}>导出实验报告</Button>
-                        )}
-                        <Button block style={{ flex: 1 }} onClick={() => {
-                            setPackets([]);
-                            setReceivedPackets([]);
-                            setCurrentStep(0);
-                            setExperimentComplete(false);
-                            setIsDragMode(false);
-                        }}>重置实验</Button>
+                    <div className="lab-field">
+                        <label>丢包 <LabHint title="每个包有一定概率在网络中丢失" /></label>
+                        <Switch checked={loss} onChange={setLoss} disabled={phase !== 'idle'} />
                     </div>
-
-                    {/* 知识点说明 */}
-                    <div className="knowledge-content" style={{ marginTop: 24 }}>
-                        <h4 style={{ color: '#1890ff', marginBottom: 12 }}>📚 实验知识点</h4>
-                        <ul className="knowledge-list">
-                            <li><strong className="highlight">数据分包</strong>: 大数据块被分割成适合网络传输的小包(MTU限制)。</li>
-                            <li><strong className="highlight">序列号</strong>: 每个TCP包都有序列号，用于接收端重组和乱序纠正。</li>
-                            <li><strong className="highlight-warning">乱序到达</strong>: IP网络不保证顺序，TCP负责在接收端排序。</li>
-                        </ul>
+                    <div className="lab-field lab-actions">
+                        {phase === 'idle'
+                            ? <Button type="primary" icon={<SendOutlined />} onClick={send}>发送</Button>
+                            : <Button icon={<ReloadOutlined />} onClick={reset} disabled={busy}>重新开始</Button>}
                     </div>
                 </div>
+            </LabPanel>
 
-                {/* 右侧交互区域 */}
-                <div className="lab-interactive-area" style={{ display: 'flex', flexDirection: 'column' }}>
-
-                    {/* 发送区域 (动画展示) */}
-                    <div style={{ padding: 20, borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-                        <div className="section-title">
-                            <DesktopOutlined /> 发送缓冲区
-                            {isTransmitting && <Tag color="processing">正在发送...</Tag>}
-                        </div>
-                        {/* 简化展示发送队列 */}
-                        <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                            {packets.map(p => (
-                                <div key={p.id} className="sortable-item" style={{ opacity: p.status === 'sent' ? 0.5 : 1 }}>
-                                    <div className="packet-seq">#{p.seq}</div>
-                                    <div className="packet-data">{p.data}</div>
-                                </div>
+            <LabPanel title="网络传输" className="span-full">
+                <div className="pkt-net">
+                    <div className="pkt-host">
+                        <DesktopOutlined />
+                        <span>发送方</span>
+                    </div>
+                    <div className="pkt-lane">
+                        <div className="pkt-lane-line" />
+                        <AnimatePresence>
+                            {flying.map(p => (
+                                <motion.div
+                                    key={p.key}
+                                    className={`pkt-flying${p.lost ? ' is-lost' : ''}`}
+                                    initial={{ left: '0%', opacity: 0, y: 0 }}
+                                    animate={p.lost
+                                        ? { left: '45%', opacity: [0, 1, 1, 0], y: [0, 0, 0, 24] }
+                                        : { left: 'calc(100% - 56px)', opacity: 1, y: [0, (p.seq % 3 - 1) * 14, 0] }}
+                                    transition={{ duration: p.lost ? 1.2 : 1.4, ease: 'easeInOut' }}
+                                    onAnimationComplete={() => landed(p)}
+                                >
+                                    #{p.seq}
+                                    {p.lost && <CloseOutlined className="pkt-lost-mark" />}
+                                </motion.div>
                             ))}
-                        </div>
+                        </AnimatePresence>
                     </div>
-
-                    {/* 中间传输动画 (略，可后续增强) */}
-                    {isTransmitting && (
-                        <div style={{ padding: 20, textAlign: 'center' }}>
-                            <Progress percent={transmissionProgress} status="active" strokeColor="#1890ff" />
-                            <div style={{ color: 'rgba(255,255,255,0.6)', marginTop: 8 }}>数据包正在网络中飞奔... 🚀</div>
-                        </div>
-                    )}
-
-                    {/* 接收重组区域 (拖拽交互核心) */}
-                    <div className="receive-buffer-container" style={{ marginTop: 24 }}>
-                        <div className="section-title" style={{ marginBottom: 16 }}>
-                            <CloudServerOutlined /> 接收缓冲区 (重组区)
-                            {isDragMode && !experimentComplete && (
-                                <span className="instruction-badge">请拖拽数据包卡片，按序列号从小到大排列 →</span>
-                            )}
-                        </div>
-
-                        <DndContext
-                            sensors={sensors}
-                            collisionDetection={closestCenter}
-                            onDragEnd={handleDragEnd}
-                        >
-                            <SortableContext
-                                items={receivedPackets.map(p => p.id)}
-                                strategy={horizontalListSortingStrategy}
-                            >
-                                <div className={`droppable-area ${isDragMode ? 'active' : ''}`}>
-                                    {receivedPackets.length === 0 && (
-                                        <div className="buffer-placeholder">等待接收数据...</div>
-                                    )}
-                                    {receivedPackets.map((packet) => (
-                                        <SortablePacket key={packet.id} packet={packet} />
-                                    ))}
-                                </div>
-                            </SortableContext>
-                        </DndContext>
+                    <div className="pkt-host">
+                        <CloudServerOutlined />
+                        <span>接收方</span>
                     </div>
-
-                    {/* 最终结果展示 */}
-                    {experimentComplete && (
-                        <div style={{ marginTop: 24, padding: 16, background: 'rgba(82, 196, 26, 0.1)', borderRadius: 8, border: '1px solid #52c41a' }}>
-                            <h3 style={{ color: '#52c41a', textAlign: 'center', marginBottom: 0 }}>
-                                <CheckCircleOutlined /> 实验成功！原始数据已完整还原
-                            </h3>
-                        </div>
-                    )}
                 </div>
-            </div>
+                <div className="lab-stats-row">
+                    <LabStat label="发送的包" value={stats.sent} />
+                    <LabStat label="丢失" value={stats.lost} tone={stats.lost ? 'bad' : undefined} />
+                    <LabStat label="重传" value={stats.resent} tone={stats.resent ? 'warn' : undefined} />
+                    <LabStat label="已收到" value={`${received.length}/${packets.length || 0}`} tone={packets.length && received.length === packets.length ? 'good' : undefined} />
+                </div>
+                {packets.length > 0 && (
+                    <div className="pkt-source">
+                        <span className="lab-muted">发送顺序前的分包：</span>
+                        {packets.map(p => <PacketCard key={p.id} packet={p} dim />)}
+                    </div>
+                )}
+            </LabPanel>
+
+            <LabPanel title="接收缓冲区">
+                {lostSeqs.length > 0 && phase === 'receive' && (
+                    <div className="pkt-missing">
+                        <span>缺少</span>
+                        {lostSeqs.map(seq => (
+                            <Button key={seq} size="small" danger onClick={() => resend(seq)}>#{seq} 请求重传</Button>
+                        ))}
+                    </div>
+                )}
+                <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                    <SortableContext items={received.map(p => p.id)} strategy={rectSortingStrategy}>
+                        <div className={`pkt-buffer${phase === 'receive' ? ' is-active' : ''}`}>
+                            {received.length === 0 && <div className="lab-empty">等待数据包到达</div>}
+                            {received.map(p => <SortablePacket key={p.id} packet={p} />)}
+                        </div>
+                    </SortableContext>
+                </DndContext>
+                <div className="pkt-assembled">
+                    <span className="lab-muted">重组结果</span>
+                    <code>{assembled || '—'}</code>
+                    {phase === 'receive' && (
+                        <Button type="primary" icon={<CheckOutlined />} onClick={verify}>检查</Button>
+                    )}
+                    {phase === 'done' && <span className="lab-good"><CheckOutlined /> 与原文一致</span>}
+                </div>
+                {phase === 'receive' && <div className="lab-muted lab-small">拖动数据包，按序号从小到大排列</div>}
+            </LabPanel>
+
+            <LabPanel title="传输记录">
+                <LabLog items={logs} empty="点“发送”开始" />
+            </LabPanel>
         </div>
     );
 };

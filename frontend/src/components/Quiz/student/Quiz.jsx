@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Steps, Button, message, Space, Typography, Progress, Row, Col, Spin, List, Drawer, Alert, Collapse, Modal } from 'antd';
+import { Card, Steps, Button, message, Space, Typography, Progress, Row, Col, Spin, List, Drawer, Alert, Collapse, Modal, Empty } from 'antd';
+import { ClockCircleOutlined } from '@ant-design/icons';
 import { quizAPI } from '../../../services/api';
 import QuizQuestion from './QuizQuestion';
 import QuizResult from './QuizResult';
 import ReactMarkdown from 'react-markdown';
+
+// 测验未开始、提交次数用完时的一行状态
+const statusLine = { padding: '16px 0', textAlign: 'center', color: '#8c8c8c', fontSize: 15 };
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -564,14 +568,14 @@ const Quiz = ({
   // 如果已提交，显示结果
   if (submission) {
     return (
-      <QuizResult
-        submission={submission}
-        quiz={quiz}
-        settings={settings}
-        mode={mode}
-        canAttemptAgain={attemptNumber < quizSettings.maxAttempts}
-        attemptNumber={attemptNumber}
-      />
+      <Card>
+        <QuizResult
+          submission={submission}
+          quiz={quiz}
+          settings={settings}
+          canAttemptAgain={attemptNumber < quizSettings.maxAttempts}
+        />
+      </Card>
     );
   }
 
@@ -579,13 +583,9 @@ const Quiz = ({
     return (
       <>
         <Card>
-          <Alert
-            message="测验尚未开始"
-            description="请等待教师发布后再进行作答。"
-            type="warning"
-            showIcon
-            style={{ marginBottom: submissions.length > 0 ? '24px' : 0 }}
-          />
+          <div style={{ ...statusLine, marginBottom: submissions.length > 0 ? 16 : 0 }}>
+            <ClockCircleOutlined /> 测验未开始
+          </div>
           {submissions.length > 0 && !selectedSubmission && (
             <List
               dataSource={submissions}
@@ -644,7 +644,6 @@ const Quiz = ({
                   // 在预览模式下，使用quiz的设置决定是否显示答案
                   showAnswerAfterSubmit: quizSettings.showAnswerAfterSubmit
                 }}
-                mode="preview"
               />
             </div>
           )}
@@ -675,7 +674,6 @@ const Quiz = ({
                 // 在预览模式下，使用quiz的设置决定是否显示答案
                 showAnswerAfterSubmit: quizSettings.showAnswerAfterSubmit
               }}
-              mode="preview"
             />
           </>
         ) : (
@@ -701,7 +699,7 @@ const Quiz = ({
                   {quizSettings.timeLimit > 0 && (
                     <Col>
                       <Card size="small" style={{ textAlign: 'center', minWidth: '120px' }}>
-                        <Paragraph style={{ margin: 0 }}>时间限制</Paragraph>
+                        <Paragraph style={{ margin: 0 }}>限时</Paragraph>
                         <Title level={3} style={{ margin: 0, color: 'var(--lg-1890ff, #1890ff)' }}>{quizSettings.timeLimit}分钟</Title>
                       </Card>
                     </Col>
@@ -710,7 +708,7 @@ const Quiz = ({
                   {quizSettings.maxAttempts > 0 && (
                     <Col>
                       <Card size="small" style={{ textAlign: 'center', minWidth: '120px' }}>
-                        <Paragraph style={{ margin: 0 }}>最大尝试次数</Paragraph>
+                        <Paragraph style={{ margin: 0 }}>已提交</Paragraph>
                         <Title level={3} style={{ margin: 0, color: 'var(--lg-1890ff, #1890ff)' }}>
                           {attemptNumber}/{quizSettings.maxAttempts}
                         </Title>
@@ -721,13 +719,9 @@ const Quiz = ({
               </div>
 
               {attemptNumber >= quizSettings.maxAttempts ? (
-                <Alert
-                  message="已达最大提交次数"
-                  description={`本测验限制提交 ${quizSettings.maxAttempts} 次，已无法再次作答。`}
-                  type="warning"
-                  showIcon
-                  style={{ maxWidth: '600px', margin: '0 auto' }}
-                />
+                <Button size="large" disabled style={{ minWidth: '150px' }}>
+                  已用完 {quizSettings.maxAttempts} 次提交
+                </Button>
               ) : (
                 <Button
                   type="primary"
@@ -739,15 +733,6 @@ const Quiz = ({
                 </Button>
               )}
 
-              {quizSettings.timeLimit > 0 && (
-                <Alert
-                  message="注意"
-                  description={`本测验有时间限制，开始后请在${quizSettings.timeLimit}分钟内完成。`}
-                  type="info"
-                  showIcon
-                  style={{ maxWidth: '600px', margin: '24px auto 0' }}
-                />
-              )}
             </Space>
 
             {/* 历史记录区域 - 答题前允许查看详情 */}
@@ -813,12 +798,7 @@ const Quiz = ({
   if (!orderedQuestions || orderedQuestions.length === 0) {
     return (
       <Card>
-        <Alert
-          message="暂无题目"
-          description="该测验暂时没有题目。"
-          type="warning"
-          showIcon
-        />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无题目" />
       </Card>
     );
   }
@@ -845,12 +825,7 @@ const Quiz = ({
     <div className="quiz-container" style={{ padding: '8px', maxWidth: '100%', margin: '0 auto' }}>
       {attemptNumber >= quizSettings.maxAttempts ? (
         <Card>
-          <Alert
-            message="已达最大提交次数"
-            description={`本测验限制提交 ${quizSettings.maxAttempts} 次，已无法再次作答。`}
-            type="warning"
-            showIcon
-          />
+          <div style={statusLine}>已用完 {quizSettings.maxAttempts} 次提交</div>
         </Card>
       ) : (
         <Row gutter={24}>
@@ -1082,8 +1057,7 @@ const Quiz = ({
 
                   {unansweredQuestions > 0 && (
                     <Alert
-                      message="注意"
-                      description={`您还有 ${unansweredQuestions} 道题目未作答，确定要提交吗？未作答的题目将不得分。`}
+                      message={`还有 ${unansweredQuestions} 题未作答，未作答不得分`}
                       type="warning"
                       showIcon
                       style={{ marginTop: '16px' }}

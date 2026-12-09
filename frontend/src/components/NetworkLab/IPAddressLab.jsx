@@ -1,361 +1,266 @@
-import React, { useState, useEffect } from 'react';
-import { Button, Input, Table, Tag, Row, Col, Tooltip, Slider } from 'antd';
-import { motion } from 'framer-motion';
-import {
-    BulbOutlined,
-    CalculatorOutlined,
-    SwapOutlined,
-    CheckCircleOutlined,
-    AppstoreOutlined,
-    PartitionOutlined
-} from '@ant-design/icons';
+import React, { useMemo, useState } from 'react';
+import { Button, Input, Segmented, Slider, message } from 'antd';
+import { CheckOutlined, ReloadOutlined } from '@ant-design/icons';
+import { LabPanel, LabHint, LabStat, useLab } from './labKit';
 
-const IP_CLASSES = [
-    { name: 'A', range: '1.0.0.0 - 126.255.255.255', bits: '0...', networkBits: 8, hostBits: 24, desc: '大型网络' },
-    { name: 'B', range: '128.0.0.0 - 191.255.255.255', bits: '10...', networkBits: 16, hostBits: 16, desc: '中型网络' },
-    { name: 'C', range: '192.0.0.0 - 223.255.255.255', bits: '110...', networkBits: 24, hostBits: 8, desc: '小型网络' },
-    { name: 'D', range: '224.0.0.0 - 239.255.255.255', bits: '1110...', networkBits: null, hostBits: null, desc: '多播地址' },
-    { name: 'E', range: '240.0.0.0 - 255.255.255.255', bits: '1111...', networkBits: null, hostBits: null, desc: '保留实验' },
-];
+export const meta = {
+    tasks: [
+        { id: 'binary', text: '用 8 个开关拼出 3 个指定的十进制数' },
+        { id: 'subnet', text: '连续判断对 3 组主机是否在同一网段' },
+        { id: 'v6', text: '把一个 IPv6 地址写成简写形式' },
+    ],
+    knowledge: [
+        { term: 'IPv4 地址', text: '32 位二进制数，分成 4 段，每段 8 位写成 0～255 的十进制，如 192.168.1.100。' },
+        { term: '子网掩码', text: '前面连续的 1 表示网络位，后面的 0 表示主机位。/24 表示前 24 位是网络位。' },
+        { term: '网络地址', text: 'IP 地址和子网掩码逐位“与”运算的结果。网络地址相同的主机在同一网段，可以直接通信。' },
+        { term: 'IPv6', text: '128 位，写成 8 组十六进制；每组开头的 0 可以省略，连续的全 0 组可以用一次“::”代替。' },
+    ],
+    quiz: [
+        { q: '二进制 11000000 等于十进制多少？', options: ['128', '160', '192', '224'], answer: 2, explain: '128 + 64 = 192。' },
+        { q: '子网掩码 255.255.255.0 对应的写法是？', options: ['/8', '/16', '/24', '/32'], answer: 2, explain: '前 3 段都是 255，共 24 个 1。' },
+        { q: '192.168.1.10/24 和 192.168.2.10/24 在同一网段吗？', options: ['在', '不在'], answer: 1, explain: '网络地址分别是 192.168.1.0 和 192.168.2.0，不同。' },
+    ],
+};
 
-const IPAddressLab = ({ onComplete }) => {
-    // 灯泡游戏状态
-    const [bulbs, setBulbs] = useState([0, 0, 0, 0, 0, 0, 0, 0]);
+const WEIGHTS = [128, 64, 32, 16, 8, 4, 2, 1];
+const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const toInt = octets => octets.reduce((acc, o) => ((acc << 8) >>> 0) + o, 0) >>> 0;
+const toOctets = n => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const maskInt = bits => (bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0);
+const fmt = n => toOctets(n).join('.');
+const parseIp = s => {
+    const parts = String(s).trim().split('.');
+    if (parts.length !== 4) return null;
+    const nums = parts.map(p => (/^\d{1,3}$/.test(p) ? Number(p) : NaN));
+    return nums.every(n => n >= 0 && n <= 255) ? nums : null;
+};
 
-    // IP计算器状态
-    const [ipOctets, setIpOctets] = useState(['192', '168', '1', '100']);
-    const [maskBits, setMaskBits] = useState(24);
-    const [calculatedResults, setCalculatedResults] = useState(null);
-    const [selectedClass, setSelectedClass] = useState('C');
+/* ---------- 二进制开关 ---------- */
+const BinaryActivity = () => {
+    const { done } = useLab();
+    const [bits, setBits] = useState([0, 0, 0, 0, 0, 0, 0, 0]);
+    const [target, setTarget] = useState(() => rand(1, 255));
+    const [score, setScore] = useState(0);
+    const value = bits.reduce((acc, b, i) => acc + b * WEIGHTS[i], 0);
 
-    // Effect: 当 Class 改变时，自动设置默认掩码和示例 IP
-    useEffect(() => {
-        const cls = IP_CLASSES.find(c => c.name === selectedClass);
-        if (cls && cls.networkBits) {
-            setMaskBits(cls.networkBits);
-            // 简单设置一个示例 IP
-            if (selectedClass === 'A') setIpOctets(['10', '0', '0', '1']);
-            if (selectedClass === 'B') setIpOctets(['172', '16', '0', '1']);
-            if (selectedClass === 'C') setIpOctets(['192', '168', '1', '100']);
+    const toggle = i => {
+        const next = bits.map((b, j) => (j === i ? 1 - b : b));
+        setBits(next);
+        const v = next.reduce((acc, b, j) => acc + b * WEIGHTS[j], 0);
+        if (v === target) {
+            const s = score + 1;
+            setScore(s);
+            message.success(`${target} = ${next.join('')}`);
+            if (s >= 3) done('binary');
+            setTimeout(() => { setTarget(rand(1, 255)); setBits([0, 0, 0, 0, 0, 0, 0, 0]); }, 700);
         }
-    }, [selectedClass]);
-
-    // Effect: 当 maskBits 改变时自动计算
-    useEffect(() => {
-        calculateIP();
-    }, [maskBits, ipOctets]);
-
-    // 计算灯泡的十进制值
-    const binaryToDecimal = () => {
-        return bulbs.reduce((acc, bit, index) => {
-            return acc + bit * Math.pow(2, 7 - index);
-        }, 0);
     };
-
-    // 切换灯泡
-    const toggleBulb = (index) => {
-        setBulbs(prev => {
-            const newBulbs = [...prev];
-            newBulbs[index] = newBulbs[index] === 0 ? 1 : 0;
-            return newBulbs;
-        });
-    };
-
-    // IP地址计算
-    const calculateIP = () => {
-        const ip = ipOctets.map(o => parseInt(o) || 0);
-        const maskOctets = [];
-
-        // 计算子网掩码
-        let remainingBits = maskBits;
-        for (let i = 0; i < 4; i++) {
-            if (remainingBits >= 8) {
-                maskOctets.push(255);
-                remainingBits -= 8;
-            } else if (remainingBits > 0) {
-                maskOctets.push(256 - Math.pow(2, 8 - remainingBits));
-                remainingBits = 0;
-            } else {
-                maskOctets.push(0);
-            }
-        }
-
-        // 计算网络地址
-        const networkAddr = ip.map((octet, i) => octet & maskOctets[i]);
-
-        // 计算广播地址
-        const wildcardMask = maskOctets.map(o => 255 - o);
-        const broadcastAddr = networkAddr.map((octet, i) => octet | wildcardMask[i]);
-
-        // 主机范围
-        const firstHost = [...networkAddr];
-        firstHost[3] += 1;
-
-        const lastHost = [...broadcastAddr];
-        lastHost[3] -= 1;
-
-        // 可用主机数
-        const hostBits = 32 - maskBits;
-        const totalHosts = maskBits === 32 ? 0 : maskBits === 31 ? 0 : Math.pow(2, hostBits) - 2;
-
-
-        setCalculatedResults({
-            subnetMask: maskOctets.join('.'),
-            networkAddress: networkAddr.join('.'),
-            broadcastAddress: broadcastAddr.join('.'),
-            firstHost: firstHost.join('.'),
-            lastHost: lastHost.join('.'),
-            totalHosts: totalHosts > 0 ? totalHosts : 0,
-            maskBinary: maskOctets.map(o => o.toString(2).padStart(8, '0')).join('.')
-        });
-    };
-
-    // IPv4 vs IPv6 对比数据
-    const comparisonData = [
-        { key: '1', feature: '地址长度', ipv4: '32位（4字节）', ipv6: '128位（16字节）' },
-        { key: '2', feature: '地址数量', ipv4: '约43亿', ipv6: '约3.4×10³⁸' },
-        { key: '3', feature: '表示方式', ipv4: '点分十进制', ipv6: '冒号分隔十六进制' },
-        { key: '4', feature: '示例', ipv4: '192.168.1.1', ipv6: '2001:0db8::1' },
-    ];
-
-    const comparisonColumns = [
-        { title: '特性', dataIndex: 'feature', key: 'feature' },
-        {
-            title: 'IPv4',
-            dataIndex: 'ipv4',
-            key: 'ipv4',
-            render: (text) => <span style={{ color: '#3498db' }}>{text}</span>
-        },
-        {
-            title: 'IPv6',
-            dataIndex: 'ipv6',
-            key: 'ipv6',
-            render: (text) => <span style={{ color: '#2ecc71' }}>{text}</span>
-        }
-    ];
 
     return (
-        <div className="ip-lab">
-            {/* 左侧：可视化实验室 - 宽度增加以容纳更多视觉元素 */}
-            <div className="ip-section" style={{ flex: 1.5 }}>
-
-                {/* 1. IP类别选择 */}
-                <div className="ip-classes-container">
-                    {IP_CLASSES.map(cls => (
-                        <div
-                            key={cls.name}
-                            className={`ip-class-card ${selectedClass === cls.name ? 'active' : ''}`}
-                            onClick={() => setSelectedClass(cls.name)}
-                        >
-                            <div className="class-header">
-                                <h4>Class {cls.name}</h4>
-                                <Tag color={selectedClass === cls.name ? 'blue' : 'default'}>{cls.desc}</Tag>
-                            </div>
-                            <div className="class-range">{cls.range}</div>
-
-                            {/* 简单的位图示 */}
-                            <div className="class-bits">
-                                <div className="bit-segment" style={{ width: '100%', background: '#5c5c5c' }}>
-                                    <div style={{ width: `${(cls.networkBits / 32) * 100}%`, background: '#1890ff', height: '100%' }}></div>
-                                </div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-
-                {/* 2. 可视化 IP 结构图 */}
-                <div className="ip-structure-visual">
-                    <h3><PartitionOutlined style={{ marginRight: 8 }} /> IP结构可视化</h3>
-
-                    <div className="structure-bar-container">
-                        {/* 刻度背景 */}
-                        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex' }}>
-                            {[...Array(4)].map((_, i) => (
-                                <div key={i} style={{ flex: 1, borderRight: i < 3 ? '1px dashed rgba(255,255,255,0.1)' : 'none' }}></div>
-                            ))}
-                        </div>
-
-                        {/* 实际的 IP 条 */}
-                        <div className="structure-bar">
-                            <div
-                                className="structure-segment"
-                                style={{
-                                    width: `${(maskBits / 32) * 100}%`,
-                                    background: 'linear-gradient(90deg, #1890ff, #36cfc9)'
-                                }}
-                            >
-                                <span className="structure-label">网络位 ({maskBits})</span>
-                            </div>
-                            <div
-                                className="structure-segment"
-                                style={{
-                                    width: `${((32 - maskBits) / 32) * 100}%`,
-                                    background: 'linear-gradient(90deg, #52c41a, #a0d911)'
-                                }}
-                            >
-                                <span className="structure-label">主机位 ({32 - maskBits})</span>
-                            </div>
-                        </div>
-
-                        {/* 显示对应的 IP 八位组数值 */}
-                        <div style={{ display: 'flex', marginTop: 8 }}>
-                            {ipOctets.map((octet, i) => (
-                                <div key={i} style={{ flex: 1, textAlign: 'center' }}>
-                                    <span className="octet-value">{octet}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* 滑动调整掩码 */}
-                    <div className="subnet-slider-container">
-                        <span style={{ color: '#fff', marginRight: 12 }}>子网掩码 / {maskBits}</span>
-                        <Slider
-                            min={selectedClass === 'A' ? 8 : selectedClass === 'B' ? 16 : selectedClass === 'C' ? 24 : 1}
-                            max={30}
-                            value={maskBits}
-                            onChange={(val) => setMaskBits(val)}
-                            tooltipVisible
-                        />
-                    </div>
-                </div>
-
-                {/* 3. 输入与计算结果展示 */}
-                <Row gutter={24}>
-                    <Col span={12}>
-                        <div className="ip-calculator">
-                            <h3><CalculatorOutlined style={{ marginRight: 8 }} /> 参数设置</h3>
-                            <div className="ip-input-group">
-                                <label>IP地址:</label>
-                                {ipOctets.map((octet, index) => (
-                                    <React.Fragment key={index}>
-                                        <Input
-                                            className="ip-octet"
-                                            value={octet}
-                                            onChange={(e) => {
-                                                const newOctets = [...ipOctets];
-                                                const val = e.target.value.replace(/\D/g, '');
-                                                newOctets[index] = val.slice(0, 3);
-                                                if (parseInt(val) > 255) newOctets[index] = '255';
-                                                setIpOctets(newOctets);
-                                            }}
-                                            maxLength={3}
-                                        />
-                                        {index < 3 && <span className="ip-dot">.</span>}
-                                    </React.Fragment>
-                                ))}
-                            </div>
-                        </div>
-                    </Col>
-
-                    <Col span={12}>
-                        {calculatedResults && (
-                            <div className="ip-results" style={{ marginTop: 0 }}>
-                                <div className="ip-result-row">
-                                    <span className="label">网络地址</span>
-                                    <span className="value">{calculatedResults.networkAddress}</span>
-                                </div>
-                                <div className="ip-result-row">
-                                    <span className="label">广播地址</span>
-                                    <span className="value">{calculatedResults.broadcastAddress}</span>
-                                </div>
-                                <div className="ip-result-row">
-                                    <span className="label">可用主机数</span>
-                                    <span className="value" style={{ color: '#2ecc71', fontSize: 16 }}>
-                                        {calculatedResults.totalHosts.toLocaleString()}
-                                    </span>
-                                </div>
-                            </div>
-                        )}
-                    </Col>
-                </Row>
-
-
-                {/* 4. 子网划分可视化 (仅当掩码 > 默认掩码时显示) */}
-                {(() => {
-                    const defaultBits = selectedClass === 'A' ? 8 : selectedClass === 'B' ? 16 : selectedClass === 'C' ? 24 : 0;
-                    const borrowed = maskBits - defaultBits;
-                    if (borrowed > 0 && borrowed <= 8) {
-                        const subnets = Math.pow(2, borrowed);
-                        return (
-                            <div style={{ marginTop: 24 }}>
-                                <h3><AppstoreOutlined style={{ marginRight: 8 }} /> 子网划分演示 (借用 {borrowed} 位)</h3>
-                                <p style={{ color: 'rgba(255,255,255,0.6)' }}>
-                                    将一个 Class {selectedClass} 网络划分为 {subnets} 个子网
-                                </p>
-                                <div className="subnet-visualizer">
-                                    {[...Array(Math.min(subnets, 64))].map((_, i) => (
-                                        <Tooltip key={i} title={`子网 #${i + 1}`}>
-                                            <div className="subnet-block">
-                                                {i + 1}
-                                            </div>
-                                        </Tooltip>
-                                    ))}
-                                    {subnets > 64 && <div style={{ color: '#fff', padding: 8 }}>... 共 {subnets} 个</div>}
-                                </div>
-                            </div>
-                        );
-                    }
-                })()}
-
+        <LabPanel title="二进制开关" className="span-full" extra={<span className="lab-muted">已完成 {Math.min(score, 3)}/3</span>}>
+            <div className="ip-target">拼出 <strong>{target}</strong></div>
+            <div className="ip-switches">
+                {bits.map((b, i) => (
+                    <button key={i} type="button" className={`ip-switch${b ? ' is-on' : ''}`} onClick={() => toggle(i)}>
+                        <span className="ip-switch-bit">{b}</span>
+                        <span className="ip-switch-weight">{WEIGHTS[i]}</span>
+                    </button>
+                ))}
             </div>
+            <div className="ip-sum">
+                {bits.some(Boolean) ? WEIGHTS.filter((_, i) => bits[i]).join(' + ') : '0'} = <strong>{value}</strong>
+            </div>
+        </LabPanel>
+    );
+};
 
-            {/* 右侧：辅助工具与知识 */}
-            <div className="ip-section" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+/* ---------- 子网计算与同网段判断 ---------- */
+const makeQuestion = () => {
+    const bits = [16, 24, 24, 26, 28][rand(0, 4)];
+    const a = [192, 168, rand(0, 9), rand(1, 254)];
+    const same = Math.random() < 0.5;
+    const block = 2 ** (32 - bits);
+    const net = (toInt(a) & maskInt(bits)) >>> 0;
+    const otherNet = same ? net : (net + block * rand(1, 3)) >>> 0;
+    let b;
+    do {
+        b = toOctets((otherNet + rand(1, block - 2)) >>> 0);
+    } while (b[3] === 0 || b[3] === 255 || b.join('.') === a.join('.'));
+    return { a, b, bits, same };
+};
 
-                {/* 知识点 */}
-                <div style={{
-                    marginBottom: 24, padding: 16, background: 'rgba(255,255,255,0.05)', borderRadius: 8
-                }}>
-                    <h4 style={{ color: '#00d4ff', marginBottom: 12 }}>📚 知识点</h4>
-                    <ul style={{ color: 'rgba(255,255,255,0.8)', lineHeight: 2, paddingLeft: 20 }}>
-                        <li><strong>网络位</strong>: 决定网段归属</li>
-                        <li><strong>主机位</strong>: 决定网段内容量</li>
-                        <li><strong>CIDR</strong>: 通过掩码长度 /N 灵活划分</li>
-                    </ul>
+const SubnetActivity = () => {
+    const { done } = useLab();
+    const [ipText, setIpText] = useState('192.168.1.100');
+    const [bits, setBits] = useState(24);
+    const [question, setQuestion] = useState(makeQuestion);
+    const [streak, setStreak] = useState(0);
+    const [feedback, setFeedback] = useState(null);
+
+    const ip = parseIp(ipText);
+    const calc = useMemo(() => {
+        if (!ip) return null;
+        const mask = maskInt(bits);
+        const net = (toInt(ip) & mask) >>> 0;
+        const bc = (net | (~mask >>> 0)) >>> 0;
+        const hosts = bits >= 31 ? 0 : 2 ** (32 - bits) - 2;
+        return { mask, net, bc, hosts, first: hosts ? net + 1 : null, last: hosts ? bc - 1 : null };
+    }, [ip, bits]);
+    const ipBits = ip ? ip.map(o => o.toString(2).padStart(8, '0')).join('') : '';
+
+    const answer = guessSame => {
+        const ok = guessSame === question.same;
+        const mask = maskInt(question.bits);
+        setFeedback({ ok, netA: fmt(toInt(question.a) & mask), netB: fmt(toInt(question.b) & mask) });
+        const s = ok ? streak + 1 : 0;
+        setStreak(s);
+        if (s >= 3) done('subnet');
+    };
+    const next = () => { setQuestion(makeQuestion()); setFeedback(null); };
+
+    return (
+        <>
+            <LabPanel title="子网计算器" className="span-full">
+                <div className="lab-form-row">
+                    <div className="lab-field">
+                        <label>IP 地址</label>
+                        <Input value={ipText} onChange={e => setIpText(e.target.value)} status={ip ? '' : 'error'} style={{ width: 170 }} />
+                    </div>
+                    <div className="lab-field grow">
+                        <label>前缀长度 /{bits}（子网掩码 {fmt(maskInt(bits))}）</label>
+                        <Slider min={8} max={30} value={bits} onChange={setBits} />
+                    </div>
                 </div>
-
-                {/* 灯泡游戏 (保留但精简，作为辅助练习) */}
-                <div className="binary-game" style={{ flex: 1 }}>
-                    <h3><BulbOutlined style={{ marginRight: 8 }} /> 二进制练习</h3>
-                    <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>点击灯泡组合数值</p>
-                    <div className="binary-byte" style={{ transform: 'scale(0.9)' }}>
-                        {bulbs.map((bit, index) => (
-                            <Tooltip key={index} title={`权值: ${Math.pow(2, 7 - index)}`}>
-                                <div
-                                    className={`binary-bulb ${bit === 1 ? 'on' : ''}`}
-                                    onClick={() => toggleBulb(index)}
-                                    style={{ width: 40, height: 60 }}
-                                >
-                                    <span className="value" style={{ fontSize: 18 }}>{bit}</span>
-                                    <span className="weight">{Math.pow(2, 7 - index)}</span>
-                                </div>
-                            </Tooltip>
+                {ip && (
+                    <div className="ip-bitbar">
+                        {ipBits.split('').map((b, i) => (
+                            <span key={i} className={`${i < bits ? 'is-net' : 'is-host'}${i % 8 === 7 && i < 31 ? ' is-gap' : ''}`}>{b}</span>
                         ))}
                     </div>
-                    <div className="binary-result">
-                        <span className="label">十进制:</span>
-                        <span className="value">{binaryToDecimal()}</span>
+                )}
+                <div className="ip-legend"><span className="is-net" />网络位 {bits} 位<span className="is-host" />主机位 {32 - bits} 位</div>
+                {calc && (
+                    <div className="lab-stats-row">
+                        <LabStat label="网络地址" value={fmt(calc.net)} />
+                        <LabStat label="广播地址" value={fmt(calc.bc)} />
+                        <LabStat label="可用主机范围" value={calc.hosts ? `${fmt(calc.first)} ～ ${fmt(calc.last)}` : '无'} />
+                        <LabStat label="可用主机数" value={calc.hosts} tone="good" />
                     </div>
-                    <div style={{ marginTop: 12, display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
-                        <Button size="small" onClick={() => setBulbs([1, 1, 0, 0, 0, 0, 0, 0])}>192 (C类)</Button>
-                        <Button size="small" onClick={() => setBulbs([1, 1, 1, 1, 1, 1, 1, 1])}>255 (掩码)</Button>
-                        <Button size="small" onClick={() => setBulbs([0, 0, 0, 0, 0, 0, 0, 0])}>重置</Button>
-                    </div>
-                </div>
+                )}
+            </LabPanel>
 
-                {/* IPv4 vs IPv6 对比精简版 */}
-                <div style={{ marginTop: 24 }}>
-                    <h3><SwapOutlined style={{ marginRight: 8 }} /> IPv4 vs IPv6</h3>
-                    <Table
-                        dataSource={comparisonData}
-                        columns={comparisonColumns}
-                        pagination={false}
-                        size="small"
-                        showHeader={false}
-                        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 8 }}
-                    />
+            <LabPanel title="同一网段吗？" className="span-full" extra={<span className="lab-muted">连续答对 {Math.min(streak, 3)}/3 <LabHint title="分别算出两台主机的网络地址再比较" /></span>}>
+                <div className="ip-question">
+                    <code>{question.a.join('.')}/{question.bits}</code>
+                    <span className="lab-muted">和</span>
+                    <code>{question.b.join('.')}/{question.bits}</code>
                 </div>
+                {!feedback ? (
+                    <div className="lab-actions">
+                        <Button onClick={() => answer(true)}>同一网段</Button>
+                        <Button onClick={() => answer(false)}>不同网段</Button>
+                    </div>
+                ) : (
+                    <div className="lab-actions">
+                        <span className={feedback.ok ? 'lab-good' : 'lab-bad'}>
+                            {feedback.ok ? '答对了' : '答错了'}：网络地址 {feedback.netA} 和 {feedback.netB}
+                        </span>
+                        <Button type="primary" onClick={next}>下一题</Button>
+                    </div>
+                )}
+            </LabPanel>
+        </>
+    );
+};
+
+/* ---------- IPv6 ---------- */
+const compressV6 = groups => {
+    const short = groups.map(g => g.replace(/^0+(?=.)/, '').toLowerCase());
+    let best = { start: -1, len: 0 };
+    for (let i = 0; i < 8;) {
+        if (short[i] !== '0') { i += 1; continue; }
+        let j = i;
+        while (j < 8 && short[j] === '0') j += 1;
+        if (j - i > best.len && j - i >= 2) best = { start: i, len: j - i };
+        i = j;
+    }
+    if (best.start < 0) return short.join(':');
+    return `${short.slice(0, best.start).join(':')}::${short.slice(best.start + best.len).join(':')}`;
+};
+const randomV6 = () => {
+    const groups = Array.from({ length: 8 }, () => rand(0, 65535).toString(16).padStart(4, '0'));
+    const start = rand(2, 4);
+    const len = rand(2, 3);
+    for (let i = start; i < start + len; i++) groups[i] = '0000';
+    groups[0] = '2001';
+    groups[1] = `0${rand(0, 15).toString(16)}b8`;
+    return groups;
+};
+
+const V6Activity = () => {
+    const { done } = useLab();
+    const [groups, setGroups] = useState(randomV6);
+    const [input, setInput] = useState('');
+    const [result, setResult] = useState(null);
+    const answer = compressV6(groups);
+
+    const check = () => {
+        const ok = input.trim().toLowerCase() === answer;
+        setResult(ok);
+        if (ok) done('v6');
+    };
+    const next = () => { setGroups(randomV6()); setInput(''); setResult(null); };
+
+    return (
+        <>
+            <LabPanel title="IPv6 简写" className="span-full" extra={<LabHint title="每组开头的 0 可以省略；连续的全 0 组用一次 :: 代替" />}>
+                <div className="ip-v6-full">
+                    {groups.map((g, i) => <code key={i} className={g === '0000' ? 'is-zero' : ''}>{g}</code>)}
+                </div>
+                <div className="lab-form-row">
+                    <Input value={input} onChange={e => { setInput(e.target.value); setResult(null); }} onPressEnter={check} placeholder="写出简写形式" style={{ maxWidth: 360, fontFamily: 'Consolas, monospace' }} />
+                    <Button type="primary" icon={<CheckOutlined />} onClick={check}>检查</Button>
+                    <Button icon={<ReloadOutlined />} onClick={next}>换一个</Button>
+                </div>
+                {result !== null && (
+                    <div className={result ? 'lab-good' : 'lab-bad'} style={{ marginTop: 10 }}>
+                        {result ? '正确' : <>不对，答案是 <code>{answer}</code></>}
+                    </div>
+                )}
+            </LabPanel>
+            <LabPanel title="IPv4 和 IPv6" className="span-full">
+                <table className="lab-table">
+                    <thead><tr><th /><th>IPv4</th><th>IPv6</th></tr></thead>
+                    <tbody>
+                        <tr><td>长度</td><td>32 位</td><td>128 位</td></tr>
+                        <tr><td>地址数量</td><td>约 43 亿</td><td>约 3.4 × 10<sup>38</sup></td></tr>
+                        <tr><td>写法</td><td>4 段十进制，用 . 分隔</td><td>8 组十六进制，用 : 分隔</td></tr>
+                        <tr><td>例子</td><td><code>192.168.1.1</code></td><td><code>2001:db8::1</code></td></tr>
+                    </tbody>
+                </table>
+            </LabPanel>
+        </>
+    );
+};
+
+const IPAddressLab = () => {
+    const [tab, setTab] = useState('binary');
+    return (
+        <div>
+            <Segmented
+                className="lab-tabs"
+                value={tab}
+                onChange={setTab}
+                options={[
+                    { label: '1 二进制', value: 'binary' },
+                    { label: '2 子网与网段', value: 'subnet' },
+                    { label: '3 IPv6', value: 'v6' },
+                ]}
+            />
+            <div className="lab-grid">
+                {tab === 'binary' && <BinaryActivity />}
+                {tab === 'subnet' && <SubnetActivity />}
+                {tab === 'v6' && <V6Activity />}
             </div>
         </div>
     );
