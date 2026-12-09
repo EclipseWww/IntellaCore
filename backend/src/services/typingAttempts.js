@@ -16,4 +16,16 @@ async function isTypingAttemptLocked({ userId, lessonId, activityId, models = {}
   return !!(await TypingRecord.exists({ userId, lessonId, activityId }));
 }
 
-module.exports = { isTypingAttemptLocked };
+/** 课时打字活动的目标速度和正确率（以教师设置为准，不用前端传来的值）；找不到返回 null。 */
+async function getLessonTypingTargets({ lessonId, activityId, models = {} }) {
+  if (!lessonId || !activityId) return null;
+  const Lesson = models.Lesson || require('../models/Lesson');
+  const lesson = await Lesson.findById(lessonId)
+    .select('activities._id activities.typingSettings.targetSpeed activities.typingSettings.targetAccuracy').lean();
+  const activity = (lesson?.activities || []).find(item => String(item._id) === String(activityId));
+  const settings = activity?.typingSettings;
+  if (!settings) return null;
+  return { targetSpeed: settings.targetSpeed, targetAccuracy: settings.targetAccuracy };
+}
+
+module.exports = { isTypingAttemptLocked, getLessonTypingTargets };

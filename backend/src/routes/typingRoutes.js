@@ -340,6 +340,9 @@ router.delete('/texts/:id', auth, teacherOnly, typingController.deleteText);
  */
 router.post('/records', auth, typingController.recordTyping);
 
+// 开始打字：服务器记下开始时间并返回令牌，提交记录时必须带上
+router.post('/sessions', auth, typingController.startSession);
+
 /**
  * @swagger
  * /api/typing/records:

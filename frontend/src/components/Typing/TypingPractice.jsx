@@ -8,6 +8,9 @@ import { formatPoints } from '../../utils/points';
 
 const { Title, Text, Paragraph } = Typography;
 
+// 一次输入事件最多新增的字数：输入法整句上屏不会超过这个数，超过视为粘贴
+const MAX_INSERT_PER_INPUT = 30;
+
 const TypingPractice = ({
   text = null,                    // 练习文本内容
   targetSpeed = 30,               // 目标速度（默认30字/分钟）
@@ -37,6 +40,7 @@ const TypingPractice = ({
   const practiceStartTime = useRef(null);
   const recordRef = useRef(null);
   const lastConfirmedLength = useRef(0); // 跟踪最后一次确认的输入长度
+  const sessionRef = useRef(null); // 服务器开始计时的令牌（Promise）
   const [historicalRecord, setHistoricalRecord] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const userInputRef = useRef(''); // 添加ref用于跟踪最新的输入值，避免闭包问题
@@ -293,7 +297,11 @@ const TypingPractice = ({
     const isPassed = finalSpeed >= targetSpeed && currentAccuracy >= targetAccuracy;
 
     try {
+      const session = await sessionRef.current;
+      if (!session?.sessionToken) throw new Error('练习已失效，请重新开始');
+
       const recordData = {
+        sessionToken: session.sessionToken,
         textId: effectiveTextId,
         lessonId: mode === 'lesson' ? lessonId : null,
         activityId: mode === 'lesson' ? activityId : null,
@@ -323,11 +331,11 @@ const TypingPractice = ({
         }
       }
 
-      // 返回完整的响应结果，包括后端返回的message和积分信息
+      // 成绩以服务器计算为准
       return {
-        speed: finalSpeed,
-        accuracy: currentAccuracy,
-        isPassed: isPassed,
+        speed: response?.speed ?? finalSpeed,
+        accuracy: response?.accuracy ?? currentAccuracy,
+        isPassed: response?.isPassed ?? isPassed,
         recordId: response?.recordId,
         message: response?.message,
         shouldSave: response?.shouldSave,
@@ -349,6 +357,7 @@ const TypingPractice = ({
     userInputRef.current = ''; // 重置inputRef
     setStartTime(null);
     practiceStartTime.current = null;
+    sessionRef.current = null;
     recordRef.current = null;  // 清除记录ID
     setStats({ wpm: 0, accuracy: 0 });
     setTypingErrors(0); // 重置错误计数
@@ -423,6 +432,8 @@ const TypingPractice = ({
   const startTimer = useCallback(() => {
     if (!practiceStartTime.current) {
       practiceStartTime.current = Date.now();
+      const sessionTextId = mode === 'lesson' ? propTextId : currentTextId;
+      sessionRef.current = typingAPI.startSession(sessionTextId).catch(() => null);
 
       // 初始更新一次统计数据
       updateTypingStats();
@@ -447,6 +458,7 @@ const TypingPractice = ({
             setIsSubmitting(true);
             // 不再更新统计数据，由submitRecord直接计算最终速度
             submitRecord().then(response => {
+              if (!response) return; // 提交失败已提示
               if (onComplete) {
                 onComplete({
                   speed: response.speed,
@@ -540,7 +552,7 @@ const TypingPractice = ({
         }
       }, 200);
     }
-  }, [timeLimit, submitRecord, onComplete, mode, isSubmitting, historicalRecord, targetSpeed, userInput, lastValidSpeed]);
+  }, [timeLimit, submitRecord, onComplete, mode, propTextId, currentTextId, isSubmitting, historicalRecord, targetSpeed, userInput, lastValidSpeed]);
 
   // 检查文本是否完成
   const checkTextCompletion = useCallback((input) => {
@@ -613,6 +625,7 @@ const TypingPractice = ({
       submitRecord().then(response => {
         // 标记为已完成，保留输入内容让学生看到自己的输入已被提交
         setIsCompleted(true);
+        if (!response) return; // 提交失败已提示
 
         if (response?.isPassed) {
           setCompletionResult({
@@ -715,6 +728,12 @@ const TypingPractice = ({
   const handleInputChange = useCallback((e) => {
     const input = e.target.value;
     if (remainingTime === 0) return;
+
+    // 一次多出很多字是粘贴（绕过了粘贴拦截），不接受
+    if (input.length - userInputRef.current.length > MAX_INSERT_PER_INPUT) {
+      notification.warning({ message: '不允许粘贴', placement: 'topRight', duration: 3 });
+      return;
+    }
 
     setUserInput(input);
     userInputRef.current = input; // 同步更新ref

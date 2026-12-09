@@ -8,7 +8,11 @@ const roster = require('../services/classRoster');
 const Achievement = require('../models/Achievement');
 const PointsManager = require('../utils/pointsManager');
 const mongoose = require('mongoose');
-const { isTypingAttemptLocked } = require('../services/typingAttempts');
+const { isTypingAttemptLocked, getLessonTypingTargets } = require('../services/typingAttempts');
+const typingSession = require('../services/typingSession');
+
+const DEFAULT_TARGET_SPEED = 30;
+const DEFAULT_TARGET_ACCURACY = 90;
 
 // 文本管理
 exports.createText = async (req, res) => {
@@ -100,34 +104,59 @@ exports.deleteText = async (req, res) => {
   }
 };
 
-// 统一接口处理打字记录的创建和更新
-exports.recordTyping = async (req, res) => {
-  logger.info('接收到的请求体:', req.body);
+// 开始打字：服务器记下开始时间，返回令牌，提交时凭令牌计算用时
+exports.startSession = async (req, res) => {
   try {
-    const { textId, input, duration, targetSpeed, targetAccuracy, lessonId, activityId, timeLimit, speed, accuracy, isPassed } = req.body;
+    const { textId } = req.body || {};
+    if (!textId || !(await TypingText.exists({ _id: textId }))) {
+      return res.status(404).json({ message: '文本不存在' });
+    }
+    res.json({ sessionToken: typingSession.createSessionToken({ userId: req.user._id, textId }) });
+  } catch (error) {
+    logger.error('开始打字练习失败', { error: error.message });
+    res.status(500).json({ message: error.message });
+  }
+};
 
-    // 获取文本内容
+// 统一接口处理打字记录的创建和更新
+// 速度、正确率、是否达标都由服务器按原文和服务器计时重新计算，不使用前端上报的数值
+exports.recordTyping = async (req, res) => {
+  try {
+    const { textId, input, duration, lessonId, activityId, confirmedLength, sessionToken } = req.body;
+
     const text = await TypingText.findById(textId);
     if (!text) {
       logger.warn('文本不存在', { textId });
       return res.status(404).json({ message: '文本不存在' });
     }
 
-    // 记录输入和文本内容
-    logger.info('输入内容:', input);
-    logger.info('文本内容:', text.content);
+    const serverStart = typingSession.verifySessionToken(sessionToken, { userId: req.user._id, textId });
+    if (!serverStart) {
+      return res.status(400).json({ message: '练习已失效，请重新开始', shouldSave: false });
+    }
 
-    // 使用前端传来的速度和准确率，不再由后端计算
-    logger.info('前端计算的速度和准确率:', { speed, accuracy, isPassed });
+    const { speed, accuracy, durationMs, plausible } = typingSession.scoreTyping({
+      input,
+      content: text.content,
+      confirmedLength,
+      serverElapsedMs: Date.now() - serverStart,
+      clientDurationMs: Number(duration)
+    });
 
-    // 使用服务器时间作为结束时间
+    if (!plausible) {
+      logger.warn('打字速度异常，拒绝记录', {
+        userId: req.user._id, textId, speed, clientSpeed: req.body.speed, durationMs
+      });
+      return res.status(422).json({ message: '成绩异常，未记录', shouldSave: false, isAbnormal: true });
+    }
+
     const endTime = new Date();
-    // 根据duration计算开始时间
-    const startTime = new Date(endTime.getTime() - (duration || 0));
+    const startTime = new Date(endTime.getTime() - durationMs);
 
-    // 记录练习时长（秒），使用服务器计算的时间
-    const practiceTimeInSeconds = (duration || 0) / 1000;
-    logger.info('练习时长(秒):', practiceTimeInSeconds);
+    const lessonTargets = await getLessonTypingTargets({ lessonId, activityId });
+    const targetSpeed = lessonTargets?.targetSpeed || DEFAULT_TARGET_SPEED;
+    const targetAccuracy = lessonTargets?.targetAccuracy ?? DEFAULT_TARGET_ACCURACY;
+    const isPassed = speed >= targetSpeed && accuracy >= targetAccuracy;
 
     // 考核模式（只允许完成一次）：已有记录时拒绝再次提交
     if (lessonId && activityId && req.user.role === 'student'
@@ -168,7 +197,6 @@ exports.recordTyping = async (req, res) => {
       speed,
       accuracy,
       targetSpeed,
-      targetAccuracy,
       targetAccuracy,
       isPassed,
       input // 保存用户输入

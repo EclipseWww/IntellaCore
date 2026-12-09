@@ -1087,6 +1087,11 @@ export const typingAPI = {
   },
 
   // 练习记录 - 学生端
+  startSession: async (textId) => {
+    const response = await api.post('/typing/sessions', { textId });
+    return response.data;
+  },
+
   recordTyping: async (recordData) => {
     const response = await api.post('/typing/records', recordData);
     return response.data;
