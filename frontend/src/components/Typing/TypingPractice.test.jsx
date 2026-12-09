@@ -8,6 +8,11 @@ jest.mock('../../services/api', () => ({
 }));
 jest.mock('../../services/achievementService', () => ({ refreshPointBalance: jest.fn() }));
 jest.mock('./TypingLeaderboard', () => () => null);
+// jsdom 里脚本派发的事件都是 isTrusted=false，这里按真实键盘输入处理，只检查 inputType（isTrusted 在 typingGuard.test 里测）
+jest.mock('./typingGuard', () => {
+  const actual = jest.requireActual('./typingGuard');
+  return { ...actual, isBlockedInput: (e, added) => actual.isBlockedInput({ inputType: e.inputType }, added) };
+});
 
 const TEXT = '春眠不觉晓处处闻啼鸟夜来风雨声花落知多少春眠不觉晓处处闻啼鸟夜来风雨声花落知多少';
 
@@ -25,11 +30,13 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
 
 const textarea = () => container.querySelector('textarea');
-async function type(value) {
+async function type(value, inputType = 'insertText') {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
   await act(async () => {
     setter.call(textarea(), value);
-    textarea().dispatchEvent(new Event('input', { bubbles: true }));
+    const event = new Event('input', { bubbles: true });
+    Object.defineProperty(event, 'inputType', { value: inputType });
+    textarea().dispatchEvent(event);
   });
 }
 async function renderLesson() {
@@ -38,9 +45,9 @@ async function renderLesson() {
   });
 }
 
-test('a large chunk inserted in one input (paste with the listener removed) is ignored', async () => {
+test('pasting with the paste listener removed is ignored, even a short piece', async () => {
   await renderLesson();
-  await type(TEXT);
+  await type(TEXT.slice(0, 3), 'insertFromPaste');
   expect(textarea().value).toBe('');
   expect(typingAPI.startSession).not.toHaveBeenCalled();
   expect(typingAPI.recordTyping).not.toHaveBeenCalled();
@@ -53,4 +60,11 @@ test('typing starts a server session and submits its token', async () => {
   expect(typingAPI.startSession).toHaveBeenCalledWith('t1');
   expect(typingAPI.recordTyping).toHaveBeenCalledTimes(1);
   expect(typingAPI.recordTyping.mock.calls[0][0].sessionToken).toBe('token-1');
+});
+
+test('copying the displayed text gives hidden marks that do not match the original', async () => {
+  await renderLesson();
+  const shown = [...container.querySelectorAll('div.ant-typography')].find(el => el.textContent.startsWith('春')).textContent;
+  expect(shown).not.toBe(TEXT);
+  expect(shown.replace(/\u200C/g, '')).toBe(TEXT);
 });

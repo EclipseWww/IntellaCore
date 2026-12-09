@@ -5,11 +5,9 @@ import TypingLeaderboard from './TypingLeaderboard';
 import { typingAPI } from '../../services/api';
 import { refreshPointBalance } from '../../services/achievementService';
 import { formatPoints } from '../../utils/points';
+import { isBlockedInput, markText } from './typingGuard';
 
 const { Title, Text, Paragraph } = Typography;
-
-// 一次输入事件最多新增的字数：输入法整句上屏不会超过这个数，超过视为粘贴
-const MAX_INSERT_PER_INPUT = 30;
 
 const TypingPractice = ({
   text = null,                    // 练习文本内容
@@ -33,7 +31,6 @@ const TypingPractice = ({
   const [isComposing, setIsComposing] = useState(false);
   const [remainingTime, setRemainingTime] = useState(timeLimit);
   const [stats, setStats] = useState({ wpm: 0, accuracy: 0 });
-  const [typingErrors, setTypingErrors] = useState(0); // 添加错误计数
   const timerRef = useRef(null);
   const statsTimerRef = useRef(null); // 添加统计更新定时器引用
   const lastStatsUpdate = useRef(0);
@@ -360,7 +357,6 @@ const TypingPractice = ({
     sessionRef.current = null;
     recordRef.current = null;  // 清除记录ID
     setStats({ wpm: 0, accuracy: 0 });
-    setTypingErrors(0); // 重置错误计数
     lastConfirmedLength.current = 0; // 重置确认的输入长度
     setRemainingTime(timeLimit);
     setIsSubmitting(false); // 重置提交状态，确保下一次练习可以正常提交
@@ -565,7 +561,6 @@ const TypingPractice = ({
     const textChunks = [];
     const textArr = currentText.split('');
     let currentChunk = { color: 'inherit', text: '' };
-    let errors = 0;
 
     // 当处于中文输入法组合状态时，只检查已确认的部分
     const inputToRender = isComposing ? userInput.substring(0, lastConfirmedLength.current) : userInput;
@@ -576,10 +571,6 @@ const TypingPractice = ({
 
       if (i < inputToRender.length) {
         color = inputToRender[i] === char ? '#52c41a' : '#ff4d4f';
-        // 统计错误
-        if (color === '#ff4d4f') {
-          errors++;
-        }
       }
 
       if (color === currentChunk.color) {
@@ -596,9 +587,6 @@ const TypingPractice = ({
       textChunks.push(currentChunk);
     }
 
-    // 更新错误计数
-    setTypingErrors(errors);
-
     return textChunks.map((chunk, index) => (
       <Text
         key={index}
@@ -612,7 +600,7 @@ const TypingPractice = ({
           msUserSelect: 'none'
         }}
       >
-        {chunk.text}
+        {markText(chunk.text)}
       </Text>
     ));
   }, [currentText, userInput, isComposing]);
@@ -729,8 +717,8 @@ const TypingPractice = ({
     const input = e.target.value;
     if (remainingTime === 0) return;
 
-    // 一次多出很多字是粘贴（绕过了粘贴拦截），不接受
-    if (input.length - userInputRef.current.length > MAX_INSERT_PER_INPUT) {
+    // 粘贴、拖放或脚本造出来的输入（绕过了粘贴拦截），不接受
+    if (isBlockedInput(e.nativeEvent, input.length - userInputRef.current.length)) {
       notification.warning({ message: '不允许粘贴', placement: 'topRight', duration: 3 });
       return;
     }
