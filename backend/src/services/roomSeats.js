@@ -73,8 +73,8 @@ function normalizeSeats(rawSeats, rows, cols) {
     const col = Number(raw.col);
     if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || col < 0) continue;
     if (row >= rows || col >= cols) continue;
-    if (!isValidIp(ip)) return { error: `IP 地址格式不正确：${ip}` };
-    if (ips.has(ip)) return { error: `IP ${ip} 登记了不止一个座位` };
+    if (!isValidIp(ip)) return { error: `IP 格式不正确：${ip}` };
+    if (ips.has(ip)) return { error: `${ip} 登记了不止一个座位` };
     const cell = `${row},${col}`;
     if (cells.has(cell)) return { error: `座位 ${seatLabel(row, col)} 登记了不止一个 IP` };
     ips.add(ip);
@@ -190,7 +190,7 @@ async function checkStudentSeat(classOrId, ip, seat) {
     if (!room) return null;
     const value = normalizeIp(ip);
     const taken = (room.seats || []).find(s => s.row === pos.row && s.col === pos.col && isConfirmed(s));
-    if (taken && taken.ip !== value) return `${seat} 是另一台电脑的座位，请选择你现在坐的位置`;
+    if (taken && taken.ip !== value) return `${seat} 是另一台电脑的座位`;
     return null;
   } catch (error) {
     logger.warn('检查学生选座失败', { error: error.message });
@@ -473,7 +473,7 @@ async function registerComputer(roomId, ip, seat, { replace = false, note } = {}
   const pos = parseSeatLabel(seat);
   const room = await ClassroomLayout.findById(roomId).select('name rows cols seats').lean();
   if (!room || !pos || !inRoom(room, pos.row, pos.col)) return { error: '座位不存在' };
-  if (!isValidIp(value)) return { error: '无法识别这台电脑的 IP' };
+  if (!isValidIp(value)) return { error: '无法识别本机 IP' };
 
   const cellSeat = (room.seats || []).find(s => s.row === pos.row && s.col === pos.col);
   if (!replace && isConfirmed(cellSeat) && cellSeat.ip !== value) {

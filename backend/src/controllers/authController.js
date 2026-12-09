@@ -425,7 +425,7 @@ const authController = {
         }
         const roomSeats = require('../services/roomSeats');
         if (req.user.role === 'student' && seatClass.skipSeatSelection) {
-          return res.status(403).json({ message: '本班不需要选座位，座位由老师安排' });
+          return res.status(403).json({ message: '座位由老师安排' });
         }
         // 学生自己选座位：这个座位已确认是另一台电脑时不能选
         const wrongSeat = req.user.role === 'student' && await roomSeats.checkStudentSeat(seatClass, getClientIp(req), seatNumber);
@@ -495,7 +495,7 @@ const authController = {
       const roomSeats = require('../services/roomSeats');
       const adminClass = targetUser.classId ? await Class.findById(targetUser.classId).select('type grade name skipSeatSelection selectedClassroomLayout').lean() : null;
       if (req.user.role === 'student' && adminClass && adminClass.skipSeatSelection) {
-        return res.status(403).json({ message: '本班不需要选座位，座位由老师安排' });
+        return res.status(403).json({ message: '座位由老师安排' });
       }
       const wrongSeat = req.user.role === 'student' && adminClass && await roomSeats.checkStudentSeat(adminClass._id, getClientIp(req), seatNumber);
       if (wrongSeat) return res.status(400).json({ message: wrongSeat });

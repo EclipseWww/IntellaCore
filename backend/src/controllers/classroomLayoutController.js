@@ -29,7 +29,7 @@ async function prepareSeats(roomId, rawSeats, rows, cols) {
   const result = roomSeats.normalizeSeats(rawSeats, rows, cols);
   if (result.error) return result;
   const used = await roomSeats.ipsUsedByOtherRooms(roomId, result.seats.map(s => s.ip));
-  if (used.length) return { error: `IP ${used[0].ip} 已登记在机房“${used[0].roomName}”` };
+  if (used.length) return { error: `${used[0].ip} 已在“${used[0].roomName}”` };
   return result;
 }
 
@@ -171,7 +171,7 @@ exports.deleteLayout = async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: '机房不存在' });
     const using = await Class.countDocuments({ selectedClassroomLayout: req.params.id, status: { $ne: 'archived' } });
     if (using > 0) {
-      return res.status(400).json({ message: `还有 ${using} 个班级在用这个机房，请先在这些班级的座位图里换成其他机房` });
+      return res.status(400).json({ message: `${using} 个班级正在使用` });
     }
     const layout = await ClassroomLayout.findByIdAndDelete(req.params.id);
     if (!layout) return res.status(404).json({ message: '机房不存在' });
@@ -222,7 +222,7 @@ exports.startRegistration = async (req, res) => {
       const candidate = String(require('crypto').randomInt(100000, 1000000));
       if (!await ClassroomLayout.exists(activeRegistration(candidate))) code = candidate;
     }
-    if (!code) return res.status(500).json({ message: '生成登记码失败，请重试' });
+    if (!code) return res.status(500).json({ message: '生成失败，请重试' });
     layout.registration = { code, expiresAt: new Date(now.getTime() + REGISTRATION_MS), startedBy: req.user._id };
     await layout.save();
     logger.info('开启电脑登记', { layoutId: layout._id, userId: req.user._id });
@@ -250,7 +250,7 @@ exports.stopRegistration = async (req, res) => {
 };
 
 const validCode = code => /^\d{6}$/.test(String(code || ''));
-const invalidCode = res => res.status(404).json({ message: '登记码无效或已过期，请老师在“机房管理”重新开启登记' });
+const invalidCode = res => res.status(404).json({ message: '登记码无效或已过期' });
 
 /**
  * 登记页（不需要登录，凭登记码）：机房座位、这台电脑的 IP 和登记情况。不返回其他电脑的 IP。

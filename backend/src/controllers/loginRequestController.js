@@ -192,7 +192,7 @@ const loginRequestController = {
 
             return res.json({
                 success: true,
-                message: seatMove ? `已同意登录请求，${seatMove.studentName} 的座位已调到 ${seatMove.seat}` : '已同意登录请求',
+                message: seatMove ? `已同意，${seatMove.studentName} → ${seatMove.seat}` : '已同意',
                 seatMoves: seatMove ? [seatMove] : []
             });
         } catch (error) {
@@ -312,7 +312,7 @@ const loginRequestController = {
 
             return res.json({
                 success: true,
-                message: `已同意 ${result.modifiedCount} 个登录请求${seatMoves.length ? `，${seatMoves.length} 人的座位已按电脑调整` : ''}`,
+                message: `已同意 ${result.modifiedCount} 个${seatMoves.length ? `，${seatMoves.length} 人座位已调整` : ''}`,
                 count: result.modifiedCount,
                 seatMoves
             });

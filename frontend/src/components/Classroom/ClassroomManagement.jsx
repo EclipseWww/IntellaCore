@@ -1174,7 +1174,7 @@ const ClassroomManagement = () => {
                         <div>原IP: <Text code>{item.oldIp || '未知'}</Text></div>
                         <div>新IP: <Text code>{item.newIp || '未知'}</Text></div>
                         {item.targetSeat && (
-                          <div style={{ marginTop: 4, color: '#389e0d' }}>同意后座位调到 <Text strong>{item.targetSeat}</Text></div>
+                          <div style={{ marginTop: 4, color: '#389e0d' }}>座位 → <Text strong>{item.targetSeat}</Text></div>
                         )}
                       </div>
                     )}
