@@ -6,6 +6,8 @@ import QuizQuestion from './QuizQuestion';
 import QuizResult from './QuizResult';
 import ReactMarkdown from 'react-markdown';
 
+const NO_SETTINGS = {};
+
 // 测验未开始、提交次数用完时的一行状态
 const statusLine = { padding: '16px 0', textAlign: 'center', color: '#8c8c8c', fontSize: 15 };
 
@@ -13,7 +15,7 @@ const { Title, Text, Paragraph } = Typography;
 
 const Quiz = ({
   quizId,
-  settings = {}, // 来自课时活动的设置
+  settings = NO_SETTINGS, // 来自课时活动的设置（默认值用固定对象，否则每次渲染都重新加载测验）
   mode = 'standalone', // standalone 或 embedded
   onComplete, // 完成回调
   isTeacher = false, // 添加教师角色标识
@@ -21,6 +23,9 @@ const Quiz = ({
   lessonId = null // 课时ID
 }) => {
   const [loading, setLoading] = useState(true);
+  // 测验加载不了时的状态：unpublished 测验未发布（草稿等），error 其他错误
+  const [unavailable, setUnavailable] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [quiz, setQuiz] = useState(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -46,10 +51,20 @@ const Quiz = ({
     const loadData = async () => {
       try {
         setLoading(true);
-        const [quizResponse, submissionsResponse] = await Promise.all([
-          quizAPI.quizzes.getById(quizId),
-          quizAPI.submissions.getByQuiz(quizId)
-        ]);
+        setUnavailable(null);
+        let quizResponse;
+        try {
+          quizResponse = await quizAPI.quizzes.getById(quizId);
+        } catch (error) {
+          // 学生打开未发布（草稿、已结束等）的测验，后端返回 403“测验未发布”：显示“测验未开始”，不弹错误
+          if (error.response?.status === 403 && /未发布/.test(error.response?.data?.message || '')) {
+            setQuiz(null);
+            setUnavailable('unpublished');
+            return;
+          }
+          throw error;
+        }
+        const submissionsResponse = await quizAPI.submissions.getByQuiz(quizId).catch(() => ({ data: [] }));
 
         // 处理测验数据
         const quizData = quizResponse.data || quizResponse;
@@ -128,7 +143,9 @@ const Quiz = ({
         // 设置尝试次数（只计算已完成的提交，不计算进行中的）
         setAttemptNumber(completedSubmissions.length);
       } catch (error) {
-        message.error(`加载测验数据失败: ${error.message}`);
+        setQuiz(null);
+        setUnavailable('error');
+        message.error(error.response?.data?.message || '测验加载失败');
       } finally {
         setLoading(false);
       }
@@ -137,7 +154,7 @@ const Quiz = ({
     if (quizId) {
       loadData();
     }
-  }, [quizId, settings]);
+  }, [quizId, settings, reloadKey]);
 
   // 处理倒计时
   useEffect(() => {
@@ -558,6 +575,25 @@ const Quiz = ({
       <div style={{ textAlign: 'center', padding: '16px' }}>
         <Spin size="large" tip="加载测验中..." />
       </div>
+    );
+  }
+
+  if (unavailable === 'unpublished') {
+    return (
+      <Card>
+        <div style={statusLine}><ClockCircleOutlined /> 测验未开始</div>
+      </Card>
+    );
+  }
+
+  if (unavailable === 'error') {
+    return (
+      <Card>
+        <div style={statusLine}>
+          测验加载失败
+          <Button type="link" onClick={() => setReloadKey(k => k + 1)}>重试</Button>
+        </div>
+      </Card>
     );
   }
 
