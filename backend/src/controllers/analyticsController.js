@@ -528,6 +528,31 @@ exports.getClassLearningStats = async (req, res) => {
  * 综合计算打字成绩、作业成绩和测验成绩的综合计算
  */
 // 导出内部计算函数供其他控制器使用
+/**
+ * 给计分活动补上课时和活动名称，按时间倒序
+ */
+const describeScoreItems = async (list) => {
+  const lessonIds = [...new Set(list.map(i => i.lessonId).filter(id => id && mongoose.Types.ObjectId.isValid(id)))];
+  const lessons = lessonIds.length
+    ? await require('../models/Lesson').find({ _id: { $in: lessonIds } }).select('title activities._id activities.title').lean()
+    : [];
+  const lessonMap = new Map(lessons.map(l => [String(l._id), l]));
+  return list
+    .map(item => {
+      const lesson = item.lessonId ? lessonMap.get(item.lessonId) : null;
+      const activity = lesson && (lesson.activities || []).find(a => String(a._id) === item.activityId);
+      return {
+        type: item.type,
+        lessonTitle: lesson ? lesson.title : '',
+        activityTitle: activity ? activity.title : '',
+        score: Math.round(item.score * 100) / 100,
+        time: item.time || null
+      };
+    })
+    .sort((a, b) => new Date(b.time || 0) - new Date(a.time || 0));
+};
+exports.describeScoreItems = describeScoreItems;
+
 exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
   // 验证学生ID是否有效
   if (!mongoose.Types.ObjectId.isValid(studentId)) {
@@ -543,6 +568,16 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
   // 解析学期日期范围
   const { startDate, endDate } = semesterUtils.parseSemesterDateRange(semester);
 
+  // 记录每个计分活动的最高分，供学生查看成绩来源
+  const scoreItems = new Map();
+  const noteItem = (type, key, lessonId, activityId, score, time) => {
+    const itemKey = `${type}:${key}`;
+    const prev = scoreItems.get(itemKey);
+    if (!prev || score > prev.score) {
+      scoreItems.set(itemKey, { type, lessonId: lessonId ? String(lessonId) : null, activityId: activityId ? String(activityId) : null, score, time });
+    }
+  };
+
   // 构建日期过滤条件
   const typingDateFilter = {};
   if (startDate && endDate) {
@@ -555,7 +590,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
     lessonId: { $ne: null },
     activityId: { $ne: null },
     ...typingDateFilter
-  }).select('speed targetSpeed accuracy lessonId activityId');
+  }).select('speed targetSpeed accuracy lessonId activityId startTime');
 
   // 计算打字成绩：按活动分组，每个活动只取最高分
   let typingScore = 0;
@@ -564,6 +599,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
   for (const record of typingRecords) {
     const recordScore = Math.min(10, (record.speed / record.targetSpeed) * 10);
     const activityKey = `${record.lessonId}_${record.activityId}`;
+    noteItem('typing', activityKey, record.lessonId, record.activityId, recordScore, record.startTime);
 
     // 只保留每个活动的最高分
     if (!typingScoreMap[activityKey] || recordScore > typingScoreMap[activityKey]) {
@@ -618,6 +654,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
 
     // 按活动分组（同一课时同一活动只取最高分）
     const activityKey = `${submission.lessonId}_${submission.activityId}`;
+    noteItem('quiz', activityKey, submission.lessonId, submission.activityId, submissionScore, submission.submitTime);
 
     // 如果是第一次遇到这个活动或得分比之前记录的高，则更新
     if (!quizScoreMap[activityKey] || submissionScore > quizScoreMap[activityKey]) {
@@ -641,7 +678,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
     student: new mongoose.Types.ObjectId(studentId),
     status: { $in: ['submitted', 'graded', 'returned'] },
     ...assignmentDateFilter
-  }).select('grade aiGrade status');
+  }).select('grade aiGrade status lesson activity submittedAt');
 
   // 计算所有作业分数的和（优先使用教师评分）
   let assignmentScore = 0;
@@ -658,6 +695,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
 
     if (score !== null) {
       assignmentScore += score;
+      noteItem('assignment', String(submission._id), submission.lesson, submission.activity, score, submission.submittedAt);
     }
   }
 
@@ -672,7 +710,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
     status: 'graded',
     'grade.score': { $exists: true, $ne: null },
     ...flowchartDateFilter
-  }).select('lessonId activityId grade.score');
+  }).select('lessonId activityId submittedAt grade.score');
 
   let flowchartScore = 0;
   const flowchartScoreMap = {}; // key: lessonId_activityId
@@ -680,6 +718,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
   for (const submission of flowchartSubmissions) {
     const normalizedScore = Math.min(10, submission.grade.score); // 已经是0-10
     const activityKey = `${submission.lessonId}_${submission.activityId}`;
+    noteItem('flowchart', activityKey, submission.lessonId, submission.activityId, normalizedScore, submission.submittedAt);
 
     if (!flowchartScoreMap[activityKey] || normalizedScore > flowchartScoreMap[activityKey]) {
       flowchartScoreMap[activityKey] = normalizedScore;
@@ -701,7 +740,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
     status: 'submitted',
     score: { $exists: true, $ne: null },
     ...pythonDateFilter
-  }).select('lessonId activityId score');
+  }).select('lessonId activityId submittedAt score');
 
   let pythonScore = 0;
   const pythonScoreMap = {}; // key: lessonId_activityId
@@ -709,6 +748,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
   for (const submission of pythonSubmissions) {
     const score = Math.min(10, submission.score); // 已是0-10
     const activityKey = `${submission.lessonId}_${submission.activityId}`;
+    noteItem('python', activityKey, submission.lessonId, submission.activityId, score, submission.submittedAt);
 
     if (!pythonScoreMap[activityKey] || score > pythonScoreMap[activityKey]) {
       pythonScoreMap[activityKey] = score;
@@ -729,7 +769,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
     studentId: new mongoose.Types.ObjectId(studentId),
     status: { $in: ['submitted', 'graded'] },
     ...fillblankDateFilter
-  }).select('lessonId activityId autoScore grade.bonusScore grade.score status');
+  }).select('lessonId activityId submittedAt autoScore grade.bonusScore grade.score status');
 
   let fillblankScore = 0;
   const fillblankScoreMap = {}; // key: lessonId_activityId
@@ -740,6 +780,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
     const bonusScore = (submission.grade && submission.grade.bonusScore) || 0;
     const totalScore = Math.min(10, autoScore + bonusScore);
     const activityKey = `${submission.lessonId}_${submission.activityId}`;
+    noteItem('fillblank', activityKey, submission.lessonId, submission.activityId, totalScore, submission.submittedAt);
 
     if (!fillblankScoreMap[activityKey] || totalScore > fillblankScoreMap[activityKey]) {
       fillblankScoreMap[activityKey] = totalScore;
@@ -761,7 +802,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
     status: 'graded',
     'grade.score': { $exists: true, $ne: null },
     ...spreadsheetDateFilter
-  }).select('lessonId activityId grade.score');
+  }).select('lessonId activityId submittedAt grade.score');
 
   let spreadsheetScore = 0;
   const spreadsheetScoreMap = {}; // key: lessonId_activityId
@@ -769,6 +810,7 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
   for (const submission of spreadsheetSubmissions) {
     const normalizedScore = Math.min(10, submission.grade.score / 10); // 0-100 -> 0-10
     const activityKey = `${submission.lessonId}_${submission.activityId}`;
+    noteItem('spreadsheet', activityKey, submission.lessonId, submission.activityId, normalizedScore, submission.submittedAt);
 
     if (!spreadsheetScoreMap[activityKey] || normalizedScore > spreadsheetScoreMap[activityKey]) {
       spreadsheetScoreMap[activityKey] = normalizedScore;
@@ -1041,6 +1083,8 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
     }
   }
 
+  const items = await describeScoreItems([...scoreItems.values()]);
+
   return {
     student: {
       id: student._id,
@@ -1108,7 +1152,8 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
     dailyScore: Math.round(dailyScore * 100) / 100,
     grade: grade,
     isPassing: isPassing,
-    classStats: classStats
+    classStats: classStats,
+    items
   };
 };
 

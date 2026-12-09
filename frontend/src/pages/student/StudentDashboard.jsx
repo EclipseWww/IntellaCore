@@ -1164,6 +1164,7 @@ const StudentDashboard = () => {
               <StudentDailyScoreComponent
                 studentId={studentId}
                 hideNavigation={true}
+                studentView
                 semester={currentSemester}
               />
             ) : (

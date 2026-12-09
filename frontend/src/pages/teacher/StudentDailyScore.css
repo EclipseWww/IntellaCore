@@ -1,0 +1,74 @@
+/* 平日成绩：学生“我的成绩”和教师查看单个学生共用；一层浅描边分块，颜色随皮肤 */
+.daily-score {
+  --ds-accent: var(--lg-accent, #1677ff);
+  --ds-border: var(--lg-card-border, #f0f0f0);
+  --ds-soft: var(--lg-fafafa, #fafafa);
+  color: #262626;
+}
+
+.ds-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.ds-header-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ds-header-main .ant-btn { align-self: center; }
+.ds-title { margin: 0; font-size: 20px; font-weight: 600; }
+.ds-semester { color: #8c8c8c; font-size: 13px; }
+.ds-nav { display: flex; align-items: center; gap: 8px; }
+.ds-nav-pos { color: #8c8c8c; font-size: 13px; font-variant-numeric: tabular-nums; min-width: 48px; text-align: center; }
+
+.ds-state { padding: 72px 0; text-align: center; }
+.ds-muted { color: #8c8c8c; font-size: 13px; }
+.ds-label { color: #8c8c8c; font-size: 13px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.ds-help { color: #bfbfbf; cursor: help; }
+
+/* 概览：总分 + 构成 */
+.ds-summary { display: grid; grid-template-columns: minmax(240px, 1fr) 1.6fr; border: 1px solid var(--ds-border); border-radius: 12px; margin-bottom: 16px; transition: opacity .2s; }
+.ds-summary.is-loading { opacity: .6; }
+.ds-total, .ds-parts { padding: 20px 24px; }
+.ds-parts { border-left: 1px solid var(--ds-border); }
+.ds-total-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.ds-total-value { font-size: 44px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--ds-accent); }
+.ds-total-unit { color: #8c8c8c; }
+.ds-grade { margin-left: 8px; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; align-self: center; }
+.ds-grade.is-good { color: #389e0d; background: #f6ffed; }
+.ds-grade.is-fine { color: var(--ds-accent); background: var(--lg-f0f5ff, #f0f5ff); }
+.ds-grade.is-mid { color: #d48806; background: #fffbe6; }
+.ds-grade.is-low { color: #cf1322; background: #fff1f0; }
+.ds-compare { margin-top: 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.ds-compare b { font-variant-numeric: tabular-nums; }
+.ds-compare b.is-up { color: #389e0d; }
+.ds-compare b.is-down { color: #d4380d; }
+
+.ds-stack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #f0f0f0; gap: 2px; margin: 4px 0 14px; }
+.ds-stack i { display: block; height: 100%; min-width: 3px; }
+.ds-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.ds-legend-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid transparent; background: var(--ds-soft); cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.ds-legend-item:hover { border-color: var(--ds-border); }
+.ds-legend-item.is-active { border-color: var(--ds-accent); background: #fff; }
+.ds-legend-item i { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.ds-legend-name { flex: 1; font-size: 13px; }
+.ds-legend-score { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ds-legend-count { color: #8c8c8c; font-size: 12px; min-width: 32px; text-align: right; }
+
+/* 得分明细 */
+.ds-items { border: 1px solid var(--ds-border); border-radius: 12px; padding: 8px 0; }
+.ds-items-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 20px 10px; }
+.ds-items-title { font-weight: 600; }
+.ds-item { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--lg-line, #f5f5f5); }
+.ds-item-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.ds-item-main { flex: 1; min-width: 0; }
+.ds-item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-item-sub { color: #8c8c8c; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-item-date { color: #8c8c8c; font-size: 12px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.ds-item-score { display: flex; align-items: center; gap: 8px; width: 130px; flex-shrink: 0; }
+.ds-item-bar { flex: 1; height: 6px; border-radius: 3px; background: #e9eeeb; overflow: hidden; }
+.ds-item-bar i { display: block; height: 100%; border-radius: 3px; }
+.ds-item-bar.is-good i { background: #52c41a; }
+.ds-item-bar.is-mid i { background: #faad14; }
+.ds-item-bar.is-low i { background: #ff7875; }
+.ds-item-value { width: 32px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ds-more { display: block; width: 100%; padding: 10px; border: none; border-top: 1px solid var(--lg-line, #f5f5f5); background: none; color: var(--ds-accent); cursor: pointer; font: inherit; font-size: 13px; }
+
+@media (max-width: 768px) {
+  .ds-summary { grid-template-columns: 1fr; }
+  .ds-parts { border-left: none; border-top: 1px solid var(--ds-border); }
+  .ds-item-date { display: none; }
+}
