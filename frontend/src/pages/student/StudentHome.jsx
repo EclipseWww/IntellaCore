@@ -18,6 +18,8 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip, 
 import { useNavigate } from 'react-router-dom';
 import { courseManagementAPI, typingAPI, classAPI } from '../../services/api';
 import { useSkin } from '../../theme/skin';
+import SubmissionHistoryModal from '../../components/Course/student/lesson/SubmissionHistoryModal';
+import { useResourceDownload } from '../../components/Course/student/lesson/ResourcePreview';
 import './StudentHome.css';
 
 /* 学生首页（“首页”菜单）：当前课程一行、提交记录、打字练习。
@@ -310,8 +312,28 @@ const Typing = ({ state, retry, onOpenTyping }) => {
   );
 };
 
+/** 首页的提交记录转成作业详情弹窗（与课时页共用）需要的格式 */
+export const toHistorySubmission = (item) => {
+  // 后端返回 gradeSource：manual 为教师评分，automatic（旧数据）、ppt_auto、excel_auto 为自动评分
+  const source = item.gradeSource === 'manual' ? 'manual'
+    : ['ppt_auto', 'excel_auto'].includes(item.gradeSource) ? item.gradeSource
+      : item.gradeSource ? 'ppt_auto' : undefined;
+  return {
+    _id: item.id,
+    submittedAt: item.submittedAt,
+    content: item.content,
+    grade: item.teacherScore != null || item.teacherFeedback ? { score: item.teacherScore, feedback: item.teacherFeedback, source } : undefined,
+    aiGrade: item.aiGrade,
+    pptAutoGrade: item.pptAutoGrade,
+    excelAutoGrade: item.excelAutoGrade,
+  };
+};
+
 /* ---------- 首页 ---------- */
-const StudentHome = ({ onViewDetail, onOpenTyping }) => {
+const StudentHome = ({ onOpenTyping }) => {
+  const [detail, setDetail] = useState(null);
+  const { download } = useResourceDownload();
+  const detailSubmissions = useMemo(() => (detail ? [toHistorySubmission(detail)] : []), [detail]);
   const fetchCourse = useCallback(loadCourse, []);
   const fetchSubmissions = useCallback(async () => {
     const res = await courseManagementAPI.getStudentSubmissions();
@@ -327,13 +349,12 @@ const StudentHome = ({ onViewDetail, onOpenTyping }) => {
         // 优先教师评分和评语，没有时用 AI 评分
         score: a.score !== undefined ? a.score : a.aiGrade?.score,
         feedback: a.feedback || a.aiGrade?.feedback,
+        teacherScore: a.score,
+        teacherFeedback: a.feedback,
         submittedAt: a.submitTime,
-        submitTime: a.submitTime ? new Date(a.submitTime).toLocaleString() : '-',
         content: a.content,
         aiGrade: a.aiGrade,
         gradeSource: a.gradeSource,
-        canResubmit: a.canResubmit,
-        allowedFormats: a.allowedFormats,
         pptAutoGrade: a.pptAutoGrade,
         excelAutoGrade: a.excelAutoGrade,
         lessonId: a.lessonId,
@@ -358,9 +379,16 @@ const StudentHome = ({ onViewDetail, onOpenTyping }) => {
     <div className="student-home">
       <CourseStrip state={course} retry={retryCourse} />
       <div className="sh-grid">
-        <Submissions state={submissions} retry={retrySubmissions} onViewDetail={onViewDetail} />
+        <Submissions state={submissions} retry={retrySubmissions} onViewDetail={setDetail} />
         <Typing state={typing} retry={retryTyping} onOpenTyping={onOpenTyping} />
       </div>
+      <SubmissionHistoryModal
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        submissions={detailSubmissions}
+        onDownload={file => download(file, { assignment: true })}
+        heading={detail ? { title: detail.title, meta: [detail.courseName, detail.lessonName].filter(Boolean).join(' · ') } : null}
+      />
     </div>
   );
 };

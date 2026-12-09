@@ -517,50 +517,6 @@
   max-width: 260px;
 }
 
-/* 提交记录弹窗 */
-.submission-record-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.submission-file-link.ant-btn {
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.submission-score.ant-typography {
-  color: #52c41a;
-  font-size: 15px;
-}
-
-.submission-code {
-  margin-bottom: 12px;
-  border: 1px solid #e8e8e8;
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.submission-code-loading {
-  padding: 12px 0;
-  color: #8c8c8c;
-}
-
-.submission-resubmit {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
-}
-
-.submission-feedback {
-  margin-top: 12px;
-}
-
 /* 在线表格占满一屏 */
 .spreadsheet-activity {
   height: calc(100vh - 150px);

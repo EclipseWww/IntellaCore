@@ -1,9 +1,13 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import StudentHome, { formatWhen, formatDuration, submissionResult } from './StudentHome';
+import StudentHome, { formatWhen, formatDuration, submissionResult, toHistorySubmission } from './StudentHome';
+import { isManualGrade } from '../../utils/submissionGrading';
 import { courseManagementAPI, typingAPI, classAPI } from '../../services/api';
 
+jest.mock('react-syntax-highlighter', () => ({ Light: Object.assign(({ children }) => <pre>{children}</pre>, { registerLanguage() {} }) }));
+jest.mock('react-syntax-highlighter/dist/esm/languages/hljs/python', () => ({}));
+jest.mock('react-syntax-highlighter/dist/esm/styles/hljs', () => ({ docco: {} }));
 jest.mock('../../services/api', () => ({
   __esModule: true,
   default: { get: jest.fn() },
@@ -116,4 +120,34 @@ test('no typing records shows a single empty state', async () => {
   await render();
   expect(container.textContent.match(/暂无打字记录/g).length).toBe(1);
   expect(container.querySelector('[data-testid="sh-speed-chart"]')).toBeNull();
+});
+
+test('toHistorySubmission keeps teacher and automatic grades apart', () => {
+  const manual = toHistorySubmission({ id: 'a', teacherScore: 90, teacherFeedback: '好', gradeSource: 'manual' });
+  expect(manual.grade).toEqual({ score: 90, feedback: '好', source: 'manual' });
+  expect(isManualGrade(manual)).toBe(true);
+  expect(isManualGrade(toHistorySubmission({ id: 'b', teacherScore: 80, gradeSource: 'automatic' }))).toBe(false);
+  expect(toHistorySubmission({ id: 'c', aiGrade: { score: 7 } }).grade).toBeUndefined();
+});
+
+test('clicking a file assignment opens the detail modal with activity, file, score and comment', async () => {
+  setup({ submissions: [{
+    id: 's1', type: 'assignment', title: '网络拓扑图', courseName: '信息科技', lessonName: '第 2 课', status: 'graded',
+    score: 95, feedback: '结构清楚', gradeSource: 'manual', submitTime: daysAgo(0),
+    content: { file: { originalName: 'topo.pptx', path: 'uploads/assignments/x.pptx', size: 204800 } },
+  }] });
+  await render();
+  await act(async () => container.querySelector('[data-testid="sh-submission"]').click());
+  const modal = document.querySelector('.assignment-feedback-modal');
+  expect(modal).not.toBeNull();
+  const text = modal.textContent;
+  expect(text).toContain('作业得分详情');
+  expect(text).toContain('网络拓扑图');
+  expect(text).toContain('信息科技 · 第 2 课');
+  expect(text).toContain('topo.pptx');
+  expect(text).toContain('200 KB');
+  expect(text).toContain('95');
+  expect(text).toContain('老师评语');
+  expect(text).toContain('结构清楚');
+  expect(text).not.toContain('AI 评分');
 });

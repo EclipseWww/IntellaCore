@@ -367,8 +367,6 @@
 [data-skin="liquid-glass"] .assignment-feedback-modal .ant-modal-close { top: 14px; }
 [data-skin="liquid-glass"] .assignment-feedback-modal .ant-modal-body { padding: 12px 16px 20px 24px !important; }
 [data-skin="liquid-glass"] .assignment-feedback-modal .assignment-feedback-record + .assignment-feedback-record { border-top-color: var(--lg-line); }
-[data-skin="liquid-glass"] .assignment-feedback-modal .submission-score.ant-typography { color: var(--lg-accent); }
-[data-skin="liquid-glass"] .assignment-feedback-modal .submission-code { border-color: #dfe8e3; border-radius: 10px; }
 [data-skin="liquid-glass"] .assignment-feedback-modal .student-grade-feedback__summary { border-bottom-color: var(--lg-line); }
 [data-skin="liquid-glass"] .assignment-feedback-modal .student-grade-feedback__number strong { color: var(--lg-accent); }
 [data-skin="liquid-glass"] .assignment-feedback-modal .student-grade-feedback__eyebrow .ant-tag-blue { color: var(--lg-accent); background: #eef6f2; border-color: #cfe3d8; }

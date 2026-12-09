@@ -13,15 +13,8 @@ jest.mock('../../components/Typing/TypingPractice', () => () => <div>TYPING</div
 jest.mock('../teacher/StudentDailyScore', () => () => null);
 jest.mock('./PointShop', () => () => null);
 jest.mock('../../components/games/GameCenter', () => () => null);
-jest.mock('../../components/HtmlEditor', () => () => null);
 jest.mock('../../components/NetworkLab/NetworkLab', () => () => null);
 jest.mock('../../components/Quiz/student/QuizPracticeModule', () => () => null);
-jest.mock('../../components/Course/student/AutoGradeFeedback', () => () => null);
-jest.mock('react-syntax-highlighter', () => ({ Light: Object.assign(() => null, { registerLanguage() {} }) }));
-jest.mock('react-syntax-highlighter/dist/esm/languages/hljs/python', () => ({}));
-jest.mock('react-syntax-highlighter/dist/esm/styles/hljs', () => ({ docco: {} }));
-jest.mock('../../services/api', () => ({ API_BASE_URL: '' }));
-jest.mock('../../services/htmlProjectAPI', () => ({}));
 jest.mock('../../services/pointShopService', () => ({ getShopItems: jest.fn() }));
 
 let container, root;
@@ -57,4 +50,11 @@ test('home tab renders StudentHome inside grouped menu; page tabs navigate', asy
 test('?tab=email opens the email page', async () => {
   await render('/student/dashboard?tab=email');
   expect(container.textContent).toContain('EMAIL PAGE');
+});
+
+test('currentSemesterOf', () => {
+  const { currentSemesterOf } = require('./StudentDashboard');
+  expect(currentSemesterOf(new Date(2026, 11, 9))).toBe('2026-2027-1');
+  expect(currentSemesterOf(new Date(2027, 0, 10))).toBe('2026-2027-1');
+  expect(currentSemesterOf(new Date(2027, 2, 1))).toBe('2026-2027-2');
 });
