@@ -641,9 +641,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
               </div>
               {extraActions && <div style={{ marginTop: '8px' }}>{extraActions}</div>}
               <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
-                <Tooltip title="关闭后，还没有座位的学生登录时不进入选座页（如座位不够、多批学生轮流使用的选拔）。在已登记的电脑上登录的学生仍按电脑安排座位。">
-                  <span>学生登录后选座位</span>
-                </Tooltip>
+                <span>学生登录后选座位</span>
                 <Switch
                   size="small"
                   checked={!skipSeatSelection}
@@ -652,7 +650,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
                     try {
                       await classAPI.updateClassSettings(classId, { skipSeatSelection: !on });
                       setSkipSeatSelection(!on);
-                      message.success(on ? '学生登录后需要选座位' : '学生登录后不再选座位');
+                      message.success(on ? '已开启' : '已关闭');
                     } catch (e) {
                       message.error(e?.response?.data?.message || '设置失败');
                     }

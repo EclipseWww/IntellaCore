@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, Button, Card, Input, Modal, Result, Spin, Typography, message } from 'antd';
+import { Button, Card, Input, Modal, Result, Spin, Tooltip, Typography, message } from 'antd';
 import { classroomLayoutAPI } from '../../services/api';
 import { previewSkin } from '../../theme/skin';
 
-const { Title, Text, Paragraph } = Typography;
+const { Title, Text } = Typography;
 
 const seatLabel = (row, col) => `${String.fromCharCode(65 + col)}${row + 1}`;
-const SOURCE_TEXT = { student: '学生选座时记录', teacher: '老师调整座位时记录', legacy: '由原有座位生成', manual: '老师填写', import: '导入 IP 表', register: '登记页确认' };
 
 const COLORS = {
   empty: { background: '#fff', border: '1px solid #d9d9d9', color: '#595959' },
@@ -81,7 +80,7 @@ const RoomRegister = () => {
       const res = e?.response;
       if (res?.status === 409) {
         Modal.confirm({
-          title: '确认替换',
+          title: '替换？',
           className: 'room-modal',
           rootClassName: 'room-modal-root',
           content: res.data?.message,
@@ -105,11 +104,10 @@ const RoomRegister = () => {
 
   if (!code) {
     return page(
-      <Card className="room-register-card" style={{ maxWidth: 420, margin: '80px auto' }}>
+      <Card className="room-register-card" style={{ maxWidth: 360, margin: '80px auto' }}>
         <Title level={4}>电脑登记</Title>
-        <Paragraph type="secondary">请输入老师在“机房管理 → 登记电脑”里看到的 6 位登记码。</Paragraph>
         <Input.Search
-          placeholder="6 位登记码"
+          placeholder="登记码"
           enterButton="打开"
           maxLength={6}
           value={codeInput}
@@ -127,7 +125,7 @@ const RoomRegister = () => {
       <Result
         status="warning"
         title={error}
-        extra={<Button onClick={() => setParams({})}>重新输入登记码</Button>}
+        extra={<Button onClick={() => setParams({})}>重新输入</Button>}
       />
     );
   }
@@ -138,8 +136,8 @@ const RoomRegister = () => {
     return page(
       <Result
         status="success"
-        title={`已确认：这台电脑在 ${done}`}
-        subTitle={`${data.roomName} · 本机 IP ${data.ip}`}
+        title={`已确认 ${done}`}
+        subTitle={data.ip}
         extra={<Button onClick={() => { setDone(null); load(); }}>重新选择</Button>}
       />
     );
@@ -147,69 +145,18 @@ const RoomRegister = () => {
 
   const { rows, cols, current } = data;
   const cellOf = new Map(data.seats.map(s => [`${s.row},${s.col}`, s]));
-
-  let statusAlert;
-  if (!current) {
-    statusAlert = (
-      <Alert
-        type="info"
-        showIcon
-        message={data.otherRoom ? `这台电脑登记在机房“${data.otherRoom}”，不在这个机房` : '这台电脑还没有登记座位'}
-        description={data.suggestedSeat
-          ? `绑定这台电脑的学生大多坐在 ${data.suggestedSeat}，已预先选中。核对无误后点“确认”，不对请点正确的座位。`
-          : '请在下面点这台电脑所在的座位，再点“确认”。'}
-      />
-    );
-  } else if (current.status === 'pending') {
-    statusAlert = (
-      <Alert
-        type="warning"
-        showIcon
-        message={`系统记录这台电脑在 ${current.seat}（待确认）`}
-        description={`${[SOURCE_TEXT[current.source], current.note].filter(Boolean).join('：')}。`
-          + (data.suggestedSeat && data.suggestedSeat !== current.seat
-            ? `绑定这台电脑的学生大多坐在 ${data.suggestedSeat}，已预先选中 ${data.suggestedSeat}。`
-            : '')
-          + '核对下面的座位，对的话直接点“确认”；不对请点正确的座位，再点“确认”。'}
-      />
-    );
-  } else {
-    statusAlert = (
-      <Alert
-        type="success"
-        showIcon
-        message={`这台电脑已确认在 ${current.seat}`}
-        description="如需更改，点正确的座位，再点“确认”。"
-      />
-    );
-  }
+  const isConfirmed = current && current.status === 'confirmed';
+  const shownSeat = isConfirmed ? current.seat : (data.suggestedSeat || (current ? current.seat : null));
 
   const students = data.students || [];
-  const seatCounts = students.reduce((m, st) => (st.seat ? m.set(st.seat, (m.get(st.seat) || 0) + 1) : m), new Map());
-  const studentPanel = (
-    <Card size="small" className="room-register-students" style={{ marginBottom: 12 }} title={`绑定这台电脑的学生（${students.length} 人）`}>
-      {students.length === 0 ? (
-        <Text type="secondary">各班都没有学生绑定这台电脑。</Text>
-      ) : (
-        <>
-          <div style={{ marginBottom: 6 }}>
-            {[...seatCounts.entries()].sort((a, b) => b[1] - a[1]).map(([seat, n]) => (
-              <Text key={seat} style={{ marginRight: 16 }}>
-                <Text strong>{seat}</Text>：{n} 人{seat === data.suggestedSeat ? '（最多）' : ''}
-              </Text>
-            ))}
-            {seatCounts.size > 1 && <Text type="warning">座位不一致，请核对</Text>}
-          </div>
-          <div style={{ fontSize: 13, color: '#595959', maxHeight: 120, overflowY: 'auto' }}>
-            {students.map((st, i) => (
-              <span key={i} style={{ display: 'inline-block', marginRight: 16 }}>
-                {st.className} {st.name}（{st.seat || '没有座位'}）
-              </span>
-            ))}
-          </div>
-        </>
-      )}
-    </Card>
+  const seatCounts = [...students.reduce((m, st) => (st.seat ? m.set(st.seat, (m.get(st.seat) || 0) + 1) : m), new Map()).entries()]
+    .sort((a, b) => b[1] - a[1]);
+  const studentLine = students.length > 0 && (
+    <Tooltip title={students.map((st, i) => <div key={i}>{st.className} {st.name}：{st.seat || '无座位'}</div>)}>
+      <Text type="secondary" className="room-register-students" style={{ cursor: 'default' }}>
+        {students.length} 名学生绑定{seatCounts.length > 0 && ' · '}{seatCounts.map(([seat, n]) => `${seat} ${n}`).join(' · ')}
+      </Text>
+    </Tooltip>
   );
 
   const grid = [];
@@ -219,7 +166,6 @@ const RoomRegister = () => {
       const cell = cellOf.get(`${r},${c}`);
       const isSelected = selected === label;
       const state = isSelected ? 'selected' : (cell ? cell.status : 'empty');
-      const hint = cell && !cell.mine ? (cell.status === 'confirmed' ? '已登记' : '待确认') : (cell?.mine ? '本机记录' : '');
       grid.push(
         <div
           key={label}
@@ -229,17 +175,17 @@ const RoomRegister = () => {
             ...COLORS[state],
             ...(cell?.mine && !isSelected ? { boxShadow: '0 0 0 2px #1677ff inset' } : {}),
             borderRadius: 8,
-            height: 64,
+            height: 56,
             display: 'flex',
-            flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
+            fontSize: 18,
+            fontWeight: 600,
             cursor: 'pointer',
             userSelect: 'none'
           }}
         >
-          <div style={{ fontSize: 18, fontWeight: 600 }}>{label}</div>
-          <div style={{ fontSize: 12, opacity: 0.85 }}>{isSelected ? '已选择' : hint}</div>
+          {label}
         </div>
       );
     }
@@ -248,30 +194,24 @@ const RoomRegister = () => {
   return page(
     <Card className="room-register-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-        <Title level={3} style={{ margin: 0 }}>电脑登记：{data.roomName}</Title>
-        <Text>本机 IP：<Text strong code>{data.ip}</Text></Text>
+        <Title level={4} style={{ margin: 0 }}>{data.roomName}</Title>
+        <Text type="secondary">{data.ip}</Text>
       </div>
-      <div className="room-register-seat" style={{ marginTop: 12, fontSize: 15 }}>
-        {current && current.status === 'confirmed'
-          ? <>这台电脑：<Text strong type="success" style={{ fontSize: 30 }}>{current.seat}</Text>（已确认）</>
-          : <>推断座位：<Text strong style={{ fontSize: 30 }}>{data.suggestedSeat || (current ? current.seat : '—')}</Text>（待确认，老师可在这里或教师机“登记电脑”窗口确认）</>}
+      <div className="room-register-seat" style={{ margin: '16px 0 4px', display: 'flex', alignItems: 'baseline', gap: 10 }}>
+        <Text strong type={isConfirmed ? 'success' : undefined} style={{ fontSize: 34, lineHeight: 1 }}>{shownSeat || '—'}</Text>
+        <Text type={isConfirmed ? 'success' : 'warning'}>{isConfirmed ? '已确认' : '待确认'}</Text>
+        {data.otherRoom && <Text type="secondary">已登记在“{data.otherRoom}”</Text>}
       </div>
-      <div style={{ margin: '16px 0 12px' }}>{statusAlert}</div>
-      {studentPanel}
-      <div className="seat-desk" style={{ textAlign: 'center', padding: 8, marginBottom: 12, background: '#fafafa', border: '1px dashed #d9d9d9', borderRadius: 6 }}>
+      <div style={{ minHeight: 22, marginBottom: 16 }}>{studentLine}</div>
+      <div className="seat-desk" style={{ textAlign: 'center', padding: 6, marginBottom: 12, background: '#fafafa', border: '1px dashed #d9d9d9', borderRadius: 6, color: '#8c8c8c' }}>
         讲台
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(56px, 1fr))`, gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(52px, 1fr))`, gap: 8 }}>
         {grid}
       </div>
-      <div style={{ display: 'flex', gap: 16, margin: '12px 0', fontSize: 12, color: '#8c8c8c', flexWrap: 'wrap' }}>
-        <span>加粗边框：系统里这台电脑的记录</span>
-        <span>绿色：已登记的其他电脑</span>
-        <span>橙色：待确认的其他电脑</span>
-      </div>
-      <div style={{ textAlign: 'center', marginTop: 16 }}>
+      <div style={{ textAlign: 'center', marginTop: 24 }}>
         <Button type="primary" size="large" disabled={!selected} loading={saving} onClick={() => submit(false)}>
-          {selected ? `确认：这台电脑在 ${selected}` : '请先点选座位'}
+          {selected ? `确认 ${selected}` : '选择座位'}
         </Button>
       </div>
     </Card>

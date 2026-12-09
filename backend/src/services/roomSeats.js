@@ -431,12 +431,12 @@ async function computerCandidates(roomId, onlineIps = []) {
     const rec = recordOf.get(ip);
     const pos = parseSeatLabel(suggestedSeat);
     let problem = null;
-    if (!suggestedSeat) problem = '没有学生座位可参考';
-    else if (!pos || !inRoom(room, pos.row, pos.col)) problem = `${suggestedSeat} 不在这个机房的座位范围内`;
-    else if (confirmedCell.has(suggestedSeat) && confirmedCell.get(suggestedSeat) !== ip) problem = `${suggestedSeat} 已确认是另一台电脑`;
-    else if (others.has(ip)) problem = `这台电脑登记在机房“${others.get(ip)}”`;
-    else if (agree < MIN_AGREE) problem = '参考的学生太少';
-    else if (agree / seated < MIN_RATIO) problem = '学生座位不一致';
+    if (!suggestedSeat) problem = '没有学生座位';
+    else if (!pos || !inRoom(room, pos.row, pos.col)) problem = `${suggestedSeat} 超出范围`;
+    else if (confirmedCell.has(suggestedSeat) && confirmedCell.get(suggestedSeat) !== ip) problem = `${suggestedSeat} 已是另一台电脑`;
+    else if (others.has(ip)) problem = `已登记在“${others.get(ip)}”`;
+    else if (agree < MIN_AGREE) problem = '学生太少';
+    else if (agree / seated < MIN_RATIO) problem = '座位不一致';
     return {
       ip,
       online: online.has(ip),
@@ -456,7 +456,7 @@ async function computerCandidates(roomId, onlineIps = []) {
   rows.forEach(r => {
     if (r.reliable && bySeat.get(r.suggestedSeat) > 1) {
       r.reliable = false;
-      r.problem = `另一台电脑也推断在 ${r.suggestedSeat}`;
+      r.problem = `与另一台电脑同为 ${r.suggestedSeat}`;
     }
   });
   const ipKey = ip => ip.split('.').map(n => n.padStart(3, '0')).join('.');
@@ -477,11 +477,11 @@ async function registerComputer(roomId, ip, seat, { replace = false, note } = {}
 
   const cellSeat = (room.seats || []).find(s => s.row === pos.row && s.col === pos.col);
   if (!replace && isConfirmed(cellSeat) && cellSeat.ip !== value) {
-    return { conflict: 'SEAT_TAKEN', message: `${seat} 已确认是另一台电脑（${cellSeat.ip}），确定改为这台电脑吗？` };
+    return { conflict: 'SEAT_TAKEN', message: `${seat} 已是另一台电脑（${cellSeat.ip}）` };
   }
   const elsewhere = await ClassroomLayout.findOne({ _id: { $ne: room._id }, 'seats.ip': value }).select('name').lean();
   if (elsewhere && !replace) {
-    return { conflict: 'IP_IN_OTHER_ROOM', message: `这台电脑已登记在机房“${elsewhere.name}”，确定改为登记在“${room.name}”吗？` };
+    return { conflict: 'IP_IN_OTHER_ROOM', message: `已登记在“${elsewhere.name}”` };
   }
   if (elsewhere) await ClassroomLayout.updateOne({ _id: elsewhere._id }, { $pull: { seats: { ip: value } } });
   await ClassroomLayout.updateOne({ _id: room._id }, { $pull: { seats: { ip: value } } });

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Space, message, Popconfirm, Alert, Typography, Tooltip, Tag, Select } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Space, message, Popconfirm, Typography, Tooltip, Tag, Select } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, DesktopOutlined, CheckOutlined, CloseOutlined, QrcodeOutlined } from '@ant-design/icons';
 import { classroomLayoutAPI } from '../../services/api';
 
@@ -121,7 +121,7 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
     setDirty(true);
     setImportOpen(false);
     setImportText('');
-    message.success(`已填入 ${parsed.entries.length} 个座位，检查无误后点“保存”`);
+    message.success(`已填入 ${parsed.entries.length} 个座位`);
   };
 
   const save = async () => {
@@ -135,7 +135,7 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
       setSaving(true);
       const res = await classroomLayoutAPI.updateLayout(layout._id, { seats, loadedAt });
       const changed = res?.seatSync?.changed || 0;
-      message.success(changed ? `已保存，按学生绑定的电脑更新了 ${changed} 名学生的座位` : '已保存');
+      message.success(changed ? `已保存，${changed} 名学生的座位已更新` : '已保存');
       onSaved();
     } catch (error) {
       message.error(errorText(error, '保存失败'));
@@ -183,13 +183,6 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
             placeholder="未登记"
             onChange={e => editIp(key, e.target.value)}
           />
-          {cell?.ip && cell.note && (
-            <Tooltip title={<span style={{ whiteSpace: 'pre-line' }}>{tip}</span>}>
-              <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {cell.note}
-              </div>
-            </Tooltip>
-          )}
         </div>
       );
     }
@@ -203,24 +196,18 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
       open={open}
       onCancel={() => {
         if (!dirty) { onClose(); return; }
-        Modal.confirm({ title: '有未保存的修改，确定关闭？', okText: '关闭', cancelText: '继续编辑', onOk: onClose, className: 'room-modal', rootClassName: 'room-modal-root' });
+        Modal.confirm({ title: '放弃未保存的修改？', okText: '放弃', cancelText: '继续编辑', onOk: onClose, className: 'room-modal', rootClassName: 'room-modal-root' });
       }}
       onOk={save}
       okText="保存"
       confirmLoading={saving}
       width={Math.min(1200, Math.max(680, cols * 140 + 80))}
     >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 12 }}
-        message="学生的座位跟着他绑定的电脑走（换电脑要老师同意）：电脑确认后，座位图按学生绑定的电脑显示；老师在座位图上把学生调到别的座位，绑定也改为那个座位的电脑。登记电脑有三种方式：导入 IP 表；在机房列表点“登记电脑”，到每台学生电脑上确认；或在这里直接填写。学生第一次选座会记下所用电脑（待确认，座位下方注明哪个班的谁）。"
-      />
       <Space style={{ marginBottom: 12 }} wrap>
-        <Text>已确认 <Text strong type="success">{confirmedCount}</Text>，待确认 <Text strong type="warning">{pendingCount}</Text>，共 {rows * cols} 个座位</Text>
+        <Text>已确认 {confirmedCount}/{rows * cols}{pendingCount > 0 && <Text type="warning"> · 待确认 {pendingCount}</Text>}</Text>
         <Button type="primary" disabled={!pendingCount} onClick={confirmAll}>全部确认</Button>
         <Button onClick={() => setImportOpen(true)}>导入 IP 表</Button>
-        <Popconfirm title="清空这个机房的全部座位记录？" onConfirm={() => { setCells({}); setDirty(true); }} okText="清空" cancelText="取消">
+        <Popconfirm title="清空全部记录？" onConfirm={() => { setCells({}); setDirty(true); }} okText="清空" cancelText="取消">
           <Button danger>全部清空</Button>
         </Popconfirm>
       </Space>
@@ -241,26 +228,22 @@ const SeatIpEditor = ({ layout, open, onClose, onSaved }) => {
         open={importOpen}
         onCancel={() => setImportOpen(false)}
         onOk={applyImport}
-        okText={`填入 ${parsed.entries.length} 个座位`}
+        okText={`填入 ${parsed.entries.length} 个`}
         okButtonProps={{ disabled: !parsed.entries.length }}
         width={560}
       >
-        <Paragraph type="secondary">
-          每行一台电脑，写 IP 和座位号（如 <Text code>172.30.147.71  A1</Text>），顺序不限；可以从 Excel 选中这两列直接复制粘贴，表头会自动跳过。
-          座位号的字母是列、数字是排，与座位图一致（A1 是 A 列第 1 排）。
-        </Paragraph>
         <Input.TextArea
           rows={10}
           value={importText}
           onChange={e => setImportText(e.target.value)}
-          placeholder={'ip\thost\n172.30.147.71\tA1\n172.30.147.72\tA2'}
+          placeholder={'从 Excel 粘贴 IP 和座位号两列\n172.30.147.71\tA1\n172.30.147.72\tA2'}
         />
         {importText.trim() && (
           <div style={{ marginTop: 8, fontSize: 13 }}>
-            <div>识别到 <Text strong>{parsed.entries.length}</Text> 台电脑</div>
-            {parsed.outside.length > 0 && <div><Text type="warning">超出机房范围（{rows} 排 × {cols} 列），已忽略：{parsed.outside.join('、')}</Text></div>}
-            {parsed.duplicates.length > 0 && <div><Text type="warning">IP 或座位重复，已忽略：{parsed.duplicates.join('、')}</Text></div>}
-            {parsed.unknown.length > 0 && <div><Text type="warning">没有座位号，已忽略 {parsed.unknown.length} 行</Text></div>}
+            <div>识别到 {parsed.entries.length} 台</div>
+            {parsed.outside.length > 0 && <div><Text type="warning">超出范围：{parsed.outside.join('、')}</Text></div>}
+            {parsed.duplicates.length > 0 && <div><Text type="warning">重复：{parsed.duplicates.join('、')}</Text></div>}
+            {parsed.unknown.length > 0 && <div><Text type="warning">{parsed.unknown.length} 行无座位号</Text></div>}
           </div>
         )}
       </Modal>
@@ -359,16 +342,15 @@ const RegistrationModal = ({ layout, open, onClose }) => {
         });
         return;
       }
-      const synced = res.synced ? `，${res.synced} 名学生的座位随之更新` : '';
+      const synced = res.synced ? `，${res.synced} 名学生座位已更新` : '';
       if (failed.length) {
         Modal.warning({
-          title: `已确认 ${res.confirmed} 台，${failed.length} 台没有确认`,
+          title: `${failed.length} 台未确认`,
           className: 'room-modal',
           rootClassName: 'room-modal-root',
           content: (
             <div style={{ maxHeight: 240, overflowY: 'auto' }}>
               {failed.map(f => <div key={f.ip}>{f.ip} → {f.seat}：{f.message}</div>)}
-              <div style={{ marginTop: 8, color: '#8c8c8c' }}>可以在列表里单独确认这些电脑。</div>
             </div>
           )
         });
@@ -396,7 +378,7 @@ const RegistrationModal = ({ layout, open, onClose }) => {
       render: (_, row) => (
         <>
           <Text code>{row.ip}</Text>
-          {row.online && <div><Tag color="green" style={{ marginTop: 4 }}>登记页已打开</Tag></div>}
+          {row.online && <Tag color="green" style={{ marginLeft: 6 }}>在线</Tag>}
         </>
       )
     },
@@ -414,22 +396,20 @@ const RegistrationModal = ({ layout, open, onClose }) => {
       }
     },
     {
-      title: '按学生座位推断',
+      title: '推断',
       key: 'suggest',
       render: (_, row) => (
         <Tooltip
-          title={row.students.length
-            ? row.students.map((st, i) => <div key={i}>{st.className} {st.name}：{st.seat || '没有座位'}</div>)
-            : '没有学生绑定这台电脑'}
+          title={<>
+            {!row.reliable && row.problem && <div style={{ marginBottom: 4 }}>{row.problem}</div>}
+            {row.students.map((st, i) => <div key={i}>{st.className} {st.name}：{st.seat || '无座位'}</div>)}
+          </>}
         >
-          <div style={{ cursor: 'default' }}>
+          <span style={{ cursor: 'default' }}>
             {row.suggestedSeat
-              ? <><Text strong>{row.suggestedSeat}</Text><Text type="secondary">（{row.agree}/{row.seated} 人）</Text></>
+              ? <Text type={row.reliable ? undefined : 'secondary'} strong={row.reliable}>{row.suggestedSeat} <Text type="secondary">{row.agree}/{row.seated}</Text></Text>
               : <Text type="secondary">—</Text>}
-            {row.reliable
-              ? <Tag color="green" style={{ marginLeft: 6 }}>可靠</Tag>
-              : <div><Text type="warning" style={{ fontSize: 12 }}>{row.problem}</Text></div>}
-          </div>
+          </span>
         </Tooltip>
       )
     },
@@ -473,31 +453,16 @@ const RegistrationModal = ({ layout, open, onClose }) => {
 
   return (
     <Modal title={`登记电脑：${layout.name}`} open={open} onCancel={onClose} footer={null} width={920} className="room-modal" rootClassName="room-modal-root">
-      <Paragraph>
-        开启登记后，用教室管理软件把登记页地址推送到所有学生电脑。打开登记页的电脑会出现在下面的列表里，
-        在这里核对座位后点“确认”，或一次确认所有推断可靠的电脑；也可以在学生电脑上点座位确认。
-        确认后，绑定这台电脑的学生座位随之更新。
-      </Paragraph>
-      {progress && (
-        <Paragraph>
-          进度：已确认 <Text strong type="success">{progress.confirmed}</Text> / {progress.total}
-          {progress.pending > 0 && <>，待确认 <Text strong type="warning">{progress.pending}</Text></>}
-        </Paragraph>
-      )}
+      {progress && <Paragraph type="secondary">已确认 {progress.confirmed}/{progress.total}</Paragraph>}
       {reg ? (
         <>
-          <Alert
-            type="success"
-            showIcon
-            style={{ marginBottom: 12 }}
-            message={<>登记码 <Text strong style={{ fontSize: 22, letterSpacing: 4 }}>{reg.code}</Text></>}
-            description={`${new Date(reg.expiresAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 自动失效。登记码只给老师用，不要告诉学生。`}
-          />
-          <Paragraph>
-            登记页地址（可用教室管理软件推送到所有学生电脑）：<br />
-            <Text code copyable={{ text: link }}>{link}</Text>
-          </Paragraph>
-          <Paragraph type="secondary">也可以在学生电脑浏览器里打开 <Text code>{window.location.origin}/room-register</Text>，再输入登记码。</Paragraph>
+          <div style={{ marginBottom: 8 }}>
+            <Text strong style={{ fontSize: 28, letterSpacing: 6 }}>{reg.code}</Text>
+            <Text type="secondary" style={{ marginLeft: 12 }}>
+              {new Date(reg.expiresAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 失效
+            </Text>
+          </div>
+          <Paragraph><Text copyable={{ text: link }}>{link}</Text></Paragraph>
           <Space style={{ marginBottom: 16 }}>
             <Button onClick={start} loading={busy}>延长 2 小时</Button>
             <Button danger onClick={stop} loading={busy}>结束登记</Button>
@@ -505,27 +470,23 @@ const RegistrationModal = ({ layout, open, onClose }) => {
         </>
       ) : (
         <div style={{ marginBottom: 16 }}>
-          <Button type="primary" icon={<QrcodeOutlined />} onClick={start} loading={busy}>开启登记（2 小时内有效）</Button>
+          <Button type="primary" icon={<QrcodeOutlined />} onClick={start} loading={busy}>开启登记</Button>
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0', flexWrap: 'wrap', gap: 8 }}>
-        <Text strong>待确认的电脑（{list.length} 台）</Text>
+        <Text strong>待确认的电脑 {list.length}</Text>
         <Popconfirm
           title={`按推断确认 ${bulkRows.length} 台电脑？`}
-          description="只确认推断可靠（至少 2 名学生、70% 以上坐同一座位、没有冲突）且还没确认的电脑。"
           okText="确认"
           cancelText="取消"
           disabled={!bulkRows.length}
           onConfirm={() => confirm(bulkRows.map(row => ({ ip: row.ip, seat: row.suggestedSeat })), 'bulk')}
         >
           <Button type="primary" disabled={!bulkRows.length} loading={confirming === 'bulk'}>
-            全部按推断确认（{bulkRows.length} 台）
+            全部按推断确认 {bulkRows.length}
           </Button>
         </Popconfirm>
       </div>
-      <Paragraph type="secondary" style={{ fontSize: 12 }}>
-        列出打开着登记页的电脑，以及有学生绑定、还没确认的电脑。推断座位是绑定这台电脑的学生中人数最多的座位，鼠标移到上面可查看学生。
-      </Paragraph>
       <Table
         size="small"
         rowKey="ip"
@@ -533,7 +494,7 @@ const RegistrationModal = ({ layout, open, onClose }) => {
         dataSource={list}
         columns={columns}
         pagination={list.length > 20 ? { pageSize: 20, showSizeChanger: false } : false}
-        locale={{ emptyText: reg ? '还没有电脑打开登记页' : '没有待确认的电脑' }}
+        locale={{ emptyText: '没有待确认的电脑' }}
       />
     </Modal>
   );
@@ -608,9 +569,8 @@ const ClassroomLayoutManagement = () => {
       key: 'seatCount',
       render: (_, record) => (
         <Space size={4}>
-          <Tag color="green">已确认 {record.confirmedCount || 0}</Tag>
+          <Text>{record.confirmedCount || 0}/{record.rows * record.cols}</Text>
           {record.pendingCount > 0 && <Tag color="orange">待确认 {record.pendingCount}</Tag>}
-          <Text type="secondary">共 {record.rows * record.cols} 座</Text>
           {record.registration?.code && new Date(record.registration.expiresAt) > new Date() && <Tag color="processing">登记中</Tag>}
         </Space>
       ),
@@ -648,12 +608,6 @@ const ClassroomLayoutManagement = () => {
 
   return (
     <div style={{ padding: '24px' }}>
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message="机房全校共用，所有老师都可以查看和修改。班级在座位图里选择使用哪个机房；全校只有一个机房时，没选机房的班级也使用它。"
-      />
       <div style={{ marginBottom: 16 }}>
         <Button
           type="primary"
@@ -694,7 +648,6 @@ const ClassroomLayoutManagement = () => {
             name="cols"
             label="列数"
             rules={[{ required: true, message: '请输入列数' }]}
-            extra={editingLayout ? '减少行数或列数时，超出范围的座位登记的电脑 IP 会一并去掉' : null}
           >
             <InputNumber min={1} max={20} style={{ width: '100%' }} />
           </Form.Item>
