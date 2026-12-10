@@ -1167,7 +1167,8 @@ exports.calculateStudentDailyScore = async (req, res) => {
     });
 
     const { studentId } = req.params;
-    const { semester } = req.query;
+    // current：按服务器时间取当前学期（学生电脑的时钟可能不准，如停在 2017 年）
+    const semester = req.query.semester === 'current' ? semesterUtils.getCurrentSemester() : req.query.semester;
 
     // 验证学生ID是否有效
     if (!mongoose.Types.ObjectId.isValid(studentId)) {
@@ -1185,7 +1186,8 @@ exports.calculateStudentDailyScore = async (req, res) => {
 
     const data = await exports.calculateStudentDailyScoreInternal(studentId, semester);
 
-    res.status(200).json({ success: true, data });
+    // serverTime：前端按服务器时间判断日期是否今年
+    res.status(200).json({ success: true, data: { ...data, serverTime: Date.now() } });
 
   } catch (error) {
     logger.error('计算学生平日成绩失败', { error: error.message, stack: error.stack });

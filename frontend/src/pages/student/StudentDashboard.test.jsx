@@ -51,10 +51,3 @@ test('?tab=email opens the email page', async () => {
   await render('/student/dashboard?tab=email');
   expect(container.textContent).toContain('EMAIL PAGE');
 });
-
-test('currentSemesterOf', () => {
-  const { currentSemesterOf } = require('./StudentDashboard');
-  expect(currentSemesterOf(new Date(2026, 11, 9))).toBe('2026-2027-1');
-  expect(currentSemesterOf(new Date(2027, 0, 10))).toBe('2026-2027-1');
-  expect(currentSemesterOf(new Date(2027, 2, 1))).toBe('2026-2027-2');
-});

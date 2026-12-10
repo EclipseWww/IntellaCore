@@ -33,15 +33,6 @@ const { Title } = Typography;
 // 这几项是独立页面，直接跳转（也处理地址里带 ?tab= 打开的情况）
 const PAGE_ROUTES = { 'html-editor': '/student/html-editor', email: '/student/email', crowdfunding: '/student/crowdfunding' };
 
-/** 当前学期，如 2026-2027-1：8 月至次年 1 月为第一学期，2 至 7 月为第二学期 */
-export const currentSemesterOf = (now = new Date()) => {
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
-  if (month >= 8) return `${year}-${year + 1}-1`;
-  if (month >= 2) return `${year - 1}-${year}-2`;
-  return `${year - 1}-${year}-1`;
-};
-
 const readUserId = () => {
   try {
     return JSON.parse(localStorage.getItem('user') || 'null')?.id || null;
@@ -55,7 +46,6 @@ const StudentDashboard = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedMenu, setSelectedMenu] = useState(searchParams.get('tab') || 'dashboard');
   const [studentId] = useState(readUserId);
-  const [currentSemester] = useState(() => currentSemesterOf());
   const [hasGameItems, setHasGameItems] = useState(false); // 老师发布了游戏商品才显示游戏中心
 
   usePageTitle();
@@ -121,7 +111,7 @@ const StudentDashboard = () => {
         );
       case 'my-score':
         return studentId ? (
-          <StudentDailyScoreComponent studentId={studentId} hideNavigation studentView semester={currentSemester} />
+          <StudentDailyScoreComponent studentId={studentId} hideNavigation studentView semester="current" />
         ) : (
           <Empty description="无法获取学生信息" />
         );

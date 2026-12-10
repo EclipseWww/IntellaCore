@@ -22,3 +22,24 @@ test('score items get lesson and activity titles and are sorted newest first', a
   assert.equal(items[1].activityTitle, '打字热身');
   assert.equal(items[1].score, 7.46);
 });
+
+test('semester=current is resolved with the server clock, not the student computer', async () => {
+  const studentId = '64b000000000000000000002';
+  const controller = load(require.resolve('./analyticsController'), {
+    '../models/TypingRecord': {}, '../models/AssignmentSubmission': {}, '../models/QuizSubmission': {},
+    '../models/FlowchartSubmission': {}, '../models/PythonSubmission': {}, '../models/FillBlankSubmission': {},
+    '../models/SpreadsheetSubmission': {}, '../models/User': {}, '../models/Lesson': {},
+    '../utils/semesterUtils': { getCurrentSemester: () => '2026-2027-1' },
+    mongoose: { Types: { ObjectId: { isValid: () => true } } }
+  });
+  let asked;
+  controller.calculateStudentDailyScoreInternal = async (id, semester) => { asked = semester; return { semester }; };
+  const res = { status() { return this; }, json(body) { this.body = body; } };
+  await controller.calculateStudentDailyScore({ params: { studentId }, query: { semester: 'current' }, user: { id: studentId, role: 'student' } }, res);
+  assert.equal(asked, '2026-2027-1');
+  assert.equal(res.body.data.semester, '2026-2027-1');
+  assert.equal(typeof res.body.data.serverTime, 'number');
+
+  await controller.calculateStudentDailyScore({ params: { studentId }, query: { semester: '2025-2026-2' }, user: { id: studentId, role: 'teacher' } }, res);
+  assert.equal(asked, '2025-2026-2');
+});

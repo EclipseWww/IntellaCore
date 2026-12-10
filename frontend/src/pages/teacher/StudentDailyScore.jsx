@@ -35,11 +35,12 @@ const formatSemester = (value) => {
   return parts.length === 3 ? `${parts[0]}-${parts[1]} 学年第${parts[2]}学期` : value;
 };
 
-const formatDate = (time) => {
+// now：服务器时间（学生电脑的时钟可能不准）
+const formatDate = (time, now) => {
   const d = new Date(time);
   if (!time || Number.isNaN(d.getTime())) return '';
   const pad = n => String(n).padStart(2, '0');
-  const sameYear = d.getFullYear() === new Date().getFullYear();
+  const sameYear = d.getFullYear() === new Date(now || Date.now()).getFullYear();
   return `${sameYear ? '' : `${d.getFullYear()}-`}${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
@@ -261,7 +262,7 @@ const StudentDailyScoreComponent = ({
                     {item.lessonTitle && ` · ${item.lessonTitle}`}
                   </div>
                 </div>
-                <span className="ds-item-date">{formatDate(item.time)}</span>
+                <span className="ds-item-date">{formatDate(item.time, dailyScore.serverTime)}</span>
                 <div className="ds-item-score">
                   <div className={`ds-item-bar is-${itemTier(score)}`}><i style={{ width: `${Math.min(100, score * 10)}%` }} /></div>
                   <span className="ds-item-value">{score}</span>
