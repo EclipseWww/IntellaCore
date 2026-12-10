@@ -60,20 +60,21 @@ test('clearing an AI-only score revokes the assignment award too',()=>scenario(a
 
 
 test('teacher list excludes per-cell reports and history; selected report loads separately',async()=>{
- const User=require('../models/User'),Class=require('../models/Class');
- const original={find:Assignment.find,byId:Assignment.findById,userFind:User.find,classFind:Class.find};
+ const User=require('../models/User'),Class=require('../models/Class'),access=require('../services/teachingAccess');
+ const original={find:Assignment.find,byId:Assignment.findById,userFind:User.find,classFind:Class.find,reviewable:access.reviewableStudentIds};
+ let listQuery=null;access.reviewableStudentIds=async()=>['student'];
  const student={_id:'student',name:'学生',classId:null};
  const summary={score:8,gradedAt:'2026-10-10',totalRules:20};
  const detail={...summary,results:[{id:'rule',details:Array.from({length:1000},(_,i)=>({address:'A'+i,expected:'格式要求',actual:'学生结果'}))}]};
  const response=()=>({code:200,status(code){this.code=code;return this;},json(body){this.body=body;return this;}});
  try{
-  Assignment.find=()=>({select(fields){assert.ok(fields.includes('-excelAutoGrade.results'));assert.ok(fields.includes('-pptAutoGrade.results'));assert.ok(fields.includes('-previousVersions'));return this;},populate(){return this;},sort:async()=>[{student,toObject:()=>({_id:'submission',student:{...student},excelAutoGrade:summary})}]});
+  Assignment.find=query=>(listQuery=query,{select(fields){assert.ok(fields.includes('-excelAutoGrade.results'));assert.ok(fields.includes('-pptAutoGrade.results'));assert.ok(fields.includes('-previousVersions'));return this;},populate(){return this;},sort:async()=>[{student,toObject:()=>({_id:'submission',student:{...student},excelAutoGrade:summary})}]});
   User.find=()=>({select:async()=>[]});Class.find=()=>({select:async()=>[]});
   const res=response();await controller.getSubmissionsByTeacher({params:ids,user:{_id:'teacher',role:'teacher'}},res);
-  assert.equal(res.code,200);assert.equal(res.body[0].excelAutoGrade.detailsLoaded,false);assert.deepEqual(res.body[0].excelAutoGrade.results,[]);
+  assert.equal(res.code,200);assert.deepEqual(listQuery.student,{$in:['student']});assert.equal(res.body[0].excelAutoGrade.detailsLoaded,false);assert.deepEqual(res.body[0].excelAutoGrade.results,[]);
   assert.ok(JSON.stringify(res.body).length<JSON.stringify(detail).length/50);
   Assignment.findById=()=>({select:async fields=>{assert.equal(fields,'pptAutoGrade excelAutoGrade');return {excelAutoGrade:detail};}});
   const loaded=response();await controller.getOfficeGradingReports({params:{submissionId:'submission'},user:{role:'teacher'}},loaded);assert.equal(loaded.body.data.excelAutoGrade.results[0].details.length,1000);
   const denied=response();await controller.getOfficeGradingReports({params:{submissionId:'submission'},user:{role:'student'}},denied);assert.equal(denied.code,403);
- }finally{Assignment.find=original.find;Assignment.findById=original.byId;User.find=original.userFind;Class.find=original.classFind;}
+ }finally{Assignment.find=original.find;Assignment.findById=original.byId;User.find=original.userFind;Class.find=original.classFind;access.reviewableStudentIds=original.reviewable;}
 });

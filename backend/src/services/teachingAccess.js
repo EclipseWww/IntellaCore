@@ -48,6 +48,18 @@ async function taughtClassIds(teacherId, extra = {}) {
   return Class.find({ ...extra, ...classTeacherFilter(teacherId) }).distinct('_id');
 }
 
+/**
+ * 批阅、查看提交时可以看到的学生 ID。
+ * 管理员返回 null（不限制）；教师只看自己任教（负责或共同执教）的未归档班级的学生（含教学班成员）。
+ * 多位教师共同维护的课程里，每位教师也只看到自己班级的提交。
+ */
+async function reviewableStudentIds(user) {
+  if (!user || user.role === 'admin') return null;
+  const classIds = await taughtClassIds(userIdOf(user), { status: { $ne: 'archived' } });
+  if (!classIds.length) return [];
+  return require('./classRoster').rosterStudentIds(classIds);
+}
+
 /** 查询“这位教师可以维护的课程”（创建或协作） */
 function courseTeacherFilter(teacherId) {
   const id = asObjectId(idOf(teacherId));
@@ -129,6 +141,7 @@ module.exports = {
   isClassOwner,
   canTeachClass,
   taughtClassIds,
+  reviewableStudentIds,
   courseTeacherFilter,
   isCourseOwner,
   canMaintainCourse,

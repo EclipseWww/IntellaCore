@@ -46,3 +46,25 @@ test('teacher lists are cleaned of duplicates, bad ids and the owner', () => {
   assert.deepEqual(access.cleanTeacherIds([CO, CO, OWNER, 'x', null, { _id: OTHER }], OWNER), [CO, OTHER]);
   assert.deepEqual(access.cleanTeacherIds(undefined), []);
 });
+
+test('reviewers see only students of classes they teach; admins are unrestricted', async () => {
+  const Class = require('../models/Class');
+  const roster = require('./classRoster');
+  const original = { find: Class.find, ids: roster.rosterStudentIds };
+  let classQuery = null;
+  let rosterClasses = null;
+  Class.find = query => { classQuery = query; return { distinct: async () => (String(query.$or[0].teacher) === CO ? [A] : []) }; };
+  roster.rosterStudentIds = async ids => { rosterClasses = ids; return [B, C]; };
+  try {
+    assert.equal(await access.reviewableStudentIds({ role: 'admin', _id: OTHER }), null);
+    assert.deepEqual(await access.reviewableStudentIds(teacher(CO)), [B, C]);
+    assert.deepEqual(classQuery.status, { $ne: 'archived' });
+    assert.deepEqual(rosterClasses, [A]);
+    rosterClasses = null;
+    assert.deepEqual(await access.reviewableStudentIds(teacher(OTHER)), [], 'teacher without classes sees nobody');
+    assert.equal(rosterClasses, null);
+  } finally {
+    Class.find = original.find;
+    roster.rosterStudentIds = original.ids;
+  }
+});

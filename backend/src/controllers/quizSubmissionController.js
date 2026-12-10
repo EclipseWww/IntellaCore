@@ -6,6 +6,7 @@ const Question = require('../models/Question');
 const User = require('../models/User');
 const Lesson = require('../models/Lesson');
 const logger = require('../utils/logger'); // 导入 logger 模块
+const teachingAccess = require('../services/teachingAccess');
 const QuizAnalyticsService = require('../services/QuizAnalyticsService');
 const questionVersionService = require('../services/questionVersionService');
 const { gradeChoiceAnswer, getSelectedOptionIds } = require('../utils/choiceAnswer');
@@ -551,9 +552,12 @@ exports.getSubmissionsByQuiz = async (req, res) => {
     // 构建查询条件
     const query = { quizId, status: { $ne: 'DELETED' } };
 
-    // 如果是学生，只能查看自己的提交记录
+    // 如果是学生，只能查看自己的提交记录；教师只看自己任教班级的学生（共享课程里看不到其他教师班级的提交）
     if (role !== 'teacher') {
       query.studentId = userId;
+    } else {
+      const allowed = await teachingAccess.reviewableStudentIds(req.user);
+      if (allowed) query.studentId = { $in: allowed };
     }
 
     let submissions = await QuizSubmission.find(query)
@@ -626,8 +630,10 @@ exports.exportSubmissions = async (req, res) => {
       });
     }
 
-    // 构建查询条件
+    // 构建查询条件：只导出自己任教班级的学生
     const query = { quizId, status: 'SUBMITTED' };
+    const allowed = await teachingAccess.reviewableStudentIds(req.user);
+    if (allowed) query.studentId = { $in: allowed };
 
     // 获取提交记录
     let submissions = await QuizSubmission.find(query)

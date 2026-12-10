@@ -457,15 +457,9 @@ exports.getProjectsByLesson = async (req, res) => {
         const { lessonId, activityId } = req.params;
         if (!mongoose.isValidObjectId(lessonId)) return res.status(400).json({ success: false, message: '课时ID无效' });
 
-        // 教师只看自己任教班级的学生；维护该课程（创建或协作）的教师和管理员看全部
-        let creatorFilter = {};
-        if (req.user.role !== 'admin') {
-            const lesson = await Lesson.findById(lessonId).select('course');
-            if (!lesson) return res.status(404).json({ success: false, message: '课时不存在' });
-            if (!await teachingAccess.canMaintainCourseId(req.user, lesson.course)) {
-                creatorFilter = { creator: { $in: [...await taughtStudentIdSet(req.user)] } };
-            }
-        }
+        // 教师只看自己任教班级的学生（共享课程里也看不到其他教师班级的网页）；管理员看全部
+        const allowed = await teachingAccess.reviewableStudentIds(req.user);
+        const creatorFilter = allowed ? { creator: { $in: allowed } } : {};
 
         const projects = await HtmlProject.find({
             ...creatorFilter,

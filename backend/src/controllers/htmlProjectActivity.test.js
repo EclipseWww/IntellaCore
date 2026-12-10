@@ -61,7 +61,8 @@ function setup({ existing = null, activityType = 'html', byId = null, maintains 
     '../services/teachingAccess': {
       userIdOf: u => u.id,
       taughtClassIds: async () => (taughtStudents.length ? ['cls'] : []),
-      canMaintainCourseId: async () => maintains
+      canMaintainCourseId: async () => maintains,
+      reviewableStudentIds: async user => (user.role === 'admin' ? null : taughtStudents)
     }
   });
   const call = async (fn, { params = { lessonId: 'lesson', activityId: 'act' }, body = {}, user = { id: 'stu', role: 'student' } } = {}) => {
@@ -156,9 +157,11 @@ test('教师查看作业时只列出已提交的网页，且只看自己任教�
   assert.equal(JSON.stringify(calls.teacherQuery['linkedAssignment.submittedAt']), JSON.stringify({ $ne: null }));
 });
 
-test('维护该课程的教师可以看到全部学生的网页', async () => {
-  const { calls, call } = setup({ maintains: true });
+test('共享课程里维护课程的教师也只看自己任教班级学生的网页，管理员看全部', async () => {
+  const { calls, call } = setup({ maintains: true, taughtStudents: ['s1'] });
   await call('getProjectsByLesson', { user: { id: 't', role: 'teacher' } });
+  assert.equal(JSON.stringify(calls.teacherQuery.creator), JSON.stringify({ $in: ['s1'] }));
+  await call('getProjectsByLesson', { user: { id: 'a', role: 'admin' } });
   assert.equal(calls.teacherQuery.creator, undefined);
 });
 

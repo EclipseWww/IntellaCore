@@ -22,6 +22,7 @@ const { isAutomaticGrade, isManualGrade } = require('../services/submissionGrade
 const { withSubmissionLock } = require('../services/submissionLock');
 const { safeDownloadPath } = require('../utils/safeDownloadPath');
 const { checkAssignmentDownload } = require('../services/downloadAccess');
+const teachingAccess = require('../services/teachingAccess');
 
 // 配置上传目录
 const UPLOAD_DIR = path.join(__dirname, '../../uploads/assignments');
@@ -304,14 +305,12 @@ exports.getSubmissionsByTeacher = async (req, res) => {
       return res.status(403).json({ message: '无权限访问' });
     }
 
-    // 获取提交记录并填充学生基本信息
+    // 获取提交记录并填充学生基本信息（只看自己任教班级的学生，共享课程里看不到其他教师班级的提交）
+    const query = { course: courseId, unit: unitId, lesson: lessonId, activity: activityId };
+    const allowed = await teachingAccess.reviewableStudentIds(req.user);
+    if (allowed) query.student = { $in: allowed };
     const submissions = await AssignmentSubmission
-      .find({
-        course: courseId,
-        unit: unitId,
-        lesson: lessonId,
-        activity: activityId
-      })
+      .find(query)
       .select('-pptAutoGrade.results -excelAutoGrade.results -previousVersions')
       .populate('student', 'name email avatar studentId username gender classId')
       .sort('-submittedAt');

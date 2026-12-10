@@ -4,6 +4,7 @@ const Lesson = require('../models/Lesson');
 const PointsManager = require('../utils/pointsManager');
 const pythonJudge = require('../services/pythonJudge');
 const logger = require('../utils/logger');
+const teachingAccess = require('../services/teachingAccess');
 
 /**
  * Python编程活动控制器
@@ -294,7 +295,11 @@ exports.getActivitySubmissions = async (req, res) => {
         const { lessonId, activityId } = req.params;
         const { classId } = req.query;
 
-        let submissions = await PythonSubmission.find({ lessonId, activityId, status: 'submitted' })
+        // 只看自己任教班级的学生（共享课程里看不到其他教师班级的提交）
+        const query = { lessonId, activityId, status: 'submitted' };
+        const allowed = await teachingAccess.reviewableStudentIds(req.user);
+        if (allowed) query.studentId = { $in: allowed };
+        let submissions = await PythonSubmission.find(query)
             .select('-attempts.code')
             .populate({
                 path: 'studentId',

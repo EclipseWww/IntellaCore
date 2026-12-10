@@ -1,5 +1,6 @@
 const SpreadsheetSubmission = require('../models/SpreadsheetSubmission');
 const logger = require('../utils/logger');
+const teachingAccess = require('../services/teachingAccess');
 const { getOrCreateStudentSubmission, pickSubmission, EMPTY_SHEET } = require('../services/spreadsheetSubmissions');
 
 // Get or create a submission for a student for a specific activity
@@ -102,8 +103,11 @@ exports.getActivitySubmissions = async (req, res) => {
     try {
         const { lessonId, activityId } = req.params;
 
-        // Check if teacher (assumed handled by middleware/route)
-        let submissions = await SpreadsheetSubmission.find({ lessonId, activityId })
+        // 只看自己任教班级的学生（共享课程里看不到其他教师班级的提交）
+        const query = { lessonId, activityId };
+        const allowed = await teachingAccess.reviewableStudentIds(req.user);
+        if (allowed) query.userId = { $in: allowed };
+        let submissions = await SpreadsheetSubmission.find(query)
             .populate({
                 path: 'userId',
                 select: 'name username role classId',

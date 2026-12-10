@@ -4,6 +4,7 @@ const User = require('../models/User');
 const Class = require('../models/Class');
 const logger = require('../utils/logger');
 const roster = require('../services/classRoster');
+const teachingAccess = require('../services/teachingAccess');
 const PointsManager = require('../utils/pointsManager');
 
 // 提交流程图
@@ -255,14 +256,19 @@ exports.getActivitySubmissions = async (req, res) => {
       classId
     });
 
-    let query = { lessonId, activityId };
+    const query = { lessonId, activityId };
+    const studentFilters = [];
+
+    // 只看自己任教班级的学生（共享课程里看不到其他教师班级的提交）
+    const allowed = await teachingAccess.reviewableStudentIds(req.user);
+    if (allowed) studentFilters.push({ userId: { $in: allowed } });
 
     // 如果指定了班级，筛选该班级的学生
     if (classId) {
       const studentsInClass = await User.find({ ...await roster.rosterFilter([classId]), role: 'student' }).select('_id');
-      const studentIds = studentsInClass.map(s => s._id);
-      query.userId = { $in: studentIds };
+      studentFilters.push({ userId: { $in: studentsInClass.map(s => s._id) } });
     }
+    if (studentFilters.length) query.$and = studentFilters;
 
     const submissions = await FlowchartSubmission.find(query)
       .populate({

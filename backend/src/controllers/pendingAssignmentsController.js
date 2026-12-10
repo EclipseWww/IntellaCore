@@ -60,7 +60,13 @@ exports.getPendingSummary = async (req, res) => {
         const activeClasses = await Class.find({ status: { $ne: 'archived' } }).select('_id').lean();
         const activeClassIds = activeClasses.map(c => c._id);
         const activeStudents = await User.find({ classId: { $in: activeClassIds }, role: 'student' }).select('_id').lean();
-        const activeStudentIds = activeStudents.map(s => s._id);
+        let activeStudentIds = activeStudents.map(s => s._id);
+        // 教师只统计自己任教班级的学生（共享课程里不算其他教师班级的待批改作业）
+        const allowed = await access.reviewableStudentIds(req.user);
+        if (allowed) {
+            const mine = new Set(allowed.map(String));
+            activeStudentIds = activeStudentIds.filter(id => mine.has(String(id)));
+        }
 
         // 4. 并行查询各类型的待批改提交数量
         // 注意：只统计已提交且未被教师评分也未被AI评分的作业，并排除已归档班级的学生

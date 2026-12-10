@@ -5,6 +5,7 @@ const Lesson = require('../models/Lesson');
 const auth = require('../middleware/auth');
 const PointsManager = require('../utils/pointsManager');
 const logger = require('../utils/logger');
+const teachingAccess = require('../services/teachingAccess');
 
 // 解析填空内容，提取所有{{blank:答案}}中的正确答案
 function extractCorrectAnswers(content) {
@@ -236,11 +237,11 @@ router.get('/:lessonId/:activityId/submissions', auth, async (req, res) => {
             });
         }
 
-        let submissions = await FillBlankSubmission.find({
-            lessonId,
-            activityId,
-            status: { $in: ['submitted', 'graded'] }
-        }).populate({
+        // 只看自己任教班级的学生（共享课程里看不到其他教师班级的提交）
+        const query = { lessonId, activityId, status: { $in: ['submitted', 'graded'] } };
+        const allowed = await teachingAccess.reviewableStudentIds(req.user);
+        if (allowed) query.studentId = { $in: allowed };
+        let submissions = await FillBlankSubmission.find(query).populate({
             path: 'studentId',
             select: 'username name studentId classId',
             populate: {
