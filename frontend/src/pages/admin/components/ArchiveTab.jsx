@@ -176,7 +176,7 @@ const ArchiveTab = ({ active, classes }) => {
                     </Popconfirm>
                     {r.type !== 'elective' && <Popconfirm
                       title="确定删除该班级学生的所有作业文件？"
-                      description="删除后文件不可恢复，成绩、评语等数据不受影响"
+                      description="含网页素材，删除后不可恢复；成绩、评语保留"
                       okText="确定删除"
                       cancelText="取消"
                       okButtonProps={{ danger: true }}

@@ -13,6 +13,7 @@ const semesterUtils = require('../utils/semesterUtils');
 const authController = require('./authController');
 const ClassMembership = require('../models/ClassMembership');
 const roster = require('../services/classRoster');
+const htmlAssetCleanup = require('../services/htmlAssetCleanup');
 const { formatClassName } = require('../utils/className');
 const { escapeRegex } = require('../utils/escapeRegex');
 const { studentPassword } = require('../utils/studentPassword');
@@ -397,6 +398,9 @@ exports.removeStudentFromClass = async (req, res) => {
       studentId,
       deletedCount: typingDeleteResult.deletedCount
     });
+
+    // 删除学生的网页和素材
+    await htmlAssetCleanup.removeUsersProjects([studentId]);
 
     // 删除用户记录及其教学班成员记录
     await User.findByIdAndDelete(studentId);
@@ -1340,6 +1344,9 @@ exports.deleteClass = async (req, res) => {
       totalTypingRecordsDeleted += typingDeleteResult.deletedCount;
     }
 
+    // 删除学生的网页和素材
+    await htmlAssetCleanup.removeUsersProjects(studentIds);
+
     // 删除所有学生账号及其教学班成员记录
     const deleteStudentsResult = await User.deleteMany({ classId, role: 'student' });
     await roster.removeStudentsEverywhere(studentIds);
@@ -1506,6 +1513,9 @@ exports.batchDeleteStudents = async (req, res) => {
         typingRecords: typingDeleteResult.deletedCount
       });
     }
+
+    // 删除学生的网页和素材
+    await htmlAssetCleanup.removeUsersProjects(studentIds);
 
     // 批量删除所有用户记录及其教学班成员记录
     await User.deleteMany({ _id: { $in: studentIds } });
@@ -1708,11 +1718,14 @@ exports.deleteArchivedClassFiles = async (req, res) => {
       { $set: { 'content.file.fileDeleted': true, 'content.file.pdfPreviewDeleted': true } }
     );
 
-    logger.info('归档班级文件清理完成', { classId: req.params.classId, deletedFiles });
+    // 网页素材：删除文件，网页和代码保留
+    const html = await htmlAssetCleanup.clearUsersProjectAssets(studentIds);
+
+    logger.info('归档班级文件清理完成', { classId: req.params.classId, deletedFiles, htmlAssetFiles: html.files });
     res.status(200).json({
       success: true,
-      message: `已清理 ${deletedFiles} 个作业文件（数据库记录保留）`,
-      data: { deletedFiles }
+      message: `已清理 ${deletedFiles} 个作业文件、${html.files} 个网页素材（${htmlAssetCleanup.formatSize(html.bytes)}），成绩和评语保留`,
+      data: { deletedFiles, htmlAssetFiles: html.files, htmlAssetBytes: html.bytes }
     });
   } catch (error) {
     logger.error('清理归档文件失败', { error: error.message, stack: error.stack });

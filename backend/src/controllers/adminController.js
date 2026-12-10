@@ -5,6 +5,7 @@ const Course = require('../models/Course');
 const logger = require('../utils/logger');
 const { escapeRegex } = require('../utils/escapeRegex');
 const roster = require('../services/classRoster');
+const htmlAssetCleanup = require('../services/htmlAssetCleanup');
 const ClassMembership = require('../models/ClassMembership');
 const { formatClassName } = require('../utils/className');
 
@@ -239,6 +240,7 @@ const adminController = {
         });
       }
 
+      await htmlAssetCleanup.removeUsersProjects([user._id]);
       await User.findByIdAndDelete(userId);
       await roster.removeStudentsEverywhere([userId]);
       if (user.role === 'teacher') {

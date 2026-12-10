@@ -3,6 +3,7 @@ const HtmlProject = require('../models/HtmlProject');
 const HtmlActivityAsset = require('../models/HtmlActivityAsset');
 const Lesson = require('../models/Lesson');
 const assets = require('../services/htmlAssets');
+const assetCleanup = require('../services/htmlAssetCleanup');
 const teachingAccess = require('../services/teachingAccess');
 const logger = require('../utils/logger');
 
@@ -132,7 +133,7 @@ exports.uploadAsset = async (req, res) => {
     }
 };
 
-// 删除素材：提交过作业的网页只标记删除（保留文件，批阅时仍能显示），否则直接删除文件
+// 删除素材：提交的作业还在用的只标记删除（保留文件，批阅时仍能显示），否则直接删除文件
 exports.deleteAsset = async (req, res) => {
     try {
         const project = await findOwnProject(req);
@@ -147,6 +148,7 @@ exports.deleteAsset = async (req, res) => {
                 { $set: { 'assets.$[a].deleted': true } },
                 { arrayFilters: [{ 'a.storedName': asset.storedName }] }
             );
+            await assetCleanup.pruneProjectAssets(project._id);
         } else {
             const result = await HtmlProject.updateOne(
                 { _id: project._id, 'assets.storedName': asset.storedName },
@@ -287,7 +289,7 @@ exports.uploadActivityAsset = async (req, res) => {
     }
 };
 
-// 教师删除活动的公共素材：只标记删除，文件保留（学生已提交的网页仍能显示），不再计入学生额度
+// 教师删除活动的公共素材：学生提交的作业还在用的只标记删除（批阅时仍能显示），否则直接删除文件；都不再计入学生额度
 exports.deleteActivityAsset = async (req, res) => {
     try {
         const { lessonId, activityId } = await findActivity(req, true);
@@ -296,6 +298,7 @@ exports.deleteActivityAsset = async (req, res) => {
             { $set: { deleted: true, deletedAt: new Date() } }
         );
         if (!result.matchedCount) throw fail(404, '素材不存在');
+        await assetCleanup.pruneActivityAssets(lessonId, activityId);
         res.json({ success: true, data: await activityList(lessonId, activityId) });
     } catch (error) {
         sendError(res, error, '删除素材');

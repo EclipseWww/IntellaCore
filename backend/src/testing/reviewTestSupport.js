@@ -28,6 +28,15 @@ const roomSeatsStub = {
   confirmedIpOfSeat: async () => null,
   bindToSeat: async () => null
 };
+// 网页素材清理服务的替身：什么都不删（需要时测试可单独提供）
+const noneRemoved = async () => ({ projects: 0, files: 0, bytes: 0 });
+const htmlAssetCleanupStub = {
+  pruneProjectAssets: noneRemoved,
+  pruneActivityAssets: noneRemoved,
+  removeUsersProjects: noneRemoved,
+  clearUsersProjectAssets: noneRemoved,
+  formatSize: bytes => `${bytes}B`
+};
 // 查询条件是否限定为某位教师任教（负责或共同执教）的班级
 const teaches = (query, id) => !!query && (query.teacher === id ||
   (query.$or || []).some(c => c.teacher === id || c.coTeachers === id) ||
@@ -37,7 +46,7 @@ function load(file, mocks) {
   mocks = {
     '../utils/logger': silentLogger, '../services/classRoster': rosterStub, './classRoster': rosterStub,
     '../services/teachingAccess': teachingAccess, './teachingAccess': teachingAccess,
-    '../services/roomSeats': roomSeatsStub, ...mocks
+    '../services/roomSeats': roomSeatsStub, '../services/htmlAssetCleanup': htmlAssetCleanupStub, ...mocks
   };
   const context = { __dirname: require('node:path').dirname(file), module: { exports: {} }, exports: {}, require: name => {
     if (!(name in mocks)) throw new Error('Unexpected dependency: ' + name);

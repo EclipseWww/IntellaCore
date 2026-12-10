@@ -6,6 +6,7 @@ const logger = require('../utils/logger');
 const roster = require('../services/classRoster');
 const teachingAccess = require('../services/teachingAccess');
 const htmlAssets = require('../services/htmlAssets');
+const assetCleanup = require('../services/htmlAssetCleanup');
 const publishScope = require('../services/htmlPublishScope');
 
 const MAX_CODE_LENGTH = 512 * 1024;
@@ -621,6 +622,9 @@ exports.linkAssignment = async (req, res) => {
             submittedCode: project.code
         };
         await project.save();
+        // 重新提交后，旧版本用到、已删除的素材不再需要
+        await assetCleanup.pruneProjectAssets(project._id)
+            .catch(err => logger.error('Prune HTML assets error:', err));
 
         // 2. Create or Update AssignmentSubmission
         // Import AssignmentSubmission model (assuming it's needed here, require it at top normally, but here inside function or ensure top import)

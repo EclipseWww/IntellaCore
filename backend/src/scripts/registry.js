@@ -61,5 +61,13 @@ module.exports = [
         file: 'cleanDuplicateSpreadsheetDrafts.js',
         dangerous: true,
         requiresConfirmation: true
+    },
+    {
+        id: 'clean-html-assets',
+        name: '清理网页素材',
+        description: '删除没人再用的网页图片、视频、音频：账号已删除的用户的网页及素材，删除后提交的作业也不再引用的素材，课时或活动已删除且没有网页引用的公共素材，以及磁盘上没有记录的文件。提交的作业引用的素材全部保留。可重复执行。',
+        file: 'cleanHtmlAssets.js',
+        dangerous: true,
+        requiresConfirmation: true
     }
 ];
