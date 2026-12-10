@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Card, Form, Input, Button, Space, Checkbox, Alert, Row, Col, message } from 'antd';
-import { ReloadOutlined, RobotOutlined, LockOutlined } from '@ant-design/icons';
-import { getSettings, updateSetting } from '../../../services/api';
+import { Card, Form, Input, Button, Space, Checkbox, Row, Col, Tooltip, message } from 'antd';
+import { ReloadOutlined, RobotOutlined, LockOutlined, ApiOutlined, CheckCircleFilled, CloseCircleFilled } from '@ant-design/icons';
+import { getSettings, updateSetting, testAISettings } from '../../../services/api';
 import ResourceFileTypesCard from './ResourceFileTypesCard';
 import SiteInfoCard from './SiteInfoCard';
 import SystemTimeCard from './SystemTimeCard';
@@ -9,6 +9,8 @@ import SystemTimeCard from './SystemTimeCard';
 // 系统设置：网站信息、系统时间、AI 模型、教师可上传的学习资源类型、学生退出密码
 const SystemSettingsPanel = ({ onSaved }) => {
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiTesting, setAiTesting] = useState(false);
+  const [aiTest, setAiTest] = useState(null);
   const [aiForm] = Form.useForm();
   const [logoutPassword, setLogoutPassword] = useState('');
   const [logoutSaving, setLogoutSaving] = useState(false);
@@ -55,6 +57,19 @@ const SystemSettingsPanel = ({ onSaved }) => {
     }
   };
 
+  // 用表单里当前的值测试（未保存也可以）
+  const testAI = async () => {
+    const { aiBaseUrl, aiApiKey, aiModel } = aiForm.getFieldsValue();
+    try {
+      setAiTesting(true);
+      setAiTest(await testAISettings({ baseUrl: aiBaseUrl, apiKey: aiApiKey, model: aiModel }));
+    } catch {
+      setAiTest({ ok: false, message: '测试失败' });
+    } finally {
+      setAiTesting(false);
+    }
+  };
+
   const saveLogoutPassword = async () => {
     try {
       setLogoutSaving(true);
@@ -90,7 +105,7 @@ const SystemSettingsPanel = ({ onSaved }) => {
             </Col>
             <Col xs={24} md={10}>
               <Form.Item label="模型名称" name="aiModel" rules={[{ required: true, message: '请输入模型名称' }]}>
-                <Input placeholder="gpt-4o-mini 或其他" allowClear />
+                <Input placeholder="qwen-turbo" allowClear />
               </Form.Item>
             </Col>
           </Row>
@@ -101,7 +116,16 @@ const SystemSettingsPanel = ({ onSaved }) => {
             <Checkbox>启用知识库智能助教（需配置外部 RAG，默认关闭；教师刷新后生效）</Checkbox>
           </Form.Item>
           <div className="admin-form-footer">
-            <Alert type="info" showIcon message="保存后新配置将在约 60 秒内自动生效（服务端缓存）。" />
+            <Space>
+              <Button onClick={testAI} loading={aiTesting} icon={<ApiOutlined />}>测试</Button>
+              {aiTest && (aiTest.ok ? (
+                <span style={{ color: 'var(--ant-color-success, #52c41a)' }}><CheckCircleFilled /> 可用 · {aiTest.latencyMs} ms</span>
+              ) : (
+                <Tooltip title={[aiTest.status && `HTTP ${aiTest.status}`, aiTest.providerCode, aiTest.providerMessage].filter(Boolean).join(' · ') || undefined}>
+                  <span style={{ color: 'var(--ant-color-error, #ff4d4f)' }}><CloseCircleFilled /> {aiTest.message}</span>
+                </Tooltip>
+              ))}
+            </Space>
             <Space>
               <Button onClick={fetchAISettings} loading={aiLoading} icon={<ReloadOutlined />}>重新读取</Button>
               <Button type="primary" htmlType="submit" loading={aiLoading}>保存</Button>

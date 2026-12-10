@@ -1,30 +1,6 @@
 const { Configuration, OpenAIApi } = require('openai');
-const axios = require('axios');
 const Setting = require('../models/Setting');
 const logger = require('../utils/logger');
-
-// 创建一个带有重试机制的 axios 实例
-const axiosInstance = axios.create({
-  timeout: 30000,
-  maxRetries: 3,
-  retryDelay: 1000,
-});
-
-// 添加重试拦截器
-axiosInstance.interceptors.response.use(null, async (error) => {
-  const config = error.config;
-  config.retryCount = config.retryCount || 0;
-
-  if (config.retryCount >= config.maxRetries) {
-    return Promise.reject(error);
-  }
-
-  config.retryCount += 1;
-  logger.info(`Retrying request (${config.retryCount}/${config.maxRetries})...`);
-
-  await new Promise(resolve => setTimeout(resolve, config.retryDelay));
-  return axiosInstance(config);
-});
 
 // 动态AI配置缓存
 let aiConfigCache = {
@@ -32,6 +8,12 @@ let aiConfigCache = {
   loadedAt: 0
 };
 const AI_CONFIG_TTL_MS = 60 * 1000; // 60s
+const DEFAULT_MODEL = 'qwen-turbo';
+
+// 管理员保存 AI 设置后立即生效
+function clearAIConfigCache() {
+  aiConfigCache = { value: null, loadedAt: 0 };
+}
 
 async function loadAIConfig(force = false) {
   const now = Date.now();
@@ -49,7 +31,7 @@ async function loadAIConfig(force = false) {
     // 标准化配置，去除首尾空白，避免因粘贴多余空格导致 401
     const baseUrlRaw = (baseUrlDoc && baseUrlDoc.value) || process.env.AI_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1';
     const apiKeyRaw = (apiKeyDoc && apiKeyDoc.value) || process.env.DASHSCOPE_API_KEY || process.env.OPENAI_API_KEY || '';
-    const modelRaw = (modelDoc && modelDoc.value) || process.env.MODEL || 'gpt-4o-mini';
+    const modelRaw = (modelDoc && modelDoc.value) || process.env.MODEL || DEFAULT_MODEL;
 
     const baseUrl = typeof baseUrlRaw === 'string' ? baseUrlRaw.trim() : String(baseUrlRaw || '');
     const apiKey = typeof apiKeyRaw === 'string' ? apiKeyRaw.trim() : String(apiKeyRaw || '');
@@ -66,28 +48,15 @@ async function loadAIConfig(force = false) {
     return {
       baseUrl: process.env.AI_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1',
       apiKey: process.env.DASHSCOPE_API_KEY || process.env.OPENAI_API_KEY || '',
-      model: process.env.MODEL || 'qwen-turbo'
+      model: process.env.MODEL || DEFAULT_MODEL
     };
   }
 }
 
-async function getOpenAIClient() {
-  const cfg = await loadAIConfig();
-  const configuration = new Configuration({
-    apiKey: cfg.apiKey,
-    basePath: cfg.baseUrl
-  });
-  try {
-    const client = new OpenAIApi(configuration);
-    // 记录关键请求头（不包含敏感信息），确认Authorization是否被正确注入
-    if (!cfg.apiKey) {
-      logger.warn('OpenAI客户端创建时发现空API Key');
-    }
-    return client;
-  } catch (e) {
-    logger.error('创建OpenAI客户端失败', { error: e.message, basePath: cfg.baseUrl, hasApiKey: !!cfg.apiKey });
-    throw e;
-  }
+async function getOpenAIClient(override) {
+  const cfg = override || await loadAIConfig();
+  if (!cfg.apiKey) logger.warn('OpenAI客户端创建时发现空API Key');
+  return new OpenAIApi(new Configuration({ apiKey: cfg.apiKey, basePath: cfg.baseUrl }));
 }
 
 async function getAIModel() {
@@ -95,77 +64,153 @@ async function getAIModel() {
   return cfg.model;
 }
 
-async function generateAIResponse(prompt, onData) {
+const STREAM_TIMEOUT_MS = 60 * 1000;
+const RATE_LIMIT_RETRY_MAX_MS = 5000;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// 流式请求出错时 response.data 是流，读出服务商返回的错误内容
+async function readErrorBody(data) {
+  if (!data) return null;
+  if (typeof data.on !== 'function' || typeof data[Symbol.asyncIterator] !== 'function') return data;
+  let text = '';
   try {
-    // 检查prompt是否为数组，如果不是，则转换为数组形式
-    const messages = Array.isArray(prompt)
-      ? prompt
-      : [{ role: "user", content: prompt }];
+    const reading = (async () => { for await (const chunk of data) { text += chunk.toString('utf8'); if (text.length > 4000) break; } })();
+    await Promise.race([reading, sleep(2000)]);
+  } catch { /* 读不到就只用状态码判断 */ }
+  try { return JSON.parse(text); } catch { return text || null; }
+}
 
-    const openai = await getOpenAIClient();
-    const model = await getAIModel();
+const QUOTA_PATTERN = /arrear|insufficient|balance|billing|FreeTierOnly|欠费|余额|额度已用/i;
 
-    logger.info('Creating chat completion with:', {
-      model,
-      messagesCount: messages.length,
-      firstMessageRole: messages[0]?.role,
-      lastMessageRole: messages[messages.length - 1]?.role,
-      temperature: 0.7,
-      // 限制生成长度，避免回答过长
-      max_tokens: 400,
-      stream: true
-    });
+// 把服务商错误整理成管理员能看懂的原因（不含 API Key）
+async function describeAIError(error) {
+  if (error?.aiInfo) return error.aiInfo;
+  const status = error?.response?.status;
+  const body = await readErrorBody(error?.response?.data);
+  const err = body && typeof body === 'object' ? (body.error || body) : null;
+  const providerCode = String(err?.code || err?.type || '');
+  const providerMessage = String(err?.message || (typeof body === 'string' ? body : '') || '').slice(0, 300);
+  const text = `${providerCode} ${providerMessage}`;
+  let reason;
+  let message;
+  if (!status) {
+    reason = 'network';
+    message = error?.code === 'ECONNABORTED' || /timeout/i.test(error?.message || '') ? 'AI 服务响应超时' : '无法连接 AI 服务';
+  } else if (QUOTA_PATTERN.test(text)) {
+    reason = 'quota';
+    message = 'AI 服务额度已用完或账户欠费';
+  } else if (status === 429) {
+    reason = 'rate_limit';
+    message = 'AI 服务繁忙，请稍后再试';
+  } else if (status === 401 || status === 403) {
+    reason = 'auth';
+    message = 'AI 服务的 API Key 无效或无权限';
+  } else if (status === 404) {
+    reason = 'not_found';
+    message = '模型名称或 Base URL 不正确';
+  } else if (status === 400) {
+    reason = 'bad_request';
+    message = 'AI 服务拒绝了请求';
+  } else {
+    reason = 'server';
+    message = 'AI 服务暂时不可用';
+  }
+  const info = { status: status || null, reason, message, providerCode, providerMessage };
+  if (error) error.aiInfo = info;
+  return info;
+}
 
-    const response = await openai.createChatCompletion({
-      model,
-      messages: messages,
-      temperature: 0.7,
-      // 限制生成长度，避免回答过长
-      max_tokens: 400,
-      stream: true
-    }, { responseType: 'stream' });
+const retryAfterMs = (error) => {
+  const value = Number(error?.response?.headers?.['retry-after']);
+  return Number.isFinite(value) && value > 0 ? Math.min(value * 1000, RATE_LIMIT_RETRY_MAX_MS) : 1500;
+};
 
-    for await (const chunk of response.data) {
-      const lines = chunk
-        .toString('utf8')
-        .split('\n')
-        .filter(line => line.trim() !== '');
-
-      for (const line of lines) {
-        if (line.includes('[DONE]')) {
-          onData(null);  // 调用 onData(null) 来表示流结束
-          return;
-        }
-
-        if (line.startsWith('data:')) {
-          try {
-            const data = JSON.parse(line.slice(5));
-            if (data.choices[0].delta.content) {
-              onData(data.choices[0].delta.content);
-            }
-          } catch (error) {
-            logger.error('Error parsing SSE data:', error);
-          }
-        }
-      }
+// 解析 SSE：网络分片可能把一行切开，未结束的行留到下一片
+function createSSEParser(onContent) {
+  let buffer = '';
+  let finished = false;
+  const handleLine = (line) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) return;
+    const payload = trimmed.slice(5).trim();
+    if (payload === '[DONE]') { finished = true; return; }
+    try {
+      const content = JSON.parse(payload)?.choices?.[0]?.delta?.content;
+      if (content) onContent(content);
+    } catch (error) {
+      logger.warn('AI流数据解析失败', { preview: payload.slice(0, 80) });
     }
+  };
+  return {
+    push(chunk) {
+      buffer += chunk.toString('utf8');
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) { if (!finished) handleLine(line); }
+    },
+    end() { if (!finished && buffer) handleLine(buffer); buffer = ''; },
+    get finished() { return finished; }
+  };
+}
+
+async function generateAIResponse(prompt, onData, { maxTokens = 600 } = {}) {
+  const messages = Array.isArray(prompt) ? prompt : [{ role: 'user', content: prompt }];
+  const openai = await getOpenAIClient();
+  const model = await getAIModel();
+  const request = () => openai.createChatCompletion(
+    { model, messages, temperature: 0.7, max_tokens: maxTokens, stream: true },
+    { responseType: 'stream', timeout: STREAM_TIMEOUT_MS }
+  );
+
+  try {
+    let response;
+    try {
+      response = await request();
+    } catch (error) {
+      // 偶发限流重试一次；额度用完不重试
+      const info = await describeAIError(error);
+      if (info.reason !== 'rate_limit') throw error;
+      logger.warn('AI服务限流，稍后重试一次', { status: info.status, providerCode: info.providerCode });
+      await sleep(retryAfterMs(error));
+      response = await request();
+    }
+
+    const parser = createSSEParser(content => onData(content));
+    for await (const chunk of response.data) {
+      parser.push(chunk);
+      if (parser.finished) break;
+    }
+    parser.end();
+    onData(null);
   } catch (error) {
-    // 详细记录 axios/openai 错误，便于部署环境排查
-    const isAxios = !!error?.isAxiosError;
-    const status = error?.response?.status;
-    const data = error?.response?.data;
-    const headers = error?.response?.headers;
-    logger.error('Error in generateAIResponse:', {
-      message: error?.message,
-      isAxiosError: isAxios,
-      status,
-      data,
-      headers: headers ? {
-        'content-type': headers['content-type'],
-        'x-request-id': headers['x-request-id'] || headers['x-requestid']
-      } : undefined
-    });
+    const info = await describeAIError(error);
+    logger.error('AI请求失败', { model, ...info });
     throw error;
+  }
+}
+
+// 管理员测试 AI 设置：发一个很短的请求，返回耗时或失败原因
+async function testAIConnection(override = {}) {
+  const saved = await loadAIConfig(true);
+  const pick = (value, fallback) => (typeof value === 'string' && value.trim() ? value.trim() : fallback);
+  const cfg = {
+    baseUrl: pick(override.baseUrl, saved.baseUrl),
+    apiKey: pick(override.apiKey, saved.apiKey),
+    model: pick(override.model, saved.model)
+  };
+  if (!cfg.apiKey) return { ok: false, model: cfg.model, reason: 'auth', message: '未设置 API Key' };
+  const started = Date.now();
+  try {
+    const openai = await getOpenAIClient(cfg);
+    await openai.createChatCompletion(
+      { model: cfg.model, messages: [{ role: 'user', content: '你好' }], max_tokens: 5 },
+      { timeout: 20000 }
+    );
+    return { ok: true, model: cfg.model, latencyMs: Date.now() - started };
+  } catch (error) {
+    const info = await describeAIError(error);
+    logger.warn('AI连接测试失败', { model: cfg.model, baseUrl: cfg.baseUrl, ...info });
+    return { ok: false, model: cfg.model, ...info };
   }
 }
 
@@ -275,9 +320,6 @@ ${codeContent}
 5. 重要：如果学生的代码可以正确实现要求的功能，即使代码风格或结构有问题，也必须给功能实现维度满分（10分）
 6. 极其重要：所有评分和建议必须严格基于本节课的学习目标和题目要求，不要提及或建议使用超出当前学习阶段的概念或技术。例如，如果本节课只教了print和变量，不要建议使用循环或函数`;
 
-    // 输出完整的 prompt 日志
-    logger.info('完整的 system prompt:', systemPrompt);
-    logger.info('完整的 user prompt:', userPrompt);
 
     const response = await openai.createChatCompletion({
       model,
@@ -307,6 +349,10 @@ ${codeContent}
 
 module.exports = {
   generateAIResponse,
+  describeAIError,
+  createSSEParser,
+  testAIConnection,
+  clearAIConfigCache,
   generateCodeReview,
   getOpenAIClient,
   getAIModel,

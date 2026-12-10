@@ -13,7 +13,6 @@ import {
 } from '@ant-design/icons';
 import MarkdownRenderer from '../../shared/MarkdownRenderer';
 import api from '../../../services/api';
-import { classAPI } from '../../../services/api';
 import _ from 'lodash';
 import { chatAPI } from '../../../services/api';
 
@@ -239,10 +238,14 @@ const MessageBubble = ({ message }) => {
             boxShadow: message.type === 'user' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none'
           }}
         >
-          <MarkdownRenderer sanitize
-            content={content + (message.isStreaming ? '▋' : '')}
-            key={content}
-          />
+          {message.isError ? (
+            <Text type="secondary" style={{ fontSize: '13px' }}>{content}</Text>
+          ) : (
+            <MarkdownRenderer sanitize
+              content={content + (message.isStreaming ? '▋' : '')}
+              key={content}
+            />
+          )}
         </div>
       </div>
     </div>
@@ -272,7 +275,6 @@ const CourseAIHelper = ({
   const [currentResponse, setCurrentResponse] = useState('');
   const messagesEndRef = useRef(null);
   const eventSourceRef = useRef(null);
-  const [isCheckingPermission, setIsCheckingPermission] = useState(false);
   const [suggestedQuestions, setSuggestedQuestions] = useState([]);
 
   // 当selectedQuestion变化时，自动设置输入值
@@ -380,21 +382,8 @@ const CourseAIHelper = ({
       return;
     }
 
-    // 检查是否允许使用 AI 助手
-    setIsCheckingPermission(true);
+    // 是否开启 AI 助手由服务器检查，未开启时返回错误事件
     try {
-      const user = JSON.parse(localStorage.getItem('user'));
-      if (!user || !user.id) {
-        message.error('用户未登录');
-        return;
-      }
-
-      const classSettings = await classAPI.getUserClassSettings(user.id);
-      if (!classSettings.allowAiUsage) {
-        message.error(' AI 助手暂未启用');
-        return;
-      }
-
       // 清理之前的连接和状态
       cleanupEventSource();
       setIsLoading(true);
@@ -451,6 +440,25 @@ const CourseAIHelper = ({
       eventSourceRef.current = eventSource;
 
       let tempResponse = '';
+      let finished = false;
+
+      // 出错时在 AI 气泡里显示原因，并把问题放回输入框方便重试
+      const showError = (text) => {
+        finished = true;
+        setCurrentMessages(prev => {
+          const newMessages = [...prev];
+          const lastMessage = newMessages[newMessages.length - 1];
+          if (lastMessage && lastMessage.type === 'ai') {
+            newMessages[newMessages.length - 1] = tempResponse
+              ? { ...lastMessage, content: tempResponse, isStreaming: false }
+              : { ...lastMessage, content: text, isStreaming: false, isError: true };
+          }
+          return newMessages;
+        });
+        if (!tempResponse) setInputValue(current => current || userQuestion);
+        cleanupEventSource();
+        setIsLoading(false);
+      };
 
       eventSource.onmessage = (event) => {
         try {
@@ -477,7 +485,12 @@ const CourseAIHelper = ({
               });
               break;
 
+            case 'error':
+              showError(data.message || '发送失败，请重试');
+              break;
+
             case 'done':
+              finished = true;
               // 完成流式响应，更新最后一条消息的状态
               setCurrentMessages(prev => {
                 const newMessages = [...prev];
@@ -500,16 +513,12 @@ const CourseAIHelper = ({
           }
         } catch (error) {
           console.error('Error parsing SSE message:', error);
-          cleanupEventSource();
-          setIsLoading(false);
+          showError('发送失败，请重试');
         }
       };
 
-      eventSource.onerror = (error) => {
-        console.error('SSE Error:', error);
-        message.error('连接中断，请重试');
-        cleanupEventSource();
-        setIsLoading(false);
+      eventSource.onerror = () => {
+        if (!finished) showError('连接中断，请重试');
       };
 
     } catch (error) {
@@ -695,7 +704,6 @@ const CourseAIHelper = ({
             <List
               dataSource={historyMessages}
               renderItem={(item, index) => {
-                console.log(`渲染历史项 ${index}:`, item);
                 return (
                   <List.Item
                     key={index}

@@ -135,6 +135,9 @@ router.get('/system-time', auth, adminOnly, settingController.getSystemTime);
 router.post('/system-time/network-check', auth, adminOnly, settingController.checkNetworkTime);
 router.put('/system-time', auth, adminOnly, settingController.calibrateSystemTime);
 
+// 测试 AI 设置（仅管理员）：可传入尚未保存的 baseUrl/apiKey/model
+router.post('/ai/test', auth, adminOnly, settingController.testAI);
+
 router.get('/resource-file-types', auth, settingController.getResourceFileTypes);
 router.delete('/resource-file-types', auth, adminOnly, settingController.resetResourceFileTypes);
 

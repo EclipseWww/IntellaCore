@@ -1,18 +1,13 @@
+const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const access = require('../services/teachingAccess');
-const { generateAIResponse, getOpenAIClient, getAIModel } = require('../config/ai');
+const { generateAIResponse, getOpenAIClient, getAIModel, describeAIError } = require('../config/ai');
 const Course = require('../models/Course');
-const Progress = require('../models/Progress');
-const Setting = require('../models/Setting');
-const Chat = require('../models/Chat');
 const logger = require('../utils/logger');
 const roster = require('../services/classRoster');
 const Class = require('../models/Class');
 const User = require('../models/User');
-const CourseUnit = require('../models/CourseUnit');
 const Lesson = require('../models/Lesson');
-const { loadAIConfig } = require('../config/ai');
-const { getClientIp } = require('../utils/getClientIp');
 const { lessonChatContext } = require('../services/activityContext');
 
 // 创建生成课程系统提示的函数
@@ -47,6 +42,64 @@ const generateSystemPrompt = (courseName, currentContent) => {
 
   return prompt;
 };
+
+const MAX_QUESTION_LENGTH = 1000;
+const PER_MINUTE_LIMIT = 6;
+const inFlight = new Set();
+const recentRequests = new Map();
+
+// 每个学生同时只能问一个问题，每分钟最多 PER_MINUTE_LIMIT 个，避免个别学生把服务商的限流额度用光
+function claimChatSlot(userId, now = Date.now()) {
+  const key = String(userId);
+  if (inFlight.has(key)) return '上一个问题还在回答中';
+  const recent = (recentRequests.get(key) || []).filter(t => now - t < 60 * 1000);
+  if (recent.length >= PER_MINUTE_LIMIT) return '提问太频繁，请稍后再问';
+  recent.push(now);
+  recentRequests.set(key, recent);
+  inFlight.add(key);
+  return null;
+}
+function releaseChatSlot(userId) { inFlight.delete(String(userId)); }
+
+// 学生所在班级（行政班或教学班）是否开启了 AI 助手
+async function studentAiAllowed(userId) {
+  const cls = await roster.contextClass(userId, 'allowAiUsage');
+  return !!cls?.allowAiUsage;
+}
+
+// 根据学生问题和回答生成 3 条追问建议；失败时返回空数组
+async function suggestFollowUps(question, answer, messageId) {
+  try {
+    const openai = await getOpenAIClient();
+    const model = await getAIModel();
+    const sys = '你是大模型教学助教。基于学生的问题与你的回答，提出3条“下一步追问建议”，学生是初学者 容易犯基础错误。要求：中文，简洁，每条不超过20字。只返回JSON数组，如 ["...","...","..."]，不要包含任何其他文字。';
+    const resp = await openai.createChatCompletion({
+      model,
+      messages: [
+        { role: 'system', content: sys },
+        { role: 'user', content: `学生问题：${question}\n你的回答：${answer}\n请给出3条下一步追问建议，严格只返回JSON数组。` }
+      ],
+      temperature: 0.35,
+      max_tokens: 120
+    }, { timeout: 15000 });
+    return parseSuggestions(resp.data.choices?.[0]?.message?.content);
+  } catch (error) {
+    const info = await describeAIError(error);
+    logger.warn('生成后续提问建议失败', { messageId, reason: info.reason, status: info.status });
+    return [];
+  }
+}
+
+function parseSuggestions(raw) {
+  const text = String(raw || '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+  try {
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) return parsed.filter(Boolean).map(String).map(s => s.trim()).filter(Boolean).slice(0, 3);
+  } catch { /* 不是 JSON 时按行拆 */ }
+  return text.split('\n').map(s => s.replace(/^[\-\d.)\s"“,，]+|["”,，]+$/g, '').trim()).filter(Boolean).slice(0, 3);
+}
+
+const sseWrite = (res, payload) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`); };
 
 const chatController = {
   // 教师端：按学生聚合待审核消息数量
@@ -188,318 +241,117 @@ const chatController = {
   },
   // 发送消息并获取AI回复（流式输出）
   async sendMessage(req, res) {
+    const params = (req.method === 'GET' ? req.query : req.body) || {};
+    const { courseId, lessonId, courseUnitId, messageId, activityId } = params;
+    const currentContent = typeof params.contextContent === 'string' ? params.contextContent : '';
+    const content = typeof params.content === 'string' ? params.content.trim() : '';
+    const studentId = req.user?.id;
+
+    if (!studentId) return res.status(401).json({ message: '用户未认证，无法发送消息' });
+
+    // 先建立 SSE 连接，错误也用事件返回（EventSource 读不到 4xx 的内容）
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    const fail = (message, reason) => { sseWrite(res, { type: 'error', message, reason }); res.end(); };
+
+    if (!content) return fail('请输入问题');
+    if (content.length > MAX_QUESTION_LENGTH) return fail(`问题不能超过 ${MAX_QUESTION_LENGTH} 字`);
+
     try {
-      const content = req.method === 'GET' ? req.query.content : req.body.content;
-      const courseId = req.method === 'GET' ? req.query.courseId : req.body.courseId;
-      const lessonId = req.method === 'GET' ? req.query.lessonId : req.body.lessonId;
-      const courseUnitId = req.method === 'GET' ? req.query.courseUnitId : req.body.courseUnitId;
-      const messageId = req.method === 'GET' ? req.query.messageId : req.body.messageId; // 新增：现有消息ID
-      const currentContent = req.method === 'GET' ? req.query.contextContent : req.body.contextContent;
-      const activityId = req.method === 'GET' ? req.query.activityId : req.body.activityId; // 当前活动：服务器按 ID 取活动说明
-      const studentId = req.user?.id;
+      if (req.user?.role === 'student' && !(await studentAiAllowed(studentId))) return fail('AI 助手暂未启用', 'disabled');
+    } catch (error) {
+      logger.error('检查AI助手开关失败', { error: error.message, studentId });
+      return fail('发送失败，请重试');
+    }
 
-      logger.info('收到新的消息请求', { 
-        studentId, 
-        courseId, 
-        lessonId,
-        courseUnitId,
-        messageId,
-        method: req.method 
-      });
+    const busy = claimChatSlot(studentId);
+    if (busy) return fail(busy, 'busy');
+    let clientGone = false;
+    res.on('close', () => { clientGone = !res.writableEnded; });
 
-      // 验证用户是否已认证
-      if (!studentId) {
-        const clientIp = getClientIp(req);
-        logger.warn('未认证用户尝试发送消息', { ip: clientIp });
-        return res.status(401).json({ message: '用户未认证，无法发送消息' });
-      }
-
-      if (!content) {
-        logger.warn('收到空消息内容', { studentId });
-        return res.status(400).json({ message: '消息内容不能为空' });
-      }
-
-      // 设置 SSE 响应头（禁用代理缓冲，避免断流）
-      res.setHeader('Content-Type', 'text/event-stream');
-      res.setHeader('Cache-Control', 'no-cache');
-      res.setHeader('Connection', 'keep-alive');
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('X-Accel-Buffering', 'no');
-
-      let message;
+    try {
       let courseName = '';
-      let contentToUse = currentContent || '';
-
-      // 如果有课程ID，获取课程信息
+      let contentToUse = currentContent;
       if (courseId) {
         try {
-          // 查询课程信息
-          const course = await Course.findById(courseId);
-          if (course && course.title) {
-            courseName = course.title;
-          }
-          
-          // 如果有课时ID，查询课时信息并添加课时标题到内容
-          // 处理课时内容的格式
-          if (lessonId) {
-            const lesson = await Lesson.findById(lessonId).lean();
-            if (lesson) {
-              contentToUse = lessonChatContext({
-                lesson,
-                activityId,
-                clientContent: currentContent,
-                isStudent: req.user?.role === 'student'
-              });
-            }
+          const course = await Course.findById(courseId).select('title').lean();
+          if (course?.title) courseName = course.title;
+          const lesson = lessonId && mongoose.isValidObjectId(lessonId) ? await Lesson.findById(lessonId).lean() : null;
+          if (lesson) {
+            contentToUse = lessonChatContext({ lesson, activityId, clientContent: currentContent, isStudent: req.user?.role === 'student' });
           } else if (currentContent) {
-            // 没有课时信息但有内容
             contentToUse = `【学习内容】\n${currentContent}`;
           }
         } catch (error) {
-          logger.error('获取课程信息失败', { 
-            error: error.message, 
-            courseId 
-          });
+          logger.error('获取课程信息失败', { error: error.message, courseId });
         }
       }
-
-      // 生成系统提示信息
+      // 每次都用当前课时/活动生成系统提示（继续对话时学生可能已经换了活动）
       const systemPrompt = generateSystemPrompt(courseName, contentToUse);
-      
-      // 检查是否有现有消息ID
-      if (messageId) {
-        // 尝试查找现有的消息记录
-        message = await Message.findOne({
-          _id: messageId, 
-          student: studentId, // 确保消息属于当前学生
-          courseId: courseId || { $exists: false } // 确保课程ID匹配或不存在
-        });
-        
-        if (message) {
-          logger.info('找到现有消息记录，将在此基础上添加新消息', { messageId: message._id });
-          
-          // 添加用户消息到现有记录
-          message.messages.push({
-            role: 'user',
-            content: content,
-            timestamp: new Date()
-          });
-          
-          // 更新消息时间戳
-          message.updatedAt = new Date();
-          await message.save();
-          
-          logger.info('已添加用户消息到现有记录', { messageId: message._id });
-        } else {
-          logger.warn('未找到指定的消息记录或没有权限', { messageId, studentId });
-          // 消息不存在或不属于当前学生，将创建新消息
-        }
+
+      let message = null;
+      if (messageId && mongoose.isValidObjectId(messageId)) {
+        message = await Message.findOne({ _id: messageId, student: studentId, courseId: courseId || { $exists: false } });
       }
-      
-      // 如果没有现有消息或找不到指定消息，创建新消息
-      if (!message) {
-        // 初始化消息数据，根据是否有 courseId 来判断类型
+      if (message) {
+        message.messages.push({ role: 'user', content, timestamp: new Date() });
+        await message.save();
+      } else {
+        const now = new Date();
         const messageData = {
           student: studentId,
           messages: [
-            {
-              role: 'system',
-              content: systemPrompt,
-              timestamp: new Date()
-            },
-            {
-              role: 'user',
-              content: content,
-              timestamp: new Date()
-            }
+            { role: 'system', content: systemPrompt, timestamp: now },
+            { role: 'user', content, timestamp: now }
           ],
-          status: 'pending', // 默认状态为待审核
-          type: courseId ? 'course' : 'general', // 根据是否有 courseId 设置类型
+          status: 'pending',
+          type: courseId ? 'course' : 'general'
         };
-
-        // 如果是课程相关的消息，添加课程和章节信息
         if (courseId) {
           messageData.courseId = courseId;
-          // 只有当lessonId不为空字符串时才添加
-          if (lessonId && lessonId !== '' && lessonId !== 'undefined') {
-            messageData.lessonId = lessonId;
-          }
-          // 只有当courseUnitId不为空字符串时才添加
-          if (courseUnitId && courseUnitId !== '' && courseUnitId !== 'undefined') {
-            messageData.courseUnitId = courseUnitId;
-          }
+          if (lessonId && lessonId !== 'undefined') messageData.lessonId = lessonId;
+          if (courseUnitId && courseUnitId !== 'undefined') messageData.courseUnitId = courseUnitId;
         }
-
-        message = new Message(messageData);
-        await message.save();
-        logger.info('新消息已创建', { 
-          messageId: message._id,
-          studentId,
-          type: messageData.type
-        });
+        message = await new Message(messageData).save();
       }
 
-      // 向客户端发送初始消息
-      res.write(`data: ${JSON.stringify({
+      sseWrite(res, {
         type: 'init',
         message: '消息已发送，等待教师审核',
-        data: {
-          messageId: message._id,
-          content: message.messages.find(m => m.role === 'user')?.content || '',
-          status: message.status,
-          createdAt: message.createdAt,
-        }
-      })}\n\n`);
-
-      // 准备向AI发送的消息
-      let messagesToSend = [];
-      
-      // 始终添加系统消息
-      const systemMessage = message.messages.find(m => m.role === 'system');
-      if (systemMessage) {
-        messagesToSend.push({ role: 'system', content: systemMessage.content });
-      }
-      
-      // 最近的对话（不包括系统消息）
-      const conversationMessages = message.messages
-        .filter(m => m.role !== 'system')
-        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-        .slice(0, 6); // 获取最新的6条，对应3轮对话
-      
-      // 按时间顺序添加消息
-      conversationMessages.reverse().forEach(m => {
-        messagesToSend.push({ role: m.role, content: m.content });
-      });
-      
-      // 记录AI配置与请求要点，便于部署环境排查
-      try {
-        const aiCfg = await loadAIConfig();
-        logger.info('准备请求AI流', {
-          model: aiCfg.model,
-          baseUrl: aiCfg.baseUrl,
-          hasApiKey: !!aiCfg.apiKey,
-          messagesToSendCount: messagesToSend.length
-        });
-      } catch (cfgErr) {
-        logger.warn('加载AI配置用于日志记录失败', { error: cfgErr.message });
-      }
-
-      logger.debug('向AI发送的消息', { 
-        messageCount: messagesToSend.length,
-        firstMessage: messagesToSend[0]?.content.substring(0, 50) + '...',
-        lastMessage: messagesToSend[messagesToSend.length - 1]?.content.substring(0, 50) + '...'
+        data: { messageId: message._id, content, status: message.status, createdAt: message.createdAt }
       });
 
-      // 获取AI响应流
+      // 最近 3 轮对话 + 本次问题
+      const history = message.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-7);
+      const messagesToSend = [
+        { role: 'system', content: systemPrompt },
+        ...history.map(m => ({ role: m.role, content: m.content }))
+      ];
+
       let fullResponse = '';
-      
-      let firstChunk = true;
-      await generateAIResponse(messagesToSend, async (chunk) => {
-        if (chunk === null) {
-          // Stream 结束
-          logger.debug('AI响应流结束', { messageId: message._id });
-          // 先生成后续追问建议，再一并保存
-          let suggestedQuestions = [];
-          try {
-            const openai = await getOpenAIClient();
-            const model = await getAIModel();
-            const sys = '你是大模型教学助教。基于学生的问题与你的回答，提出3条“下一步追问建议”，学生是初学者 容易犯基础错误。要求：中文，简洁，每条不超过20字。只返回JSON数组，如 ["...","...","..."]，不要包含任何其他文字。';
-            const lastUserMsg = (message.messages || []).slice().reverse().find(m => m.role === 'user');
-            const userQ = lastUserMsg?.content || '';
-            const sResp = await openai.createChatCompletion({
-              model,
-              messages: [
-                { role: 'system', content: sys },
-                { role: 'user', content: `学生问题：${userQ}\n你的回答：${fullResponse}\n请给出3条下一步追问建议，严格只返回JSON数组。` }
-              ],
-              temperature: 0.35,
-              max_tokens: 120
-            });
-            const text = (sResp.data.choices?.[0]?.message?.content || '').trim();
-            try {
-              const parsed = JSON.parse(text);
-              if (Array.isArray(parsed)) {
-                suggestedQuestions = parsed.filter(Boolean).map(String).slice(0, 3);
-              }
-            } catch (e) {
-              suggestedQuestions = text
-                .split('\n')
-                .map(s => s.replace(/^[\-\d\.\)\s]+/, '').trim())
-                .filter(Boolean)
-                .slice(0, 3);
-            }
-            logger.info('已生成后续提问建议', { messageId: message._id, count: suggestedQuestions.length });
-          } catch (e) {
-            logger.warn('生成后续提问建议失败', { error: e.message, messageId: message._id });
-          }
-
-          Message.findByIdAndUpdate(
-            message._id,
-            { 
-              $push: { 
-                messages: {
-                  role: 'assistant',
-                  content: fullResponse,
-                  suggestedQuestions,
-                  timestamp: new Date()
-                } 
-              } 
-            },
-            { new: true }
-          ).then(async (updatedMessage) => {
-            logger.info('消息更新成功', { 
-              messageId: updatedMessage._id,
-              responseLength: fullResponse.length 
-            });
-            res.write(`data: ${JSON.stringify({
-              type: 'done',
-              message: 'AI响应已完成',
-              data: {
-                messageId: updatedMessage._id,
-                aiResponse: fullResponse,
-                suggestedQuestions
-              }
-            })}\n\n`);
-            res.end();
-          }).catch(updateError => {
-            logger.error('更新消息失败', { 
-              error: updateError.message,
-              messageId: message._id 
-            });
-            res.write(`data: ${JSON.stringify({
-              type: 'error',
-              message: '更新消息失败',
-              error: updateError.message
-            })}\n\n`);
-            res.end();
-          });
-          return;
-        }
-
+      await generateAIResponse(messagesToSend, (chunk) => {
+        if (chunk === null) return;
         fullResponse += chunk;
-        if (firstChunk) {
-          logger.info('AI流首个分片已到达', { messageId: message._id, chunkPreview: chunk.substring(0, 50) + '...' });
-          firstChunk = false;
-        }
-        // 发送 SSE 格式的数据
-        res.write(`data: ${JSON.stringify({
-          type: 'chunk',
-          content: chunk
-        })}\n\n`);
+        sseWrite(res, { type: 'chunk', content: chunk });
       });
+      if (!fullResponse.trim()) return fail('AI 没有给出回答，请换个问法');
 
-    } catch (error) {
-      logger.error('发送消息处理失败', { 
-        error: error.message,
-        stack: error.stack,
-        studentId: req.user?.id 
-      });
-      res.write(`data: ${JSON.stringify({
-        type: 'error',
-        message: '发送消息失败',
-        error: error.message
-      })}\n\n`);
+      const suggestedQuestions = clientGone ? [] : await suggestFollowUps(content, fullResponse, message._id);
+      await Message.updateOne(
+        { _id: message._id },
+        { $push: { messages: { role: 'assistant', content: fullResponse, suggestedQuestions, timestamp: new Date() } } }
+      );
+      sseWrite(res, { type: 'done', message: 'AI响应已完成', data: { messageId: message._id, aiResponse: fullResponse, suggestedQuestions } });
       res.end();
+    } catch (error) {
+      const isAIError = !!(error?.aiInfo || error?.response || error?.isAxiosError);
+      const info = isAIError ? await describeAIError(error) : null;
+      logger.error('发送消息处理失败', { error: error.message, studentId, ...(info || {}) });
+      fail(info ? info.message : '发送失败，请重试', info?.reason);
+    } finally {
+      releaseChatSlot(studentId);
     }
   },
 
@@ -551,148 +403,6 @@ const chatController = {
     }
   },
 
-  // 处理课程相关的问题
-  async handleCourseQuestion(req, res) {
-    try {
-      const { question, courseId, lessonId, context } = req.method === 'GET' ? req.query : req.body;
-      const userId = req.user.id;
-
-      // 获取课程信息
-      const course = await Course.findById(courseId);
-      if (!course) {
-        return res.status(404).json({ message: '课程不存在' });
-      }
-
-      // 获取当前课程进度
-      const progress = await Progress.findOne({
-        studentId: userId,
-        courseId
-      });
-
-      // 构建上下文信息
-      let contextInfo = `当前课程：${course.title}\n`;
-      if (lessonId) {
-        const lesson = course.lessons.find(l => l._id.toString() === lessonId);
-        if (lesson) {
-          contextInfo += `当前课程章节：${lesson.title}\n`;
-          contextInfo += `章节内容：${lesson.content}\n`;
-        }
-      }
-
-      // 构建提示信息
-      const prompt = `
-作为一个AI学习助手，你正在帮助学生理解课程内容。以下是相关信息：
-
-${contextInfo}
-
-学生问题：${question}
-
-请使用Markdown格式给出专业、准确、易懂的回答。遵循以下规则：
-
-1. 使用列表(-)来列举要点
-2. 使用代码块(\`\`\`)来展示代码示例
-3. 使用粗体(**)和斜体(*)来强调重要内容
-4. 使用表格(|)来展示表格数据
-5. 如果需要引用，使用引用格式(>)
-
-如果问题涉及课程内容之外的知识，也可以补充说明。如果学生的提问与本课无关，请不要回答，不需在除了本课的领域之外延伸。
-`;
-
-      // 设置响应头以支持 SSE
-      res.setHeader('Content-Type', 'text/event-stream');
-      res.setHeader('Cache-Control', 'no-cache, no-transform');
-      res.setHeader('Connection', 'keep-alive');
-      res.setHeader('X-Accel-Buffering', 'no');
-
-      let fullResponse = '';
-
-      // 使用 Promise 来处理流式响应
-      await new Promise((resolve, reject) => {
-        const sendChunk = (chunk) => {
-          return new Promise((resolveSend) => {
-            res.write(chunk, () => {
-              resolveSend();
-            });
-          });
-        };
-
-        // 调用 AI 接口并直接处理流式响应
-        generateAIResponse(prompt, async (content, error) => {
-          try {
-            if (error) {
-              logger.error('AI响应错误:', error);
-              await sendChunk(`data: ${JSON.stringify({ error: '处理问题时出错，请稍后重试' })}\n\n`);
-              resolve();
-              return;
-            }
-
-            if (content === null) {
-              // Stream ended
-              try {
-                // 保存对话记录
-                const messageData = {
-                  student: userId,
-                  messages: [
-                    {
-                      role: 'user',
-                      content: question,
-                      timestamp: new Date()
-                    },
-                    {
-                      role: 'assistant',
-                      content: fullResponse,
-                      timestamp: new Date()
-                    }
-                  ],
-                  courseId
-                };
-                
-                // 只有当lessonId不为空时才添加
-                if (lessonId && lessonId !== '' && lessonId !== 'undefined') {
-                  messageData.lessonId = lessonId;
-                }
-                
-                const message = new Message(messageData);
-                await message.save();
-
-                // 查找相关的课程内容作为参考
-                const references = course.lessons
-                  .filter(lesson => 
-                    lesson.content.toLowerCase().includes(question.toLowerCase()) ||
-                    lesson.title.toLowerCase().includes(question.toLowerCase())
-                  )
-                  .map(lesson => lesson.title);
-
-                await sendChunk(`data: ${JSON.stringify({ references })}\n\n`);
-                await sendChunk('data: [DONE]\n\n');
-              } catch (error) {
-                logger.error('保存消息时出错:', error);
-                await sendChunk(`data: ${JSON.stringify({ error: '保存消息时出错' })}\n\n`);
-              }
-              resolve();
-            } else {
-              // 发送新的内容块
-              fullResponse += content;
-              await sendChunk(`data: ${JSON.stringify({ content })}\n\n`);
-            }
-          } catch (err) {
-            reject(err);
-          }
-        });
-      });
-
-      res.end();
-    } catch (error) {
-      logger.error('处理课程问题时出错:', error);
-      if (!res.headersSent) {
-        res.status(500).json({ message: '处理问题时出错，请稍后重试' });
-      } else {
-        res.write(`data: ${JSON.stringify({ error: '处理问题时出错，请稍后重试' })}\n\n`);
-        res.end();
-      }
-    }
-  },
-
   // 获取当前会话消息
   async getCurrentSession(req, res) {
     try {
@@ -739,57 +449,6 @@ ${contextInfo}
         stack: error.stack 
       });
       res.status(500).json({ message: '获取当前会话失败' });
-    }
-  },
-
-  // 获取待审核消息（带分页）
-  async getPendingMessages(req, res) {
-    try {
-      const page = parseInt(req.query.page) || 1;
-      const pageSize = parseInt(req.query.pageSize) || 10;
-      const skip = (page - 1) * pageSize;
-
-      const [messages, total] = await Promise.all([
-        Message.find({ status: 'pending' })
-          .sort({ createdAt: -1 })
-          .skip(skip)
-          .limit(pageSize)
-          .populate('student', 'username')
-          .populate('courseId', 'title'),
-        Message.countDocuments({ status: 'pending' })
-      ]);
-
-      // 优化返回结构
-      const formattedMessages = messages.map(message => {
-        const { _id, student, courseId, lessonId, courseUnitId, status, createdAt, type } = message;
-        
-        return {
-          _id,
-          student,
-          courseId,
-          lessonId,
-          courseUnitId,
-          status,
-          createdAt,
-          type,
-          conversations: message.messages || []
-        };
-      });
-
-      res.json({
-        messages: formattedMessages,
-        pagination: {
-          current: page,
-          pageSize,
-          total
-        }
-      });
-    } catch (error) {
-      logger.error('获取待审核消息失败:', { 
-        error: error.message,
-        stack: error.stack 
-      });
-      res.status(500).json({ message: '获取待审核消息失败' });
     }
   },
 
@@ -1020,4 +679,5 @@ ${contextInfo}
   }
 };
 
-module.exports = chatController; 
+module.exports = chatController;
+module.exports._test = { claimChatSlot, releaseChatSlot, parseSuggestions, generateSystemPrompt }; 

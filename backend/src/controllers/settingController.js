@@ -15,6 +15,7 @@ const uiSkin = require('../services/uiSkin');
 const siteBranding = require('../utils/siteBranding');
 const clock = require('../utils/clock');
 const ntp = require('../utils/ntp');
+const ai = require('../config/ai');
 
 const SITE_KEYS = new Set(Object.values(siteBranding.KEYS || {}));
 
@@ -105,9 +106,21 @@ const settingController = {
       );
 
       if (key === resourceFileTypes.SETTING_KEY) resourceFileTypes.clearResourceExtensionsCache();
+      if (isAdminOnlyKey(key)) ai.clearAIConfigCache();
       res.json(setting.key === 'studentLogoutPassword' ? { key: setting.key, configured: true } : setting);
     } catch (error) {
       logger.error('更新设置失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
+  // 测试 AI 设置：发一个很短的请求
+  async testAI(req, res) {
+    try {
+      const { baseUrl, apiKey, model } = req.body || {};
+      res.json(await ai.testAIConnection({ baseUrl, apiKey, model }));
+    } catch (error) {
+      logger.error('测试AI设置失败', { error: error.message });
       res.status(500).json({ message: '服务器错误' });
     }
   },

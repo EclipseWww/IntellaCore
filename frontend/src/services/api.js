@@ -176,19 +176,6 @@ export const chatAPI = {
     }
   },
 
-  // 获取待审核消息
-  getPendingMessages: async ({ page = 1, pageSize = 10 } = {}) => {
-    try {
-      const response = await api.get('/chat/messages/pending', {
-        params: { page, pageSize }
-      });
-      return response.data;
-    } catch (error) {
-      console.error('获取待审核消息失败:', error);
-      throw error;
-    }
-  },
-
   // 通过消息
   approveMessage: async (messageId) => {
     try {
@@ -268,6 +255,9 @@ export const getSettings = async (key) => {
 export const getResourceFileTypes = async () => (await api.get('/settings/resource-file-types')).data;
 export const saveResourceFileTypes = async (extensions) => (await api.put('/settings/resource.allowedExtensions', { value: extensions })).data;
 export const resetResourceFileTypes = async () => (await api.delete('/settings/resource-file-types')).data;
+
+// 测试 AI 设置（可传入未保存的 baseUrl/apiKey/model）：{ ok, model, latencyMs } 或 { ok:false, message, providerMessage }
+export const testAISettings = async (values) => (await api.post('/settings/ai/test', values, { timeout: 30000 })).data;
 
 // 更新设置
 export const updateSetting = async (key, value) => {
