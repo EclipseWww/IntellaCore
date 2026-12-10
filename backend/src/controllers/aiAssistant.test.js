@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Readable } = require('node:stream');
-const { createSSEParser, describeAIError } = require('../config/ai');
+const { createSSEParser, describeAIError, normalizeBaseUrl } = require('../config/ai');
 const roster = require('../services/classRoster');
 const chatController = require('./chatController');
 
@@ -81,4 +81,11 @@ test('empty and overlong questions are rejected as SSE error events', async () =
   const long = sseResponse();
   await chatController.sendMessage({ method: 'GET', query: { content: 'x'.repeat(1001) }, user: { id: 's1', role: 'student' } }, long);
   assert.equal(long.events[0].type, 'error');
+});
+
+test('Base URL tolerates a trailing slash or a pasted /chat/completions endpoint', () => {
+  const base = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+  assert.equal(normalizeBaseUrl(` ${base}/ `), base);
+  assert.equal(normalizeBaseUrl(`${base}/chat/completions`), base);
+  assert.equal(normalizeBaseUrl(`${base}/chat/completions/`), base);
 });

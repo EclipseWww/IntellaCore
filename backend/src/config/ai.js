@@ -10,6 +10,11 @@ let aiConfigCache = {
 const AI_CONFIG_TTL_MS = 60 * 1000; // 60s
 const DEFAULT_MODEL = 'qwen-turbo';
 
+// SDK 会在 Base URL 后直接拼 /chat/completions：去掉末尾的 / 和误填的完整接口路径，避免 404
+function normalizeBaseUrl(url) {
+  return String(url || '').trim().replace(/\/+$/, '').replace(/\/chat\/completions$/i, '').replace(/\/+$/, '');
+}
+
 // 管理员保存 AI 设置后立即生效
 function clearAIConfigCache() {
   aiConfigCache = { value: null, loadedAt: 0 };
@@ -33,7 +38,7 @@ async function loadAIConfig(force = false) {
     const apiKeyRaw = (apiKeyDoc && apiKeyDoc.value) || process.env.DASHSCOPE_API_KEY || process.env.OPENAI_API_KEY || '';
     const modelRaw = (modelDoc && modelDoc.value) || process.env.MODEL || DEFAULT_MODEL;
 
-    const baseUrl = typeof baseUrlRaw === 'string' ? baseUrlRaw.trim() : String(baseUrlRaw || '');
+    const baseUrl = normalizeBaseUrl(baseUrlRaw);
     const apiKey = typeof apiKeyRaw === 'string' ? apiKeyRaw.trim() : String(apiKeyRaw || '');
     const model = typeof modelRaw === 'string' ? modelRaw.trim() : String(modelRaw || '');
 
@@ -194,7 +199,7 @@ async function testAIConnection(override = {}) {
   const saved = await loadAIConfig(true);
   const pick = (value, fallback) => (typeof value === 'string' && value.trim() ? value.trim() : fallback);
   const cfg = {
-    baseUrl: pick(override.baseUrl, saved.baseUrl),
+    baseUrl: normalizeBaseUrl(pick(override.baseUrl, saved.baseUrl)),
     apiKey: pick(override.apiKey, saved.apiKey),
     model: pick(override.model, saved.model)
   };
@@ -350,6 +355,7 @@ ${codeContent}
 module.exports = {
   generateAIResponse,
   describeAIError,
+  normalizeBaseUrl,
   createSSEParser,
   testAIConnection,
   clearAIConfigCache,
