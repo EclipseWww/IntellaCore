@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const Question = require('../models/Question');
-const { getOpenAIClient, getAIModel } = require('../config/ai');
+const { completeChat } = require('../config/ai');
 const logger = require('../utils/logger');
 const fs = require('fs');
 const path = require('path');
@@ -692,10 +692,7 @@ ${tagsPrompt}`;
     }
 
     // 调用AI接口解析题目
-    const openai = await getOpenAIClient();
-    const model = await getAIModel();
-    const response = await openai.createChatCompletion({
-      model: model,
+    const data = await completeChat({
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: text }
@@ -703,9 +700,9 @@ ${tagsPrompt}`;
       response_format: { type: "json_object" },
       temperature: 0.7,
       max_tokens: 1000
-    });
+    }, { meta: { user: req.user?.id || req.user?._id, role: req.user?.role, feature: 'question_parse' } });
 
-    const result = JSON.parse(response.data.choices[0].message.content);
+    const result = JSON.parse(data.choices[0].message.content);
 
     // 确保返回的标签在预设标签列表中
     if (defaultTags && defaultTags.length > 0 && result.tags && Array.isArray(result.tags)) {

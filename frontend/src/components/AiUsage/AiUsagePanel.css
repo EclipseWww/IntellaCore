@@ -1,0 +1,20 @@
+/* AI 用量：顶部汇总条 + 学生表格（内容区不透明，玻璃皮肤只用于导航） */
+.aiu-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.aiu-toolbar .aiu-spacer { flex: 1; }
+.aiu-summary { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); border: 1px solid #f0f0f0; border-radius: 12px; background: #fff; margin-bottom: 12px; transition: opacity .2s; }
+.aiu-summary.is-loading { opacity: .6; }
+.aiu-metric { padding: 16px 20px; min-width: 0; }
+.aiu-metric + .aiu-metric { border-left: 1px solid #f0f0f0; }
+.aiu-metric-label { color: #8c8c8c; font-size: 13px; margin-bottom: 4px; }
+.aiu-metric-value { font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.aiu-metric-sub { color: #8c8c8c; font-size: 12px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.aiu-features { display: flex; flex-wrap: wrap; gap: 4px 18px; color: #595959; font-size: 13px; margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+.aiu-features b { font-weight: 600; color: #262626; }
+.aiu-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aiu-muted { color: #8c8c8c; font-size: 12px; }
+.aiu-row { cursor: pointer; }
+@media (max-width: 768px) {
+  .aiu-summary { grid-template-columns: repeat(2, 1fr); }
+  .aiu-metric:nth-child(3) { border-left: 0; }
+  .aiu-metric:nth-child(n + 3) { border-top: 1px solid #f0f0f0; }
+}

@@ -417,7 +417,7 @@ class AiRagService {
         // 发送数据，格式与RAG服务一致: [history, references]
         // 备用模式没有知识库引用，所以第二个参数为空数组
         onData([history, []]);
-      });
+      }, { maxTokens: Math.min(Number(params.maxTokens) || 2048, 8192), temperature: params.temperature ?? 0.7, meta: params.usageMeta });
 
       logger.info('备用AI服务响应成功', {
         historyLength: history.length,

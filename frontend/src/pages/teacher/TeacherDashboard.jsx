@@ -13,6 +13,7 @@ import CourseList from './CourseList';
 import AssignmentReview from './AssignmentReview';
 import TeacherHtmlGallery from './TeacherHtmlGallery';
 import AiToolManagement from './AiToolManagement';
+import AiUsagePage from './AiUsagePage';
 import DashboardWelcome from './components/DashboardWelcome';
 import UserManual from './components/UserManual';
 import ClassManagement from '../../components/Class/ClassManagement';
@@ -111,6 +112,7 @@ const TeacherDashboard = () => {
         { key: 'assignment', label: '作业批阅' },
         { key: 'stats', label: '学习统计' },
         { key: 'ai-tools', label: 'AI 工具' },
+        { key: 'ai-usage', label: 'AI 用量' },
       ],
     },
     {
@@ -239,6 +241,8 @@ const TeacherDashboard = () => {
         return <TeacherHtmlGallery />;
       case 'ai-tools':
         return <AiToolManagement />;
+      case 'ai-usage':
+        return <AiUsagePage />;
       case 'manual':
         return <UserManual />;
       default:

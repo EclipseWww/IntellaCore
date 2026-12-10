@@ -92,6 +92,11 @@ const settingController = {
         }
         value = normalized.value;
       }
+      if (key === 'ai.extraBody' && typeof value === 'string' && value.trim()) {
+        let parsed;
+        try { parsed = JSON.parse(value); } catch { parsed = null; }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return res.status(400).json({ message: '附加参数必须是 JSON 对象' });
+      }
       if (key === resourceFileTypes.SETTING_KEY) {
         if (req.user.role !== 'admin') return res.status(403).json({ message: '仅管理员可以设置教师可上传的文件类型' });
         const { extensions, error } = resourceFileTypes.normalizeExtensions(value);
@@ -117,8 +122,8 @@ const settingController = {
   // 测试 AI 设置：发一个很短的请求
   async testAI(req, res) {
     try {
-      const { baseUrl, apiKey, model } = req.body || {};
-      res.json(await ai.testAIConnection({ baseUrl, apiKey, model }));
+      const { baseUrl, apiKey, model, extraBody } = req.body || {};
+      res.json(await ai.testAIConnection({ baseUrl, apiKey, model, extraBody }));
     } catch (error) {
       logger.error('测试AI设置失败', { error: error.message });
       res.status(500).json({ message: '服务器错误' });

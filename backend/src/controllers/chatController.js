@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const access = require('../services/teachingAccess');
-const { generateAIResponse, getOpenAIClient, getAIModel, describeAIError } = require('../config/ai');
+const { generateAIResponse, completeChat, describeAIError } = require('../config/ai');
 const Course = require('../models/Course');
 const logger = require('../utils/logger');
 const roster = require('../services/classRoster');
@@ -63,21 +63,18 @@ async function studentAiAllowed(userId) {
 }
 
 // 根据学生问题和回答生成 3 条追问建议；失败时返回空数组
-async function suggestFollowUps(question, answer, messageId) {
+async function suggestFollowUps(question, answer, messageId, user) {
   try {
-    const openai = await getOpenAIClient();
-    const model = await getAIModel();
     const sys = '你是大模型教学助教。基于学生的问题与你的回答，提出3条“下一步追问建议”，学生是初学者 容易犯基础错误。要求：中文，简洁，每条不超过20字。只返回JSON数组，如 ["...","...","..."]，不要包含任何其他文字。';
-    const resp = await openai.createChatCompletion({
-      model,
+    const data = await completeChat({
       messages: [
         { role: 'system', content: sys },
         { role: 'user', content: `学生问题：${question}\n你的回答：${answer}\n请给出3条下一步追问建议，严格只返回JSON数组。` }
       ],
       temperature: 0.35,
       max_tokens: 120
-    }, { timeout: 15000 });
-    return parseSuggestions(resp.data.choices?.[0]?.message?.content);
+    }, { timeout: 15000, meta: { user: user?.id, role: user?.role, feature: 'assistant_suggest' } });
+    return parseSuggestions(data.choices?.[0]?.message?.content);
   } catch (error) {
     const info = await describeAIError(error);
     logger.warn('生成后续提问建议失败', { messageId, reason: info.reason, status: info.status });
@@ -330,10 +327,10 @@ const chatController = {
         if (chunk === null) return;
         fullResponse += chunk;
         sseWrite(res, { type: 'chunk', content: chunk });
-      });
+      }, { meta: { user: studentId, role: req.user?.role, feature: 'assistant' } });
       if (!fullResponse.trim()) return fail('AI 没有给出回答，请换个问法');
 
-      const suggestedQuestions = clientGone ? [] : await suggestFollowUps(content, fullResponse, message._id);
+      const suggestedQuestions = clientGone ? [] : await suggestFollowUps(content, fullResponse, message._id, req.user);
       await Message.updateOne(
         { _id: message._id },
         { $push: { messages: { role: 'assistant', content: fullResponse, suggestedQuestions, timestamp: new Date() } } }

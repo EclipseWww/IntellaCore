@@ -256,6 +256,12 @@ export const getResourceFileTypes = async () => (await api.get('/settings/resour
 export const saveResourceFileTypes = async (extensions) => (await api.put('/settings/resource.allowedExtensions', { value: extensions })).data;
 export const resetResourceFileTypes = async () => (await api.delete('/settings/resource-file-types')).data;
 
+// AI 用量统计：summary({ classId, from, to })，records({ userId, from, to, page, limit })
+export const aiUsageAPI = {
+  summary: async (params) => (await api.get('/ai-usage/summary', { params })).data,
+  records: async (params) => (await api.get('/ai-usage/records', { params })).data
+};
+
 // AI 工具（教师上传的 HTML 网页，通过系统调用大模型）
 export const aiToolAPI = {
   list: async () => (await api.get('/ai-tools')).data,

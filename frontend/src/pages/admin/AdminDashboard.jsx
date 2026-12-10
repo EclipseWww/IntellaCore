@@ -20,6 +20,7 @@ import SystemSettingsPanel from './components/SystemSettingsPanel';
 import BackupPanel from './components/BackupPanel';
 import StoragePanel from './components/StoragePanel';
 import Logs from './Logs';
+import AiUsagePanel from '../../components/AiUsage/AiUsagePanel';
 import { formatClassName, classGroupKey, classGroupLabel, compareClassGroupKeys } from '../../utils/className';
 
 const { Content, Sider } = Layout;
@@ -56,6 +57,7 @@ const MENU_ITEMS = [
   {
     key: 'ops', icon: <ToolOutlined />, label: '运维',
     children: [
+      { key: 'ai-usage', label: 'AI 用量' },
       { key: 'scripts', label: '脚本运行' },
       { key: 'logs', label: '系统日志' },
     ],
@@ -1012,6 +1014,7 @@ const AdminDashboard = () => {
       case 'backup': return renderSection('备份与恢复', '备份全部账号、课程与文件；建议每周至少备份一次并下载到其他电脑保存', null, <BackupPanel onImported={() => { refreshAll(); refreshUserTables(1); }} />);
       case 'storage': return renderSection('存储与清理', '上传目录占用情况与作业文件清理', null, <StoragePanel onCleaned={fetchOverview} />);
       case 'archive': return renderSection('归档管理', '毕业或升年级时归档班级，归档后可恢复', null, <ArchiveTab active classes={classes} />);
+      case 'ai-usage': return renderSection('AI 用量', '各功能调用大模型的次数和 token', null, <AiUsagePanel admin classes={classes.filter(c => c.status !== 'archived')} />);
       case 'scripts': return renderSection('脚本运行', '升级后的数据修复与维护脚本', null, <ScriptsTab active />);
       case 'logs': return <Logs embedded />;
       default:

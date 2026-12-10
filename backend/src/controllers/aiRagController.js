@@ -199,6 +199,7 @@ exports.generateLessonPlan = async (req, res) => {
 
     // 调用AI服务获取响应
     await aiRagService.getModelResponse({
+      usageMeta: { user: req.user?.id, role: req.user?.role, feature: 'rag' },
       multiModalInput: { text: prompt, files: [] },
       history: [],
       model,
@@ -378,6 +379,7 @@ exports.generateQuestions = async (req, res) => {
 
     // 调用AI服务获取响应
     await aiRagService.getModelResponse({
+      usageMeta: { user: req.user?.id, role: req.user?.role, feature: 'rag' },
       multiModalInput: { text: prompt, files: [] },
       history: [],
       model,
@@ -614,6 +616,7 @@ exports.aiChat = async (req, res) => {
     // 调用AI服务获取响应
     await aiRagService.getModelResponse(
       {
+        usageMeta: { user: req.user?.id, role: req.user?.role, feature: 'rag' },
         multiModalInput: { text: message, files: [] },
         history: formattedHistory,
         model,

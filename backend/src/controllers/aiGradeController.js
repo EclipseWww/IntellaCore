@@ -69,7 +69,7 @@ const aiGradeController = {
         logger.info('准备传递给 AI 的数据:', { lessonInfo, codeContent, activityId: submission.activity, activity });
 
         // 调用 AI 评审
-        const aiGrade = await generateCodeReview(codeContent, lessonInfo);
+        const aiGrade = await generateCodeReview(codeContent, lessonInfo, { user: req.user?.id || req.user?._id, role: req.user?.role, feature: 'code_review' });
         aiGrade.gradedAt = new Date();
 
         // 保存评分前的状态，用于计算积分变化

@@ -12,7 +12,7 @@ ai.generateAIResponse = async (messages, onData, options) => {
 };
 
 const AiTool = require('../models/AiTool');
-const AiToolUsage = require('../models/AiToolUsage');
+const AiUsage = require('../models/AiUsage');
 const roster = require('../services/classRoster');
 const aiTool = require('./aiToolController');
 
@@ -29,19 +29,19 @@ const sseResponse = () => {
 
 // 模拟数据库：一个发布给 c1 班、每天 2 次的工具
 function stubDb({ used = 0, aiEnabled = true, published = true } = {}) {
-  const originals = { findOne: AiTool.findOne, count: AiToolUsage.countDocuments, create: AiToolUsage.create, ids: roster.classIdsOfStudent, ctx: roster.contextClass };
+  const originals = { findOne: AiTool.findOne, count: AiUsage.countDocuments, create: AiUsage.create, ids: roster.classIdsOfStudent, ctx: roster.contextClass };
   const created = [];
   AiTool.findOne = filter => ({
     select() { return this; },
     lean: async () => (published && (!filter.classes || filter.classes.$in.map(String).includes('c1'))
       ? { _id: TOOL_ID, title: 't', maxTokens: 1000, dailyLimit: 2, classes: ['c1'] } : null)
   });
-  AiToolUsage.countDocuments = async () => used;
-  AiToolUsage.create = async doc => { created.push(doc); return doc; };
+  AiUsage.countDocuments = async () => used;
+  AiUsage.create = async doc => { created.push(doc); return doc; };
   roster.classIdsOfStudent = async () => ['c1'];
   roster.contextClass = async () => ({ allowAiUsage: aiEnabled });
   const restore = () => {
-    AiTool.findOne = originals.findOne; AiToolUsage.countDocuments = originals.count; AiToolUsage.create = originals.create;
+    AiTool.findOne = originals.findOne; AiUsage.countDocuments = originals.count; AiUsage.create = originals.create;
     roster.classIdsOfStudent = originals.ids; roster.contextClass = originals.ctx;
   };
   return { created, restore };
@@ -50,7 +50,7 @@ function stubDb({ used = 0, aiEnabled = true, published = true } = {}) {
 const student = { id: 's1', role: 'student' };
 const body = { messages: [{ role: 'system', content: '美化网页' }, { role: 'user', content: '<p>hi</p>' }], max_tokens: 99999, temperature: 0.3 };
 
-test('a student streams a reply through the tool; max_tokens is capped by the tool setting and usage is recorded', async () => {
+test('a student streams a reply through the tool; max_tokens is capped by the tool setting and usage is tagged for the ledger', async () => {
   const db = stubDb();
   try {
     const res = sseResponse();
@@ -59,8 +59,7 @@ test('a student streams a reply through the tool; max_tokens is capped by the to
     assert.equal(res.events[2].content, '<html>ok</html>');
     assert.equal(lastCall.options.maxTokens, 1000);
     assert.equal(lastCall.options.temperature, 0.3);
-    assert.equal(db.created[0].status, 'ok');
-    assert.equal(db.created[0].outputChars, '<html>ok</html>'.length);
+    assert.deepEqual(lastCall.options.meta, { user: 's1', role: 'student', feature: 'tool', tool: TOOL_ID });
   } finally { db.restore(); }
 });
 
@@ -73,6 +72,7 @@ test('the daily limit, the class AI switch and publishing are enforced on the se
       assert.equal(res.events.length, 1);
       assert.equal(res.events[0].reason, reason);
       assert.equal(db.created.length, 0);
+      lastCall = null;
     } finally { db.restore(); }
   }
 });

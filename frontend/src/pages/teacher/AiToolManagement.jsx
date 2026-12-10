@@ -143,7 +143,7 @@ const AiToolManagement = () => {
       dataIndex: 'usage',
       width: 150,
       render: (usage, tool) => (
-        <Tooltip title={`每人每天 ${tool.dailyLimit} 次 · 单次最多 ${tool.maxTokens} tokens`}>
+        <Tooltip title={`共 ${(usage.tokens || 0).toLocaleString('zh-CN')} tokens · 每人每天 ${tool.dailyLimit} 次 · 单次最多 ${tool.maxTokens} tokens`}>
           <span>今天 {usage.today} · 共 {usage.total} 次 · {usage.students} 人</span>
         </Tooltip>
       )

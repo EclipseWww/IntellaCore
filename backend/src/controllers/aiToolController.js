@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const AiTool = require('../models/AiTool');
-const AiToolUsage = require('../models/AiToolUsage');
+const AiUsage = require('../models/AiUsage');
 const Class = require('../models/Class');
 const access = require('../services/teachingAccess');
 const roster = require('../services/classRoster');
@@ -130,23 +130,24 @@ const aiToolController = {
         .lean();
       const ids = tools.map(t => t._id);
       const today = startOfToday();
-      const stats = await AiToolUsage.aggregate([
-        { $match: { tool: { $in: ids }, role: 'student', status: 'ok' } },
+      const stats = await AiUsage.aggregate([
+        { $match: { feature: 'tool', tool: { $in: ids }, role: 'student', status: 'ok' } },
         { $group: {
           _id: '$tool',
           total: { $sum: 1 },
           today: { $sum: { $cond: [{ $gte: ['$createdAt', today] }, 1, 0] } },
+          tokens: { $sum: '$totalTokens' },
           students: { $addToSet: '$user' }
         } }
       ]);
-      const byId = new Map(stats.map(s => [String(s._id), { total: s.total, today: s.today, students: s.students.length }]));
+      const byId = new Map(stats.map(s => [String(s._id), { total: s.total, today: s.today, tokens: s.tokens, students: s.students.length }]));
       res.json({
         success: true,
         data: {
           tools: tools.map(t => ({
             ...t,
             canEdit: canEdit(user, t),
-            usage: byId.get(String(t._id)) || { total: 0, today: 0, students: 0 }
+            usage: byId.get(String(t._id)) || { total: 0, today: 0, tokens: 0, students: 0 }
           }))
         }
       });
@@ -168,7 +169,7 @@ const aiToolController = {
           canEdit: canEdit(req.user, tool), apiKeyFound: containsApiKey(tool.html)
         });
       } else {
-        const used = await AiToolUsage.countDocuments({ tool: tool._id, user: userIdOf(req.user), createdAt: { $gte: startOfToday() }, status: 'ok' });
+        const used = await AiUsage.countDocuments({ feature: 'tool', tool: tool._id, user: userIdOf(req.user), createdAt: { $gte: startOfToday() }, status: 'ok' });
         data.remaining = Math.max(0, tool.dailyLimit - used);
       }
       res.json({ success: true, data });
@@ -214,8 +215,7 @@ const aiToolController = {
       const tool = await AiTool.findById(req.params.id).select('createdBy');
       if (!tool) return fail(res, 404, '工具不存在');
       if (!canEdit(req.user, tool)) return fail(res, 403, '只能删除自己上传的工具');
-      await AiTool.deleteOne({ _id: tool._id });
-      await AiToolUsage.deleteMany({ tool: tool._id });
+      await AiTool.deleteOne({ _id: tool._id }); // 用量记录保留，统计里显示为“已删除的工具”
       res.json({ success: true });
     } catch (error) {
       logger.error('删除AI工具失败', { error: error.message, id: req.params.id });
@@ -240,7 +240,7 @@ const aiToolController = {
       if (!tool) return end('工具不存在或未发布', 'not_found');
       if (!isStaff(user)) {
         if (!(await studentAiAllowed(userId))) return end('AI 暂未开启', 'disabled');
-        const used = await AiToolUsage.countDocuments({ tool: tool._id, user: userId, createdAt: { $gte: startOfToday() }, status: 'ok' });
+        const used = await AiUsage.countDocuments({ feature: 'tool', tool: tool._id, user: userId, createdAt: { $gte: startOfToday() }, status: 'ok' });
         if (used >= tool.dailyLimit) return end(`今天的 ${tool.dailyLimit} 次已用完`, 'daily_limit');
       }
       const parsed = normalizeMessages(req.body?.messages);
@@ -254,8 +254,7 @@ const aiToolController = {
     const busy = toolLimiter.claim(userId);
     if (busy) return end(busy, 'rate_limit');
 
-    const lastUser = [...messages].reverse().find(m => m.role === 'user')?.content || '';
-    const usage = { tool: tool._id, user: userId, role: user.role, prompt: lastUser.slice(0, 200), promptChars: messages.reduce((n, m) => n + m.content.length, 0) };
+    const meta = { user: userId, role: user.role, feature: 'tool', tool: tool._id };
     const maxTokens = clampInt(req.body?.max_tokens ?? req.body?.maxTokens, 1, tool.maxTokens, tool.maxTokens);
     const temperature = Math.min(2, Math.max(0, Number.isFinite(Number(req.body?.temperature)) ? Number(req.body.temperature) : 0.7));
 
@@ -265,16 +264,14 @@ const aiToolController = {
         if (chunk === null) return;
         output += chunk;
         sseWrite(res, { type: 'chunk', content: chunk });
-      }, { maxTokens, temperature });
+      }, { maxTokens, temperature, meta });
       sseWrite(res, { type: 'done', content: output });
       res.end();
-      await AiToolUsage.create({ ...usage, outputChars: output.length, status: 'ok' }).catch(() => {});
     } catch (error) {
       const info = error?.aiInfo || error?.response || error?.isAxiosError ? await describeAIError(error) : null;
       logger.error('AI工具调用失败', { id: String(tool._id), userId, error: error.message, ...(info || {}) });
+      // 失败的调用记为 error（generateAIResponse 已记录），不计入学生的每日次数
       end(info ? info.message : '请求失败，请重试', info?.reason);
-      // 服务商额度、限流等失败不计入学生的每日次数
-      await AiToolUsage.create({ ...usage, outputChars: output.length, status: 'error', reason: info?.reason || 'server' }).catch(() => {});
     } finally {
       toolLimiter.release(userId);
     }
