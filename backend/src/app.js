@@ -136,6 +136,7 @@ app.use('/api/courses', courseRoutes);
 app.use('/api/course-management', courseManagementRouter);
 app.use('/api/classes', classRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/ai-tools', require('./routes/aiToolRoutes'));
 app.use('/api/review', reviewRoutes);
 app.use('/api/settings', settingRoutes);
 app.use('/api/course-units', courseUnitRoutes);

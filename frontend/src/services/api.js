@@ -256,6 +256,15 @@ export const getResourceFileTypes = async () => (await api.get('/settings/resour
 export const saveResourceFileTypes = async (extensions) => (await api.put('/settings/resource.allowedExtensions', { value: extensions })).data;
 export const resetResourceFileTypes = async () => (await api.delete('/settings/resource-file-types')).data;
 
+// AI 工具（教师上传的 HTML 网页，通过系统调用大模型）
+export const aiToolAPI = {
+  list: async () => (await api.get('/ai-tools')).data,
+  get: async (id) => (await api.get(`/ai-tools/${id}`)).data,
+  create: async (data) => (await api.post('/ai-tools', data)).data,
+  update: async (id, data) => (await api.put(`/ai-tools/${id}`, data)).data,
+  remove: async (id) => (await api.delete(`/ai-tools/${id}`)).data
+};
+
 // 测试 AI 设置（可传入未保存的 baseUrl/apiKey/model）：{ ok, model, latencyMs } 或 { ok:false, message, providerMessage }
 export const testAISettings = async (values) => (await api.post('/settings/ai/test', values, { timeout: 30000 })).data;
 

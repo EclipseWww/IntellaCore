@@ -16,6 +16,8 @@ jest.mock('../../components/games/GameCenter', () => () => null);
 jest.mock('../../components/NetworkLab/NetworkLab', () => () => null);
 jest.mock('../../components/Quiz/student/QuizPracticeModule', () => () => null);
 jest.mock('../../services/pointShopService', () => ({ getShopItems: jest.fn() }));
+jest.mock('./AiTools', () => () => <div>AI TOOLS</div>);
+jest.mock('../../services/api', () => ({ aiToolAPI: { list: () => Promise.resolve({ data: { tools: [] } }) } }));
 
 let container, root;
 beforeEach(() => {

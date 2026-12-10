@@ -9,6 +9,7 @@ const Class = require('../models/Class');
 const User = require('../models/User');
 const Lesson = require('../models/Lesson');
 const { lessonChatContext } = require('../services/activityContext');
+const { createAiLimiter } = require('../services/aiRateLimit');
 
 // 创建生成课程系统提示的函数
 const generateSystemPrompt = (courseName, currentContent) => {
@@ -45,21 +46,15 @@ const generateSystemPrompt = (courseName, currentContent) => {
 
 const MAX_QUESTION_LENGTH = 1000;
 const PER_MINUTE_LIMIT = 6;
-const inFlight = new Set();
-const recentRequests = new Map();
-
-// 每个学生同时只能问一个问题，每分钟最多 PER_MINUTE_LIMIT 个，避免个别学生把服务商的限流额度用光
-function claimChatSlot(userId, now = Date.now()) {
-  const key = String(userId);
-  if (inFlight.has(key)) return '上一个问题还在回答中';
-  const recent = (recentRequests.get(key) || []).filter(t => now - t < 60 * 1000);
-  if (recent.length >= PER_MINUTE_LIMIT) return '提问太频繁，请稍后再问';
-  recent.push(now);
-  recentRequests.set(key, recent);
-  inFlight.add(key);
+// 每个学生同时只能问一个问题，每分钟最多 PER_MINUTE_LIMIT 个
+const chatLimiter = createAiLimiter({ perMinute: PER_MINUTE_LIMIT });
+const claimChatSlot = (userId, now) => {
+  const busy = chatLimiter.claim(userId, now);
+  if (busy === '上一个请求还没完成') return '上一个问题还在回答中';
+  if (busy) return '提问太频繁，请稍后再问';
   return null;
-}
-function releaseChatSlot(userId) { inFlight.delete(String(userId)); }
+};
+const releaseChatSlot = userId => chatLimiter.release(userId);
 
 // 学生所在班级（行政班或教学班）是否开启了 AI 助手
 async function studentAiAllowed(userId) {
@@ -680,4 +675,5 @@ const chatController = {
 };
 
 module.exports = chatController;
-module.exports._test = { claimChatSlot, releaseChatSlot, parseSuggestions, generateSystemPrompt }; 
+module.exports._test = { claimChatSlot, releaseChatSlot, parseSuggestions, generateSystemPrompt };
+module.exports.studentAiAllowed = studentAiAllowed; 

@@ -158,12 +158,12 @@ function createSSEParser(onContent) {
   };
 }
 
-async function generateAIResponse(prompt, onData, { maxTokens = 600 } = {}) {
+async function generateAIResponse(prompt, onData, { maxTokens = 600, temperature = 0.7 } = {}) {
   const messages = Array.isArray(prompt) ? prompt : [{ role: 'user', content: prompt }];
   const openai = await getOpenAIClient();
   const model = await getAIModel();
   const request = () => openai.createChatCompletion(
-    { model, messages, temperature: 0.7, max_tokens: maxTokens, stream: true },
+    { model, messages, temperature, max_tokens: maxTokens, stream: true },
     { responseType: 'stream', timeout: STREAM_TIMEOUT_MS }
   );
 

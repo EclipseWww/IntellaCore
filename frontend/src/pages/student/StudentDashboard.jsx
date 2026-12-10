@@ -11,7 +11,8 @@ import {
   MailOutlined,
   CodeOutlined,
   GlobalOutlined,
-  FormOutlined
+  FormOutlined,
+  AppstoreOutlined
 } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import CourseAIHelper from '../../components/Course/student/CourseAIHelper';
@@ -26,6 +27,8 @@ import usePageTitle from '../../hooks/usePageTitle';
 import { getShopItems } from '../../services/pointShopService';
 import NetworkLab from '../../components/NetworkLab/NetworkLab';
 import QuizPracticeModule from '../../components/Quiz/student/QuizPracticeModule';
+import AiTools from './AiTools';
+import { aiToolAPI } from '../../services/api';
 
 const { Content, Sider } = Layout;
 const { Title } = Typography;
@@ -47,6 +50,7 @@ const StudentDashboard = () => {
   const [selectedMenu, setSelectedMenu] = useState(searchParams.get('tab') || 'dashboard');
   const [studentId] = useState(readUserId);
   const [hasGameItems, setHasGameItems] = useState(false); // 老师发布了游戏商品才显示游戏中心
+  const [hasAiTools, setHasAiTools] = useState(false); // 老师给本班发布了 AI 工具才显示
 
   usePageTitle();
 
@@ -57,6 +61,12 @@ const StudentDashboard = () => {
         console.error('检查游戏商品失败:', error);
         setHasGameItems(false);
       });
+  }, []);
+
+  useEffect(() => {
+    aiToolAPI.list()
+      .then(res => setHasAiTools((res?.data?.tools || []).length > 0))
+      .catch(() => setHasAiTools(false));
   }, []);
 
   useEffect(() => {
@@ -78,6 +88,7 @@ const StudentDashboard = () => {
         { key: 'html-editor', icon: <CodeOutlined />, label: 'HTML 编辑器' },
         { key: 'network-lab', icon: <GlobalOutlined />, label: '网络实验室' },
         { key: 'ai-assistant', icon: <RobotOutlined />, label: 'AI 助手' },
+        ...(hasAiTools || selectedMenu === 'ai-tools' ? [{ key: 'ai-tools', icon: <AppstoreOutlined />, label: 'AI 工具' }] : []),
       ],
     },
     {
@@ -128,6 +139,8 @@ const StudentDashboard = () => {
             <CourseAIHelper />
           </div>
         );
+      case 'ai-tools':
+        return <AiTools />;
       case 'point-shop':
         return <PointShop />;
       case 'games':
