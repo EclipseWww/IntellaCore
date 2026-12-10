@@ -196,7 +196,17 @@ const classSchema = new mongoose.Schema({
     default: true
   },
   // 教师提前开放游戏中心（不必等登录满 35 分钟），到这个时间自动失效
-  gameOpenUntil: { type: Date, default: null }
+  gameOpenUntil: { type: Date, default: null },
+  // 课堂举手求助（见 services/helpQueue.js 的默认值与范围）
+  helpSettings: {
+    enabled: { type: Boolean, default: false },     // 本班开启举手（默认关闭）
+    peerEnabled: { type: Boolean, default: true },  // 派给同学
+    points: { type: Number, default: 50 },          // 基础积分
+    radius: { type: Number, default: 2 },           // 已完成的同学：座位距离上限（0 = 不限）
+    offerSeconds: { type: Number, default: 15 },    // 每次派单等待接受的秒数
+    maxMultiplier: { type: Number, default: 2 },    // 动态积分最高倍数
+    maxRequests: { type: Number, default: 3 }       // 每节课每人最多举手几次（0 = 不限）
+  }
 }, {
   timestamps: true
 });

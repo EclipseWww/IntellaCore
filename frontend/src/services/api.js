@@ -271,6 +271,32 @@ export const aiToolAPI = {
   remove: async (id) => (await api.delete(`/ai-tools/${id}`)).data
 };
 
+// 课堂举手求助
+export const helpAPI = {
+  me: async (available) => (await api.get('/help/me', { params: { available: available ? 1 : 0 } })).data,
+  tags: async (lessonId, activityId) => (await api.get('/help/tags', { params: { lessonId, activityId } })).data,
+  raise: async (data) => (await api.post('/help', data)).data,
+  cancel: async (id) => (await api.post(`/help/${id}/cancel`)).data,
+  resolve: async (id, solved) => (await api.post(`/help/${id}/resolve`, { solved })).data,
+  accept: async (id) => (await api.post(`/help/${id}/accept`)).data,
+  decline: async (id) => (await api.post(`/help/${id}/decline`)).data,
+  finish: async (id) => (await api.post(`/help/${id}/finish`)).data,
+  abandon: async (id) => (await api.post(`/help/${id}/abandon`)).data,
+  classList: async (classId) => (await api.get(`/help/class/${classId}`)).data,
+  updateSettings: async (classId, settings) => (await api.put(`/help/class/${classId}/settings`, settings)).data,
+  settingsList: async () => (await api.get('/help/settings')).data,
+  batchSettings: async (classIds, settings) => (await api.put('/help/settings', { classIds, settings })).data,
+  batchDone: async (classId, ids) => (await api.post(`/help/class/${classId}/batch-done`, { ids })).data,
+  take: async (id) => (await api.post(`/help/${id}/take`)).data,
+  done: async (id) => (await api.post(`/help/${id}/done`)).data,
+  close: async (id) => (await api.post(`/help/${id}/close`)).data,
+  setTag: async (id, tag) => (await api.put(`/help/${id}/tag`, { tag })).data,
+  revoke: async (id) => (await api.post(`/help/${id}/revoke`)).data,
+  tagGroups: async (classId) => (await api.get(`/help/class/${classId}/tags`)).data,
+  suggestTags: async (classId) => (await api.post(`/help/class/${classId}/tags/suggest`, {}, { timeout: 40000 })).data,
+  applyTags: async (classId, items) => (await api.post(`/help/class/${classId}/tags/apply`, { items })).data
+};
+
 // 测试 AI 设置（可传入未保存的 baseUrl/apiKey/model）：{ ok, model, latencyMs } 或 { ok:false, message, providerMessage }
 export const testAISettings = async (values) => (await api.post('/settings/ai/test', values, { timeout: 30000 })).data;
 

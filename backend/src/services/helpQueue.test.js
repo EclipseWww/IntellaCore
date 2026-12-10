@@ -1,0 +1,175 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const q = require('./helpQueue');
+
+test('settings fall back to defaults and are clamped to safe ranges', () => {
+  assert.deepEqual(q.normalizeSettings(), { ...q.DEFAULT_SETTINGS });
+  assert.equal(q.DEFAULT_SETTINGS.points, 50);
+  assert.equal(q.DEFAULT_SETTINGS.enabled, false, 'each class turns the feature on itself');
+  assert.equal(q.normalizeSettings({ enabled: true }).enabled, true);
+  const s = q.normalizeSettings({ enabled: false, points: 9999, radius: -3, offerSeconds: 2, maxMultiplier: 1.55, peerEnabled: 'yes' });
+  assert.equal(s.enabled, false);
+  assert.equal(s.peerEnabled, true);
+  assert.equal(s.points, 500);
+  assert.equal(s.radius, 0);
+  assert.equal(s.offerSeconds, 5);
+  assert.equal(s.maxMultiplier, 1.6);
+  assert.equal(q.normalizeSettings({ points: 'abc' }).points, 50);
+  assert.equal(q.DEFAULT_SETTINGS.maxRequests, 3);
+});
+
+test('seat distance counts steps including diagonals; missing seats are infinitely far', () => {
+  assert.equal(q.seatDistance('A1', 'A1'), 0);
+  assert.equal(q.seatDistance('A1', 'B1'), 1);
+  assert.equal(q.seatDistance('A1', 'B2'), 1);
+  assert.equal(q.seatDistance('A1', 'C2'), 2);
+  assert.equal(q.seatDistance('b3', 'B5'), 2);
+  assert.equal(q.seatDistance('', 'B5'), Infinity);
+  assert.equal(q.seatDistance('A1', null), Infinity);
+});
+
+test('helpers who finished the activity nearby come first, nearest first', () => {
+  const candidates = [
+    { id: 'far-done', seat: 'E1', done: true, grade: 'A+' },
+    { id: 'near-done', seat: 'B2', done: true },
+    { id: 'next-done', seat: 'A2', done: true },
+    { id: 'near-a', seat: 'A1', done: false, grade: 'A' }
+  ];
+  const ranked = q.rankHelpers({ seat: 'B1', candidates, radius: 2 });
+  assert.deepEqual(ranked.map(c => c.id), ['next-done', 'near-done']);
+  assert.ok(ranked.every(c => c.basis === 'done'));
+});
+
+test('with nobody nearby finished, A+ and A students are matched (finished first, then nearest)', () => {
+  const candidates = [
+    { id: 'far-done', seat: 'F1', done: true, grade: 'B' },
+    { id: 'a-near', seat: 'C1', done: false, grade: 'A' },
+    { id: 'aplus-far-done', seat: 'F4', done: true, grade: 'A+' },
+    { id: 'b-near', seat: 'A1', done: false, grade: 'B+' },
+    { id: 'a-noseat', seat: '', done: false, grade: 'A+' }
+  ];
+  const ranked = q.rankHelpers({ seat: 'A1', candidates, radius: 2 });
+  assert.deepEqual(ranked.map(c => c.id), ['aplus-far-done', 'a-near', 'a-noseat']);
+  assert.ok(ranked.every(c => c.basis === 'grade'));
+  assert.deepEqual(q.rankHelpers({ seat: 'A1', candidates: [{ id: 'x', seat: 'B1', done: false, grade: 'C' }] }), []);
+});
+
+test('radius 0 means any distance counts as nearby', () => {
+  const ranked = q.rankHelpers({ seat: 'A1', candidates: [{ id: 'far', seat: 'H8', done: true }], radius: 0 });
+  assert.deepEqual(ranked.map(c => [c.id, c.basis]), [['far', 'done']]);
+});
+
+test('dynamic points grow with declines, waiting time and demand, capped and rounded to 5', () => {
+  assert.equal(q.rewardPoints({ base: 50 }), 50);
+  assert.equal(q.rewardPoints({ base: 50, attempts: 2 }), 60);
+  assert.equal(q.rewardPoints({ base: 50, waitedMs: 3 * 60000 + 5000 }), 65);
+  assert.equal(q.rewardPoints({ base: 50, waiting: 5, available: 2 }), 60);
+  assert.equal(q.rewardPoints({ base: 50, attempts: 20, waitedMs: 600000, waiting: 9, available: 1, maxMultiplier: 2 }), 100);
+  assert.equal(q.rewardPoints({ base: 0, attempts: 3 }), 0);
+  assert.equal(q.rewardPoints({ base: 50, attempts: 20, maxMultiplier: 1 }), 50);
+});
+
+test('rewards need the requester to submit after raising the hand; untracked activities never pay', () => {
+  assert.equal(q.settleReward({ tracked: false, submittedAfter: true, ended: false }).state, 'void');
+  assert.equal(q.settleReward({ tracked: true, submittedAfter: true, ended: false }).state, 'awarded');
+  assert.equal(q.settleReward({ tracked: true, submittedAfter: false, ended: false }).state, 'pending');
+  const ended = q.settleReward({ tracked: true, submittedAfter: false, ended: true });
+  assert.equal(ended.state, 'void');
+  assert.ok(ended.reason);
+
+  const raised = new Date('2026-12-11T09:00:00Z');
+  assert.equal(q.submittedAfter({ done: true, at: '2026-12-11T09:05:00Z' }, raised), true);
+  assert.equal(q.submittedAfter({ done: true, at: '2026-12-11T08:55:00Z' }, raised), false, 'finished before asking: no points');
+  assert.equal(q.submittedAfter({ done: false, at: '2026-12-11T09:05:00Z' }, raised), false, 'only a draft');
+  assert.equal(q.submittedAfter(undefined, raised), false);
+});
+
+test('only activities that need submitting, and not one-shot quizzes or typing exams, allow raising a hand', () => {
+  assert.equal(q.helpAllowed({ type: 'reading' }), false);
+  assert.equal(q.helpAllowed({ type: 'video' }), false);
+  assert.equal(q.helpAllowed({ type: 'reading', requireSubmission: true }), true);
+  assert.equal(q.helpAllowed({ type: 'practice', requireSubmission: true }), true);
+  for (const type of ['python', 'spreadsheet', 'flowchart', 'fillblank', 'html']) assert.equal(q.helpAllowed({ type }), true, type);
+  assert.equal(q.helpAllowed({ type: 'quiz', quizSettings: {} }), false);
+  assert.equal(q.helpAllowed({ type: 'quiz', quizSettings: { allowMultipleAttempts: true, maxAttempts: 1 } }), false);
+  assert.equal(q.helpAllowed({ type: 'quiz', quizSettings: { allowMultipleAttempts: true, maxAttempts: 3 } }), true);
+  assert.equal(q.helpAllowed({ type: 'typing', typingSettings: { allowOnce: true } }), false);
+  assert.equal(q.helpAllowed({ type: 'typing', typingSettings: { allowOnce: false } }), true);
+  assert.equal(q.helpAllowed(null), false);
+  assert.equal(q.peerAllowed({ type: 'quiz' }), false, 'quizzes go to the teacher only');
+  assert.equal(q.peerAllowed({ type: 'python' }), true);
+});
+
+test('requests that never called anyone do not use up the per-lesson limit', () => {
+  assert.equal(q.normalizeSettings().maxRequests, 3);
+  assert.equal(q.normalizeSettings({ maxRequests: 0 }).maxRequests, 0);
+  assert.equal(q.normalizeSettings({ maxRequests: 99 }).maxRequests, 20);
+  assert.equal(q.countsTowardLimit({ status: 'open', offers: [] }), true);
+  assert.equal(q.countsTowardLimit({ status: 'cancelled', closedBy: 'student', offers: [] }), false);
+  assert.equal(q.countsTowardLimit({ status: 'resolved', closedBy: 'student', offers: [] }), false);
+  assert.equal(q.countsTowardLimit({ status: 'cancelled', closedBy: 'student', offers: [{ result: 'declined' }] }), true, 'someone was called');
+  assert.equal(q.countsTowardLimit({ status: 'resolved', closedBy: 'student', offers: [], takenAt: new Date() }), true, 'teacher came');
+  assert.equal(q.countsTowardLimit({ status: 'cancelled', closedBy: 'teacher', offers: [] }), true, 'cancelled by the teacher');
+  assert.equal(q.countsTowardLimit({ status: 'resolved', closedBy: 'student', offers: [{ result: 'accepted' }], helper: 'x' }), true);
+});
+
+test('tags come from teacher-edited examples, then keywords, then the student\'s own words', () => {
+  assert.equal(q.keywordTag('拖填充柄拖不出序列'), '自动填充');
+  assert.equal(q.keywordTag('列宽怎么调'), '列宽行高');
+  assert.equal(q.keywordTag('IndentationError 怎么办'), '缩进');
+  assert.equal(q.keywordTag('出现 NameError'), '变量未定义');
+  assert.equal(q.keywordTag('动画顺序不对'), '动画');
+  assert.equal(q.keywordTag('我不会'), '');
+
+  const examples = [{ text: '数据透视表做不出来', tag: '数据透视表' }];
+  assert.equal(q.tagFor('数据透视表怎么做不出来啊', examples), '数据透视表');
+  assert.equal(q.tagFor('数据透视表', examples), '数据透视表');
+  assert.equal(q.tagFor('公式结果不对', examples), '公式函数');
+  assert.equal(q.tagFor('我不会，老师！！这个怎么弄呀呀呀呀', []), '我不会老师这个怎么弄');
+  for (const tag of q.PRESET_TAGS) assert.equal(q.keywordTag(tag), tag, `preset tag ${tag} should map to itself`);
+});
+
+test('similarity is 1 for the same words and low for unrelated ones', () => {
+  assert.equal(q.similarity('自动填充', '自动填充'), 1);
+  assert.ok(q.similarity('图表做不出来', '公式报错') < 0.2);
+  assert.equal(q.similarity('', 'abc'), 0);
+});
+
+test('common problems group unresolved requests by activity and tag', () => {
+  const r = (id, activityId, tag, status = 'open') => ({ _id: id, activityId, activityTitle: `活动${activityId}`, tag, status });
+  const list = [
+    r(1, 'a', '自动填充'), r(2, 'a', '自动填充', 'helping'), r(3, 'a', '自动填充', 'teacher'),
+    r(4, 'b', '自动填充'), r(5, 'a', '图表'), r(6, 'a', '自动填充', 'resolved')
+  ];
+  const groups = q.clusters(list);
+  assert.equal(groups.length, 1);
+  assert.deepEqual(groups[0].ids, ['1', '2', '3']);
+  assert.equal(groups[0].tag, '自动填充');
+  assert.equal(q.clusters(list, 4).length, 0);
+});
+
+test('tag groups are per activity and tag, biggest first, with a few distinct sample texts', () => {
+  const r = (activityId, tag, text) => ({ activityId, activityTitle: `活动${activityId}`, tag, text });
+  const groups = q.tagGroups([
+    r('a', '拖不出', '拖不出'), r('a', '自动填充', '填充柄在哪'), r('a', '自动填充', '填充柄在哪'),
+    r('b', '缩进', '红字'), r('a', '自动填充', '序列拖不出来'), r('a', '', '?')
+  ]);
+  assert.deepEqual(groups.map(g => [g.activityId, g.tag, g.count]), [['a', '自动填充', 3], ['a', '拖不出', 1], ['a', '', 1], ['b', '缩进', 1]]);
+  assert.deepEqual(groups[0].texts, ['填充柄在哪', '序列拖不出来']);
+});
+
+test('the AI prompt numbers every group and the reply is parsed leniently', () => {
+  const groups = q.tagGroups([
+    { activityId: 'a', activityTitle: '填充序列', tag: '拖不出', text: '拖不出' },
+    { activityId: 'a', activityTitle: '填充序列', tag: '填充柄在哪', text: '填充柄在哪' },
+    { activityId: 'b', activityTitle: 'Python', tag: '红字', text: '红字' }
+  ]);
+  const [system, user] = q.tidyMessages(groups);
+  assert.equal(system.role, 'system');
+  assert.match(user.content, /活动：填充序列\n1\. .*\n2\. /);
+  assert.match(user.content, /活动：Python\n3\. /);
+
+  assert.deepEqual(q.parseTidy('```json\n{"1":"自动填充","2":"自动填充！","3":"缩进错误"}\n```', groups), ['自动填充', '自动填充', '缩进错误']);
+  assert.deepEqual(q.parseTidy('好的：{"tags":{"2":"自动填充"}}', groups), ['', '自动填充', '']);
+  assert.deepEqual(q.parseTidy('无法处理', groups), ['', '', '']);
+});

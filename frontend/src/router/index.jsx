@@ -7,6 +7,8 @@ import PageUnavailable from '../components/shared/PageUnavailable';
 import RouteErrorBoundary from '../components/shared/RouteErrorBoundary';
 // 液态玻璃皮肤下给没有专门样式的页面加彩色背景和玻璃卡片（默认皮肤不改变页面）
 import SkinFrame from '../components/shared/SkinFrame';
+// 学生页面外层：任何页面都能收到同学的求助派单
+import { HelpLayout } from '../components/Help/HelpDesk';
 const Login = lazy(() => import('../pages/common/Login'));
 const Setup = lazy(() => import('../pages/common/Setup'));
 
@@ -69,22 +71,24 @@ const Router = () => {
 
       {/* 学生路由 */}
       <Route element={<PrivateRoute role="student" />}>
-        <Route path="/student" element={<StudentDashboard />} />
-        <Route path="/student/seat-selection" element={<SeatSelection />} />
-        <Route path="/student/course/:courseId" element={<CourseDetail />} />
-        <Route path="/student/course/:courseId/unit/:unitId/lesson/:lessonId" element={<LessonPage />} />
-        <Route path="/student/point-shop" element={<Navigate to="/student?tab=point-shop" replace />} />
-        <Route path="/student/games" element={<SkinFrame><GamePage /></SkinFrame>} />
-        <Route path="/student/games/:recordId" element={<SkinFrame><GamePage /></SkinFrame>} />
-        <Route path="/student/messages" element={<SkinFrame variant="bare"><Messages /></SkinFrame>} />
-        <Route path="/student/spreadsheets" element={<SkinFrame><SpreadsheetList /></SkinFrame>} />
-        <Route path="/student/spreadsheet/new" element={<SkinFrame variant="bare"><SpreadsheetPage /></SkinFrame>} />
-        <Route path="/student/spreadsheet/:id" element={<SkinFrame variant="bare"><SpreadsheetPage /></SkinFrame>} />
-        <Route path="/student/email" element={<SkinFrame variant="bare"><EmailClient /></SkinFrame>} />
-        <Route path="/student/html-editor" element={<HtmlEditorPage />} />
-        <Route path="/student/html-editor/:id" element={<HtmlEditorPage />} />
-        <Route path="/student/html-gallery" element={<HtmlGallery />} />
-        <Route path="/student/html-gallery/:id" element={<HtmlGallery />} />
+        <Route element={<HelpLayout />}>
+          <Route path="/student" element={<StudentDashboard />} />
+          <Route path="/student/seat-selection" element={<SeatSelection />} />
+          <Route path="/student/course/:courseId" element={<CourseDetail />} />
+          <Route path="/student/course/:courseId/unit/:unitId/lesson/:lessonId" element={<LessonPage />} />
+          <Route path="/student/point-shop" element={<Navigate to="/student?tab=point-shop" replace />} />
+          <Route path="/student/games" element={<SkinFrame><GamePage /></SkinFrame>} />
+          <Route path="/student/games/:recordId" element={<SkinFrame><GamePage /></SkinFrame>} />
+          <Route path="/student/messages" element={<SkinFrame variant="bare"><Messages /></SkinFrame>} />
+          <Route path="/student/spreadsheets" element={<SkinFrame><SpreadsheetList /></SkinFrame>} />
+          <Route path="/student/spreadsheet/new" element={<SkinFrame variant="bare"><SpreadsheetPage /></SkinFrame>} />
+          <Route path="/student/spreadsheet/:id" element={<SkinFrame variant="bare"><SpreadsheetPage /></SkinFrame>} />
+          <Route path="/student/email" element={<SkinFrame variant="bare"><EmailClient /></SkinFrame>} />
+          <Route path="/student/html-editor" element={<HtmlEditorPage />} />
+          <Route path="/student/html-editor/:id" element={<HtmlEditorPage />} />
+          <Route path="/student/html-gallery" element={<HtmlGallery />} />
+          <Route path="/student/html-gallery/:id" element={<HtmlGallery />} />
+        </Route>
       </Route>
 
       {/* 管理员路由 */}

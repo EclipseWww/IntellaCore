@@ -16,7 +16,7 @@ const { roundPoints } = require('../utils/pointPrecision');
  *           description: 积分数量，正数表示获得，负数表示消费
  *         type:
  *           type: string
- *           enum: [task_completion, quiz_reward, course_completion, shop_purchase, system_reward, other]
+ *           enum: [task_completion, quiz_reward, course_completion, shop_purchase, system_reward, peer_help, other]
  *           description: 交易类型
  *         description:
  *           type: string
@@ -129,6 +129,8 @@ const pointTransactionSchema = new mongoose.Schema({
       'crowdfunding',
       'task_completion_revoked',
       'free_practice',
+      'peer_help',
+      'peer_help_revoked',
       'other'
     ]
   },

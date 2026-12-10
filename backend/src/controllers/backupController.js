@@ -348,7 +348,7 @@ exports.importBackup = async (req, res) => {
               // 针对Achievement模型特殊处理
               if (Model.modelName === 'Achievement' && item.pointTransactions && Array.isArray(item.pointTransactions)) {
                 // 确保pointTransactions中的type字段有效
-                const validTypes = ['task_completion', 'quiz_reward', 'course_completion', 'shop_purchase', 'system_reward', 'crowdfunding', 'task_completion_revoked', 'other'];
+                const validTypes = ['task_completion', 'quiz_reward', 'course_completion', 'shop_purchase', 'system_reward', 'crowdfunding', 'task_completion_revoked', 'quiz_reward_revoked', 'free_practice', 'peer_help', 'peer_help_revoked', 'other'];
 
                 item.pointTransactions = item.pointTransactions.map(transaction => {
                   // 如果发现不支持的类型，进行修正

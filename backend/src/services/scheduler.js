@@ -43,6 +43,12 @@ function startClassScheduler() {
     } catch (error) {
       logger.error('自动下课任务出错', { error: error.message });
     }
+    // 举手求助：关闭已下课班级的求助，结算同学互助积分
+    try {
+      await require('./helpDispatch').sweep();
+    } catch (error) {
+      logger.error('举手求助定时任务出错', { error: error.message });
+    }
   });
 }
 

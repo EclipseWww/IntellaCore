@@ -26,7 +26,8 @@ import SpreadsheetActivity from './lesson/SpreadsheetActivity';
 import FlowchartActivity from './lesson/FlowchartActivity';
 import QuizTeachPanel, { quizIdOf } from './lesson/QuizTeachPanel';
 import AiAssistant from './lesson/AiAssistant';
-import { isAiBlockedActivity, pickActivityId, selectedActivityStorageKey } from './lesson/lessonHelpers';
+import HelpButton from './lesson/HelpButton';
+import { canRaiseHelp, isAiBlockedActivity, pickActivityId, selectedActivityStorageKey } from './lesson/lessonHelpers';
 import './LessonDetail.css';
 
 const { Content } = Layout;
@@ -179,6 +180,8 @@ const LessonDetail = ({ lessonId, courseId: routeCourseId, unitId: routeUnitId, 
       />
     );
   }
+
+  const aiVisible = allowAiUsage && !!activity && !isAiBlockedActivity(activity);
 
   const renderBody = () => {
     const instructions = getActivityInstructions(activity);
@@ -353,8 +356,17 @@ const LessonDetail = ({ lessonId, courseId: routeCourseId, unitId: routeUnitId, 
         </Content>
       </Layout>
 
+      {!isTeacherSimulation && (
+        <HelpButton
+          lessonId={lessonId}
+          activity={activity}
+          canRaise={canRaiseHelp(activity)}
+          available={!isAiBlockedActivity(activity)}
+          stacked={aiVisible}
+        />
+      )}
       <AiAssistant
-        enabled={allowAiUsage && !!activity && !isAiBlockedActivity(activity)}
+        enabled={aiVisible}
         courseId={courseId}
         unitId={unitId}
         lessonId={lessonId}

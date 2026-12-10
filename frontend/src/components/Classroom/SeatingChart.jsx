@@ -144,7 +144,7 @@ const getStatusColor = (status) => {
   }
 };
 
-const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraActions }) => {
+const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraActions, helpBySeat = {} }) => {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [seatInput, setSeatInput] = useState('');
@@ -430,6 +430,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
     const student = seatMap[seatNumber];
     const isOnline = !!student?.isOnlineNow;
     const isTeacher = JSON.parse(localStorage.getItem('user') || '{}').role === 'teacher';
+    const help = student ? helpBySeat[seatNumber] : null;
 
     return (
       <Tooltip
@@ -437,7 +438,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
         title={student ?
           `${student.name} - ${seatNumber}${!isOnline ? ' (未在线)' : ''}${student.submissionStats ?
             `\n作业提交：${student.submissionStats.submitted}/${student.submissionStats.total}` :
-            ''}`
+            ''}${help ? `\n举手：${help.text}` : ''}`
           : seatNumber}
         placement="top"
       >
@@ -454,11 +455,21 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
                 student.submissionStats?.total || 0
               ) : '#f0f0f0' : // 未在线学生使用灰色背景
               'white',
-            borderColor: isOnline ? 'var(--lg-91d5ff, #91d5ff)' : '#d9d9d9'  // 未在线学生和空座位都使用灰色边框
+            borderColor: isOnline ? 'var(--lg-91d5ff, #91d5ff)' : '#d9d9d9',  // 未在线学生和空座位都使用灰色边框
+            // 举手：按状态描边（红=等老师，橙=派单中，蓝=同学帮忙，绿=老师辅导）
+            ...(help ? { borderColor: help.color, boxShadow: `0 0 0 2px ${help.color}` } : {})
           }}
           onClick={() => student && handleStudentClick(student)}
         >
           <div style={styles.seatNumber}>{seatNumber}</div>
+          {help && (
+            <div style={{
+              position: 'absolute', left: 4, top: 4, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 8,
+              background: help.color, color: '#fff', fontSize: 11, lineHeight: '16px', textAlign: 'center'
+            }}>
+              {help.order}{help.helperSeat ? ` ← ${help.helperSeat}` : ''}
+            </div>
+          )}
           {student && (
             <>
               <div style={styles.studentName}>

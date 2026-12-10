@@ -14,6 +14,7 @@ import AssignmentReview from './AssignmentReview';
 import TeacherHtmlGallery from './TeacherHtmlGallery';
 import AiToolManagement from './AiToolManagement';
 import AiUsagePage from './AiUsagePage';
+import HelpSettings from '../../components/Classroom/HelpSettings';
 import DashboardWelcome from './components/DashboardWelcome';
 import UserManual from './components/UserManual';
 import ClassManagement from '../../components/Class/ClassManagement';
@@ -162,6 +163,7 @@ const TeacherDashboard = () => {
       key: 'class-room', icon: <TeamOutlined />, label: '班级与机房',
       children: [
         { key: 'class', label: '班级管理' },
+        { key: 'help-settings', label: '举手设置' },
         { key: 'classroom-layout', label: '机房管理' },
       ],
     },
@@ -243,6 +245,8 @@ const TeacherDashboard = () => {
         return <AiToolManagement />;
       case 'ai-usage':
         return <AiUsagePage />;
+      case 'help-settings':
+        return <HelpSettings />;
       case 'manual':
         return <UserManual />;
       default:

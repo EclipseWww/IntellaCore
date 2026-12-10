@@ -1,0 +1,429 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Button, Drawer, Empty, Input, InputNumber, Modal, Popconfirm, Popover, Space, Switch, Tabs, Tag, Tooltip, Typography, message } from 'antd';
+import { SettingOutlined } from '@ant-design/icons';
+import { helpAPI } from '../../services/api';
+
+const { Text } = Typography;
+
+const POLL = 3000;
+const IDLE_POLL = 15000;
+
+/** 上课页：本班举手求助，页面在前台时每 3 秒刷新 */
+export function useHelpQueue(classId) {
+  const [data, setData] = useState(null);
+  const offsetRef = useRef(0);
+  const classRef = useRef(classId);
+  classRef.current = classId;
+
+  const reload = useCallback(async () => {
+    if (!classId) return;
+    try {
+      const result = await helpAPI.classList(classId);
+      if (result?.success && classRef.current === classId) {
+        offsetRef.current = result.now - Date.now();
+        setData(result);
+      }
+    } catch (error) {
+      // 网络临时不通时下次再试
+    }
+  }, [classId]);
+
+  // 没开启举手、也没有进行中的求助时慢一些
+  const idle = !!data && !data.settings?.enabled && !data.active?.length;
+  useEffect(() => {
+    reload();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') reload();
+    }, idle ? IDLE_POLL : POLL);
+    return () => clearInterval(timer);
+  }, [reload, idle]);
+  useEffect(() => { setData(null); }, [classId]);
+
+  // 上课页工具栏的开关：按班开启或关闭（关闭时进行中的求助一起结束）
+  const setEnabled = useCallback(async enabled => {
+    if (!classId) return;
+    try {
+      await helpAPI.updateSettings(classId, { enabled });
+      message.success(enabled ? '已允许举手' : '已禁止举手');
+    } catch (error) {
+      message.error(error.response?.data?.message || '操作失败');
+    }
+    reload();
+  }, [classId, reload]);
+
+  const now = () => Date.now() + offsetRef.current;
+  return { data, reload, now, setEnabled };
+}
+
+const STATUS = {
+  waiting: { color: '#ff4d4f', label: '等老师' },
+  offer: { color: '#fa8c16', label: '派单中' },
+  peer: { color: '#1677ff', label: '同学帮忙' },
+  teacher: { color: '#52c41a', label: '老师辅导' }
+};
+
+const kindOf = r => {
+  if (r.status === 'helping') return 'peer';
+  if (r.status === 'teacher') return 'teacher';
+  return r.offer ? 'offer' : 'waiting';
+};
+
+/** 座位图用：座位号 -> { kind, color, order, helperSeat } */
+export function helpBySeat(data) {
+  const map = {};
+  (data?.active || []).forEach((r, index) => {
+    if (!r.seat) return;
+    const kind = kindOf(r);
+    map[r.seat] = {
+      kind,
+      color: STATUS[kind].color,
+      order: index + 1,
+      helperSeat: kind === 'peer' ? r.helperSeat : kind === 'offer' ? r.offer.helperSeat : '',
+      text: r.text
+    };
+  });
+  return map;
+}
+
+const duration = ms => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+const seatName = (seat, name) => [seat, name].filter(Boolean).join(' ');
+const clock = t => (t ? new Date(t).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '');
+
+const REWARD = {
+  pending: { color: 'gold', text: '待发放' },
+  awarded: { color: 'green', text: '已发放' },
+  void: { color: 'default', text: '未发放' },
+  revoked: { color: 'default', text: '已撤销' }
+};
+
+const call = async (fn, ok) => {
+  try {
+    const result = await fn();
+    if (ok) message.success(typeof ok === 'function' ? ok(result) : ok);
+    return true;
+  } catch (error) {
+    message.error(error.response?.data?.message || '操作失败');
+    return false;
+  }
+};
+
+function TagEditor({ request, onSaved }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(request.tag);
+  if (!editing) {
+    return (
+      <Tooltip title="改标签：同一活动同样标签的求助一起改">
+        <Tag style={{ cursor: 'pointer', marginInlineEnd: 0 }} color={request.tagBy === 'teacher' ? 'blue' : undefined} onClick={() => { setValue(request.tag); setEditing(true); }}>
+          {request.tag || '无标签'}
+        </Tag>
+      </Tooltip>
+    );
+  }
+  const save = async () => {
+    const tag = value.trim();
+    setEditing(false);
+    if (!tag || tag === request.tag) return;
+    if (await call(() => helpAPI.setTag(request._id, tag))) onSaved();
+  };
+  return <Input size="small" autoFocus maxLength={20} value={value} style={{ width: 120 }} onChange={e => setValue(e.target.value)} onPressEnter={save} onBlur={save} />;
+}
+
+/** 数字设置：失去焦点、回车或点上下箭头时保存（打字过程中不保存） */
+export function NumberSetting({ value, onSave, ...props }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => { setDraft(value); }, [value]);
+  const commit = v => {
+    if (v != null && v !== value) onSave(v);
+  };
+  return (
+    <InputNumber
+      size="small"
+      style={{ width: 100 }}
+      value={draft}
+      onChange={setDraft}
+      onBlur={() => commit(draft)}
+      onPressEnter={() => commit(draft)}
+      onStep={commit}
+      {...props}
+    />
+  );
+}
+
+/** 举手参数（上课页齿轮和“举手设置”页共用） */
+export const HELP_FIELDS = [
+  { key: 'peerEnabled', label: '派给同学', switch: true, tip: '先派给附近已完成的同学，没有时派给平日成绩 A、A+ 的同学；测验不派' },
+  { key: 'points', label: '基础积分', props: { min: 0, max: 500, step: 10 } },
+  { key: 'radius', label: '距离', props: { min: 0, max: 20, addonAfter: '座' }, tip: '已完成的同学离求助者几个座位以内（斜对角也算 1 个），0 为不限' },
+  { key: 'offerSeconds', label: '等待接单', props: { min: 5, max: 60, addonAfter: '秒' } },
+  { key: 'maxMultiplier', label: '最高倍数', props: { min: 1, max: 5, step: 0.5 }, tip: '被拒绝或超时一次、多等 1 分钟各加 10%，求助的人比空闲的同学多时加 20%' },
+  { key: 'maxRequests', label: '每节课举手', props: { min: 0, max: 20, addonAfter: '次' }, tip: '每人每节课最多举手几次，0 为不限；自己取消、还没叫来人的不算' }
+];
+
+export const helpFieldLabel = field => (field.tip
+  ? <Tooltip title={field.tip}><span style={{ borderBottom: '1px dashed #bfbfbf' }}>{field.label}</span></Tooltip>
+  : field.label);
+
+export const helpFieldControl = (field, settings, save) => (field.switch
+  ? <Switch size="small" checked={!!settings[field.key]} onChange={v => save({ [field.key]: v })} />
+  : <NumberSetting value={settings[field.key]} onSave={v => save({ [field.key]: v })} {...field.props} />);
+
+function SettingsPanel({ classId, settings, onSaved }) {
+  const save = async patch => {
+    if (await call(() => helpAPI.updateSettings(classId, patch))) onSaved();
+  };
+  return (
+    <div style={{ width: 250 }}>
+      {HELP_FIELDS.map(field => (
+        <div key={field.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, marginBottom: 10 }}>
+          {helpFieldLabel(field)}
+          {helpFieldControl(field, settings, save)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 整理标签：本班今天的求助按活动、标签分组，老师逐个改名（改成同一个名字即合并）。
+ * 点“AI 生成”时才调用大模型给出建议；AI 不可用时照样可以手动改。
+ */
+export function TagTidyModal({ open, onClose, classId, onSaved }) {
+  const [groups, setGroups] = useState([]);
+  const [names, setNames] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || !classId) return undefined;
+    let cancelled = false;
+    setLoading(true);
+    helpAPI.tagGroups(classId)
+      .then(result => {
+        if (cancelled) return;
+        const list = result?.groups || [];
+        setGroups(list);
+        setNames(Object.fromEntries(list.map(g => [g.key, g.tag])));
+      })
+      .catch(() => { if (!cancelled) message.error('获取标签失败'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [open, classId]);
+
+  const generate = async () => {
+    setGenerating(true);
+    try {
+      const result = await helpAPI.suggestTags(classId);
+      const list = result?.groups || [];
+      setGroups(list);
+      setNames(prev => Object.fromEntries(list.map(g => [g.key, g.suggested || prev[g.key] || g.tag])));
+    } catch (error) {
+      message.error(error.response?.data?.message || 'AI 服务暂时不可用');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const changed = groups.filter(g => (names[g.key] || '').trim() && names[g.key].trim() !== g.tag);
+  const apply = async () => {
+    setSaving(true);
+    const ok = await call(
+      () => helpAPI.applyTags(classId, changed.map(g => ({ activityId: g.activityId, from: g.tag, to: names[g.key].trim() }))),
+      result => `已更新 ${result.count} 条`
+    );
+    setSaving(false);
+    if (ok) {
+      onSaved();
+      onClose();
+    }
+  };
+
+  let lastActivity = null;
+  return (
+    <Modal
+      title="整理标签"
+      open={open}
+      onCancel={onClose}
+      width={560}
+      footer={[
+        <Tooltip key="ai" title="用 AI 给每组起名，意思相同的合并">
+          <Button onClick={generate} loading={generating} disabled={!groups.length}>AI 生成</Button>
+        </Tooltip>,
+        <Button key="ok" type="primary" onClick={apply} loading={saving} disabled={!changed.length}>
+          {changed.length ? `应用 ${changed.length} 项` : '应用'}
+        </Button>
+      ]}
+    >
+      {loading ? null : !groups.length ? (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="今天还没有求助" />
+      ) : (
+        <div style={{ maxHeight: 460, overflowY: 'auto' }}>
+          {groups.map(g => {
+            const header = g.activityId !== lastActivity;
+            lastActivity = g.activityId;
+            const edited = (names[g.key] || '').trim() !== g.tag;
+            return (
+              <React.Fragment key={g.key}>
+                {header && <div style={{ margin: '12px 0 6px', fontWeight: 600 }}>{g.activityTitle || '未命名活动'}</div>}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
+                  <Tooltip title={g.texts.join(' / ')}>
+                    <Text style={{ width: 170 }} ellipsis>{g.tag || '无标签'} <Text type="secondary">{g.count}</Text></Text>
+                  </Tooltip>
+                  <Text type="secondary">→</Text>
+                  <Input
+                    size="small"
+                    maxLength={20}
+                    value={names[g.key] ?? ''}
+                    onChange={e => setNames(prev => ({ ...prev, [g.key]: e.target.value }))}
+                    style={{ flex: 1, ...(edited ? { borderColor: '#1677ff' } : {}) }}
+                  />
+                </div>
+              </React.Fragment>
+            );
+          })}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** 举手列表（上课页右侧抽屉） */
+export function HelpQueueDrawer({ open, onClose, classId, data, reload, now }) {
+  const [tab, setTab] = useState('active');
+  const [tidyOpen, setTidyOpen] = useState(false);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!open) return undefined;
+    const timer = setInterval(() => setTick(t => t + 1), 1000);
+    return () => clearInterval(timer);
+  }, [open]);
+
+  const active = data?.active || [];
+  const closed = data?.closed || [];
+  const act = async (fn, ok) => {
+    if (await call(fn, ok)) reload();
+  };
+
+  const statusText = r => {
+    const kind = kindOf(r);
+    if (kind === 'offer') return `派给 ${seatName(r.offer.helperSeat, r.offer.helperName)} · ${Math.max(0, Math.ceil((r.offer.expiresAt - now()) / 1000))}秒`;
+    if (kind === 'peer') return `${seatName(r.helperSeat, r.helperName)} ${r.helperDoneAt ? '帮好了，等确认' : '帮忙中'}`;
+    return STATUS[kind].label;
+  };
+
+  const renderActive = r => {
+    const kind = kindOf(r);
+    return (
+      <div key={r._id} style={{ padding: '10px 12px', borderLeft: `3px solid ${STATUS[kind].color}`, background: '#fafafa', borderRadius: 6, marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Text strong>{seatName(r.seat, r.studentName)}</Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>{duration(now() - r.createdAt)}</Text>
+          <span style={{ flex: 1 }} />
+          <Tooltip title={r.declined ? `${r.declined} 位同学没接` : ''}>
+            <Text style={{ fontSize: 12, color: STATUS[kind].color }}>{statusText(r)}</Text>
+          </Tooltip>
+        </div>
+        <div style={{ margin: '4px 0', wordBreak: 'break-all' }}>
+          <Text type="secondary" style={{ fontSize: 12 }}>{r.activityTitle} · </Text>{r.text}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <TagEditor request={r} onSaved={reload} />
+          <span style={{ flex: 1 }} />
+          {kind !== 'teacher' && <Button size="small" onClick={() => act(() => helpAPI.take(r._id))}>我来</Button>}
+          <Tooltip title={kind === 'peer' ? '同学帮忙解决，进入积分结算' : ''}>
+            <Button size="small" type="primary" onClick={() => act(() => helpAPI.done(r._id))}>完成</Button>
+          </Tooltip>
+          <Popconfirm title="取消这条求助？" okText="取消求助" cancelText="不" onConfirm={() => act(() => helpAPI.close(r._id))}>
+            <Button size="small" type="text" danger>取消</Button>
+          </Popconfirm>
+        </div>
+      </div>
+    );
+  };
+
+  const outcome = r => {
+    if (r.status === 'cancelled') return r.closedBy === 'teacher' ? '老师取消' : '自己取消';
+    if (r.status === 'expired') return '下课关闭';
+    if (r.helperName) return `${seatName(r.helperSeat, r.helperName)} 帮忙`;
+    return r.closedBy === 'teacher' ? '老师解决' : '自己解决';
+  };
+
+  const renderClosed = r => {
+    const reward = REWARD[r.reward?.state];
+    return (
+      <div key={r._id} style={{ padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Text>{seatName(r.seat, r.studentName)}</Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>{clock(r.createdAt)}</Text>
+          <span style={{ flex: 1 }} />
+          <Text type="secondary" style={{ fontSize: 12 }}>{outcome(r)}</Text>
+          {reward && (
+            <Tooltip title={r.reward.reason || ''}>
+              <Tag color={reward.color} style={{ marginInlineEnd: 0 }}>{reward.text} {r.reward.points}</Tag>
+            </Tooltip>
+          )}
+          {(r.reward?.state === 'pending' || r.reward?.state === 'awarded') && (
+            <Popconfirm title={`撤销 ${r.helperName} 的 ${r.reward.points} 积分？`} okText="撤销" cancelText="不" onConfirm={() => act(() => helpAPI.revoke(r._id), '已撤销')}>
+              <Button size="small" type="link" style={{ padding: 0 }}>撤销</Button>
+            </Popconfirm>
+          )}
+        </div>
+        <div style={{ fontSize: 12, color: '#8c8c8c', wordBreak: 'break-all' }}>{r.activityTitle} · {r.text}{r.tag ? ` · ${r.tag}` : ''}</div>
+      </div>
+    );
+  };
+
+  return (
+    <Drawer
+      title={`举手 ${active.length}`}
+      placement="right"
+      width={420}
+      open={open}
+      onClose={onClose}
+      mask={false}
+      extra={data?.settings && (
+        <Space>
+          <Button size="small" onClick={() => setTidyOpen(true)}>整理标签</Button>
+          <Popover trigger="click" placement="bottomRight" content={<SettingsPanel classId={classId} settings={data.settings} onSaved={reload} />}>
+            <Button size="small" icon={<SettingOutlined />} />
+          </Popover>
+        </Space>
+      )}
+    >
+      {(data?.clusters || []).map(c => (
+        <div key={`${c.activityId}-${c.tag}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', marginBottom: 8, borderRadius: 6, background: '#fff7e6', border: '1px solid #ffd591' }}>
+          <Text strong>{c.ids.length} 人</Text>
+          <Text>{c.tag}</Text>
+          <Text type="secondary" style={{ fontSize: 12 }} ellipsis>{c.activityTitle}</Text>
+          <span style={{ flex: 1 }} />
+          <Popconfirm title={`${c.ids.length} 条一起完成？`} okText="完成" cancelText="不" onConfirm={() => act(() => helpAPI.batchDone(classId, c.ids), r => `已完成 ${r.count} 条`)}>
+            <Button size="small">全部完成</Button>
+          </Popconfirm>
+        </div>
+      ))}
+      <Tabs
+        activeKey={tab}
+        onChange={setTab}
+        size="small"
+        items={[
+          {
+            key: 'active',
+            label: `进行中 ${active.length}`,
+            children: active.length
+              ? active.map(renderActive)
+              : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={data && !data.inClass ? '没在上课' : '没有人举手'} />
+          },
+          {
+            key: 'closed',
+            label: `今天 ${closed.length}`,
+            children: closed.length ? closed.map(renderClosed) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有记录" />
+          }
+        ]}
+      />
+      <TagTidyModal open={tidyOpen} onClose={() => setTidyOpen(false)} classId={classId} onSaved={reload} />
+    </Drawer>
+  );
+}

@@ -14,7 +14,7 @@ const logger = require('../utils/logger');
 
 const TZ = process.env.TZ || 'Asia/Shanghai';
 const MAX_RANGE_DAYS = 400;
-const OTHER_FEATURES = ['code_review', 'question_parse', 'rag'];
+const OTHER_FEATURES = ['code_review', 'question_parse', 'rag', 'help_tags'];
 const toObjectId = id => new mongoose.Types.ObjectId(String(id));
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
 

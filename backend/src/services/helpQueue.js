@@ -1,0 +1,331 @@
+/**
+ * 课堂举手求助：派单、积分、标签的纯函数（不访问数据库，便于测试）
+ */
+const { sourceOf } = require('./lessonProgress');
+
+const DEFAULT_SETTINGS = Object.freeze({
+  enabled: false,       // 本班开启举手（上课页工具栏的开关，默认关闭）
+  peerEnabled: true,    // 派给同学
+  points: 50,           // 基础积分
+  radius: 2,            // 已完成的同学：座位距离上限（0 = 不限）
+  offerSeconds: 15,     // 每次派单等待接受的秒数
+  maxMultiplier: 2,     // 动态积分最高倍数
+  maxRequests: 3        // 每节课每人最多举手几次（0 = 不限）
+});
+
+const LIMITS = {
+  points: [0, 500],
+  radius: [0, 20],
+  offerSeconds: [5, 60],
+  maxMultiplier: [1, 5],
+  maxRequests: [0, 20]
+};
+
+const clamp = (v, [min, max]) => Math.min(max, Math.max(min, v));
+
+/** 班级的求助设置（缺省值补齐，数值限制在合理范围） */
+function normalizeSettings(raw = {}) {
+  const s = { ...DEFAULT_SETTINGS };
+  if (!raw || typeof raw !== 'object') return s;
+  if (typeof raw.enabled === 'boolean') s.enabled = raw.enabled;
+  if (typeof raw.peerEnabled === 'boolean') s.peerEnabled = raw.peerEnabled;
+  for (const key of Object.keys(LIMITS)) {
+    const n = Number(raw[key]);
+    if (raw[key] !== undefined && raw[key] !== null && Number.isFinite(n)) {
+      s[key] = clamp(key === 'maxMultiplier' ? Math.round(n * 10) / 10 : Math.round(n), LIMITS[key]);
+    }
+  }
+  return s;
+}
+
+// ===== 座位 =====
+const SEAT_RE = /^([A-Z])([0-9]+)$/;
+function parseSeat(label) {
+  const m = SEAT_RE.exec(String(label || '').toUpperCase());
+  return m ? { col: m[1].charCodeAt(0) - 65, row: Number(m[2]) - 1 } : null;
+}
+
+/** 两个座位之间要走几步（横竖都算 1 步，斜对角也算 1 步）；没有座位时为 Infinity */
+function seatDistance(a, b) {
+  const p = parseSeat(a);
+  const q = parseSeat(b);
+  if (!p || !q) return Infinity;
+  return Math.max(Math.abs(p.row - q.row), Math.abs(p.col - q.col));
+}
+
+const GOOD_GRADES = new Set(['A+', 'A']);
+
+/**
+ * 给求助者挑选帮忙的同学，按优先顺序返回
+ * 1. 座位在 radius 以内、已完成这个活动的同学，近的优先
+ * 2. 附近没有完成的同学时：平日成绩 A+、A 的同学（不限距离），已完成的、近的优先
+ *
+ * @param {object} p
+ * @param {string} p.seat 求助者座位
+ * @param {Array} p.candidates [{ id, name, seat, done, grade }] 在线、空闲的同学（不含求助者）
+ * @param {number} p.radius
+ * @returns {Array} [{ ...candidate, basis, distance }]
+ */
+function rankHelpers({ seat, candidates = [], radius = DEFAULT_SETTINGS.radius }) {
+  const withDistance = candidates.map(c => ({ ...c, distance: seatDistance(seat, c.seat) }));
+  const near = c => radius === 0 || c.distance <= radius;
+  const byDistance = (a, b) => a.distance - b.distance || String(a.seat || '').localeCompare(String(b.seat || ''));
+
+  const done = withDistance.filter(c => c.done && near(c)).sort(byDistance).map(c => ({ ...c, basis: 'done' }));
+  if (done.length) return done;
+  return withDistance
+    .filter(c => GOOD_GRADES.has(c.grade))
+    .sort((a, b) => (Number(!!b.done) - Number(!!a.done)) || byDistance(a, b))
+    .map(c => ({ ...c, basis: 'grade' }));
+}
+
+/**
+ * 动态积分（类似打车加价）：
+ *   每被拒绝或超时一次 +10%，每多等 1 分钟 +10%，
+ *   等待的人比空闲的同学多时 +20%；最高为基础积分的 maxMultiplier 倍，按 5 分取整
+ */
+function rewardPoints({ base = DEFAULT_SETTINGS.points, attempts = 0, waitedMs = 0, waiting = 1, available = 1, maxMultiplier = DEFAULT_SETTINGS.maxMultiplier }) {
+  if (!(base > 0)) return 0;
+  let m = 1 + 0.1 * Math.max(0, attempts) + 0.1 * Math.floor(Math.max(0, waitedMs) / 60000);
+  if (waiting > available) m += 0.2;
+  m = Math.min(m, Math.max(1, maxMultiplier));
+  return Math.max(5, Math.round((base * m) / 5) * 5);
+}
+
+/**
+ * 积分结算：返回 { state, reason }
+ * 求助者必须在举手之后提交（或重新提交）这个活动，才发给帮忙的同学；
+ * 先做完再举手、或一直不提交的都不发，防止好朋友之间刷分
+ * @param {object} p
+ * @param {boolean} p.tracked 活动需要学生提交（有完成记录）
+ * @param {boolean} p.submittedAfter 求助者在举手之后提交了这个活动
+ * @param {boolean} p.ended 已下课（或超过结算期限）
+ */
+function settleReward({ tracked, submittedAfter, ended }) {
+  if (!tracked) return { state: 'void', reason: '这个活动不计积分' };
+  if (submittedAfter) return { state: 'awarded', reason: '' };
+  if (ended) return { state: 'void', reason: '对方举手后没有提交' };
+  return { state: 'pending', reason: '' };
+}
+
+/** 完成记录是在举手之后提交的（lessonProgress 的一项：{ done, at }） */
+function submittedAfter(entry, createdAt) {
+  if (!entry || !entry.done || !entry.at || !createdAt) return false;
+  return new Date(entry.at).getTime() > new Date(createdAt).getTime();
+}
+
+/** 帮忙的同学点“帮好了”后，求助者这么久没确认就按解决处理 */
+const AUTO_CONFIRM_MS = 2 * 60 * 1000;
+
+// ===== 哪些活动可以举手 =====
+const isQuizRepeatable = activity => {
+  const s = (activity && activity.quizSettings) || {};
+  return !!s.allowMultipleAttempts && Number(s.maxAttempts || 1) > 1;
+};
+
+/**
+ * 活动能不能举手：阅读、视频等不需要提交的不能；只能提交一次的测验、打字考核也不能
+ * （与前端 lessonHelpers.canRaiseHelp 一致）
+ */
+function helpAllowed(activity) {
+  if (!activity || !sourceOf(activity)) return false;
+  if (activity.type === 'quiz') return isQuizRepeatable(activity);
+  if (activity.type === 'typing' && activity.typingSettings && activity.typingSettings.allowOnce) return false;
+  return true;
+}
+
+/** 测验不派给同学（只能找老师） */
+const peerAllowed = activity => !!activity && activity.type !== 'quiz';
+
+/**
+ * 这次举手算不算进“每节课最多举手几次”：
+ * 自己取消或自己解决、而且没派给过同学、老师也没接手的不算（点错了、马上自己会了）
+ */
+function countsTowardLimit(r) {
+  if (!r) return false;
+  if (['open', 'helping', 'teacher'].includes(r.status)) return true;
+  const involved = (r.offers && r.offers.length > 0) || !!r.offer || !!r.helper || !!r.takenAt;
+  return involved || r.closedBy !== 'student';
+}
+
+// ===== 标签 =====
+// 按顺序匹配，具体的在前、笼统的在后；关键词一律小写比较
+const TAG_RULES = [
+  ['自动填充', ['填充柄', '填充', '拖不出', '拖拽', '序列', '下拉']],
+  ['列宽行高', ['列宽', '行高', '调宽', '太窄', '####', '显示不全']],
+  ['绝对引用', ['$', '绝对引用', '相对引用', '锁定']],
+  ['图表', ['图表', '柱形图', '折线图', '饼图', '坐标轴']],
+  ['排序筛选', ['排序', '筛选']],
+  ['公式函数', ['公式', '函数', 'sum', 'average', 'vlookup', 'countif', '求和', '平均', '=']],
+  ['动画', ['动画', '动画窗格', '切换效果', '切换']],
+  ['母版', ['母版', '版式']],
+  ['超链接', ['超链接', '链接', '跳转', '动作按钮']],
+  ['插入对象', ['插入', '图片', '艺术字', 'smartart', '文本框']],
+  ['缩进', ['缩进', 'indentation', 'indent']],
+  ['语法错误', ['syntaxerror', '语法', '冒号', '括号', '引号', '中文标点', '中文符号']],
+  ['变量未定义', ['nameerror', '未定义', 'not defined']],
+  ['类型错误', ['typeerror', 'valueerror', 'int(', '类型', '转换']],
+  ['格式设置', ['边框', '合并', '居中', '字体', '字号', '颜色', '底纹', '对齐', '格式']],
+  ['保存提交', ['保存', '提交', '上传', '下载', '文件']],
+  ['报错', ['报错', '错误', 'error', '红字', '出错']],
+  ['运行结果', ['运行', '没反应', '输出', 'print', '结果不对', '结果']],
+  ['找不到功能', ['找不到', '在哪', '哪里', '没有这个']]
+];
+
+const PRESET_TAGS = new Set(TAG_RULES.map(([tag]) => tag));
+
+const cleanText = text => String(text || '').replace(/\s+/g, ' ').trim();
+
+/** 学生描述里的关键词对应的标签；没有匹配时返回 '' */
+function keywordTag(text) {
+  const lower = cleanText(text).toLowerCase();
+  if (!lower) return '';
+  for (const [tag, words] of TAG_RULES) {
+    if (words.some(w => lower.includes(w))) return tag;
+  }
+  return '';
+}
+
+const bigrams = text => {
+  const s = cleanText(text).toLowerCase().replace(/[\s\p{P}]/gu, '');
+  const set = new Set();
+  if (s.length === 1) set.add(s);
+  for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2));
+  return set;
+};
+
+/** 两句话的字面相似度（相邻两字的 Jaccard，0~1） */
+function similarity(a, b) {
+  const x = bigrams(a);
+  const y = bigrams(b);
+  if (!x.size || !y.size) return 0;
+  let inter = 0;
+  for (const g of x) if (y.has(g)) inter++;
+  return inter / (x.size + y.size - inter);
+}
+
+/** 没有可用标签时，用学生的原话（去掉标点，最多 10 个字）作标签 */
+const fallbackTag = text => cleanText(text).replace(/[\p{P}\s]+/gu, '').slice(0, 10);
+
+/**
+ * 给学生的描述打标签：
+ * 1. 和老师在这个活动里改过标签的描述相似（≥ 0.5）→ 用老师的标签
+ * 2. 关键词 → 预设标签
+ * 3. 原话
+ * @param {string} text
+ * @param {Array} examples [{ text, tag }] 老师改过标签的描述
+ */
+function tagFor(text, examples = []) {
+  let best = null;
+  for (const ex of examples) {
+    if (!ex || !ex.tag) continue;
+    if (cleanText(ex.text) === cleanText(text) || cleanText(ex.tag) === cleanText(text)) return ex.tag;
+    const score = similarity(text, ex.text);
+    if (score >= 0.5 && (!best || score > best.score)) best = { tag: ex.tag, score };
+  }
+  if (best) return best.tag;
+  return keywordTag(text) || fallbackTag(text);
+}
+
+/**
+ * 共性问题：同一活动、同一标签、还没解决的求助达到 min 人
+ * @param {Array} requests [{ _id, activityId, activityTitle, tag, status }]
+ */
+function clusters(requests = [], min = 3) {
+  const groups = new Map();
+  for (const r of requests) {
+    if (!r.tag || !['open', 'helping', 'teacher'].includes(r.status)) continue;
+    const key = `${r.activityId}\u0000${r.tag}`;
+    if (!groups.has(key)) groups.set(key, { activityId: r.activityId, activityTitle: r.activityTitle, tag: r.tag, ids: [] });
+    groups.get(key).ids.push(String(r._id));
+  }
+  return [...groups.values()].filter(g => g.ids.length >= min).sort((a, b) => b.ids.length - a.ids.length);
+}
+
+// ===== 整理标签（老师手动点“AI 生成”时才调用大模型） =====
+const MAX_TIDY_GROUPS = 60;
+
+/**
+ * 按活动、标签分组：[{ key, activityId, activityTitle, tag, count, texts }]，同一活动内人数多的在前
+ * @param {Array} requests [{ activityId, activityTitle, tag, text }]
+ */
+function tagGroups(requests = []) {
+  const groups = new Map();
+  for (const r of requests) {
+    const tag = r.tag || '';
+    const key = `${r.activityId}\u0000${tag}`;
+    if (!groups.has(key)) groups.set(key, { key, activityId: String(r.activityId), activityTitle: r.activityTitle || '', tag, count: 0, texts: [] });
+    const g = groups.get(key);
+    g.count++;
+    const text = cleanText(r.text);
+    if (text && g.texts.length < 5 && !g.texts.includes(text)) g.texts.push(text);
+  }
+  const order = [];
+  for (const g of groups.values()) if (!order.includes(g.activityId)) order.push(g.activityId);
+  return [...groups.values()].sort((a, b) => order.indexOf(a.activityId) - order.indexOf(b.activityId) || b.count - a.count);
+}
+
+/** 让大模型给每组起一个简短的标签，意思相同的组用同一个标签 */
+function tidyMessages(groups) {
+  const list = groups.slice(0, MAX_TIDY_GROUPS);
+  const byActivity = new Map();
+  list.forEach((g, i) => {
+    if (!byActivity.has(g.activityId)) byActivity.set(g.activityId, { title: g.activityTitle, lines: [] });
+    byActivity.get(g.activityId).lines.push(`${i + 1}. 现在的标签：${g.tag || '无'}；${g.count} 人；学生的描述：${g.texts.join(' / ')}`);
+  });
+  const body = [...byActivity.values()].map(a => `活动：${a.title || '未命名'}\n${a.lines.join('\n')}`).join('\n\n');
+  return [
+    {
+      role: 'system',
+      content: '你在帮初中信息科技老师整理课堂举手求助的标签。每组是学生描述自己卡在哪里。'
+        + '为每组给出一个问题标签：2 到 8 个汉字，说出卡在什么操作或知识点（如“自动填充”“调整列宽”“缩进错误”“动画顺序”），不要标点、不要人名、不要评价。'
+        + '同一活动中意思相同的组用完全相同的标签；现在的标签已经合适就保留。'
+        + '只返回 JSON，例如 {"1":"自动填充","2":"调整列宽"}，不要其他文字。'
+    },
+    { role: 'user', content: body }
+  ];
+}
+
+/** 解析大模型的回答：返回与 groups 等长的建议标签（无效的为 ''） */
+function parseTidy(raw, groups) {
+  const text = String(raw || '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    const m = text.match(/\{[\s\S]*\}/);
+    if (m) {
+      try { data = JSON.parse(m[0]); } catch (err) { data = null; }
+    }
+  }
+  if (data && typeof data === 'object' && data.tags && typeof data.tags === 'object') data = data.tags;
+  return groups.map((g, i) => {
+    const value = data && typeof data === 'object' ? data[String(i + 1)] : '';
+    const tag = cleanText(value).replace(/[\p{P}\s]+/gu, '').slice(0, 10);
+    return i < MAX_TIDY_GROUPS ? tag : '';
+  });
+}
+
+module.exports = {
+  DEFAULT_SETTINGS,
+  tagGroups,
+  tidyMessages,
+  parseTidy,
+  normalizeSettings,
+  parseSeat,
+  seatDistance,
+  rankHelpers,
+  rewardPoints,
+  settleReward,
+  submittedAfter,
+  AUTO_CONFIRM_MS,
+  isQuizRepeatable,
+  helpAllowed,
+  peerAllowed,
+  countsTowardLimit,
+  keywordTag,
+  PRESET_TAGS,
+  similarity,
+  tagFor,
+  clusters
+};

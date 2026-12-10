@@ -1,0 +1,34 @@
+const express = require('express');
+const auth = require('../middleware/auth');
+const help = require('../controllers/helpController');
+
+// 课堂举手求助（学生、教师权限在控制器内检查）
+const router = express.Router();
+router.use(auth);
+
+router.get('/me', help.me);
+router.get('/tags', help.tags);
+router.post('/', help.create);
+
+router.get('/settings', help.settingsList);
+router.put('/settings', help.batchSettings);
+router.get('/class/:classId', help.classList);
+router.put('/class/:classId/settings', help.updateSettings);
+router.post('/class/:classId/batch-done', help.batchDone);
+router.get('/class/:classId/tags', help.tagGroups);
+router.post('/class/:classId/tags/suggest', help.suggestTags);
+router.post('/class/:classId/tags/apply', help.applyTags);
+
+router.post('/:id/cancel', help.cancel);
+router.post('/:id/resolve', help.resolve);
+router.post('/:id/accept', help.accept);
+router.post('/:id/decline', help.decline);
+router.post('/:id/finish', help.finish);
+router.post('/:id/abandon', help.abandon);
+router.post('/:id/take', help.take);
+router.post('/:id/done', help.done);
+router.post('/:id/close', help.close);
+router.put('/:id/tag', help.setTag);
+router.post('/:id/revoke', help.revoke);
+
+module.exports = router;

@@ -1,0 +1,154 @@
+/* ===== 举手：课时页右下角按钮（AI 助手按钮上方）；派单、帮忙卡片全站显示 ===== */
+.floating-help {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1001;
+}
+
+.floating-help.stacked {
+  bottom: 80px;
+}
+
+.floating-help-btn.ant-btn {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border-color: #e8e8e8;
+  color: #595959;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.floating-help-btn.ant-btn.raised,
+.floating-help-btn.ant-btn.raised:hover {
+  background: #fa8c16;
+  border-color: #fa8c16;
+  color: #fff;
+}
+
+.help-panel {
+  position: absolute;
+  right: 0;
+  bottom: 60px;
+  width: 300px;
+  padding: 14px;
+  border: 1px solid #e8e8e8;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.help-panel-title,
+.help-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #262626;
+}
+
+.help-panel-title {
+  margin-bottom: 8px;
+}
+
+.help-left {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: normal;
+  color: #8c8c8c;
+}
+
+.help-card-sub {
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+.help-card-text {
+  margin: 6px 0 4px;
+  color: #434343;
+  word-break: break-all;
+}
+
+.help-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.help-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.help-tag {
+  padding: 2px 10px;
+  border: 1px solid #d9d9d9;
+  border-radius: 12px;
+  background: #fafafa;
+  color: #595959;
+  font-size: 12px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.help-tag:hover,
+.help-tag.on {
+  border-color: var(--lg-1677ff, #1677ff);
+  color: var(--lg-1677ff, #1677ff);
+}
+
+/* 派单、帮忙卡片：任何页面顶部居中（全屏游戏时放进全屏元素） */
+.help-cards {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.help-card {
+  width: 340px;
+  padding: 14px 16px;
+  border: 1px solid #ffd591;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  animation: helpCardIn 0.25s ease-out;
+  pointer-events: auto;
+}
+
+.help-card.help-helping {
+  border-color: #91caff;
+}
+
+.help-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.help-points {
+  flex: none;
+  font-weight: 600;
+  color: #d46b08;
+}
+
+@keyframes helpCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

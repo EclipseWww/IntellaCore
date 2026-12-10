@@ -1,0 +1,93 @@
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { message } from 'antd';
+import { helpBySeat, TagTidyModal } from './HelpQueue';
+import { helpAPI } from '../../services/api';
+
+jest.mock('../../services/api', () => ({
+  __esModule: true,
+  helpAPI: { tagGroups: jest.fn(), suggestTags: jest.fn(), applyTags: jest.fn() }
+}));
+
+test('座位图按求助状态着色、标出顺序和帮忙的同学', () => {
+  const map = helpBySeat({
+    active: [
+      { _id: '1', seat: 'A1', status: 'open', offer: null, text: '拖不出' },
+      { _id: '2', seat: 'B2', status: 'open', offer: { helperSeat: 'C2' }, text: '列宽' },
+      { _id: '3', seat: 'C1', status: 'helping', helperSeat: 'D1', text: '公式' },
+      { _id: '4', seat: 'D3', status: 'teacher', text: '报错' },
+      { _id: '5', seat: '', status: 'open', text: '没有座位' }
+    ]
+  });
+  expect(map.A1).toMatchObject({ kind: 'waiting', order: 1, helperSeat: '' });
+  expect(map.B2).toMatchObject({ kind: 'offer', order: 2, helperSeat: 'C2' });
+  expect(map.C1).toMatchObject({ kind: 'peer', order: 3, helperSeat: 'D1' });
+  expect(map.D3).toMatchObject({ kind: 'teacher', order: 4 });
+  expect(Object.keys(map)).toHaveLength(4);
+  expect(helpBySeat(null)).toEqual({});
+});
+
+describe('整理标签', () => {
+  let container;
+  let root;
+  const groups = [
+    { key: 'a|拖不出', activityId: 'a', activityTitle: '填充序列', tag: '拖不出', count: 2, texts: ['拖不出'] },
+    { key: 'a|填充柄在哪', activityId: 'a', activityTitle: '填充序列', tag: '填充柄在哪', count: 1, texts: ['填充柄在哪'] },
+    { key: 'b|缩进', activityId: 'b', activityTitle: 'Python', tag: '缩进', count: 1, texts: ['红字'] }
+  ];
+  beforeEach(() => {
+    global.IS_REACT_ACT_ENVIRONMENT = true;
+    window.matchMedia = jest.fn().mockImplementation(() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
+    helpAPI.tagGroups.mockResolvedValue({ success: true, groups });
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    document.body.innerHTML = '';
+    jest.clearAllMocks();
+  });
+  const flush = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+  const button = text => [...document.querySelectorAll('.ant-modal button')].find(b => b.textContent.replace(/\s/g, '').startsWith(text));
+  const inputs = () => [...document.querySelectorAll('.ant-modal input')];
+
+  test('点“AI 生成”才调用 AI，应用时只提交改过的标签', async () => {
+    const onSaved = jest.fn();
+    const onClose = jest.fn();
+    await act(async () => { root.render(<TagTidyModal open classId="C1" onSaved={onSaved} onClose={onClose} />); });
+    await flush();
+    expect(helpAPI.tagGroups).toHaveBeenCalledWith('C1');
+    expect(helpAPI.suggestTags).not.toHaveBeenCalled();
+    expect(inputs().map(i => i.value)).toEqual(['拖不出', '填充柄在哪', '缩进']);
+    expect(button('应用').disabled).toBe(true);
+
+    helpAPI.suggestTags.mockResolvedValue({ success: true, groups: groups.map((g, i) => ({ ...g, suggested: ['自动填充', '自动填充', ''][i] })) });
+    await act(async () => { button('AI生成').click(); });
+    await flush();
+    expect(inputs().map(i => i.value)).toEqual(['自动填充', '自动填充', '缩进']);
+
+    helpAPI.applyTags.mockResolvedValue({ success: true, count: 3 });
+    await act(async () => { button('应用2项').click(); });
+    await flush();
+    expect(helpAPI.applyTags).toHaveBeenCalledWith('C1', [
+      { activityId: 'a', from: '拖不出', to: '自动填充' },
+      { activityId: 'a', from: '填充柄在哪', to: '自动填充' }
+    ]);
+    expect(onSaved).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test('AI 不可用时提示原因，仍可手动修改', async () => {
+    const error = jest.spyOn(message, 'error').mockImplementation(() => {});
+    helpAPI.suggestTags.mockRejectedValue({ response: { data: { message: '无法连接 AI 服务' } } });
+    await act(async () => { root.render(<TagTidyModal open classId="C1" onSaved={() => {}} onClose={() => {}} />); });
+    await flush();
+    await act(async () => { button('AI生成').click(); });
+    await flush();
+    expect(error).toHaveBeenCalledWith('无法连接 AI 服务');
+    error.mockRestore();
+    expect(inputs().map(i => i.value)).toEqual(['拖不出', '填充柄在哪', '缩进']);
+  });
+});

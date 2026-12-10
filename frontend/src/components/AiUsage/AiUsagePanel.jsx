@@ -15,7 +15,8 @@ export const FEATURE_LABEL = {
   tool: 'AI 工具',
   code_review: 'AI 评阅',
   question_parse: '解析题目',
-  rag: 'AI 备课'
+  rag: 'AI 备课',
+  help_tags: '整理标签'
 };
 const REASON_LABEL = {
   quota: '额度用完或欠费', rate_limit: '限流', auth: 'Key 无效', not_found: '模型或地址错误',
@@ -106,7 +107,7 @@ const AiUsagePanel = ({ classes = [], admin = false }) => {
   const totals = data?.totals || {};
   const feature = key => data?.byFeature?.find(f => f.feature === key) || { calls: 0, tokens: 0 };
   const assistantTokens = feature('assistant').tokens + feature('assistant_suggest').tokens;
-  const otherTokens = ['code_review', 'question_parse', 'rag'].reduce((n, k) => n + feature(k).tokens, 0);
+  const otherTokens = ['code_review', 'question_parse', 'rag', 'help_tags'].reduce((n, k) => n + feature(k).tokens, 0);
 
   const columns = [
     {
@@ -223,7 +224,7 @@ const AiUsagePanel = ({ classes = [], admin = false }) => {
         <span>AI 助手 <b>{formatTokens(assistantTokens)}</b></span>
         <span>AI 工具 <b>{formatTokens(feature('tool').tokens)}</b></span>
         {admin && otherTokens > 0 && (
-          <Tooltip title={`AI 评阅 ${formatTokens(feature('code_review').tokens)} · 解析题目 ${formatTokens(feature('question_parse').tokens)} · AI 备课 ${formatTokens(feature('rag').tokens)}`}>
+          <Tooltip title={`AI 评阅 ${formatTokens(feature('code_review').tokens)} · 解析题目 ${formatTokens(feature('question_parse').tokens)} · AI 备课 ${formatTokens(feature('rag').tokens)} · 整理标签 ${formatTokens(feature('help_tags').tokens)}`}>
             <span>其他 <b>{formatTokens(otherTokens)}</b></span>
           </Tooltip>
         )}

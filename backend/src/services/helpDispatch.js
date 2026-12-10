@@ -1,0 +1,405 @@
+/**
+ * 课堂举手求助：派单与积分结算（访问数据库的部分）
+ *
+ * 学生在课时页每几秒查询一次自己的求助状态，同时登记“在线”（presence）。
+ * 派单在这些查询和老师端查询时顺带进行（每个班每秒最多一次），不需要单独的定时任务：
+ *   - 派单超时的，记为超时，这位同学 1 分钟内不再收到派单
+ *   - 还没人处理、也没在派单中的求助，按 helpQueue.rankHelpers 挑一位空闲的同学派单
+ * 每分钟的定时任务（sweep）关闭已下课班级的求助，并结算待发放的积分。
+ */
+const mongoose = require('mongoose');
+const HelpRequest = require('../models/HelpRequest');
+const Class = require('../models/Class');
+const Lesson = require('../models/Lesson');
+const Achievement = require('../models/Achievement');
+const roster = require('./classRoster');
+const { lessonProgress, sourceOf } = require('./lessonProgress');
+const queue = require('./helpQueue');
+const logger = require('../utils/logger');
+
+const ACTIVE = ['open', 'helping', 'teacher'];
+const PRESENCE_MS = 12 * 1000;       // 这么久没查询的同学不派单
+const TIMEOUT_COOLDOWN_MS = 60 * 1000;
+const SETTLE_GRACE_MS = 10 * 60 * 1000; // 下课后再等 10 分钟（最后几分钟提交的作业）才作废
+const MAX_OPEN_MS = 3 * 60 * 60 * 1000;  // 超过 3 小时的求助一律关闭
+const PERIOD_MS = 45 * 60 * 1000;        // 一节课的长度（没有课节记录时用）
+
+const str = v => (v == null ? '' : String(v && v._id ? v._id : v));
+const sameId = (a, b) => a != null && b != null && str(a) === str(b);
+
+// ===== 内存缓存 =====
+const presence = new Map(); // studentId -> { classId, at }
+const cooldown = new Map(); // studentId -> until
+const caches = {
+  context: new Map(),  // studentId -> { at, value: { classId, name } }
+  cls: new Map(),      // classId -> { at, value }
+  roster: new Map(),   // classId -> { at, value: Map(id -> { name, seat }) }
+  lesson: new Map(),   // lessonId -> { at, value }
+  progress: new Map(), // `${classId}:${lessonId}` -> { at, value }
+  period: new Map(),   // classId -> { at, value: 本节课开始时间 }
+  grades: new Map()    // classId -> { at, value: Map(id -> grade), promise }
+};
+const TTL = { context: 30e3, cls: 5e3, roster: 60e3, lesson: 60e3, progress: 8e3, grades: 30 * 60e3, period: 30e3 };
+
+async function cached(name, key, load) {
+  const map = caches[name];
+  const hit = map.get(key);
+  if (hit && Date.now() - hit.at < TTL[name]) return hit.value;
+  const value = await load();
+  map.set(key, { at: Date.now(), value });
+  return value;
+}
+
+function invalidateClass(classId) {
+  caches.cls.delete(str(classId));
+}
+
+/**
+ * 登记学生在线
+ * @param {boolean} available 课时页在前台、且不在测验或打字考核中：只派单给这样的同学
+ */
+function touch(studentId, classId, available = true) {
+  presence.set(str(studentId), { classId: str(classId), at: Date.now(), available: !!available });
+}
+
+/** 学生本次登录所在的班级和姓名 */
+function studentContext(studentId) {
+  return cached('context', str(studentId), async () => {
+    const user = await mongoose.model('User').findById(studentId).select('name classId sessionClassId role').lean();
+    if (!user || user.role !== 'student') return { classId: null, name: '' };
+    return { classId: str(roster.contextClassId(user)) || null, name: user.name || '' };
+  });
+}
+
+/** 班级：是否在上课、求助设置 */
+function classInfo(classId) {
+  return cached('cls', str(classId), async () => {
+    const cls = await Class.findById(classId).select('type isInClass helpSettings teacher coTeachers status').lean();
+    if (!cls) return null;
+    return { ...cls, settings: queue.normalizeSettings(cls.helpSettings) };
+  });
+}
+
+/** 班级学生：id -> { name, seat }（教学班的座位取成员记录） */
+function rosterOf(classId) {
+  return cached('roster', str(classId), async () => {
+    const list = await roster.findRoster(classId, { select: 'name seatNumber' });
+    return new Map(list.map(s => [str(s._id), { name: s.name || '', seat: s.seatNumber || '' }]));
+  });
+}
+
+function lessonOf(lessonId) {
+  return cached('lesson', str(lessonId), () => Lesson.findById(lessonId).select('title activities').lean());
+}
+
+const activityOf = (lesson, activityId) => (lesson?.activities || []).find(a => sameId(a._id, activityId)) || null;
+
+/** 全班在这个课时的完成情况 */
+async function classProgress(classId, lesson) {
+  return cached('progress', `${str(classId)}:${str(lesson._id)}`, async () => {
+    const ids = [...(await rosterOf(classId)).keys()];
+    return lessonProgress(lesson, ids);
+  });
+}
+
+/** 本学期平日成绩等级（A+、A…）；全班成绩都一样（如学期刚开始）时没有等级 */
+async function classGrades(classId) {
+  const key = str(classId);
+  const hit = caches.grades.get(key);
+  if (hit && hit.value && Date.now() - hit.at < TTL.grades) return hit.value;
+  if (hit && hit.promise) return hit.promise;
+  const promise = (async () => {
+    try {
+      const ids = [...(await rosterOf(classId)).keys()];
+      if (ids.length < 2) return new Map();
+      const { calculateDailyScoresForStudents } = require('../controllers/analyticsController');
+      const { getCurrentSemester } = require('../utils/semesterUtils');
+      const scores = await calculateDailyScoresForStudents(ids, getCurrentSemester());
+      const distinct = new Set(scores.map(s => s.dailyScore));
+      if (distinct.size < 2) return new Map();
+      return new Map(scores.map(s => [str(s.studentId), s.grade]));
+    } catch (error) {
+      logger.warn('举手派单：读取平日成绩失败', { classId: key, error: error.message });
+      return new Map();
+    }
+  })();
+  caches.grades.set(key, { at: Date.now(), value: null, promise });
+  const value = await promise;
+  caches.grades.set(key, { at: Date.now(), value });
+  return value;
+}
+
+// ===== 派单 =====
+const offerLog = (offer, result) => ({ helper: offer.helper, basis: offer.basis, points: offer.points, at: new Date(), result });
+
+async function runAdvance(classId) {
+  const cls = await classInfo(classId);
+  const now = Date.now();
+  const active = await HelpRequest.find({ class: classId, status: { $in: ACTIVE } }).sort({ createdAt: 1 }).lean();
+
+  // 派单超时
+  for (const r of active) {
+    if (r.status !== 'open' || !r.offer || new Date(r.offer.expiresAt).getTime() > now) continue;
+    const res = await HelpRequest.updateOne(
+      { _id: r._id, status: 'open', 'offer.helper': r.offer.helper, 'offer.expiresAt': r.offer.expiresAt },
+      { $set: { offer: null }, $push: { offers: offerLog(r.offer, 'timeout') }, $addToSet: { excluded: r.offer.helper } }
+    );
+    if (res.modifiedCount) {
+      cooldown.set(str(r.offer.helper), now + TIMEOUT_COOLDOWN_MS);
+      r.excluded = [...(r.excluded || []), r.offer.helper];
+      r.offers = [...(r.offers || []), offerLog(r.offer, 'timeout')];
+      r.offer = null;
+    }
+  }
+
+  // 帮忙的同学点了“帮好了”，求助者 2 分钟没确认：按解决处理
+  for (const r of active) {
+    if (r.status !== 'helping' || !r.helperDoneAt || now - new Date(r.helperDoneAt).getTime() < queue.AUTO_CONFIRM_MS) continue;
+    if (await closeHelped(r, 'system')) r.status = 'resolved';
+  }
+
+  if (!cls || !cls.isInClass || !cls.settings.enabled || !cls.settings.peerEnabled) return;
+  const pending = active.filter(r => r.status === 'open' && !r.offer);
+  if (!pending.length) return;
+
+  const busy = new Set();
+  for (const r of active) {
+    if (r.status === 'resolved') continue;
+    busy.add(str(r.student));
+    // 点了“帮好了”的同学可以接下一单，不用等对方确认
+    if (r.helper && !r.helperDoneAt) busy.add(str(r.helper));
+    if (r.offer) busy.add(str(r.offer.helper));
+  }
+  const students = await rosterOf(classId);
+  const present = [];
+  for (const [id, p] of presence) {
+    if (p.classId !== str(classId) || !p.available || now - p.at > PRESENCE_MS) continue;
+    if ((cooldown.get(id) || 0) > now || !students.has(id)) continue;
+    present.push(id);
+  }
+  const waiting = active.filter(r => r.status === 'open').length;
+  const settings = cls.settings;
+
+  for (const r of pending) {
+    const excluded = new Set((r.excluded || []).map(str));
+    const available = present.filter(id => !busy.has(id) && !excluded.has(id));
+    if (!available.length) continue;
+    const lesson = await lessonOf(r.lesson);
+    const activity = activityOf(lesson, r.activityId);
+    if (!queue.peerAllowed(activity)) continue;
+    const progress = lesson && sourceOf(activity) ? await classProgress(classId, lesson) : {};
+    const candidates = available.map(id => ({
+      id,
+      name: students.get(id).name,
+      seat: students.get(id).seat,
+      done: !!progress[id]?.[r.activityId]?.done
+    }));
+    let ranked = queue.rankHelpers({ seat: r.seat, candidates, radius: settings.radius });
+    if (!ranked.length) {
+      const grades = await classGrades(classId);
+      ranked = queue.rankHelpers({ seat: r.seat, candidates: candidates.map(c => ({ ...c, grade: grades.get(c.id) })), radius: settings.radius });
+    }
+    if (!ranked.length) continue;
+    const pick = ranked[0];
+    const attempts = (r.offers || []).filter(o => o.result === 'declined' || o.result === 'timeout').length;
+    const points = queue.rewardPoints({
+      base: settings.points,
+      attempts,
+      waitedMs: now - new Date(r.createdAt).getTime(),
+      waiting,
+      available: available.length,
+      maxMultiplier: settings.maxMultiplier
+    });
+    const offer = {
+      helper: pick.id,
+      helperName: pick.name,
+      helperSeat: pick.seat,
+      basis: pick.basis,
+      points,
+      at: new Date(now),
+      expiresAt: new Date(now + settings.offerSeconds * 1000)
+    };
+    const res = await HelpRequest.updateOne({ _id: r._id, status: 'open', offer: null }, { $set: { offer } });
+    if (res.modifiedCount) busy.add(pick.id);
+  }
+}
+
+// 每个班每秒最多派单一次（定时查询）；正在进行时，后来的查询等它完成。
+// 举手、拒绝等操作用 force：等进行中的完成后再派一次，不受每秒一次的限制
+const advancing = new Map();
+function advance(classId, { force = false } = {}) {
+  const key = str(classId);
+  if (!key) return Promise.resolve();
+  const entry = advancing.get(key);
+  if (entry && !entry.done) return force ? entry.promise.then(() => advance(key, { force: true })) : entry.promise;
+  if (entry && !force && Date.now() - entry.at < 1000) return entry.promise;
+  const next = { at: Date.now(), done: false };
+  next.promise = runAdvance(key)
+    .catch(error => logger.error('举手派单失败', { classId: key, error: error.message }))
+    .finally(() => { next.done = true; });
+  advancing.set(key, next);
+  return next.promise;
+}
+
+/**
+ * 同学帮完后结束（求助者点“解决了”、老师点“完成”、或“帮好了”后 2 分钟没确认）：进入积分结算
+ * @returns 结束后的记录；状态已变化时为 null
+ */
+async function closeHelped(r, closedBy) {
+  const done = await HelpRequest.findOneAndUpdate(
+    { _id: r._id, status: 'helping', helper: r.helper },
+    { $set: { status: 'resolved', closedAt: new Date(), closedBy, reward: { state: 'pending', points: r.points || 0, reason: '', at: null } } },
+    { new: true }
+  ).lean();
+  if (done) {
+    try {
+      await settle(done);
+    } catch (error) {
+      logger.error('结算互助积分失败', { requestId: str(r._id), error: error.message });
+    }
+  }
+  return done;
+}
+
+// ===== 每节课最多举手几次 =====
+/** 本节课从什么时候开始：进行中的课节；没有课节（手动上课没对上节次）时按预定下课时间往前 45 分钟 */
+function periodStart(classId) {
+  return cached('period', str(classId), async () => {
+    const LessonSession = require('../models/LessonSession');
+    const session = await LessonSession.findOne({ class: classId, status: 'in_progress' }).sort({ startAt: -1 }).select('startAt startedAt').lean();
+    if (session) return new Date(session.startedAt || session.startAt);
+    const cls = await Class.findById(classId).select('scheduledEndTime').lean();
+    const end = cls && cls.scheduledEndTime ? new Date(cls.scheduledEndTime).getTime() : Date.now();
+    return new Date(Math.min(end, Date.now()) - PERIOD_MS);
+  });
+}
+
+/** 这位学生本节课已经举手几次（自己取消、没叫来任何人的不算） */
+async function requestsUsed(studentId, classId) {
+  const since = await periodStart(classId);
+  const list = await HelpRequest.find({ student: studentId, class: classId, createdAt: { $gte: since } })
+    .select('status offers.result offer helper takenAt closedBy').lean();
+  return list.filter(queue.countsTowardLimit).length;
+}
+
+// ===== 积分 =====
+const rewardText = r => `帮助同学：${r.studentName || ''}${r.activityTitle ? `（${r.activityTitle}）` : ''}`;
+
+/**
+ * 结算一条待发放的积分
+ * @param {object} r HelpRequest（lean 或文档）
+ * @param {boolean} ended 已下课超过宽限时间
+ */
+async function settle(r, { ended = false } = {}) {
+  if (!r || r.reward?.state !== 'pending') return r?.reward?.state;
+  const lesson = await lessonOf(r.lesson);
+  const activity = activityOf(lesson, r.activityId);
+  const tracked = !!(lesson && sourceOf(activity));
+  let after = false;
+  if (tracked) {
+    const progress = await lessonProgress(lesson, [r.student]);
+    after = queue.submittedAfter(progress[str(r.student)]?.[r.activityId], r.createdAt);
+  }
+  const decision = queue.settleReward({ tracked, submittedAfter: after, ended });
+  if (decision.state === 'pending') return 'pending';
+
+  if (decision.state === 'void') {
+    await HelpRequest.updateOne({ _id: r._id, 'reward.state': 'pending' }, { $set: { 'reward.state': 'void', 'reward.reason': decision.reason, 'reward.at': new Date() } });
+    return 'void';
+  }
+  const claimed = await HelpRequest.findOneAndUpdate(
+    { _id: r._id, 'reward.state': 'pending' },
+    { $set: { 'reward.state': 'awarded', 'reward.at': new Date() } },
+    { new: true }
+  ).lean();
+  if (!claimed) return 'awarded';
+  try {
+    if (claimed.reward.points > 0) {
+      await Achievement.addPointTransaction(claimed.helper, claimed.reward.points, 'peer_help', rewardText(claimed), claimed._id);
+    }
+  } catch (error) {
+    await HelpRequest.updateOne({ _id: r._id }, { $set: { 'reward.state': 'pending', 'reward.at': null } });
+    logger.error('发放互助积分失败', { requestId: str(r._id), error: error.message });
+    return 'pending';
+  }
+  return 'awarded';
+}
+
+/** 撤销积分：已发放的扣回，待发放的作废 */
+async function revoke(r) {
+  if (r.reward?.state === 'pending') {
+    const res = await HelpRequest.updateOne({ _id: r._id, 'reward.state': 'pending' }, { $set: { 'reward.state': 'revoked', 'reward.reason': '老师撤销', 'reward.at': new Date() } });
+    return res.modifiedCount > 0;
+  }
+  if (r.reward?.state !== 'awarded') return false;
+  const claimed = await HelpRequest.findOneAndUpdate(
+    { _id: r._id, 'reward.state': 'awarded' },
+    { $set: { 'reward.state': 'revoked', 'reward.reason': '老师撤销', 'reward.at': new Date() } },
+    { new: true }
+  ).lean();
+  if (!claimed) return false;
+  if (claimed.reward.points > 0) {
+    await Achievement.addPointTransaction(claimed.helper, -claimed.reward.points, 'peer_help_revoked', `撤销${rewardText(claimed)}`, claimed._id);
+  }
+  return true;
+}
+
+/** 每分钟：关闭已下课班级的求助，结算待发放的积分 */
+async function sweep(now = new Date()) {
+  let active = await HelpRequest.find({ status: { $in: ACTIVE } }).select('class createdAt status helper helperDoneAt points').lean();
+  if (!active.length && !(await HelpRequest.exists({ 'reward.state': 'pending' }))) return;
+
+  const activeClassIds = [...new Set(active.map(r => str(r.class)))];
+  const inClassActive = new Set((await Class.find({ _id: { $in: activeClassIds }, isInClass: true }).select('_id').lean()).map(c => str(c._id)));
+
+  // 点了“帮好了”的：2 分钟没确认、或已经下课，按解决处理（帮忙的同学不会因为对方忘了点而拿不到积分）
+  const confirmed = new Set();
+  for (const r of active) {
+    if (r.status !== 'helping' || !r.helperDoneAt) continue;
+    const timedOut = now - new Date(r.helperDoneAt) >= queue.AUTO_CONFIRM_MS;
+    if ((timedOut || !inClassActive.has(str(r.class))) && await closeHelped(r, 'system')) confirmed.add(str(r._id));
+  }
+  active = active.filter(r => !confirmed.has(str(r._id)));
+
+  const pending = await HelpRequest.find({ 'reward.state': 'pending' }).lean();
+  const classIds = [...new Set([...activeClassIds, ...pending.map(r => str(r.class))])];
+  const inClass = new Set((await Class.find({ _id: { $in: classIds }, isInClass: true }).select('_id').lean()).map(c => str(c._id)));
+
+  const expire = active.filter(r => !inClass.has(str(r.class)) || now - new Date(r.createdAt) > MAX_OPEN_MS).map(r => r._id);
+  if (expire.length) {
+    await HelpRequest.updateMany(
+      { _id: { $in: expire }, status: { $in: ACTIVE } },
+      { $set: { status: 'expired', offer: null, closedAt: now, closedBy: 'system' } }
+    );
+  }
+
+  for (const r of pending) {
+    const closed = new Date(r.closedAt || r.updatedAt);
+    const ended = (!inClass.has(str(r.class)) && now - closed > SETTLE_GRACE_MS) || now - closed > MAX_OPEN_MS;
+    try {
+      await settle(r, { ended });
+    } catch (error) {
+      logger.error('结算互助积分失败', { requestId: str(r._id), error: error.message });
+    }
+  }
+}
+
+module.exports = {
+  ACTIVE,
+  touch,
+  studentContext,
+  classInfo,
+  rosterOf,
+  lessonOf,
+  activityOf,
+  peerAllowed: queue.peerAllowed,
+  invalidateClass,
+  advance,
+  closeHelped,
+  periodStart,
+  requestsUsed,
+  settle,
+  revoke,
+  sweep,
+  _test: { presence, cooldown, caches }
+};

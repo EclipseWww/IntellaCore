@@ -14,7 +14,8 @@ jest.mock('../../../services/api', () => ({
   typingAPI: { getRecords: jest.fn() },
   spreadsheetActivityAPI: { getOrCreateSubmission: jest.fn(), updateSubmission: jest.fn() },
   flowchartAPI: { getSubmission: jest.fn() },
-  quizAPI: { quizzes: { getById: jest.fn() } }
+  quizAPI: { quizzes: { getById: jest.fn() } },
+  helpAPI: { me: jest.fn(() => Promise.resolve({ success: true, enabled: false })), tags: jest.fn() }
 }));
 
 // 子组件只记录收到的参数

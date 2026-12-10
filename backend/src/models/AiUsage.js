@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
  * token 数优先用服务商返回的值；服务商不返回时按字数估算（estimated: true）。
  * 只存问题开头作为摘要，完整对话在各功能自己的记录里。
  */
-const FEATURES = ['assistant', 'assistant_suggest', 'tool', 'code_review', 'question_parse', 'rag'];
+const FEATURES = ['assistant', 'assistant_suggest', 'tool', 'code_review', 'question_parse', 'rag', 'help_tags'];
 
 const aiUsageSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },

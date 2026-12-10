@@ -4,6 +4,8 @@ import { classAPI, courseManagementAPI, lessonAPI, loginRequestAPI } from '../..
 import { inTz } from '../../utils/scheduleTime';
 import SeatingChart from './SeatingChart';
 import SubmissionStatusDrawer from './SubmissionStatusDrawer';
+import { HelpQueueDrawer, helpBySeat, useHelpQueue } from './HelpQueue';
+import { HandIcon } from '../Course/student/lesson/HelpButton';
 import { RocketOutlined, DesktopOutlined, EyeOutlined, EyeInvisibleOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined } from '@ant-design/icons';
 import { quizAPI } from '../../services/api';
 import { formatClassName } from '../../utils/className';
@@ -24,6 +26,7 @@ const ClassroomManagement = () => {
       return null;
     }
   });
+  const help = useHelpQueue(selectedClass);
   const [settings, setSettings] = useState({
     allowIpChange: false,
     isInClass: false,
@@ -50,6 +53,7 @@ const ClassroomManagement = () => {
   const [loginRequests, setLoginRequests] = useState([]);
   const [loadingLoginRequests, setLoadingLoginRequests] = useState(false);
   const [loginRequestDrawerVisible, setLoginRequestDrawerVisible] = useState(false);
+  const [helpDrawerVisible, setHelpDrawerVisible] = useState(false);
   const loginRequestPollingRef = useRef(null);
 
   // ───── 与课表联动：上课前/开课时自动切到这节课的班级，并刷新课时 ─────
@@ -870,6 +874,19 @@ const ClassroomManagement = () => {
               />
             </div>
           </Tooltip>
+
+          <Tooltip title="学生在课时页举手求助，可派给附近已完成的同学">
+            <div style={{ display: 'flex', alignItems: 'center' }}>
+              <Switch
+                size="default"
+                checkedChildren="允许举手"
+                unCheckedChildren="禁止举手"
+                checked={!!help.data?.settings?.enabled}
+                disabled={!help.data}
+                onChange={help.setEnabled}
+              />
+            </div>
+          </Tooltip>
         </div>
 
         {/* 分隔：自动推到右侧 */}
@@ -885,6 +902,18 @@ const ClassroomManagement = () => {
           >
             模拟学生
           </Button>
+          {(help.data?.settings?.enabled || help.data?.active?.length > 0) && (
+            <Badge count={help.data?.active?.length || 0} offset={[-5, 5]}>
+              <Button
+                type="default"
+                icon={<span className="anticon"><HandIcon size={15} /></span>}
+                onClick={() => setHelpDrawerVisible(true)}
+                size="middle"
+              >
+                举手
+              </Button>
+            </Badge>
+          )}
           {loginRequests.length > 0 && (
             <Badge count={loginRequests.length} offset={[-5, 5]}>
               <Button
@@ -1046,6 +1075,7 @@ const ClassroomManagement = () => {
           withoutSeat: students.filter(s => !s.hasSeat).length
         } : null}
         classId={selectedClass}
+        helpBySeat={helpBySeat(help.data)}
         extraActions={(
           <Tooltip title={gameOpen
             ? `已提前开放，${inTz(settings.gameOpenUntil).format('HH:mm')} 自动关闭。点击立即关闭`
@@ -1070,6 +1100,15 @@ const ClassroomManagement = () => {
         students={students}
         activities={activities}
         lessonProgress={lessonProgress}
+      />
+
+      <HelpQueueDrawer
+        open={helpDrawerVisible}
+        onClose={() => setHelpDrawerVisible(false)}
+        classId={selectedClass}
+        data={help.data}
+        reload={help.reload}
+        now={help.now}
       />
 
       {/* 登录请求抽屉 */}

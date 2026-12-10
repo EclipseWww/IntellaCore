@@ -49,6 +49,19 @@ export function newlyAddedActivities(previous = [], next = []) {
 }
 
 /** 测验、打字考核中不提供 AI 助手，避免直接把题目交给 AI */
+/**
+ * 能不能举手：需要提交的活动才能（阅读、视频不能）；只能提交一次的测验、打字考核也不能
+ * （与后端 helpQueue.helpAllowed 一致）
+ */
+export const canRaiseHelp = (activity) => {
+  if (!isTrackedActivity(activity)) return false;
+  if (activity.type === 'quiz') {
+    const settings = activity.quizSettings || {};
+    return !!settings.allowMultipleAttempts && Number(settings.maxAttempts || 1) > 1;
+  }
+  return !(activity.type === 'typing' && activity.typingSettings?.allowOnce);
+};
+
 export const isAiBlockedActivity = (activity) =>
   !!activity && (activity.type === 'quiz' || (activity.type === 'typing' && !!activity.typingSettings?.allowOnce));
 

@@ -6,6 +6,7 @@ import {
   newlyAddedActivities,
   activityListSignature,
   isAiBlockedActivity,
+  canRaiseHelp,
   resourceKind,
   isPythonFile,
   isAllowedFile,
@@ -49,6 +50,19 @@ test('测验和打字考核中不提供 AI', () => {
   expect(isAiBlockedActivity({ ...typing, typingSettings: { allowOnce: true } })).toBe(true);
   expect(isAiBlockedActivity(typing)).toBe(false);
   expect(isAiBlockedActivity(reading)).toBe(false);
+});
+
+test('举手：阅读、视频和只能提交一次的测验、打字考核不能举手', () => {
+  expect(canRaiseHelp(reading)).toBe(false);
+  expect(canRaiseHelp({ type: 'video', title: '视频' })).toBe(false);
+  expect(canRaiseHelp(practice)).toBe(true);
+  expect(canRaiseHelp({ type: 'python' })).toBe(true);
+  expect(canRaiseHelp(quiz)).toBe(false);
+  expect(canRaiseHelp({ ...quiz, quizSettings: { allowMultipleAttempts: true, maxAttempts: 1 } })).toBe(false);
+  expect(canRaiseHelp({ ...quiz, quizSettings: { allowMultipleAttempts: true, maxAttempts: 3 } })).toBe(true);
+  expect(canRaiseHelp({ ...typing, typingSettings: { allowOnce: true } })).toBe(false);
+  expect(canRaiseHelp(typing)).toBe(true);
+  expect(canRaiseHelp(null)).toBe(false);
 });
 
 test('资源类型：图片、视频、网页、PDF、Word 可以预览，其余下载', () => {
