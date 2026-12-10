@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Row, Col, Table, Button, message, Modal, Form, Select, Checkbox, Alert, DatePicker, Steps, Result, Spin, Typography, Tag } from 'antd';
+import { Card, Row, Col, Table, Button, message, Modal, Form, Select, Checkbox, Alert, DatePicker, Steps, Result, Spin, Typography, Tag, Tooltip } from 'antd';
 import { ExclamationCircleOutlined } from '@ant-design/icons';
 import { assignmentFilesAPI } from '../../../services/api';
 import moment from 'moment';
@@ -26,7 +26,7 @@ const FileCleanupModal = ({ open, onClose, courses, classes, onCleaned }) => {
       const values = cleanupForm.getFieldsValue();
       setValidatedFormValues(values);
 
-      if (!values.deleteOriginals && !values.deletePreviews) {
+      if (!values.deleteOriginals && !values.deleteHtmlAssets) {
         message.error('请至少选择一种要删除的文件类型');
         return;
       }
@@ -44,7 +44,7 @@ const FileCleanupModal = ({ open, onClose, courses, classes, onCleaned }) => {
 
       const options = {
         deleteOriginals: values.deleteOriginals,
-        deletePreviews: values.deletePreviews
+        deleteHtmlAssets: values.deleteHtmlAssets
       };
 
       try {
@@ -76,7 +76,7 @@ const FileCleanupModal = ({ open, onClose, courses, classes, onCleaned }) => {
 
     const options = {
       deleteOriginals: values.deleteOriginals,
-      deletePreviews: values.deletePreviews
+      deleteHtmlAssets: values.deleteHtmlAssets
     };
 
     try {
@@ -175,7 +175,7 @@ const FileCleanupModal = ({ open, onClose, courses, classes, onCleaned }) => {
       <>
         <Alert
           message="作业文件清理"
-          description="您可以按条件清理旧的作业文件以释放磁盘空间。此操作不可逆，请谨慎选择。"
+          description="按条件删除旧的作业文件和网页素材以释放空间，删除后不可恢复。"
           type="warning"
           showIcon
           style={{ marginBottom: 24 }}
@@ -186,7 +186,7 @@ const FileCleanupModal = ({ open, onClose, courses, classes, onCleaned }) => {
           layout="vertical"
           initialValues={{
             deleteOriginals: true,
-            deletePreviews: true
+            deleteHtmlAssets: true
           }}
         >
           <Row gutter={24}>
@@ -238,12 +238,14 @@ const FileCleanupModal = ({ open, onClose, courses, classes, onCleaned }) => {
           <Row gutter={[24, 16]}>
             <Col span={12}>
               <Form.Item name="deleteOriginals" valuePropName="checked">
-                <Checkbox>删除原始作业文件</Checkbox>
+                <Checkbox>作业文件</Checkbox>
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="deletePreviews" valuePropName="checked">
-                <Checkbox>删除PDF预览文件</Checkbox>
+              <Form.Item name="deleteHtmlAssets" valuePropName="checked">
+                <Checkbox>
+                  <Tooltip title="已提交网页作业里的图片、视频、音频，网页代码保留">网页素材</Tooltip>
+                </Checkbox>
               </Form.Item>
             </Col>
           </Row>
@@ -320,7 +322,7 @@ const FileCleanupModal = ({ open, onClose, courses, classes, onCleaned }) => {
             {
               title: '文件类型',
               dataIndex: 'type',
-              render: type => type === 'original' ? '原始文件' : 'PDF预览',
+              render: type => (type === 'html' ? '网页素材' : '作业文件'),
             },
             {
               title: '文件大小',
@@ -330,7 +332,7 @@ const FileCleanupModal = ({ open, onClose, courses, classes, onCleaned }) => {
           ]}
           size="small"
           pagination={{ pageSize: 10 }}
-          rowKey={(record) => `${record.submissionId}-${record.path || ''}`}
+          rowKey="key"
         />
 
         <Typography.Paragraph type="danger" style={{ marginTop: 16 }}>

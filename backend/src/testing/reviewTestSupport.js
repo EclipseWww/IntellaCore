@@ -35,6 +35,7 @@ const htmlAssetCleanupStub = {
   pruneActivityAssets: noneRemoved,
   removeUsersProjects: noneRemoved,
   clearUsersProjectAssets: noneRemoved,
+  clearProjectAssets: noneRemoved,
   formatSize: bytes => `${bytes}B`
 };
 // 查询条件是否限定为某位教师任教（负责或共同执教）的班级

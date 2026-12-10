@@ -122,10 +122,20 @@ async function removeUsersProjects(userIds) {
 }
 
 /** 删除这些学生网页的全部素材文件，网页和代码保留（归档班级清理文件时用） */
-async function clearUsersProjectAssets(userIds) {
+function clearUsersProjectAssets(userIds) {
+    if (!userIds || !userIds.length) return Promise.resolve(emptyResult());
+    return clearAssetsWhere({ creator: { $in: userIds } });
+}
+
+/** 删除这些网页的全部素材文件，网页和代码保留（管理员按条件清理文件时用） */
+function clearProjectAssets(projectIds) {
+    if (!projectIds || !projectIds.length) return Promise.resolve(emptyResult());
+    return clearAssetsWhere({ _id: { $in: projectIds } });
+}
+
+async function clearAssetsWhere(filter) {
     const result = emptyResult();
-    if (!userIds || !userIds.length) return result;
-    const projects = await HtmlProject.find({ creator: { $in: userIds }, 'assets.0': { $exists: true } })
+    const projects = await HtmlProject.find({ ...filter, 'assets.0': { $exists: true } })
         .select('_id assets assetBytes').lean();
     for (const project of projects) {
         result.projects += 1;
@@ -259,6 +269,7 @@ module.exports = {
     pruneActivityAssets,
     removeUsersProjects,
     clearUsersProjectAssets,
+    clearProjectAssets,
     cleanupAll,
     formatSize
 };

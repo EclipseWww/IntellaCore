@@ -14,6 +14,8 @@ const { promisify } = require('util');
 const mkdir = promisify(fs.mkdir);
 const Class = require('../models/Class');
 const User = require('../models/User');
+const HtmlProject = require('../models/HtmlProject');
+const htmlAssetCleanup = require('../services/htmlAssetCleanup');
 const logger = require('../utils/logger');
 const mongoose = require('mongoose');
 const PointsManager = require('../utils/pointsManager');
@@ -1410,176 +1412,128 @@ function buildFilterQuery(filters) {
   return query;
 }
 
+const fail = (status, message) => Object.assign(new Error(message), { status });
+const EMPTY_CLEANUP = { deletedCount: 0, deletedSize: 0, deletedSizeFormatted: '0 Bytes', failedCount: 0 };
+
+/**
+ * 按课程、班级、提交日期找出要清理的文件。
+ * options.deleteOriginals：学生上传的作业文件（旧版留下的 PDF 预览一起删除）；
+ * options.deleteHtmlAssets：已提交网页作业的素材（网页代码保留）。
+ */
+async function collectCleanupTargets(filters = {}, options = {}) {
+  const query = buildFilterQuery(filters);
+  if (filters.classIds && filters.classIds.length > 0) {
+    let classObjectIds;
+    try {
+      classObjectIds = filters.classIds.map(id => new mongoose.Types.ObjectId(String(id)));
+    } catch (error) {
+      throw fail(400, '班级ID格式无效');
+    }
+    const students = await User.find(
+      { ...await require('../services/classRoster').rosterFilter(classObjectIds), role: 'student' },
+      { _id: 1 }
+    );
+    if (!students.length) return [];
+    query.student = { $in: students.map(student => student._id) };
+  }
+
+  const files = [];
+  if (options.deleteOriginals) {
+    const submissions = await AssignmentSubmission.find({
+      ...query,
+      $or: [{ 'content.file.path': { $ne: null } }, { 'content.file.pdfPreviewPath': { $ne: null } }]
+    })
+      .populate('student', 'name')
+      .populate({ path: 'course', select: 'title' })
+      .select('student course activity content.file submittedAt createdAt').lean()
+      .setOptions({ strictPopulate: false });
+    files.push(...await analyzeFilesToDelete(submissions));
+  }
+  if (options.deleteHtmlAssets) {
+    const projectQuery = { 'linkedAssignment.submittedAt': query.submittedAt || { $ne: null }, 'assets.0': { $exists: true } };
+    if (query.course) projectQuery['linkedAssignment.course'] = query.course;
+    if (query.student) projectQuery.creator = query.student;
+    const projects = await HtmlProject.find(projectQuery)
+      .populate('creator', 'name')
+      .populate({ path: 'linkedAssignment.course', select: 'title' })
+      .select('name creator assets assetBytes linkedAssignment.course linkedAssignment.submittedAt').lean()
+      .setOptions({ strictPopulate: false });
+    for (const project of projects) {
+      const size = project.assetBytes || 0;
+      files.push({
+        key: `html-${project._id}`,
+        type: 'html',
+        projectId: project._id,
+        size,
+        sizeFormatted: formatBytes(size),
+        fileName: `${project.name}（${project.assets.length} 个素材）`,
+        studentId: project.creator?._id,
+        studentName: project.creator?.name || '未知学生',
+        courseTitle: project.linkedAssignment?.course?.title || '未知课程',
+        submissionDate: project.linkedAssignment?.submittedAt
+      });
+    }
+  }
+  return files;
+}
+
+/** 按课程统计；选了班级时再按班级统计 */
+async function cleanupStatistics(files, classIds) {
+  const statistics = { byCourse: {}, byClass: {} };
+  const add = (bucket, key, size) => {
+    const item = bucket[key] || (bucket[key] = { count: 0, size: 0, sizeFormatted: '0 Bytes' });
+    item.count++;
+    item.size += size;
+    item.sizeFormatted = formatBytes(item.size);
+  };
+  files.forEach(file => add(statistics.byCourse, file.courseTitle || '未知课程', file.size));
+
+  if (classIds && classIds.length > 0) {
+    const { formatClassName } = require('../utils/className');
+    const classes = await Class.find({ _id: { $in: classIds } });
+    classes.forEach(cls => { statistics.byClass[formatClassName(cls)] = { count: 0, size: 0, sizeFormatted: '0 Bytes' }; });
+    const students = await User.find({ _id: { $in: [...new Set(files.map(f => String(f.studentId)).filter(id => id !== 'undefined'))] } })
+      .select('classId').populate('classId', 'grade name type title').lean();
+    const classOf = new Map(students.map(s => [String(s._id), s.classId ? formatClassName(s.classId) : null]));
+    files.forEach(file => {
+      const className = classOf.get(String(file.studentId));
+      if (className && statistics.byClass[className]) add(statistics.byClass, className, file.size);
+    });
+  }
+  return statistics;
+}
+
+const sendCleanupError = (res, error, label) => {
+  if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+  logger.error(`${label}失败`, { error: error.message, stack: error.stack });
+  res.status(500).json({ success: false, message: `${label}失败`, error: error.message });
+};
+
 /**
  * 预览将被删除的文件
  */
 exports.previewCleanup = async (req, res) => {
   try {
-    logger.info('预览文件清理', { filters: req.body.filters, options: req.body.options });
-
-    const { filters, options } = req.body;
-
-    // 构建基本查询条件
-    const baseQuery = buildFilterQuery(filters);
-
-    // 构建完整的查询条件
-    let fullQuery = { ...baseQuery };
-
-    // 如果有班级ID，则需要先查找该班级的所有学生，然后查找这些学生的作业提交
-    if (filters.classIds && filters.classIds.length > 0) {
-      try {
-        // 将班级ID转换为ObjectId
-        const classObjectIds = filters.classIds.map(id =>
-          typeof id === 'string' ? new mongoose.Types.ObjectId(id) : id
-        );
-
-        // 查找属于这些班级的所有学生ID
-        const studentsInClasses = await User.find(
-          { ...await require('../services/classRoster').rosterFilter(classObjectIds), role: 'student' },
-          { _id: 1 }
-        );
-
-        // 提取学生ID列表
-        const studentIds = studentsInClasses.map(student => student._id);
-
-        if (studentIds.length === 0) {
-          logger.warn('没有找到属于指定班级的学生', { classIds: filters.classIds });
-          // 返回空结果，因为没有学生
-          return res.json({
-            success: true,
-            data: {
-              totalCount: 0,
-              totalSize: 0,
-              totalSizeFormatted: '0 Bytes',
-              files: [],
-              hasMore: false,
-              remainingCount: 0
-            }
-          });
-        }
-
-        // 将学生ID添加到查询条件中
-        fullQuery.student = { $in: studentIds };
-
-      } catch (error) {
-        logger.error('处理班级ID失败', { error: error.message });
-        return res.status(400).json({
-          success: false,
-          message: '班级ID格式无效',
-          error: error.message
-        });
-      }
-    }
-
-
-    // 查询符合条件的作业提交，使用setOptions设置strictPopulate为false
-    const submissions = await AssignmentSubmission.find(fullQuery)
-      .populate('student', 'name')
-      .populate({
-        path: 'course',
-        select: 'title'
-      })
-      .select('student course activity content.file submittedAt createdAt').lean()
-      .setOptions({ strictPopulate: false });
-
-
-    // 分析出哪些文件将被删除
-    const filesToDelete = await analyzeFilesToDelete(submissions, options);
-
-
-    // 计算总大小和数量
-    const totalSize = filesToDelete.reduce((sum, file) => sum + file.size, 0);
-
-    // 计算按课程和班级的详细统计
-    const statistics = {
-      byCourse: {},
-      byClass: {}
-    };
-
-    // 按课程统计
-    filesToDelete.forEach(file => {
-      const courseTitle = file.courseTitle || '未知课程';
-      if (!statistics.byCourse[courseTitle]) {
-        statistics.byCourse[courseTitle] = { count: 0, size: 0, sizeFormatted: '0 Bytes' };
-      }
-      statistics.byCourse[courseTitle].count++;
-      statistics.byCourse[courseTitle].size += file.size;
-      statistics.byCourse[courseTitle].sizeFormatted = formatBytes(statistics.byCourse[courseTitle].size);
-    });
-
-    // 按班级统计（需要查询学生的班级信息）
-    if (filters.classIds && filters.classIds.length > 0) {
-      try {
-        const classObjectIds = filters.classIds.map(id =>
-          typeof id === 'string' ? new mongoose.Types.ObjectId(id) : id
-        );
-        const classes = await Class.find({ _id: { $in: classObjectIds } });
-        const classMap = {};
-        classes.forEach(cls => {
-          classMap[cls._id.toString()] = require('../utils/className').formatClassName(cls);
-        });
-
-        // 为选中的每个班级初始化统计
-        Object.values(classMap).forEach(className => {
-          statistics.byClass[className] = { count: 0, size: 0, sizeFormatted: '0 Bytes' };
-        });
-
-        // 获取所有相关学生的班级信息
-        const allStudentIds = submissions.map(sub => sub.student._id);
-        const studentsWithClass = await User.find({
-          _id: { $in: allStudentIds },
-          classId: { $in: classObjectIds }
-        }).populate('classId');
-
-        const studentClassMap = {};
-        studentsWithClass.forEach(student => {
-          if (student.classId) {
-            studentClassMap[student._id.toString()] = `${student.classId.grade}级${student.classId.name}班`;
-          }
-        });
-
-        // Index submissions once for the per-class aggregation.
-        const submissionMap = new Map(submissions.map(sub => [String(sub._id), sub]));
-        filesToDelete.forEach(file => {
-          // 需要找到这个文件对应的学生ID
-          const submission = submissionMap.get(String(file.submissionId));
-          if (submission && submission.student) {
-            const studentId = submission.student._id.toString();
-            const className = studentClassMap[studentId] || '未知班级';
-            if (statistics.byClass[className]) {
-              statistics.byClass[className].count++;
-              statistics.byClass[className].size += file.size;
-              statistics.byClass[className].sizeFormatted = formatBytes(statistics.byClass[className].size);
-            }
-          }
-        });
-      } catch (error) {
-        logger.warn('计算班级统计失败', { error: error.message });
-      }
-    }
-
-    // 限制返回的文件数量，避免响应过大
-    const limitedFiles = filesToDelete.slice(0, 50);
-
+    const { filters = {}, options = {} } = req.body;
+    logger.info('预览文件清理', { filters, options });
+    const files = await collectCleanupTargets(filters, options);
+    const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+    // 限制返回的文件数量，避免响应过大；不返回服务器上的路径
+    const limitedFiles = files.slice(0, 50).map(({ paths, projectId, studentId, ...file }) => file);
     res.json({
       success: true,
       data: {
-        totalCount: filesToDelete.length,
+        totalCount: files.length,
         totalSize,
         totalSizeFormatted: formatBytes(totalSize),
         files: limitedFiles,
-        hasMore: filesToDelete.length > limitedFiles.length,
-        remainingCount: filesToDelete.length - limitedFiles.length,
-        statistics
+        hasMore: files.length > limitedFiles.length,
+        remainingCount: files.length - limitedFiles.length,
+        statistics: await cleanupStatistics(files, filters.classIds)
       }
     });
   } catch (error) {
-    logger.error('预览文件清理失败', { error: error.message, stack: error.stack });
-    res.status(500).json({
-      success: false,
-      message: '预览文件清理失败',
-      error: error.message
-    });
+    sendCleanupError(res, error, '预览文件清理');
   }
 };
 
@@ -1588,127 +1542,23 @@ exports.previewCleanup = async (req, res) => {
  */
 exports.cleanupFiles = async (req, res) => {
   try {
-    logger.info('执行文件清理', { filters: req.body.filters, options: req.body.options });
+    const { filters = {}, options = {} } = req.body;
+    logger.info('执行文件清理', { filters, options });
+    const files = await collectCleanupTargets(filters, options);
+    if (!files.length) return res.json({ success: true, data: EMPTY_CLEANUP });
 
-    const { filters, options } = req.body;
-
-    // 构建基本查询条件
-    const baseQuery = buildFilterQuery(filters);
-
-    // 构建完整的查询条件
-    let fullQuery = { ...baseQuery };
-
-    // 如果有班级ID，则需要先查找该班级的所有学生，然后查找这些学生的作业提交
-    if (filters.classIds && filters.classIds.length > 0) {
-      try {
-        // 将班级ID转换为ObjectId
-        const classObjectIds = filters.classIds.map(id =>
-          typeof id === 'string' ? new mongoose.Types.ObjectId(id) : id
-        );
-
-        // 查找属于这些班级的所有学生ID
-        const studentsInClasses = await User.find(
-          { ...await require('../services/classRoster').rosterFilter(classObjectIds), role: 'student' },
-          { _id: 1 }
-        );
-
-        // 提取学生ID列表
-        const studentIds = studentsInClasses.map(student => student._id);
-
-        if (studentIds.length === 0) {
-          logger.warn('没有找到属于指定班级的学生', { classIds: filters.classIds });
-          // 返回空结果，因为没有学生
-          return res.json({
-            success: true,
-            data: {
-              deletedCount: 0,
-              deletedSize: 0,
-              deletedSizeFormatted: '0 Bytes',
-              failedCount: 0
-            }
-          });
-        }
-
-        // 将学生ID添加到查询条件中
-        fullQuery.student = { $in: studentIds };
-      } catch (error) {
-        logger.error('处理班级ID失败', { error: error.message });
-        return res.status(400).json({
-          success: false,
-          message: '班级ID格式无效',
-          error: error.message
-        });
-      }
-    }
-
-
-    // 查询符合条件的作业提交，使用setOptions设置strictPopulate为false
-    const submissions = await AssignmentSubmission.find(fullQuery)
-      .populate('student', 'name')
-      .populate({
-        path: 'course',
-        select: 'title'
-      })
-      .select('student course activity content.file submittedAt createdAt').lean()
-      .setOptions({ strictPopulate: false });
-
-
-    if (submissions.length === 0) {
-      logger.info('未找到符合条件的提交记录，无文件可清理');
-      return res.json({
-        success: true,
-        data: {
-          deletedCount: 0,
-          deletedSize: 0,
-          deletedSizeFormatted: '0 Bytes',
-          failedCount: 0
-        }
-      });
-    }
-
-    // 分析出哪些文件将被删除
-    const filesToDelete = await analyzeFilesToDelete(submissions, options);
-
-
-    if (filesToDelete.length === 0) {
-      logger.info('未找到符合条件的文件可删除');
-      return res.json({
-        success: true,
-        data: {
-          deletedCount: 0,
-          deletedSize: 0,
-          deletedSizeFormatted: '0 Bytes',
-          failedCount: 0
-        }
-      });
-    }
-
-    // 执行文件删除
-    const deleteResults = await deleteFiles(filesToDelete, submissions);
-
-    // 计算总大小和数量
-    const totalSize = deleteResults.reduce((sum, file) => sum + file.size, 0);
-
+    const deleted = await deleteFiles(files);
+    const totalSize = deleted.reduce((sum, file) => sum + file.size, 0);
     const responseData = {
-      deletedCount: deleteResults.length,
+      deletedCount: deleted.length,
       deletedSize: totalSize,
       deletedSizeFormatted: formatBytes(totalSize),
-      failedCount: filesToDelete.length - deleteResults.length
+      failedCount: files.length - deleted.length
     };
-
     logger.info('文件清理完成', responseData);
-
-    res.json({
-      success: true,
-      data: responseData
-    });
+    res.json({ success: true, data: responseData });
   } catch (error) {
-    logger.error('执行文件清理失败', { error: error.message, stack: error.stack });
-    res.status(500).json({
-      success: false,
-      message: '执行文件清理失败',
-      error: error.message
-    });
+    sendCleanupError(res, error, '执行文件清理');
   }
 };
 
@@ -1866,314 +1716,91 @@ async function getClassStats() {
   }
 }
 
-/**
- * 分析要删除的文件
- */
-async function analyzeFilesToDelete(submissions, options) {
-  const filesToDelete = [];
-
-
-  // 遍历所有提交，确定要删除的文件
-  for (const submission of submissions) {
-    // 确保提交有ID，避免处理损坏的记录
-    if (!submission._id) {
-
-      continue;
-    }
-
-
-
-    // 检查提交内容是否存在
-    if (!submission.content) {
-
-      continue;
-    }
-
-    // 检查文件是否存在
-    if (!submission.content.file) {
-
-      continue;
-    }
-
-    // 输出文件详细信息，帮助诊断
-
-
-
-
-    // 处理原始文件
-    if (options.deleteOriginals &&
-      submission.content.file.path &&
-      !submission.content.file.fileDeleted) { // 检查文件是否已被标记为删除
-
-      // 尝试构建正确的文件路径
-      let filePath = submission.content.file.path;
-
-      // 如果路径不是绝对路径，且不是以uploads开头，尝试修复
-      if (!path.isAbsolute(filePath) && !filePath.startsWith('uploads/')) {
-        if (!filePath.includes('/')) {
-          // 可能只有文件名，尝试在uploads/assignments目录下查找
-          const possiblePath = path.join('uploads/assignments', filePath);
-
-          filePath = possiblePath;
-        }
-      }
-
-      // 构建完整的文件系统路径
-      const fullFilePath = path.isAbsolute(filePath)
-        ? filePath
-        : path.join(__dirname, '../../', filePath);
-
-
-      // 尝试其他可能的位置
-      const possibleLocations = [
-        fullFilePath,
-        path.join(__dirname, '../../uploads/assignments', path.basename(filePath))
-      ];
-
-      let fileExists = false;
-      let existingFilePath = '';
-      let fileStats = null;
-
-      // 检查所有可能的位置
-      for (const location of possibleLocations) {
-        try {
-          fileStats = await fs.promises.stat(location);
-          if (fileStats.isFile()) {
-            fileExists = true;
-            existingFilePath = location;
-
-            break;
-          }
-        } catch (error) {
-
-        }
-      }
-
-      if (!fileExists) {
-
-        continue;
-      }
-
-      try {
-        const fileSize = fileStats.size || 0;
-
-        filesToDelete.push({
-          path: existingFilePath,
-          type: 'original',
-          size: fileSize,
-          fileName: submission.content.file.originalName || submission.content.file.filename || path.basename(existingFilePath) || '未知文件',
-          submissionId: submission._id,
-          activityTitle: submission.activity || '未知活动',
-          courseTitle: submission.course?.title || '未知课程',
-          studentName: submission.student?.name || '未知学生',
-          submissionDate: submission.submittedAt || submission.createdAt,
-          sizeFormatted: formatBytes(fileSize),
-          fieldPath: 'content.file.path' // 记录字段路径，用于后续更新
-        });
-
-      } catch (error) {
-        // 文件不存在或无法访问，记录错误但继续处理
-        logger.warn('处理原始文件时出错', {
-          filePath: existingFilePath,
-          submissionId: submission._id,
-          error: error.message
-        });
-      }
-    } else {
-      if (!options.deleteOriginals) {
-
-      } else if (!submission.content.file.path) {
-
-      } else if (submission.content.file.fileDeleted) {
-
-      }
-    }
-
-    // 处理PDF预览文件，类似处理原始文件的方式
-    if (options.deletePreviews &&
-      submission.content.file.pdfPreviewPath &&
-      !submission.content.file.pdfPreviewDeleted) {
-
-      // 尝试构建正确的文件路径
-      let filePath = submission.content.file.pdfPreviewPath;
-
-      // 如果路径不是绝对路径，且不是以uploads开头，尝试修复
-      if (!path.isAbsolute(filePath) && !filePath.startsWith('uploads/')) {
-        if (!filePath.includes('/')) {
-          // 可能只有文件名，尝试在uploads/pdf_previews目录下查找
-          const possiblePath = path.join('uploads/pdf_previews', filePath);
-
-          filePath = possiblePath;
-        }
-      }
-
-      // 构建完整的文件系统路径
-      const fullFilePath = path.isAbsolute(filePath)
-        ? filePath
-        : path.join(__dirname, '../../', filePath);
-
-
-      // 尝试其他可能的位置
-      const possibleLocations = [
-        fullFilePath,
-        path.join(__dirname, '../../uploads/pdf_previews', path.basename(filePath))
-      ];
-
-      let fileExists = false;
-      let existingFilePath = '';
-      let fileStats = null;
-
-      // 检查所有可能的位置
-      for (const location of possibleLocations) {
-        try {
-          fileStats = await fs.promises.stat(location);
-          if (fileStats.isFile()) {
-            fileExists = true;
-            existingFilePath = location;
-
-            break;
-          }
-        } catch (error) {
-
-        }
-      }
-
-      if (!fileExists) {
-
-        continue;
-      }
-
-      try {
-        const fileSize = fileStats.size || 0;
-
-        filesToDelete.push({
-          path: existingFilePath,
-          type: 'preview',
-          size: fileSize,
-          fileName: submission.content.file.originalName || submission.content.file.filename || path.basename(existingFilePath) || '未知文件',
-          submissionId: submission._id,
-          activityTitle: submission.activity || '未知活动',
-          courseTitle: submission.course?.title || '未知课程',
-          studentName: submission.student?.name || '未知学生',
-          submissionDate: submission.submittedAt || submission.createdAt,
-          sizeFormatted: formatBytes(fileSize),
-          fieldPath: 'content.file.pdfPreviewPath' // 记录字段路径，用于后续更新
-        });
-
-      } catch (error) {
-        // 文件不存在或无法访问，记录错误但继续处理
-        logger.warn('处理PDF预览文件时出错', {
-          filePath: existingFilePath,
-          submissionId: submission._id,
-          error: error.message
-        });
-      }
-    } else {
-      if (!options.deletePreviews) {
-
-      } else if (!submission.content.file.pdfPreviewPath) {
-
-      } else if (submission.content.file.pdfPreviewDeleted) {
-
-      }
-    }
+/** 数据库里记录的作业文件路径对应的磁盘文件；找不到时返回 null */
+async function resolveStoredFile(storedPath, defaultDir) {
+  if (!storedPath) return null;
+  let filePath = storedPath;
+  // 只有文件名的旧记录，放在默认目录下
+  if (!path.isAbsolute(filePath) && !filePath.startsWith('uploads/') && !filePath.includes('/')) {
+    filePath = path.join('uploads', defaultDir, filePath);
   }
+  const locations = [
+    path.isAbsolute(filePath) ? filePath : path.join(__dirname, '../../', filePath),
+    path.join(__dirname, '../../uploads', defaultDir, path.basename(filePath))
+  ];
+  for (const location of locations) {
+    try {
+      const stats = await fs.promises.stat(location);
+      if (stats.isFile()) return { path: location, size: stats.size || 0 };
+    } catch (error) { /* 试下一个位置 */ }
+  }
+  return null;
+}
 
+/**
+ * 分析要删除的作业文件：每个提交一项，包含原始文件和旧版留下的 PDF 预览
+ */
+async function analyzeFilesToDelete(submissions) {
+  const filesToDelete = [];
+  for (const submission of submissions) {
+    const file = submission.content && submission.content.file;
+    if (!submission._id || !file) continue;
+    const original = file.fileDeleted ? null : await resolveStoredFile(file.path, 'assignments');
+    const preview = file.pdfPreviewDeleted ? null : await resolveStoredFile(file.pdfPreviewPath, 'pdf_previews');
+    const found = [original, preview].filter(Boolean);
+    if (!found.length) continue;
+    const size = found.reduce((sum, item) => sum + item.size, 0);
+    filesToDelete.push({
+      key: `file-${submission._id}`,
+      type: 'original',
+      paths: found.map(item => item.path),
+      hasOriginal: !!original,
+      hasPreview: !!preview,
+      size,
+      sizeFormatted: formatBytes(size),
+      fileName: file.originalName || file.filename || path.basename((original || preview).path) || '未知文件',
+      submissionId: submission._id,
+      studentId: submission.student?._id,
+      activityTitle: submission.activity || '未知活动',
+      courseTitle: submission.course?.title || '未知课程',
+      studentName: submission.student?.name || '未知学生',
+      submissionDate: submission.submittedAt || submission.createdAt
+    });
+  }
   return filesToDelete;
 }
 
 /**
- * 删除文件并更新数据库记录
+ * 删除文件并更新数据库记录（记录保留，只标记文件已删除）；返回删除成功的项
  */
-async function deleteFiles(filesToDelete, submissions) {
+async function deleteFiles(filesToDelete) {
   const deletedFiles = [];
-
   for (const file of filesToDelete) {
     try {
-
-
-      // 检查文件是否存在
-      try {
-        await fs.promises.access(file.path, fs.constants.F_OK);
-      } catch (error) {
-        logger.warn(`文件不存在，跳过删除: ${file.path}`, { error: error.message });
+      if (file.type === 'html') {
+        const result = await htmlAssetCleanup.clearProjectAssets([file.projectId]);
+        if (result.projects) deletedFiles.push({ ...file, size: result.bytes });
         continue;
       }
-
-      // 删除文件
-      try {
-        await fs.promises.unlink(file.path);
-
-      } catch (error) {
-        logger.error(`删除文件失败: ${file.path}`, { error: error.message });
-        continue; // 如果文件删除失败，跳过数据库更新
+      let failed = false;
+      for (const filePath of file.paths) {
+        await fs.promises.unlink(filePath).catch(error => {
+          if (error.code === 'ENOENT') return;
+          failed = true;
+          logger.error(`删除文件失败: ${filePath}`, { error: error.message });
+        });
       }
-
-      // 更新数据库记录 - 只标记文件已删除，但保留记录本身
-      const submissionId = file.submissionId;
-
-      // 构建更新条件和更新内容
-      const updateCondition = { _id: submissionId };
-      let updateOperation;
-
-      if (file.type === 'original') {
-        // 使用$set和嵌套路径设置字段为null和标记删除状态
-        updateOperation = {
-          $set: {
-            'content.file.path': null,
-            'content.file.fileDeleted': true
-          }
-        };
-      } else if (file.type === 'preview') {
-        // 使用$set和嵌套路径设置字段为null和标记删除状态
-        updateOperation = {
-          $set: {
-            'content.file.pdfPreviewPath': null,
-            'content.file.pdfPreviewDeleted': true
-          }
-        };
-      }
-
-      // 执行数据库更新
-      try {
-        const updateResult = await AssignmentSubmission.updateOne(
-          updateCondition,
-          updateOperation
-        );
-
-        if (updateResult.matchedCount > 0) {
-
-        } else {
-          logger.warn(`未找到提交记录: ${submissionId}`);
-        }
-      } catch (error) {
-        logger.error(`更新提交记录失败: ${submissionId}`, { error: error.message });
-        // 即使数据库更新失败，我们仍然计算这个文件为已删除，因为文件已经被物理删除
-      }
-
-      // 记录成功删除
+      if (failed) continue;
+      const set = {};
+      if (file.hasOriginal) Object.assign(set, { 'content.file.path': null, 'content.file.fileDeleted': true });
+      if (file.hasPreview) Object.assign(set, { 'content.file.pdfPreviewPath': null, 'content.file.pdfPreviewDeleted': true });
+      await AssignmentSubmission.updateOne({ _id: file.submissionId }, { $set: set })
+        .catch(error => logger.error(`更新提交记录失败: ${file.submissionId}`, { error: error.message }));
       deletedFiles.push(file);
-      logger.info('文件删除成功', {
-        filePath: file.path,
-        submissionId,
-        fileType: file.type,
-        fieldPath: file.fieldPath
-      });
     } catch (error) {
-      // 捕获其他可能的错误
-      logger.error('文件处理过程中出现意外错误', {
-        filePath: file.path,
-        submissionId: file.submissionId,
-        error: error.message,
-        stack: error.stack
-      });
+      logger.error('文件处理过程中出现意外错误', { submissionId: file.submissionId, projectId: file.projectId, error: error.message });
     }
   }
-
-  // 打印汇总信息
-  const totalSize = deletedFiles.reduce((sum, file) => sum + file.size, 0);
-
-
   return deletedFiles;
 }
 

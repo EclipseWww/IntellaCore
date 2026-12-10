@@ -99,7 +99,7 @@ const StoragePanel = ({ onCleaned }) => {
         </div>
         <Alert
           style={{ marginTop: 16 }}
-          message="文件清理可按课程、班级和时间删除旧的作业文件和 PDF 预览文件以释放磁盘空间，此操作不可逆。"
+          message="文件清理可按课程、班级和提交时间删除旧的作业文件和网页素材，删除后不可恢复。"
           type="warning"
           showIcon
         />

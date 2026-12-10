@@ -1,6 +1,7 @@
 const Setting = require('../models/Setting');
 const AssignmentSubmission = require('../models/AssignmentSubmission');
 const User = require('../models/User');
+const HtmlProject = require('../models/HtmlProject');
 const Class = require('../models/Class');
 const Course = require('../models/Course');
 const fs = require('fs');
@@ -489,6 +490,42 @@ async function getFileStatsByClassAndCourse() {
       }
     }
     
+    // 网页作业的素材：有关联课程的计入课程，按作者所在班级计入班级
+    const htmlProjects = await HtmlProject.find({ 'assets.0': { $exists: true } })
+      .select('creator assets assetBytes linkedAssignment.course')
+      .populate({ path: 'linkedAssignment.course', select: 'title instructor', populate: { path: 'instructor', select: 'name' } })
+      .populate({ path: 'creator', select: 'classId', populate: { path: 'classId', select: 'grade name' } })
+      .lean()
+      .setOptions({ strictPopulate: false });
+    for (const project of htmlProjects) {
+      const fileCount = project.assets.length;
+      const fileSize = project.assetBytes || 0;
+      const course = project.linkedAssignment && project.linkedAssignment.course;
+      if (course && course.title !== undefined) {
+        const courseTitle = course.title || '未知课程';
+        const item = result.courses[courseTitle] || (result.courses[courseTitle] = {
+          fileCount: 0, size: 0, sizeFormatted: '0 B', instructor: course.instructor?.name || '未知教师'
+        });
+        item.fileCount += fileCount;
+        item.size += fileSize;
+        item.sizeFormatted = formatBytes(item.size);
+      }
+      const classInfo = project.creator && project.creator.classId;
+      if (classInfo && classInfo.grade !== undefined) {
+        const className = `${classInfo.grade}级${classInfo.name}班`;
+        if (!result.classes[className]) {
+          result.classes[className] = {
+            fileCount: 0, size: 0, sizeFormatted: '0 B',
+            studentCount: await User.countDocuments({ classId: classInfo._id, role: 'student' })
+          };
+        }
+        const item = result.classes[className];
+        item.fileCount += fileCount;
+        item.size += fileSize;
+        item.sizeFormatted = formatBytes(item.size);
+      }
+    }
+
     logger.info('文件统计处理完成', { 
       totalSubmissions: submissions.length,
       processedWithFiles: processedCount,
