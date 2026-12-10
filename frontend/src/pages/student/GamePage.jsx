@@ -209,7 +209,7 @@ const GamePage = () => {
           description="暂无可用游戏，请前往积分商店兑换"
           style={{ margin: '40px 0' }}
         >
-          <Button type="primary" onClick={() => navigate('/student/point-shop')}>
+          <Button type="primary" onClick={() => navigate('/student?tab=point-shop')}>
             前往积分商店
           </Button>
         </Empty>

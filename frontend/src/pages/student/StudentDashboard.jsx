@@ -131,7 +131,7 @@ const StudentDashboard = () => {
       case 'point-shop':
         return <PointShop />;
       case 'games':
-        return <GameCenter />;
+        return <GameCenter onOpenShop={() => handleMenuClick('point-shop')} />;
       default:
         // 独立页面（HTML 编辑器、邮件等）正在跳转
         return PAGE_ROUTES[selectedMenu] ? null : <Title level={2}>开发中...</Title>;

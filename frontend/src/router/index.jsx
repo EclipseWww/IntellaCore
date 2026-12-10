@@ -21,7 +21,6 @@ const LessonEdit = lazy(() => import('../pages/teacher/LessonEdit'));
 const LessonPage = lazy(() => import('../pages/student/LessonPage'));
 const SeatSelection = lazy(() => import('../pages/student/SeatSelection'));
 const RoomRegister = lazy(() => import('../pages/common/RoomRegister'));
-const PointShop = lazy(() => import('../pages/student/PointShop'));
 const GamePage = lazy(() => import('../pages/student/GamePage'));
 const PointShopManagement = lazy(() => import('../pages/teacher/PointShopManagement'));
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'));
@@ -74,7 +73,7 @@ const Router = () => {
         <Route path="/student/seat-selection" element={<SeatSelection />} />
         <Route path="/student/course/:courseId" element={<CourseDetail />} />
         <Route path="/student/course/:courseId/unit/:unitId/lesson/:lessonId" element={<LessonPage />} />
-        <Route path="/student/point-shop" element={<SkinFrame><PointShop /></SkinFrame>} />
+        <Route path="/student/point-shop" element={<Navigate to="/student?tab=point-shop" replace />} />
         <Route path="/student/games" element={<SkinFrame><GamePage /></SkinFrame>} />
         <Route path="/student/games/:recordId" element={<SkinFrame><GamePage /></SkinFrame>} />
         <Route path="/student/messages" element={<SkinFrame variant="bare"><Messages /></SkinFrame>} />

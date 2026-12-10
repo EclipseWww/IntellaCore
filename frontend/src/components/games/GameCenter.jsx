@@ -18,7 +18,7 @@ const TOTAL_GAME_TIME_KEY = 'total_game_time';
 const GAME_START_TIME_KEY = 'game_start_time';
 
 
-const GameCenter = () => {
+const GameCenter = ({ onOpenShop }) => {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({});
   const [disabled, setDisabled] = useState([]);
@@ -363,7 +363,7 @@ const GameCenter = () => {
             {remainingTime <= 0 && (
               <Button
                 type="primary"
-                onClick={() => window.location.href = '/student/point-shop'}
+                onClick={onOpenShop}
               >
                 前往商店兑换
               </Button>
