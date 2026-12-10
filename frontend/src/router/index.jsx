@@ -24,10 +24,6 @@ const RoomRegister = lazy(() => import('../pages/common/RoomRegister'));
 const PointShop = lazy(() => import('../pages/student/PointShop'));
 const GamePage = lazy(() => import('../pages/student/GamePage'));
 const PointShopManagement = lazy(() => import('../pages/teacher/PointShopManagement'));
-const StudentLearningStats = lazy(() => import('../pages/teacher/StudentLearningStats'));
-const ClassLearningStats = lazy(() => import('../pages/teacher/ClassLearningStats'));
-const ClassDailyScores = lazy(() => import('../pages/teacher/ClassDailyScores'));
-const StudentDailyScore = lazy(() => import('../pages/teacher/StudentDailyScore'));
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'));
 const Logs = lazy(() => import('../pages/admin/Logs'));
 const Messages = lazy(() => import('../pages/student/Messages'));
@@ -63,10 +59,6 @@ const Router = () => {
         <Route path="/teacher/course/:courseId/units" element={<SkinFrame><UnitList /></SkinFrame>} />
         <Route path="/teacher/course/:courseId/unit/:unitId/lesson/:lessonId/edit" element={<LessonEdit />} />
         <Route path="/teacher/point-shop" element={<SkinFrame><PointShopManagement /></SkinFrame>} />
-        <Route path="/teacher/student/:studentId/stats" element={<SkinFrame><StudentLearningStats /></SkinFrame>} />
-        <Route path="/teacher/class/:classId/stats" element={<SkinFrame><ClassLearningStats /></SkinFrame>} />
-        <Route path="/teacher/class/:classId/daily-scores" element={<SkinFrame><ClassDailyScores /></SkinFrame>} />
-        <Route path="/teacher/student/:studentId/daily-score" element={<SkinFrame><StudentDailyScore /></SkinFrame>} />
         <Route path="/teacher/chat-audit" element={<SkinFrame variant="bare"><ChatAudit /></SkinFrame>} />
         <Route path="/teacher/spreadsheets" element={<SkinFrame><SpreadsheetList /></SkinFrame>} />
         <Route path="/teacher/spreadsheet/new" element={<SkinFrame variant="bare"><SpreadsheetPage /></SkinFrame>} />

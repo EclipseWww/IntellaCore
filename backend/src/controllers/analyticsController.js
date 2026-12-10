@@ -137,7 +137,8 @@ exports.getStudentQuizStats = async (req, res) => {
       {
         $match: {
           studentId: new mongoose.Types.ObjectId(studentId),
-          status: 'SUBMITTED'
+          status: 'SUBMITTED',
+          ...dateFilters.quiz
         }
       },
       {
@@ -276,6 +277,18 @@ exports.getStudentAssignmentStats = async (req, res) => {
 /**
  * 获取学生的综合学习统计
  */
+/**
+ * 学习统计的学期日期条件（不传学期则不限）
+ */
+const learningDateFilters = (semester) => {
+  const resolved = semester === 'current' ? semesterUtils.getCurrentSemester() : semester;
+  const { startDate, endDate } = semesterUtils.parseSemesterDateRange(resolved);
+  if (!startDate || !endDate) return { typing: {}, quiz: {}, assignment: {} };
+  const range = { $gte: startDate, $lte: endDate };
+  return { typing: { startTime: range }, quiz: { submitTime: range }, assignment: { submittedAt: range } };
+};
+exports.learningDateFilters = learningDateFilters;
+
 exports.getStudentLearningStats = async (req, res) => {
   try {
     logger.info('获取学生综合学习统计', { studentId: req.params.studentId });
@@ -293,9 +306,11 @@ exports.getStudentLearningStats = async (req, res) => {
       return res.status(404).json({ success: false, message: '未找到学生' });
     }
 
+    const dateFilters = learningDateFilters(req.query.semester);
+
     // 获取打字统计
     const typingStats = await TypingRecord.aggregate([
-      { $match: { userId: new mongoose.Types.ObjectId(studentId) } },
+      { $match: { userId: new mongoose.Types.ObjectId(studentId), ...dateFilters.typing } },
       {
         $group: {
           _id: null,
@@ -329,7 +344,8 @@ exports.getStudentLearningStats = async (req, res) => {
       {
         $match: {
           student: new mongoose.Types.ObjectId(studentId),
-          status: { $in: ['submitted', 'graded', 'returned'] }
+          status: { $in: ['submitted', 'graded', 'returned'] },
+          ...dateFilters.assignment
         }
       },
       {
@@ -416,9 +432,11 @@ exports.getClassLearningStats = async (req, res) => {
 
     const studentIds = students.map(student => student._id);
 
+    const dateFilters = learningDateFilters(req.query.semester);
+
     // 获取打字统计
     const typingStats = await TypingRecord.aggregate([
-      { $match: { userId: { $in: studentIds } } },
+      { $match: { userId: { $in: studentIds }, ...dateFilters.typing } },
       {
         $group: {
           _id: '$userId',
@@ -435,7 +453,8 @@ exports.getClassLearningStats = async (req, res) => {
       {
         $match: {
           studentId: { $in: studentIds },
-          status: 'SUBMITTED'
+          status: 'SUBMITTED',
+          ...dateFilters.quiz
         }
       },
       {
@@ -452,7 +471,8 @@ exports.getClassLearningStats = async (req, res) => {
       {
         $match: {
           student: { $in: studentIds },
-          status: { $in: ['submitted', 'graded', 'returned'] }
+          status: { $in: ['submitted', 'graded', 'returned'] },
+          ...dateFilters.assignment
         }
       },
       {

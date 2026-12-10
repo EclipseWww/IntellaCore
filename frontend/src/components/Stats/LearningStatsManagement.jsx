@@ -1,42 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Table, Button, Tabs, Spin,
-  Alert, Typography, Row, Col, Statistic,
-  Menu, Divider, Select, Radio, Space
-} from 'antd';
-import {
-  BarChartOutlined, TeamOutlined,
-  FileTextOutlined, BookOutlined,
-  UserOutlined, FormOutlined,
-  TrophyOutlined, FileSearchOutlined,
-  DashboardOutlined, CalendarOutlined
-} from '@ant-design/icons';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Button, Spin, Alert, Typography, Select, Empty } from 'antd';
+import { FormOutlined, CalendarOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import { classAPI } from '../../services/api';
 import usePageTitle from '../../hooks/usePageTitle';
-import ClassLearningStatsComponent from '../../pages/teacher/ClassLearningStats';
 import ClassDailyScoresComponent from '../../pages/teacher/ClassDailyScores';
-import StudentLearningStatsComponent from '../../pages/teacher/StudentLearningStats';
 import StudentDailyScoreComponent from '../../pages/teacher/StudentDailyScore';
+import StudentLearningPanel from '../../pages/teacher/StudentLearningPanel';
 import { formatClassName, classGroupKey, classGroupLabel, compareClassGroupKeys, compareClasses } from '../../utils/className';
 
-const { Title, Text } = Typography;
-const { TabPane } = Tabs;
+const { Text } = Typography;
 const { Option } = Select;
 
 const LearningStatsManagement = () => {
-  usePageTitle('学习统计管理');
+  usePageTitle('学习统计');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [classes, setClasses] = useState({});
   const [selectedClass, setSelectedClass] = useState(null);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [selectedGrade, setSelectedGrade] = useState(null);
-  const [students, setStudents] = useState([]);
-  const [showContent, setShowContent] = useState('classDailyScores'); // 默认展示平日成绩页面
   const navigate = useNavigate();
-  const location = useLocation();
-  const [activeTab, setActiveTab] = useState('classes');
   const [selectedSemester, setSelectedSemester] = useState(null);
   const [semesterOptions, setSemesterOptions] = useState([]);
 
@@ -158,8 +142,9 @@ const LearningStatsManagement = () => {
           const firstClass = groupedClasses[firstGrade][0];
           if (firstClass) {
             setSelectedClass(firstClass._id);
-            fetchClassStudents(firstClass._id, semester);
           }
+        } else {
+          setSelectedClass(null);
         }
       }
     } catch (err) {
@@ -170,219 +155,19 @@ const LearningStatsManagement = () => {
     }
   };
 
-  const fetchClassStudents = async (classId, semester = selectedSemester) => {
-    if (!classId || !semester) return;
+  // 当前选择的班级
+  const currentClass = Object.values(classes).flat().find(c => c._id === selectedClass);
 
-    try {
-      // 请求时添加学期参数
-      const response = await classAPI.getClassDetails(classId, { semester });
-      if (response.success && response.data.students) {
-        setStudents(response.data.students);
-      }
-    } catch (err) {
-      console.error('获取班级学生列表失败:', err);
-      setStudents([]);
-    }
-  };
-
-  // 处理班级变更
   const handleClassChange = (classId) => {
     setSelectedClass(classId);
     setSelectedStudent(null);
-    fetchClassStudents(classId);
-
-    // 保持当前视图类型（班级视图）
-    if (showContent === 'studentStats' || showContent === 'studentDailyScore') {
-      setShowContent('classDailyScores');
-    }
   };
 
-  // 查看学生学习统计
-  const handleViewStudentStats = (studentId) => {
-    setSelectedStudent(studentId);
-    setShowContent('studentStats');
-  };
-
-  // 查看班级平日成绩
-  const handleViewClassDailyScores = () => {
-    setShowContent('classDailyScores');
-  };
-
-  // 查看班级学习统计
-  const handleViewClassStats = () => {
-    setShowContent('classStats');
-  };
-
-  // 查看学生平日成绩
-  const handleViewStudentDailyScore = (studentId) => {
-    if (studentId) {
-      setSelectedStudent(studentId);
-    }
-    setShowContent('studentDailyScore');
-  };
-
-  // 返回班级学习统计
-  const handleBackToClassStats = () => {
-    setShowContent('classStats');
-  };
-
-  // 返回班级平日成绩
-  const handleBackToClassDailyScores = () => {
-    setShowContent('classDailyScores');
-  };
-
-  // 跳转到上一个/下一个学生
-  const handlePrevStudent = (studentId) => {
-    setSelectedStudent(studentId);
-  };
-
-  const handleNextStudent = (studentId) => {
-    setSelectedStudent(studentId);
-  };
-
-  // 处理学期变更
   const handleSemesterChange = (value) => {
     setSelectedSemester(value);
-    // 根据新选择的学期重新获取数据
-    fetchClasses(value);
-
-    // 重置学生和年级选择
     setSelectedStudent(null);
     setSelectedGrade(null);
-
-    // 切换回班级视图
-    if (showContent === 'studentStats' || showContent === 'studentDailyScore') {
-      setShowContent('classDailyScores');
-    }
-  };
-
-  // 表格列配置
-  const columns = [
-    {
-      title: '班级名称',
-      dataIndex: 'name',
-      key: 'name',
-    },
-    {
-      title: '学生人数',
-      dataIndex: 'studentCount',
-      key: 'studentCount',
-      sorter: (a, b) => a.studentCount - b.studentCount,
-    },
-    {
-      title: '创建时间',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      render: (date) => new Date(date).toLocaleDateString('zh-CN'),
-    },
-    {
-      title: '操作',
-      key: 'action',
-      render: (_, record) => (
-        <>
-          <Button
-            type="primary"
-            icon={<BarChartOutlined />}
-            onClick={() => {
-              setSelectedClass(record._id);
-              fetchClassStudents(record._id);
-              setShowContent('classStats');
-            }}
-            style={{ marginRight: 8 }}
-          >
-            学习统计
-          </Button>
-          <Button
-            icon={<TrophyOutlined />}
-            onClick={() => {
-              setSelectedClass(record._id);
-              fetchClassStudents(record._id);
-              setShowContent('classDailyScores');
-            }}
-          >
-            平日成绩
-          </Button>
-        </>
-      ),
-    },
-  ];
-
-  // 渲染数据展示区域
-  const renderStatsContent = () => {
-    if (!selectedClass) {
-      return (
-        <Alert
-          message="请先选择班级"
-          description="从顶部班级列表中选择一个班级来查看详细数据"
-          type="info"
-          showIcon
-        />
-      );
-    }
-
-    // 从班级列表中获取班级名称
-    const allClasses = Object.values(classes).flat();
-    const classInfo = allClasses.find(c => c._id === selectedClass);
-    const className = classInfo ? classInfo.name : '';
-
-    switch (showContent) {
-      case 'classStats':
-        return (
-          <ClassLearningStatsComponent
-            classId={selectedClass}
-            onViewStudentStats={handleViewStudentStats}
-            onViewDailyScores={handleViewClassDailyScores}
-            hideHeader={false}
-            semester={selectedSemester}
-          />
-        );
-
-      case 'classDailyScores':
-        return (
-          <ClassDailyScoresComponent
-            classId={selectedClass}
-            onViewStudentScore={handleViewStudentDailyScore}
-            hideHeader={false}
-            semester={selectedSemester}
-          />
-        );
-
-      case 'studentStats':
-        if (!selectedStudent) {
-          return <Alert message="请选择学生" type="info" />;
-        }
-        return (
-          <StudentLearningStatsComponent
-            studentId={selectedStudent}
-            classId={selectedClass}
-            className={className}
-            students={students}
-            onStudentChange={handleViewStudentStats}
-            onViewDailyScore={handleViewStudentDailyScore}
-            hideHeader={false}
-            semester={selectedSemester}
-          />
-        );
-
-      case 'studentDailyScore':
-        if (!selectedStudent) {
-          return <Alert message="请选择学生" type="info" />;
-        }
-        return (
-          <StudentDailyScoreComponent
-            studentId={selectedStudent}
-            classId={selectedClass}
-            onGoBack={handleBackToClassDailyScores}
-            onPrevStudent={handlePrevStudent}
-            onNextStudent={handleNextStudent}
-            hideNavigation={false}
-            semester={selectedSemester}
-          />
-        );
-
-      default:
-        return <Alert message="未知的内容类型" type="error" />;
-    }
+    fetchClasses(value);
   };
 
   return (
@@ -391,7 +176,7 @@ const LearningStatsManagement = () => {
       <div style={{ padding: '8px 4px', marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 12 }}>
           <div style={{ marginRight: 40 }}>
-            <Text strong style={{ marginRight: 8 }}>选择年级:</Text>
+            <Text strong style={{ marginRight: 8 }}>年级</Text>
             <Select
               style={{ width: 120, marginRight: 16 }}
               placeholder="请选择年级"
@@ -401,8 +186,7 @@ const LearningStatsManagement = () => {
                 // 选择该年级第一个班级
                 const gradeClasses = classes[grade] || [];
                 if (gradeClasses.length > 0) {
-                  setSelectedClass(gradeClasses[0]._id);
-                  fetchClassStudents(gradeClasses[0]._id);
+                  handleClassChange(gradeClasses[0]._id);
                 }
               }}
               disabled={loading || Object.keys(classes).length === 0}
@@ -411,7 +195,7 @@ const LearningStatsManagement = () => {
                 <Option key={grade} value={grade}>{classGroupLabel(grade)}</Option>
               ))}
             </Select>
-            <Text strong style={{ marginRight: 8 }}>选择班级:</Text>
+            <Text strong style={{ marginRight: 8 }}>班级</Text>
             <Select
               style={{ width: 150 }}
               placeholder="请选择班级"
@@ -425,36 +209,9 @@ const LearningStatsManagement = () => {
             </Select>
           </div>
 
-          <div>
-            <Text strong style={{ marginRight: 8 }}>查看内容:</Text>
-            <Radio.Group
-              value={showContent}
-              onChange={(e) => setShowContent(e.target.value)}
-              optionType="button"
-              buttonStyle="solid"
-              disabled={loading || !selectedClass}
-            >
-              <Radio.Button value="classDailyScores">
-                <TrophyOutlined /> 班级平日成绩
-              </Radio.Button>
-              <Radio.Button value="classStats">
-                <BarChartOutlined /> 班级学习统计
-              </Radio.Button>
-            </Radio.Group>
-
-            <Button
-              type="primary"
-              icon={<FormOutlined />}
-              onClick={() => navigate('/teacher/exam-config')}
-              style={{ marginLeft: 16 }}
-            >
-              考试成绩导出
-            </Button>
-          </div>
-
           <div style={{ marginLeft: 'auto' }}>
             <Text strong style={{ marginRight: 8 }}>
-              <CalendarOutlined /> 学期:
+              <CalendarOutlined /> 学期
             </Text>
             <Select
               style={{ width: 240 }}
@@ -467,6 +224,13 @@ const LearningStatsManagement = () => {
                 <Option key={option.value} value={option.value}>{option.label}</Option>
               ))}
             </Select>
+            <Button
+              icon={<FormOutlined />}
+              onClick={() => navigate('/teacher/exam-config')}
+              style={{ marginLeft: 16 }}
+            >
+              考试成绩导出
+            </Button>
           </div>
         </div>
       </div>
@@ -475,7 +239,6 @@ const LearningStatsManagement = () => {
       {loading && (
         <div style={{ textAlign: 'center', margin: '40px 0' }}>
           <Spin size="large" />
-          <div style={{ marginTop: 16 }}>正在加载数据...</div>
         </div>
       )}
 
@@ -491,19 +254,37 @@ const LearningStatsManagement = () => {
 
       {/* 内容展示区域 */}
       {!loading && !error && (
-        <div className="stats-content">
-          {renderStatsContent()}
+        <div style={{ minHeight: 500 }}>
+          {!selectedClass ? (
+            <Empty description="没有任教的班级" style={{ marginTop: 80 }} />
+          ) : (
+            <>
+              <div style={{ display: selectedStudent ? 'none' : undefined }}>
+                <ClassDailyScoresComponent
+                  classId={selectedClass}
+                  className={currentClass ? formatClassName(currentClass) : ''}
+                  semester={selectedSemester}
+                  onViewStudent={setSelectedStudent}
+                />
+              </div>
+              {selectedStudent && (
+                <>
+                  <StudentDailyScoreComponent
+                    studentId={selectedStudent}
+                    classId={selectedClass}
+                    semester={selectedSemester}
+                    onGoBack={() => setSelectedStudent(null)}
+                    onPrevStudent={setSelectedStudent}
+                    onNextStudent={setSelectedStudent}
+                  />
+                  <StudentLearningPanel studentId={selectedStudent} semester={selectedSemester} />
+                </>
+              )}
+            </>
+          )}
         </div>
       )}
 
-      <style jsx>{`
-        .stat-card {
-          height: 100%;
-        }
-        .stats-content {
-          min-height: 500px;
-        }
-      `}</style>
     </div>
   );
 };

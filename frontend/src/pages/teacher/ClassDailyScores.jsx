@@ -1,500 +1,265 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Card, Spin, Alert, Row, Col, Table, Button, Typography,
-  Statistic, Progress, Tag, Tooltip, message
-} from 'antd';
-import {
-  UserOutlined, FormOutlined, FileSearchOutlined, EyeOutlined,
-  BarChartOutlined, TrophyOutlined, DownloadOutlined, CalendarOutlined
-} from '@ant-design/icons';
-import { learningStatsAPI, classAPI } from '../../services/api';
-import usePageTitle from '../../hooks/usePageTitle';
-import {
-  BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid,
-  Tooltip as RechartsTooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell
-} from 'recharts';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Table, Button, Spin, Empty, Tooltip, message } from 'antd';
+import { DownloadOutlined, RightOutlined, QuestionCircleOutlined } from '@ant-design/icons';
+import { learningStatsAPI } from '../../services/api';
+import { CATEGORIES, gradeTone } from './StudentDailyScore';
+import './StudentDailyScore.css';
+import './ClassDailyScores.css';
 
-const { Title, Text } = Typography;
-const COLORS = ['#1890ff', '#52c41a', '#faad14', '#f5222d', '#722ed1'];
+const GRADES = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'D', 'F'];
+const GRADE_COLORS = {
+  'A+': '#389e0d', A: '#73d13d', 'B+': '#4096ff', B: '#91caff',
+  'C+': '#faad14', C: '#ffd666', D: '#ff9c6e', F: '#ff4d4f'
+};
 
-const ClassDailyScoresComponent = ({ classId, onViewStudentScore, hideHeader = false, semester }) => {
-  usePageTitle('班级平日成绩');
+const round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
+
+const downloadCSV = (rows, filename) => {
+  const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
+// 班级学习统计：平日成绩（各项得分）和学习表现（打字速度等）合在一张表里，点学生看详情
+const ClassDailyScoresComponent = ({ classId, className = '', semester, onViewStudent }) => {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [className, setClassName] = useState('');
+  const [error, setError] = useState(false);
+  const [empty, setEmpty] = useState(false);
   const [dailyScores, setDailyScores] = useState(null);
-  const [semesterLabel, setSemesterLabel] = useState('');
+  const [learning, setLearning] = useState({});
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    const fetchClassInfo = async () => {
-      try {
-        const response = await classAPI.getClassDetails(classId);
-        if (response.success) {
-          setClassName(response.data.name);
-        }
-      } catch (err) {
-        console.error('获取班级信息失败:', err);
-      }
-    };
+    if (!classId) return undefined;
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
+    setEmpty(false);
+    Promise.all([
+      learningStatsAPI.getClassDailyScores(classId, { semester }),
+      learningStatsAPI.getClassLearningStats(classId, { semester }).catch(() => null)
+    ])
+      .then(([scores, stats]) => {
+        if (cancelled) return;
+        if (!scores?.success) { setError(true); return; }
+        setDailyScores(scores.data);
+        const map = {};
+        (stats?.data || []).forEach(s => { map[s.student.id] = s; });
+        setLearning(map);
+      })
+      .catch(err => {
+        if (cancelled) return;
+        if (err?.response?.status === 404) setEmpty(true);
+        else setError(true);
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [classId, semester, reloadKey]);
 
-    const fetchClassDailyScores = async () => {
-      setLoading(true);
-      try {
-        // 传递学期参数
-        const response = await learningStatsAPI.getClassDailyScores(classId, { semester });
-        if (response.success) {
-          setDailyScores(response.data);
+  const rows = useMemo(() => (dailyScores?.studentsScores || []).map(s => ({
+    ...s,
+    learning: learning[s.student.id]
+  })), [dailyScores, learning]);
 
-          // 设置学期标签
-          if (response.data?.classStats?.semester) {
-            setSemesterLabel(formatSemesterLabel(response.data.classStats.semester));
-          } else {
-            setSemesterLabel('全部学期');
-          }
+  // 只显示班里有人得过分的类别
+  const shownCategories = useMemo(
+    () => CATEGORIES.filter(c => rows.some(r => (r[c.key]?.count || 0) > 0 || (r[c.key]?.score || 0) > 0)),
+    [rows]
+  );
 
-          setError(null);
-        }
-      } catch (err) {
-        console.error('获取班级平日成绩失败:', err);
-        setError('获取班级平日成绩数据失败，请稍后再试');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchClassInfo();
-    fetchClassDailyScores();
-  }, [classId, semester]);
-
-  // 格式化学期标签显示
-  const formatSemesterLabel = (semesterValue) => {
-    if (!semesterValue || semesterValue === '全部学期') return '全部学期';
-
-    try {
-      const parts = semesterValue.split('-');
-      if (parts.length === 3) {
-        const academicYear = `${parts[0]}-${parts[1]}`;
-        const semesterNum = parts[2];
-        return `${academicYear} 学年 第${semesterNum}学期`;
-      }
-      return semesterValue;
-    } catch (err) {
-      console.error('格式化学期标签出错:', err);
-      return semesterValue;
-    }
-  };
-
-  const handleViewStudentScore = (studentId) => {
-    if (onViewStudentScore) {
-      onViewStudentScore(studentId);
-    }
-  };
-
-  // 导出成绩为CSV文件
-  const exportToCSV = () => {
-    if (!dailyScores || !dailyScores.studentsScores || dailyScores.studentsScores.length === 0) {
-      message.error('没有可导出的成绩数据');
+  const exportCSV = () => {
+    if (!rows.length) {
+      message.error('没有可导出的成绩');
       return;
     }
-
-    try {
-      // CSV表头
-      const headers = [
-        '学号',
-        '姓名',
-        '平日成绩',
-        '成绩等级',
-        '是否及格',
-        '打字成绩',
-        '打字记录数',
-        '作业成绩',
-        '作业提交数',
-        '测验成绩',
-        '测验完成数'
-      ];
-
-      // 准备CSV内容
-      const csvContent = dailyScores.studentsScores.map(student => [
-        `"${student.student.username}"`,
-        `"${student.student.name}"`,
-        student.dailyScore,
-        `"${student.grade || '-'}"`,
-        `"${student.isPassing ? '是' : '否'}"`,
-        student.typing.score,
-        student.typing.count || 0,
-        student.assignment.score,
-        student.assignment.count || 0,
-        student.quiz.score,
-        student.quiz.count || 0
-      ]);
-
-      // 生成CSV内容
-      let csv = '';
-
-      // 添加表头
-      csv += headers.map(header => `"${header}"`).join(',') + '\n';
-
-      // 添加学生数据
-      csvContent.forEach(row => {
-        csv += row.join(',') + '\n';
-      });
-
-      // 创建Blob对象 - 添加BOM标记使Excel正确识别UTF-8编码
-      const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: 'text/csv;charset=utf-8;' });
-
-      // 创建下载链接
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.setAttribute('href', url);
-
-      // 格式化日期时间作为文件名的一部分
-      const now = new Date();
-      const dateStr = now.toLocaleDateString('zh-CN').replace(/\//g, '-');
-      const timeStr = now.toLocaleTimeString('zh-CN', { hour12: false }).replace(/:/g, '');
-
-      link.setAttribute('download', `${className}平日成绩_${dateStr}_${timeStr}.csv`);
-      document.body.appendChild(link);
-
-      // 触发下载
-      link.click();
-
-      // 清理
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      message.success('成绩数据导出成功');
-    } catch (error) {
-      console.error('导出CSV失败：', error);
-      message.error('导出失败，请重试');
-    }
+    const header = ['排名', '学号', '姓名', '平日成绩', '等级',
+      ...shownCategories.flatMap(c => [`${c.name}得分`, `${c.name}项数`]),
+      '打字次数', '打字平均速度', '打字准确率'];
+    const body = rows.map(r => [
+      r.rank, r.student.username, r.student.name, round1(r.dailyScore), r.grade || '',
+      ...shownCategories.flatMap(c => [round1(r[c.key]?.score), r[c.key]?.count || 0]),
+      r.learning?.typing.totalRecords || 0, r.learning?.typing.averageSpeed || 0, r.learning?.typing.averageAccuracy || 0
+    ]);
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    downloadCSV([header, ...body], `${className || '班级'}平日成绩_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.csv`);
   };
 
-  // 根据分数获取对应的颜色
-  const getScoreColor = (score) => {
-    if (score >= 90) return '#52c41a';
-    if (score >= 80) return '#1890ff';
-    if (score >= 70) return '#faad14';
-    if (score >= 60) return '#fa8c16';
-    return '#f5222d';
-  };
+  if (loading && !dailyScores) return <div className="daily-score"><div className="ds-state"><Spin /></div></div>;
+  if (empty) return <div className="daily-score"><div className="ds-state"><Empty description="班级还没有学生" /></div></div>;
+  if (error || !dailyScores) {
+    return (
+      <div className="daily-score">
+        <div className="ds-state">
+          <Empty description="成绩加载失败">
+            <Button onClick={() => setReloadKey(k => k + 1)}>重试</Button>
+          </Empty>
+        </div>
+      </div>
+    );
+  }
 
-  // 根据分数获取对应的标签
-  const getScoreTag = (score) => {
-    if (score >= 90) return <Tag color="success">优秀</Tag>;
-    if (score >= 80) return <Tag color="processing">良好</Tag>;
-    if (score >= 70) return <Tag color="warning">中等</Tag>;
-    if (score >= 60) return <Tag color="orange">及格</Tag>;
-    return <Tag color="error">不及格</Tag>;
-  };
-
-  // 获取等级对应的颜色
-  const getGradeColor = (grade) => {
-    if (grade === 'A+' || grade === 'A') return 'success';
-    if (grade === 'B+' || grade === 'B') return 'processing';
-    if (grade === 'C+' || grade === 'C') return 'warning';
-    if (grade === 'D') return 'orange';
-    if (grade === 'F') return 'error';
-    return 'default';
-  };
-
-  // 准备成绩分布数据
-  const prepareDistributionData = () => {
-    if (!dailyScores || !dailyScores.classStats || !dailyScores.studentsScores) return [];
-
-    // 使用新的成绩等级分布
-    if (dailyScores.classStats.grades) {
-      return [
-        { range: 'A+', count: dailyScores.classStats.grades['A+'] || 0 },
-        { range: 'A', count: dailyScores.classStats.grades['A'] || 0 },
-        { range: 'B+', count: dailyScores.classStats.grades['B+'] || 0 },
-        { range: 'B', count: dailyScores.classStats.grades['B'] || 0 },
-        { range: 'C+', count: dailyScores.classStats.grades['C+'] || 0 },
-        { range: 'C', count: dailyScores.classStats.grades['C'] || 0 },
-        { range: 'D', count: dailyScores.classStats.grades['D'] || 0 },
-        { range: 'F', count: dailyScores.classStats.grades['F'] || 0 }
-      ].filter(item => item.count > 0).map(item => ({
-        ...item,
-        percentage: Math.round((item.count / dailyScores.studentsScores.length) * 100)
-      }));
-    }
-
-    // 兼容旧数据结构
-    return [];
-  };
-
-  // 准备各部分成绩平均分数据
-  const prepareComponentsData = () => {
-    if (!dailyScores || !dailyScores.studentsScores) return [];
-    const len = dailyScores.studentsScores.length;
-
-    const avgTyping = dailyScores.studentsScores.reduce((sum, s) => sum + (s.typing?.score || 0), 0) / len;
-    const avgQuiz = dailyScores.studentsScores.reduce((sum, s) => sum + (s.quiz?.score || 0), 0) / len;
-    const avgActivity = dailyScores.studentsScores.reduce((sum, s) => {
-      return sum + (s.assignment?.score || 0) + (s.flowchart?.score || 0) +
-        (s.python?.score || 0) + (s.fillblank?.score || 0) + (s.spreadsheet?.score || 0);
-    }, 0) / len;
-
-    return [
-      { name: '打字', value: Math.round(avgTyping * 10) / 10 },
-      { name: '活动', value: Math.round(avgActivity * 10) / 10 },
-      { name: '测验', value: Math.round(avgQuiz * 10) / 10 }
-    ];
-  };
+  const stats = dailyScores.classStats || {};
+  const total = stats.totalStudents || rows.length;
+  const gradeCounts = GRADES.map(g => ({ grade: g, count: stats.grades?.[g] || 0 })).filter(g => g.count > 0);
+  const typingRows = rows.filter(r => r.learning?.typing.totalRecords > 0);
+  const avgSpeed = typingRows.length
+    ? Math.round(typingRows.reduce((s, r) => s + r.learning.typing.averageSpeed, 0) / typingRows.length)
+    : null;
 
   const columns = [
     {
       title: '排名',
       dataIndex: 'rank',
-      key: 'rank',
+      width: 64,
       fixed: 'left',
-      width: 70,
-      render: (rank) => (
-        <Tag color={rank <= 3 ? 'gold' : 'default'}>
-          {rank}
-        </Tag>
-      )
+      render: rank => <span className={`cs-rank${rank <= 3 ? ' is-top' : ''}`}>{rank}</span>
     },
     {
       title: '学生',
-      dataIndex: ['student', 'name'],
       key: 'name',
+      width: 140,
       fixed: 'left',
-      width: 120
+      sorter: (a, b) => a.student.name.localeCompare(b.student.name, 'zh-CN'),
+      render: (_, r) => (
+        <div className="cs-name">
+          <div>{r.student.name}</div>
+          <div className="ds-muted">{r.student.username}</div>
+        </div>
+      )
     },
     {
       title: '平日成绩',
       dataIndex: 'dailyScore',
-      key: 'dailyScore',
-      sorter: (a, b) => a.dailyScore - b.dailyScore,
-      sortDirections: ['descend', 'ascend'],
+      width: 130,
       defaultSortOrder: 'descend',
-      width: 140,
-      render: (score, record) => (
-        <div>
-          <span style={{ color: getScoreColor(score), fontWeight: 'bold', marginRight: 8 }}>
-            {score}
+      sortDirections: ['descend', 'ascend'],
+      sorter: (a, b) => a.dailyScore - b.dailyScore,
+      render: (score, r) => (
+        <span className="cs-total">
+          <b>{round1(score)}</b>
+          {r.grade && <span className={`ds-grade is-${gradeTone(r.grade)}`}>{r.grade}</span>}
+        </span>
+      )
+    },
+    ...shownCategories.map(c => ({
+      title: <Tooltip title={c.rule}><span className="cs-cat"><i style={{ background: c.color }} />{c.name}</span></Tooltip>,
+      key: c.key,
+      width: 96,
+      align: 'right',
+      sorter: (a, b) => (a[c.key]?.score || 0) - (b[c.key]?.score || 0),
+      render: (_, r) => {
+        const count = r[c.key]?.count || 0;
+        if (!count && !r[c.key]?.score) return <span className="cs-none">-</span>;
+        return (
+          <span className="cs-num">
+            {round1(r[c.key]?.score)}
+            <span className="ds-muted"> / {count} 项</span>
           </span>
-          {record.grade ? (
-            <Tag color={getGradeColor(record.grade)}>
-              {record.grade}
-            </Tag>
-          ) : (
-            getScoreTag(score)
-          )}
-        </div>
-      )
-    },
+        );
+      }
+    })),
     {
-      title: '打字成绩',
-      dataIndex: ['typing', 'score'],
-      key: 'typingScore',
-      width: 140,
-      sorter: (a, b) => a.typing.score - b.typing.score,
-      render: (score, record) => (
-        <Tooltip title={`打字记录数: ${record.typing.count || 0}`}>
-          <div>
-            <span style={{ color: getScoreColor(score) }}>{score}</span>
-            <div style={{ color: '#888', fontSize: '12px' }}>
-              记录数: {record.typing.count || 0}
-            </div>
-          </div>
+      title: (
+        <Tooltip title="本学期全部打字练习（含自由练习）的平均速度">
+          <span>打字速度 <QuestionCircleOutlined className="ds-help" /></span>
         </Tooltip>
-      )
-    },
-    {
-      title: '作业成绩',
-      dataIndex: ['assignment', 'score'],
-      key: 'assignmentScore',
-      width: 140,
-      sorter: (a, b) => a.assignment.score - b.assignment.score,
-      render: (score, record) => (
-        <Tooltip title={`作业提交数: ${record.assignment.count || 0}`}>
-          <div>
-            <span style={{ color: getScoreColor(score) }}>{score}</span>
-            <div style={{ color: '#888', fontSize: '12px' }}>
-              提交数: {record.assignment.count || 0}
-            </div>
-          </div>
-        </Tooltip>
-      )
-    },
-    {
-      title: '测验成绩',
-      dataIndex: ['quiz', 'score'],
-      key: 'quizScore',
-      width: 140,
-      sorter: (a, b) => a.quiz.score - b.quiz.score,
-      render: (score, record) => (
-        <Tooltip title={`测验完成数: ${record.quiz.count || 0}`}>
-          <div>
-            <span style={{ color: getScoreColor(score) }}>{score}</span>
-            <div style={{ color: '#888', fontSize: '12px' }}>
-              完成数: {record.quiz.count || 0}
-            </div>
-          </div>
-        </Tooltip>
-      )
-    },
-    {
-      title: '操作',
-      key: 'action',
-      fixed: 'right',
-      width: 120,
-      render: (_, record) => (
-        <Button
-          type="primary"
-          size="small"
-          icon={<EyeOutlined />}
-          onClick={() => handleViewStudentScore(record.student.id)}
-        >
-          详情
-        </Button>
       ),
+      key: 'typingSpeed',
+      width: 120,
+      align: 'right',
+      sorter: (a, b) => (a.learning?.typing.averageSpeed || 0) - (b.learning?.typing.averageSpeed || 0),
+      render: (_, r) => {
+        const t = r.learning?.typing;
+        if (!t?.totalRecords) return <span className="cs-none">-</span>;
+        return (
+          <Tooltip title={`练习 ${t.totalRecords} 次 · 准确率 ${t.averageAccuracy}% · 达标 ${t.totalPassedCount} 次`}>
+            <span className="cs-num">{t.averageSpeed}<span className="ds-muted"> 字/分</span></span>
+          </Tooltip>
+        );
+      }
     },
+    {
+      key: 'go',
+      width: 40,
+      fixed: 'right',
+      render: () => <RightOutlined className="cs-go" />
+    }
   ];
 
-  if (loading) {
-    return (
-      <div style={{ padding: '20px' }}>
-        <Card>
-          <Spin tip="加载中...">
-            <div style={{ minHeight: '300px' }} />
-          </Spin>
-        </Card>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div style={{ padding: '20px' }}>
-        <Alert message={error} type="error" />
-      </div>
-    );
-  }
-
-  if (!dailyScores) {
-    return (
-      <div style={{ padding: '20px' }}>
-        <Alert message="暂无班级平日成绩数据" type="info" />
-      </div>
-    );
-  }
-
   return (
-    <div style={{ padding: '20px' }}>
-      {!hideHeader && (
-        <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <Title level={3} style={{ display: 'inline-block', margin: 0 }}>
-              {className} - 平日成绩统计
-            </Title>
-            {semesterLabel && (
-              <Tag color="blue" style={{ marginLeft: 10 }}>
-                <CalendarOutlined /> {semesterLabel}
-              </Tag>
-            )}
+    <div className="daily-score class-scores">
+      <div className={`cs-summary${loading ? ' is-loading' : ''}`}>
+        <div className="cs-metric">
+          <div className="ds-label">
+            班级平均
+            <Tooltip title="平日成绩为各项得分之和，每个活动只取最高分">
+              <QuestionCircleOutlined className="ds-help" />
+            </Tooltip>
           </div>
-          <div>
-            <Button
-              type="primary"
-              icon={<DownloadOutlined />}
-              onClick={exportToCSV}
-              disabled={!dailyScores || !dailyScores.studentsScores || dailyScores.studentsScores.length === 0}
-            >
-              导出CSV
-            </Button>
+          <div className="cs-metric-value">{round1(stats.avgScore)}<span className="ds-muted"> 分</span></div>
+          <div className="ds-muted">标准差 {round1(stats.stdDev)}</div>
+        </div>
+        <div className="cs-metric">
+          <div className="ds-label">
+            合格
+            <Tooltip title="等级 C 及以上为合格">
+              <QuestionCircleOutlined className="ds-help" />
+            </Tooltip>
+          </div>
+          <div className="cs-metric-value">{stats.passingCount ?? 0}<span className="ds-muted"> / {total} 人</span></div>
+          <div className="ds-muted">{total - (stats.passingCount ?? 0)} 人不合格</div>
+        </div>
+        <div className="cs-metric">
+          <div className="ds-label">打字平均速度</div>
+          <div className="cs-metric-value">{avgSpeed ?? '-'}{avgSpeed !== null && <span className="ds-muted"> 字/分</span>}</div>
+          <div className="ds-muted">{typingRows.length} 人有练习</div>
+        </div>
+        <div className="cs-metric cs-grades">
+          <div className="ds-label">
+            等级分布
+            <Tooltip title="按全班成绩的平均分和标准差评定">
+              <QuestionCircleOutlined className="ds-help" />
+            </Tooltip>
+          </div>
+          <div className="ds-stack" aria-hidden="true">
+            {gradeCounts.map(g => (
+              <i key={g.grade} style={{ width: `${(g.count / total) * 100}%`, background: GRADE_COLORS[g.grade] }} />
+            ))}
+          </div>
+          <div className="cs-grade-legend">
+            {gradeCounts.map(g => (
+              <span key={g.grade}><i style={{ background: GRADE_COLORS[g.grade] }} />{g.grade} {g.count}</span>
+            ))}
           </div>
         </div>
-      )}
+      </div>
 
-      {/* 左右排布主体内容 */}
-      <Row gutter={[16, 16]}>
-        {/* 左侧统计卡片，从上到下排布 */}
-        <Col xs={24} lg={8}>
-          {/* 班级平均成绩 */}
-          <Card title="班级平均成绩" bordered={false} style={{ marginBottom: '16px' }}>
-            <Statistic
-              title="平均平日成绩"
-              value={dailyScores.classStats.avgScore}
-              precision={1}
-              valueStyle={{ color: getScoreColor(dailyScores.classStats.avgScore) }}
-              prefix={<TrophyOutlined />}
-              suffix="分"
-            />
-            <div style={{ marginTop: '20px' }}>
-              <Text>学生总数: {dailyScores.classStats.totalStudents} 人</Text>
-              <br />
-              <Text>及格人数: {dailyScores.classStats.passingCount} 人</Text>
-              <br />
-              <Text>标准差: {dailyScores.classStats.stdDev.toFixed(2)}</Text>
-            </div>
-          </Card>
-
-          {/* 各部分平均分 */}
-          <Card title="各部分平均分" bordered={false} style={{ marginBottom: '16px' }}>
-            <ResponsiveContainer width="100%" height={180}>
-              <BarChart data={prepareComponentsData()}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis domain={[0, 'auto']} />
-                <RechartsTooltip formatter={(value) => [`${value.toFixed(1)}分`, '分数']} />
-                <Bar dataKey="value" fill="#1890ff">
-                  {prepareComponentsData().map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-            <div style={{ textAlign: 'center', marginTop: '10px' }}>
-              <Text type="secondary">各类活动成绩总和</Text>
-            </div>
-          </Card>
-
-          {/* 成绩等级分布 */}
-          <Card title="成绩等级分布" bordered={false}>
-            <ResponsiveContainer width="100%" height={180}>
-              <PieChart>
-                <Pie
-                  data={prepareDistributionData()}
-                  dataKey="count"
-                  nameKey="range"
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={70}
-                  label={({ range, percentage }) => `${range}: ${percentage}%`}
-                >
-                  {prepareDistributionData().map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <RechartsTooltip formatter={(value, name) => [value, `${name}`]} />
-              </PieChart>
-            </ResponsiveContainer>
-          </Card>
-        </Col>
-
-        {/* 右侧表格 */}
-        <Col xs={24} lg={16}>
-          <Card title="学生平日成绩列表" bordered={false}>
-            <div style={{ marginBottom: '16px' }}>
-              <Text type="secondary">
-                计算方式：各类活动成绩之和（打字、作业、测验、流程图、Python、填空、表格），每个活动只取最高分
-              </Text>
-            </div>
-            <Table
-              columns={columns}
-              dataSource={dailyScores.studentsScores}
-              rowKey={record => record.student.id}
-              pagination={{ pageSize: 15 }}
-              scroll={{ x: 880, y: 600 }}
-              size="middle"
-            />
-          </Card>
-        </Col>
-      </Row>
+      <div className="ds-items cs-table">
+        <div className="ds-items-head">
+          <span className="ds-items-title">学生成绩</span>
+          <Button size="small" icon={<DownloadOutlined />} onClick={exportCSV} disabled={!rows.length}>导出</Button>
+        </div>
+        <Table
+          columns={columns}
+          dataSource={rows}
+          rowKey={r => r.student.id}
+          loading={loading}
+          size="middle"
+          pagination={rows.length > 50 ? { pageSize: 50, showSizeChanger: false } : false}
+          scroll={{ x: 'max-content' }}
+          onRow={r => ({ onClick: () => onViewStudent && onViewStudent(r.student.id), className: 'cs-row' })}
+        />
+      </div>
     </div>
   );
 };
 
-export default ClassDailyScoresComponent; 
+export default ClassDailyScoresComponent;

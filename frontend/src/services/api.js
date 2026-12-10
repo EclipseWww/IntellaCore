@@ -2070,33 +2070,15 @@ export const mediaAPI = {
 
 // 学习统计相关 API
 export const learningStatsAPI = {
-  // 获取学生打字记录统计
-  async getStudentTypingStats(studentId) {
-    const response = await api.get(`/analytics/student/${studentId}/typing`);
-    return response.data;
-  },
-
-  // 获取学生测验提交统计
-  async getStudentQuizStats(studentId) {
-    const response = await api.get(`/analytics/student/${studentId}/quizzes`);
-    return response.data;
-  },
-
-  // 获取学生作业提交统计
-  async getStudentAssignmentStats(studentId) {
-    const response = await api.get(`/analytics/student/${studentId}/assignments`);
-    return response.data;
-  },
-
   // 获取学生综合学习统计
-  async getStudentLearningStats(studentId) {
-    const response = await api.get(`/analytics/student/${studentId}/learning`);
+  async getStudentLearningStats(studentId, params = {}) {
+    const response = await api.get(`/analytics/student/${studentId}/learning`, { params });
     return response.data;
   },
 
   // 获取班级学生的学习统计
-  async getClassLearningStats(classId) {
-    const response = await api.get(`/analytics/class/${classId}/learning`);
+  async getClassLearningStats(classId, params = {}) {
+    const response = await api.get(`/analytics/class/${classId}/learning`, { params });
     return response.data;
   },
 
