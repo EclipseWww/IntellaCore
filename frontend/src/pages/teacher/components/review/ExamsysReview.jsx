@@ -34,7 +34,6 @@ const ExamsysReview = ({ lessonId, activityId, selectedClass, onClassOptionsLoad
       .catch(err => { if (!cancelled) message.error(err.response?.data?.message || err.message || '获取明细失败'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonId, activityId]);
 
   if (loading) return <Spin style={{ display: 'block', margin: '40px auto' }} />;
