@@ -50,15 +50,14 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
   // 举手按钮：本班开启、当前活动可以举手、而且是老师选的活动类型时显示；已经举手时一直显示（查看状态、放下手）
   const typeOk = !state.types || state.types.includes(activity?.type);
   const showButton = !!mine || (state.enabled && canRaise && typeOk);
-  const left = state.left;
 
   const statusLine = () => {
     if (!mine) return null;
-    if (mine.status === 'helping' && mine.helperDone) return `${seatName(mine.helperSeat, mine.helperName)} 说帮好了`;
-    if (mine.status === 'helping') return `${seatName(mine.helperSeat, mine.helperName)} 正在过来`;
-    if (mine.status === 'teacher') return '老师正在过来';
-    if (mine.offer) return `正在请 ${seatName(mine.offer.helperSeat, mine.offer.helperName)}`;
-    return `等老师 · 第 ${mine.position || 1} 位`;
+    if (mine.status === 'helping' && mine.helperDone) return `${seatName(mine.helperSeat, mine.helperName)} 已完成协助，请确认`;
+    if (mine.status === 'helping') return `${seatName(mine.helperSeat, mine.helperName)} 已确认，请等待`;
+    if (mine.status === 'teacher') return '老师已确认，请等待';
+    if (mine.offer) return `正在匹配 · ${seatName(mine.offer.helperSeat, mine.offer.helperName)}`;
+    return `排队中 · 第 ${mine.position || 1} 位`;
   };
 
   return (
@@ -82,20 +81,17 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
                   <div className="help-card-text">{mine.text}</div>
                   <div className="help-card-actions">
                     {mine.status === 'helping' ? (
-                      <Button onClick={() => act(() => helpAPI.resolve(mine._id, false))} disabled={busy}>没解决</Button>
+                      <Button onClick={() => act(() => helpAPI.resolve(mine._id, false))} disabled={busy}>未解决</Button>
                     ) : (
-                      <Button onClick={() => act(async () => { await helpAPI.cancel(mine._id); setOpen(false); })} disabled={busy}>放下手</Button>
+                      <Button onClick={() => act(async () => { await helpAPI.cancel(mine._id); setOpen(false); })} disabled={busy}>撤销求助</Button>
                     )}
-                    <Button type="primary" onClick={() => act(async () => { await helpAPI.resolve(mine._id, true); setOpen(false); })} loading={busy}>解决了</Button>
+                    <Button type="primary" onClick={() => act(async () => { await helpAPI.resolve(mine._id, true); setOpen(false); })} loading={busy}>已解决</Button>
                   </div>
                 </>
-              ) : left === 0 ? (
-                <div className="help-panel-title">本节课的举手次数用完了</div>
               ) : (
                 <>
                   <div className="help-panel-title">
-                    卡在哪里？
-                    {left != null && <span className="help-left">还能举手 {left} 次</span>}
+                    遇到的问题
                   </div>
                   {tags.length > 0 && (
                     <div className="help-tags">
@@ -119,7 +115,7 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
                     }}
                   />
                   <div className="help-card-actions">
-                    <Button type="primary" block onClick={raise} loading={busy} disabled={!text.trim() || !activityId || !state.enabled}>举手</Button>
+                    <Button type="primary" block onClick={raise} loading={busy} disabled={!text.trim() || !activityId || !state.enabled}>提交求助</Button>
                   </div>
                 </>
               )}

@@ -286,6 +286,7 @@ export const helpAPI = {
   examBind: async (classId, data) => (await api.post(`/help/class/${classId}/exam-bind`, data)).data,
   updateSettings: async (classId, settings) => (await api.put(`/help/class/${classId}/settings`, settings)).data,
   settingsList: async () => (await api.get('/help/settings')).data,
+  stats: async (classId, days) => (await api.get(`/help/class/${classId}/stats`, { params: { days } })).data,
   examKey: async () => (await api.get('/help/exam-key')).data,
   createExamKey: async () => (await api.post('/help/exam-key')).data,
   deleteExamKey: async () => (await api.delete('/help/exam-key')).data,

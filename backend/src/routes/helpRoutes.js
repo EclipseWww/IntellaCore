@@ -17,6 +17,7 @@ router.delete('/exam-key', examsys.deleteKey);
 router.get('/settings', help.settingsList);
 router.put('/settings', help.batchSettings);
 router.get('/class/:classId', help.classList);
+router.get('/class/:classId/stats', help.stats);
 router.post('/class/:classId/exam-bind', help.examBind);
 router.put('/class/:classId/settings', help.updateSettings);
 router.post('/class/:classId/batch-done', help.batchDone);

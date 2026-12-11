@@ -446,7 +446,7 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
   const statusText = r => {
     const kind = kindOf(r);
     if (kind === 'offer') return `派给 ${seatName(r.offer.helperSeat, r.offer.helperName)} · ${Math.max(0, Math.ceil((r.offer.expiresAt - now()) / 1000))}秒`;
-    if (kind === 'peer') return `${seatName(r.helperSeat, r.helperName)} ${r.helperDoneAt ? '帮好了，等确认' : '帮忙中'}`;
+    if (kind === 'peer') return `${seatName(r.helperSeat, r.helperName)} ${r.helperDoneAt ? '已完成协助，待确认' : '协助中'}`;
     return STATUS[kind].label;
   };
 
@@ -457,6 +457,11 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Text strong>{seatName(r.seat, r.studentName)}</Text>
           <Text type="secondary" style={{ fontSize: 12 }}>{duration(now() - r.createdAt)}</Text>
+          {r.overLimit && (
+            <Tooltip title="本节课举手次数已满，只派给老师">
+              <Tag color="default" style={{ marginInlineEnd: 0 }}>超次数</Tag>
+            </Tooltip>
+          )}
           <span style={{ flex: 1 }} />
           <Tooltip title={r.declined ? `${r.declined} 位同学没接` : ''}>
             <Text style={{ fontSize: 12, color: STATUS[kind].color }}>{statusText(r)}</Text>

@@ -386,14 +386,15 @@ const cleanLost = list => (Array.isArray(list) ? list : []).map(cleanText).filte
 
 /** 在考试系统里举手 */
 async function raise({ uid, cls, classId, practice, students, action, usedMap }) {
-  if (!canRaise(cls)) return { ok: false, message: cls.isInClass ? '老师暂停了举手' : '上课时才能举手' };
-  if (!cls.settings.types.includes('examsys')) return { ok: false, message: '老师没有开启考试系统里的举手' };
+  if (!canRaise(cls)) return { ok: false, message: cls.isInClass ? '求助功能已关闭' : '上课期间才能求助' };
+  if (!cls.settings.types.includes('examsys')) return { ok: false, message: '本班未开启考试系统求助' };
   const text = cleanText(action.text);
-  if (!text) return { ok: false, message: '说说卡在哪里' };
+  if (!text) return { ok: false, message: '请输入问题描述' };
   if (text.length > 50) return { ok: false, message: '最多 50 个字' };
-  if (await HelpRequest.exists({ student: uid, status: { $in: ACTIVE } })) return { ok: false, message: '你已经举手了' };
+  if (await HelpRequest.exists({ student: uid, status: { $in: ACTIVE } })) return { ok: false, message: '已有进行中的求助' };
+  // 超过每节课举手次数：照常举手，但只给老师（不告诉学生）
   const max = cls.settings.maxRequests;
-  if (max > 0 && (usedMap.get(uid) || 0) >= max) return { ok: false, message: `本节课已举手 ${max} 次` };
+  const overLimit = max > 0 && (usedMap.get(uid) || 0) >= max;
 
   const { best } = await dispatch.examProgress(practice.id);
   const examples = await HelpRequest.find({ practice: practice.id, tagBy: 'teacher' }).sort({ createdAt: -1 }).limit(50).select('text tag').lean();
@@ -409,7 +410,8 @@ async function raise({ uid, cls, classId, practice, students, action, usedMap })
     seat: me.seat || '',
     text,
     tag: queue.tagFor(text, examples, lost[0] || ''),
-    scoreAt: best.has(uid) ? best.get(uid).score : null
+    scoreAt: best.has(uid) ? best.get(uid).score : null,
+    overLimit
   });
   usedMap.set(uid, (usedMap.get(uid) || 0) + 1);
   await dispatch.advance(classId, { force: true });
@@ -496,7 +498,7 @@ exports.sync = async (req, res) => {
     for (const a of actions) {
       const { uid } = await resolve(a);
       let result;
-      if (!uid) result = { ok: false, message: '平台上没有找到你，请告诉老师' };
+      if (!uid) result = { ok: false, message: '未关联平台账号，请联系老师' };
       else if (a.action === 'raise') result = await raise({ uid, cls, classId, practice, students, action: a, usedMap });
       else if (STUDENT_ACTIONS[a.action] && mongoose.isValidObjectId(str(a.id))) result = await runAs(STUDENT_ACTIONS[a.action], uid, a.id, { solved: a.solved !== false });
       else result = { ok: false, message: '不支持的操作' };
@@ -550,10 +552,7 @@ exports.sync = async (req, res) => {
         };
         continue;
       }
-      const mine = active.find(r => sameId(r.student, uid));
-      const max = cls.settings.maxRequests;
-      const left = canRaise(cls) && !mine && max > 0 ? Math.max(0, max - (usedMap.get(uid) || 0)) : null;
-      const state = studentState({ uid, cls, active, now, recent: recent.get(uid) || [], left });
+      const state = studentState({ uid, cls, active, now, recent: recent.get(uid) || [] });
       // 考试系统的电脑时间可能和服务器不一样：派单给剩余毫秒数
       if (state.offer) state.offer.remainingMs = remaining(state.offer.expiresAt, now);
       if (state.mine && state.mine.offer) state.mine.offer.remainingMs = remaining(state.mine.offer.expiresAt, now);

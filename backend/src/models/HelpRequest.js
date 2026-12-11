@@ -37,7 +37,8 @@ const helpRequestSchema = new mongoose.Schema({
   // 课时活动（lesson + activityId），或考试系统练习（practice；activityId 为练习的 id）
   lesson: { type: ObjectId, ref: 'Lesson', default: null, required() { return !this.practice; } },
   practice: { type: ObjectId, ref: 'ExamPractice', default: null },
-  scoreAt: { type: Number, default: null }, // 考试系统练习：举手时的最高得分（之后分数提高了才发积分）
+  scoreAt: { type: Number, default: null },
+  overLimit: { type: Boolean, default: false }, // 超过每节课举手次数：只给老师，不派给同学 // 考试系统练习：举手时的最高得分（之后分数提高了才发积分）
   activityId: { type: String, required: true },
   activityTitle: { type: String, default: '' },
   student: { type: ObjectId, ref: 'User', required: true },

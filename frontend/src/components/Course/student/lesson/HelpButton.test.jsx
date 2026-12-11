@@ -60,25 +60,25 @@ test('写下卡在哪里后举手，常见问题可以一键填入', async () =>
   expect(document.querySelector('.floating-help.stacked')).not.toBeNull();
   await click(document.querySelector('.floating-help-btn'));
   expect(helpAPI.tags).toHaveBeenCalledWith('L1', 'A1');
-  expect(button('举手').disabled).toBe(true);
+  expect(button('提交求助').disabled).toBe(true);
   await click([...document.querySelectorAll('.help-tag')].find(t => t.textContent === '自动填充'));
-  await click(button('举手'));
+  await click(button('提交求助'));
   expect(helpAPI.raise).toHaveBeenCalledWith({ lessonId: 'L1', activityId: 'A1', text: '自动填充' });
 });
 
-test('举手后显示派给了谁，同学帮忙时可以选“没解决”', async () => {
+test('举手后显示派给了谁，同学帮忙时可以选“未解决”', async () => {
   helpAPI.me.mockResolvedValue(state({ mine: { _id: 'R1', status: 'open', text: '拖不出序列', activityTitle: '填充序列', offer: { helperSeat: 'B2', helperName: '王同学' }, position: 1 } }));
   await render();
   await click(document.querySelector('.floating-help-btn'));
-  expect(document.querySelector('.help-panel').textContent).toContain('正在请 B2 王同学');
+  expect(document.querySelector('.help-panel').textContent).toContain('正在匹配 · B2 王同学');
   expect(document.querySelector('.floating-help-btn').className).toContain('raised');
 
   helpAPI.me.mockResolvedValue(state({ mine: { _id: 'R1', status: 'helping', text: '拖不出序列', helperSeat: 'B2', helperName: '王同学' } }));
   helpAPI.resolve.mockResolvedValue({ success: true });
   await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
   await flush();
-  expect(document.querySelector('.help-panel').textContent).toContain('B2 王同学 正在过来');
-  await click(button('没解决'));
+  expect(document.querySelector('.help-panel').textContent).toContain('B2 王同学 已确认，请等待');
+  await click(button('未解决'));
   expect(helpAPI.resolve).toHaveBeenCalledWith('R1', false);
 });
 
@@ -87,9 +87,9 @@ test('收到派单时显示积分和倒计时，可以接受', async () => {
   helpAPI.accept.mockResolvedValue({ success: true });
   await render();
   const card = document.querySelector('.help-offer');
-  expect(card.textContent).toContain('A2 张同学 求助');
+  expect(card.textContent).toContain('求助请求 · A2 张同学');
   expect(card.textContent).toContain('+60 积分');
-  await click(button('接受'));
+  await click(button('接单'));
   expect(helpAPI.accept).toHaveBeenCalledWith('R2');
 });
 
@@ -103,7 +103,7 @@ test('阅读等不能举手的活动不显示按钮，但别人的求助照样�
   helpAPI.me.mockResolvedValue(state({ offer: { _id: 'R3', studentName: '李同学', seat: 'C1', activityTitle: '表格', text: '公式', points: 50, expiresAt: Date.now() + 9000, seconds: 15 } }));
   await render({ canRaise: false });
   expect(document.querySelector('.floating-help')).toBeNull();
-  expect(document.querySelector('.help-offer').textContent).toContain('C1 李同学 求助');
+  expect(document.querySelector('.help-offer').textContent).toContain('求助请求 · C1 李同学');
 });
 
 test('已经举手时，换到不能举手的活动也能看到状态', async () => {
@@ -112,11 +112,11 @@ test('已经举手时，换到不能举手的活动也能看到状态', async ()
   expect(document.querySelector('.floating-help')).not.toBeNull();
 });
 
-test('帮忙的同学点“帮好了”；求助者在任何页面弹出确认卡片', async () => {
+test('帮忙的同学点“完成协助”；求助者在任何页面弹出确认卡片', async () => {
   helpAPI.me.mockResolvedValue(state({ helping: { _id: 'R4', studentName: '张同学', seat: 'A2', activityTitle: '填充序列', text: '拖不出', points: 50 } }));
   helpAPI.finish.mockResolvedValue({ success: true });
   await render();
-  await click(button('帮好了'));
+  await click(button('完成协助'));
   expect(helpAPI.finish).toHaveBeenCalledWith('R4');
 
   await act(async () => root.unmount());
@@ -125,8 +125,8 @@ test('帮忙的同学点“帮好了”；求助者在任何页面弹出确认�
   helpAPI.resolve.mockResolvedValue({ success: true });
   await act(async () => { root.render(<HelpProvider><div>游戏中心</div></HelpProvider>); });
   await flush();
-  expect(document.querySelector('.help-cards').textContent).toContain('B2 王同学 说帮好了');
-  await click(button('解决了'));
+  expect(document.querySelector('.help-cards').textContent).toContain('B2 王同学 已完成协助，请确认');
+  await click(button('已解决'));
   expect(helpAPI.resolve).toHaveBeenCalledWith('R4', true);
 });
 
@@ -138,22 +138,17 @@ test('不在课时页（如游戏中心）也能收到派单并接受', async ()
   await flush();
   expect(helpAPI.me).toHaveBeenCalledWith(true);
   expect(document.querySelector('.help-offer').textContent).toContain('+55 积分');
-  await click(button('接受'));
+  await click(button('接单'));
   expect(helpAPI.accept).toHaveBeenCalledWith('R5');
   focus.mockRestore();
 });
 
-test('显示本节课还能举手几次，用完后不能再举手', async () => {
-  helpAPI.me.mockResolvedValue(state({ left: 2 }));
+test('不向学生显示剩余举手次数', async () => {
+  helpAPI.me.mockResolvedValue(state({ left: 0 }));
   await render();
   await click(document.querySelector('.floating-help-btn'));
-  expect(document.querySelector('.help-panel').textContent).toContain('还能举手 2 次');
-
-  helpAPI.me.mockResolvedValue(state({ left: 0 }));
-  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
-  await flush();
-  expect(document.querySelector('.help-panel').textContent).toContain('举手次数用完了');
-  expect(button('举手')).toBeUndefined();
+  expect(document.querySelector('.help-panel').textContent).not.toContain('次');
+  expect(button('提交求助')).toBeTruthy();
 });
 
 test('不是老师选的活动类型时不显示举手按钮', async () => {

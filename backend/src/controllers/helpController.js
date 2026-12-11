@@ -64,6 +64,7 @@ function teacherView(r) {
     helperSeat: r.helperSeat,
     helperBasis: r.helperBasis,
     points: r.points,
+    overLimit: !!r.overLimit,
     declined: (r.offers || []).filter(o => o.result === 'declined' || o.result === 'timeout').length,
     createdAt: ms(r.createdAt),
     acceptedAt: ms(r.acceptedAt),
@@ -101,7 +102,7 @@ const canRaise = cls => !!(cls && cls.isInClass && cls.settings.enabled);
  * @param {Array} active 本班进行中的求助
  * @param {Array} recent 这位同学最近 30 分钟有积分结果的帮忙
  */
-function studentState({ uid, cls, active, now, recent = [], left = null }) {
+function studentState({ uid, cls, active, now, recent = [] }) {
   const enabled = canRaise(cls);
   const mine = active.find(r => sameId(r.student, uid)) || null;
   const offer = active.find(r => r.status === 'open' && r.offer && sameId(r.offer.helper, uid) && ms(r.offer.expiresAt) > now) || null;
@@ -116,7 +117,6 @@ function studentState({ uid, cls, active, now, recent = [], left = null }) {
     enabled,
     peer: enabled && cls.settings.peerEnabled,
     types: cls.settings.types,
-    left,
     mine: mine && {
       _id: mine._id,
       status: mine.status,
@@ -168,12 +168,6 @@ async function recentRewards(helperIds, now = Date.now()) {
   return byHelper;
 }
 
-/** 本节课还能举手几次（不限次数、已经举手或不能举手时为 null） */
-async function leftFor(uid, classId, cls, mine) {
-  if (!canRaise(cls) || mine || !(cls.settings.maxRequests > 0)) return null;
-  return Math.max(0, cls.settings.maxRequests - await dispatch.requestsUsed(uid, classId));
-}
-
 exports.me = async (req, res) => {
   try {
     const side = await studentSide(req, res);
@@ -185,14 +179,12 @@ exports.me = async (req, res) => {
     }
     const now = Date.now();
     const active = await HelpRequest.find({ class: ctx.classId, status: { $in: ACTIVE } }).sort({ createdAt: 1 }).lean();
-    const mine = active.find(r => sameId(r.student, uid)) || null;
     const examsys = require('./examsysController');
-    const [recent, left, examLink] = await Promise.all([
+    const [recent, examLink] = await Promise.all([
       recentRewards([uid], now),
-      leftFor(uid, ctx.classId, cls, mine),
       examsys._internal.examLinkForStudent(uid, ctx.classId)
     ]);
-    res.json({ success: true, ...studentState({ uid, cls, active, now, recent: recent.get(uid) || [], left }), examLink });
+    res.json({ success: true, ...studentState({ uid, cls, active, now, recent: recent.get(uid) || [] }), examLink });
   } catch (error) {
     logger.error('获取举手状态失败', { error: error.message });
     fail(res, 500, '获取举手状态失败');
@@ -224,22 +216,23 @@ exports.create = async (req, res) => {
     const side = await studentSide(req, res);
     if (!side) return;
     const { uid, ctx, cls } = side;
-    if (!canRaise(cls)) return fail(res, 403, cls.isInClass ? '老师暂停了举手' : '上课时才能举手');
+    if (!canRaise(cls)) return fail(res, 403, cls.isInClass ? '求助功能已关闭' : '上课期间才能求助');
     const { lessonId, activityId } = req.body || {};
     const text = cleanText(req.body?.text);
-    if (!text) return fail(res, 400, '说说卡在哪里');
+    if (!text) return fail(res, 400, '请输入问题描述');
     if (text.length > 50) return fail(res, 400, '最多 50 个字');
     if (!validId(lessonId) || !activityId) return fail(res, 400, '请先打开一个活动');
 
     const existing = await HelpRequest.findOne({ student: uid, status: { $in: ACTIVE } }).lean();
-    if (existing) return fail(res, 409, '你已经举手了');
+    if (existing) return fail(res, 409, '已有进行中的求助');
 
     const lesson = await dispatch.lessonOf(lessonId);
     const activity = dispatch.activityOf(lesson, activityId);
     if (!lesson || !activity) return fail(res, 404, '活动不存在');
-    if (!queue.helpAllowed(activity, cls.settings.types)) return fail(res, 400, '这个活动不能举手');
+    if (!queue.helpAllowed(activity, cls.settings.types)) return fail(res, 400, '该活动不支持求助');
+    // 超过每节课举手次数：照常举手，但只给老师、不派给同学（不告诉学生）
     const max = cls.settings.maxRequests;
-    if (max > 0 && await dispatch.requestsUsed(uid, ctx.classId) >= max) return fail(res, 403, `本节课已举手 ${max} 次`);
+    const overLimit = max > 0 && await dispatch.requestsUsed(uid, ctx.classId) >= max;
 
     const students = await dispatch.rosterOf(ctx.classId);
     const me = students.get(uid) || {};
@@ -255,10 +248,11 @@ exports.create = async (req, res) => {
       studentName: me.name || ctx.name,
       seat: me.seat || '',
       text,
-      tag: queue.tagFor(text, examples)
+      tag: queue.tagFor(text, examples),
+      overLimit
     });
     await dispatch.advance(ctx.classId, { force: true });
-    res.json({ success: true, id: doc._id, peer: cls.settings.peerEnabled && dispatch.peerAllowed(activity) });
+    res.json({ success: true, id: doc._id, peer: !overLimit && cls.settings.peerEnabled && dispatch.peerAllowed(activity) });
   } catch (error) {
     logger.error('举手失败', { error: error.message });
     fail(res, 500, '举手失败');
@@ -336,7 +330,7 @@ exports.accept = async (req, res) => {
     const uid = await ownRequest(req, res);
     if (!uid) return;
     const r = await HelpRequest.findOne({ _id: req.params.id, status: 'open', 'offer.helper': uid }).lean();
-    if (!r || ms(r.offer.expiresAt) <= Date.now()) return fail(res, 409, '已经超时了');
+    if (!r || ms(r.offer.expiresAt) <= Date.now()) return fail(res, 409, '请求已超时');
     const now = new Date();
     const updated = await HelpRequest.updateOne(
       { _id: r._id, status: 'open', 'offer.helper': uid, 'offer.expiresAt': { $gt: now } },
@@ -354,7 +348,7 @@ exports.accept = async (req, res) => {
         $push: { offers: { helper: uid, basis: r.offer.basis, points: r.offer.points, at: now, result: 'accepted' } }
       }
     );
-    if (!updated.modifiedCount) return fail(res, 409, '已经超时了');
+    if (!updated.modifiedCount) return fail(res, 409, '请求已超时');
     res.json({ success: true });
   } catch (error) {
     logger.error('接受派单失败', { error: error.message });
@@ -750,3 +744,25 @@ exports.revoke = async (req, res) => {
 
 // 考试系统联动（examsysController）共用
 exports._internal = { studentState, recentRewards, canRaise, teacherView };
+
+/** 举手统计：GET /api/help/class/:classId/stats?days=1|7|30|120 */
+exports.stats = async (req, res) => {
+  try {
+    const cls = await teacherClass(req, res, req.params.classId);
+    if (!cls) return;
+    const days = [1, 7, 30, 120].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
+    const since = startOfToday();
+    since.setDate(since.getDate() - (days - 1));
+    const [requests, roster] = await Promise.all([
+      HelpRequest.find({ class: cls._id, createdAt: { $gte: since } })
+        .select('student studentName seat status helper helperName helperSeat offers.helper offers.result createdAt acceptedAt takenAt closedAt tag reward overLimit')
+        .limit(20000).lean(),
+      dispatch.rosterOf(cls._id)
+    ]);
+    const { helpStats } = require('../services/helpStats');
+    res.json({ success: true, days, since, settings: queue.normalizeSettings(cls.helpSettings), ...helpStats(requests, roster) });
+  } catch (error) {
+    logger.error('获取举手统计失败', { error: error.message });
+    fail(res, 500, '获取举手统计失败');
+  }
+};

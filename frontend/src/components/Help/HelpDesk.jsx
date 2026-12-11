@@ -69,9 +69,9 @@ export function HelpProvider({ children }) {
         const key = `${r._id}:${r.state}`;
         if (seenRef.current.has(key)) continue;
         seenRef.current.add(key);
-        if (r.state === 'awarded') message.success(`帮助 ${r.studentName} +${r.points} 积分`);
-        else if (r.state === 'pending') message.info(`${r.studentName} 提交后发放 ${r.points} 积分`);
-        else if (r.state === 'void') message.warning(`没有获得积分：${r.reason}`);
+        if (r.state === 'awarded') message.success(`协助 ${r.studentName} 完成，+${r.points} 积分`);
+        else if (r.state === 'pending') message.info(`积分待发放：${r.studentName} 提交后到账 ${r.points} 积分`);
+        else if (r.state === 'void') message.warning(`本次未计积分：${r.reason}`);
       }
       sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seenRef.current].slice(-50)));
     } catch (error) {
@@ -159,15 +159,15 @@ export function HelpProvider({ children }) {
       {offer && (
         <div className="help-card help-offer">
           <div className="help-card-head">
-            <span className="help-card-title">{seatName(offer.seat, offer.studentName)} 求助</span>
+            <span className="help-card-title">求助请求 · {seatName(offer.seat, offer.studentName)}</span>
             <span className="help-points">+{offer.points} 积分</span>
           </div>
           <div className="help-card-sub">{offer.activityTitle}</div>
           <div className="help-card-text">{offer.text}</div>
           <Progress percent={Math.round((remaining / total) * 100)} showInfo={false} size="small" strokeColor="#fa8c16" />
           <div className="help-card-actions">
-            <Button onClick={() => act(() => helpAPI.decline(offer._id))} disabled={busy}>忙</Button>
-            <Button type="primary" onClick={() => act(() => helpAPI.accept(offer._id), '去帮忙吧')} loading={busy}>接受</Button>
+            <Button onClick={() => act(() => helpAPI.decline(offer._id))} disabled={busy}>暂不接单</Button>
+            <Button type="primary" onClick={() => act(() => helpAPI.accept(offer._id), '已接单')} loading={busy}>接单</Button>
           </div>
         </div>
       )}
@@ -175,28 +175,28 @@ export function HelpProvider({ children }) {
       {helping && !offer && (
         <div className="help-card help-helping">
           <div className="help-card-head">
-            <span className="help-card-title">去帮 {seatName(helping.seat, helping.studentName)}</span>
-            <Tooltip title="对方点“解决了”（或你点“帮好了”后 2 分钟没回应），并在举手后提交这个活动，才发放">
+            <span className="help-card-title">协助中 · {seatName(helping.seat, helping.studentName)}</span>
+            <Tooltip title="对方确认已解决（或你点“完成协助”后 2 分钟未回应），且举手后提交了这个活动，积分到账">
               <span className="help-points">+{helping.points} 积分</span>
             </Tooltip>
           </div>
           <div className="help-card-text">{helping.text}</div>
           <div className="help-card-actions">
-            <Tooltip title="请其他同学来帮">
-              <Button size="small" onClick={() => act(() => helpAPI.abandon(helping._id))} disabled={busy}>帮不了</Button>
+            <Tooltip title="交给其他同学或老师">
+              <Button size="small" onClick={() => act(() => helpAPI.abandon(helping._id))} disabled={busy}>转交他人</Button>
             </Tooltip>
-            <Button size="small" type="primary" onClick={() => act(() => helpAPI.finish(helping._id), '等对方确认')} loading={busy}>帮好了</Button>
+            <Button size="small" type="primary" onClick={() => act(() => helpAPI.finish(helping._id), '已提交，等待对方确认')} loading={busy}>完成协助</Button>
           </div>
         </div>
       )}
 
       {mine?.status === 'helping' && mine.helperDone && (
         <div className="help-card help-helping">
-          <div className="help-card-title">{seatName(mine.helperSeat, mine.helperName)} 说帮好了</div>
+          <div className="help-card-title">{seatName(mine.helperSeat, mine.helperName)} 已完成协助，请确认</div>
           <div className="help-card-text">{mine.text}</div>
           <div className="help-card-actions">
-            <Button size="small" onClick={() => act(() => helpAPI.resolve(mine._id, false))} disabled={busy}>没解决</Button>
-            <Button size="small" type="primary" onClick={() => act(() => helpAPI.resolve(mine._id, true))} loading={busy}>解决了</Button>
+            <Button size="small" onClick={() => act(() => helpAPI.resolve(mine._id, false))} disabled={busy}>未解决</Button>
+            <Button size="small" type="primary" onClick={() => act(() => helpAPI.resolve(mine._id, true))} loading={busy}>已解决</Button>
           </div>
         </div>
       )}

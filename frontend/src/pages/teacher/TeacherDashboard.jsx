@@ -15,6 +15,7 @@ import TeacherHtmlGallery from './TeacherHtmlGallery';
 import AiToolManagement from './AiToolManagement';
 import AiUsagePage from './AiUsagePage';
 import HelpSettings from '../../components/Classroom/HelpSettings';
+import HelpStats from '../../components/Classroom/HelpStats';
 import DashboardWelcome from './components/DashboardWelcome';
 import UserManual from './components/UserManual';
 import ClassManagement from '../../components/Class/ClassManagement';
@@ -164,6 +165,7 @@ const TeacherDashboard = () => {
       children: [
         { key: 'class', label: '班级管理' },
         { key: 'help-settings', label: '举手设置' },
+        { key: 'help-stats', label: '举手统计' },
         { key: 'classroom-layout', label: '机房管理' },
       ],
     },
@@ -247,6 +249,8 @@ const TeacherDashboard = () => {
         return <AiUsagePage />;
       case 'help-settings':
         return <HelpSettings />;
+      case 'help-stats':
+        return <HelpStats />;
       case 'manual':
         return <UserManual />;
       default:
