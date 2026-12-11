@@ -22,6 +22,7 @@ import ResourceList from './lesson/ResourceList';
 import { useResourceDownload, useResourcePreview } from './lesson/ResourcePreview';
 import PracticeSubmission, { PracticeScoreTag } from './lesson/PracticeSubmission';
 import TypingActivity from './lesson/TypingActivity';
+import ExamsysActivity from './lesson/ExamsysActivity';
 import SpreadsheetActivity from './lesson/SpreadsheetActivity';
 import FlowchartActivity from './lesson/FlowchartActivity';
 import QuizTeachPanel, { quizIdOf } from './lesson/QuizTeachPanel';
@@ -245,6 +246,8 @@ const LessonDetail = ({ lessonId, courseId: routeCourseId, unitId: routeUnitId, 
             onSubmitSuccess={refreshProgress}
           />
         );
+      case 'examsys':
+        return <ExamsysActivity key={activity._id} lessonId={lessonId} activity={activity} onResult={refreshProgress} />;
       default:
         return null;
     }

@@ -18,7 +18,7 @@ const offerSchema = new mongoose.Schema({
   helper: { type: ObjectId, ref: 'User', required: true },
   helperName: { type: String, default: '' },
   helperSeat: { type: String, default: '' },
-  basis: { type: String, enum: ['done', 'grade'], required: true }, // done=已完成本活动；grade=平日成绩 A/A+
+  basis: { type: String, enum: ['point', 'done', 'grade'], required: true }, // point=已通过求助的评分点；done=已完成本活动；grade=平日成绩 A/A+
   points: { type: Number, default: 0 },
   at: { type: Date, default: Date.now },
   expiresAt: { type: Date, required: true }
@@ -37,8 +37,9 @@ const helpRequestSchema = new mongoose.Schema({
   // 课时活动（lesson + activityId），或考试系统练习（practice；activityId 为练习的 id）
   lesson: { type: ObjectId, ref: 'Lesson', default: null, required() { return !this.practice; } },
   practice: { type: ObjectId, ref: 'ExamPractice', default: null },
-  scoreAt: { type: Number, default: null },
-  overLimit: { type: Boolean, default: false }, // 超过每节课举手次数：只给老师，不派给同学 // 考试系统练习：举手时的最高得分（之后分数提高了才发积分）
+  scoreAt: { type: Number, default: null },     // 考试系统练习：举手时的最高得分（之后分数提高了才发积分）
+  point: { type: String, default: '' },         // 考试系统练习：学生选的没得分的评分点（优先派给通过了这一点的同学）
+  overLimit: { type: Boolean, default: false }, // 超过每节课举手次数：只给老师，不派给同学
   activityId: { type: String, required: true },
   activityTitle: { type: String, default: '' },
   student: { type: ObjectId, ref: 'User', required: true },

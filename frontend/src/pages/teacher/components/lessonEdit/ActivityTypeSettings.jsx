@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Form,
   Input,
@@ -26,6 +26,7 @@ import AssetPanel from '../../../../components/HtmlEditor/AssetPanel';
 import LazyCodeEditor from '../../../../components/Python/LazyCodeEditor';
 import { SettingsSection, HowItWorks } from './SettingsSection';
 import { renderBlanksForPreview, wrapAsBlank } from './lessonEditHelpers';
+import { helpAPI } from '../../../../services/api';
 
 const { Text } = Typography;
 
@@ -464,6 +465,51 @@ const PythonSettings = () => (
   </SettingsSection>
 );
 
+// 考试系统练习：选择考试系统里的试卷（考试系统教师端连接平台后同步过来）
+const ExamsysSettings = () => {
+  const form = Form.useFormInstance();
+  const [papers, setPapers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    helpAPI.examPapers()
+      .then(res => { if (alive) setPapers(res?.papers || []); })
+      .catch(() => {})
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, []);
+  const current = form.getFieldValue(['examsysSettings', 'paperKey']);
+  const options = papers.map(p => ({ value: p.key, label: p.title }));
+  if (current && !papers.some(p => p.key === current)) {
+    options.unshift({ value: current, label: form.getFieldValue(['examsysSettings', 'paperTitle']) || current });
+  }
+  return (
+    <SettingsSection title="考试系统练习设置">
+      <Form.Item
+        name={['examsysSettings', 'paperKey']}
+        label="试卷"
+        rules={[{ required: true, message: '请选择试卷' }]}
+        extra={!loading && !papers.length ? '考试系统教师端连接平台后，这里会列出试卷' : undefined}
+      >
+        <Select
+          placeholder="选择考试系统中的试卷"
+          loading={loading}
+          showSearch
+          optionFilterProp="label"
+          options={options}
+          onChange={(value, option) => form.setFieldValue(['examsysSettings', 'paperTitle'], option?.label || '')}
+        />
+      </Form.Item>
+      <Form.Item name={['examsysSettings', 'paperTitle']} hidden><Input /></Form.Item>
+      <HowItWorks items={[
+        '老师在考试系统中开始这张试卷后，学生才能在课时页点“打开考试系统”，自动登录',
+        '交卷成绩计入平日成绩：操作题单独一项，选择判断题按测验算，打字题按打字算，每项最高 10 分',
+        '积分与测验一致：每个题型按最好一次的得分率给分，成绩提高时补发差额'
+      ]} />
+    </SettingsSection>
+  );
+};
+
 // 课时编辑：按活动类型显示的设置项。活动说明统一在上方的“活动说明”中填写（保存在 content），这里只放各类型自己的设置。
 // 新增活动类型时：在 utils/activityTypes.js 中加类型和保存规则，在这里加设置组件。
 const SETTINGS_PANELS = {
@@ -474,6 +520,7 @@ const SETTINGS_PANELS = {
   html: HtmlSettings,
   fillblank: FillBlankSettings,
   python: PythonSettings,
+  examsys: ExamsysSettings,
 };
 
 const ActivityTypeSettings = (props) => (

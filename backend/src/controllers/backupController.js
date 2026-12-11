@@ -22,6 +22,8 @@ const ScheduleSlot = require('../models/ScheduleSlot');
 const ScheduleAdjustment = require('../models/ScheduleAdjustment');
 const LessonSession = require('../models/LessonSession');
 const TypingRecord = require('../models/TypingRecord');
+const ExamResult = require('../models/ExamResult');
+const PointMastery = require('../models/PointMastery');
 const TypingText = require('../models/TypingText');
 const Achievement = require('../models/Achievement');
 const Progress = require('../models/Progress');
@@ -194,6 +196,8 @@ exports.exportBackup = async (req, res) => {
       { model: PythonSubmission, fileName: 'pythonSubmissions.json' },
       { model: Spreadsheet, fileName: 'spreadsheets.json' },
       { model: SpreadsheetSubmission, fileName: 'spreadsheetSubmissions.json' },
+      { model: ExamResult, fileName: 'examResults.json' },
+      { model: PointMastery, fileName: 'pointMastery.json' },
       { model: PracticeSession, fileName: 'practiceSessions.json' },
       { model: UserMessage, fileName: 'userMessages.json' }
     ];
@@ -348,7 +352,7 @@ exports.importBackup = async (req, res) => {
               // 针对Achievement模型特殊处理
               if (Model.modelName === 'Achievement' && item.pointTransactions && Array.isArray(item.pointTransactions)) {
                 // 确保pointTransactions中的type字段有效
-                const validTypes = ['task_completion', 'quiz_reward', 'course_completion', 'shop_purchase', 'system_reward', 'crowdfunding', 'task_completion_revoked', 'quiz_reward_revoked', 'free_practice', 'peer_help', 'peer_help_revoked', 'other'];
+                const validTypes = ['task_completion', 'quiz_reward', 'course_completion', 'shop_purchase', 'system_reward', 'crowdfunding', 'task_completion_revoked', 'quiz_reward_revoked', 'free_practice', 'peer_help', 'peer_help_revoked', 'exam_reward', 'exam_reward_revoked', 'other'];
 
                 item.pointTransactions = item.pointTransactions.map(transaction => {
                   // 如果发现不支持的类型，进行修正
@@ -447,6 +451,8 @@ exports.importBackup = async (req, res) => {
       { model: PythonSubmission, fileName: 'pythonSubmissions.json' },
       { model: Spreadsheet, fileName: 'spreadsheets.json' },
       { model: SpreadsheetSubmission, fileName: 'spreadsheetSubmissions.json' },
+      { model: ExamResult, fileName: 'examResults.json' },
+      { model: PointMastery, fileName: 'pointMastery.json' },
       { model: PracticeSession, fileName: 'practiceSessions.json' },
       { model: UserMessage, fileName: 'userMessages.json' }
     ];
@@ -798,6 +804,8 @@ exports.createBackup = async (req, res) => {
           { model: PythonSubmission, fileName: 'pythonSubmissions.json' },
           { model: Spreadsheet, fileName: 'spreadsheets.json' },
           { model: SpreadsheetSubmission, fileName: 'spreadsheetSubmissions.json' },
+          { model: ExamResult, fileName: 'examResults.json' },
+          { model: PointMastery, fileName: 'pointMastery.json' },
           { model: PracticeSession, fileName: 'practiceSessions.json' },
           { model: UserMessage, fileName: 'userMessages.json' }
         ];

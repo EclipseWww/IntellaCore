@@ -457,17 +457,18 @@ exports.classList = async (req, res) => {
     if (!cls) return;
     await dispatch.advance(cls._id);
     const examsys = require('./examsysController');
-    const [active, closed, examSession] = await Promise.all([
+    const [active, closed, examSession, helped] = await Promise.all([
       HelpRequest.find({ class: cls._id, status: { $in: ACTIVE } }).sort({ createdAt: 1 }).lean(),
       HelpRequest.find({ class: cls._id, status: { $nin: ACTIVE }, createdAt: { $gte: startOfToday() } }).sort({ closedAt: -1 }).limit(200).lean(),
-      examsys._internal.examSessionForClass(cls._id)
+      examsys._internal.examSessionForClass(cls._id),
+      dispatch.helpedMap(cls._id)
     ]);
     res.json({
       success: true,
       now: Date.now(),
       inClass: !!cls.isInClass,
       settings: queue.normalizeSettings(cls.helpSettings),
-      active: active.map(teacherView),
+      active: queue.queueOrder(active, helped).map(r => ({ ...teacherView(r), helped: helped.get(String(r.student)) || 0 })),
       closed: closed.map(teacherView),
       clusters: queue.clusters(active),
       examSession
@@ -764,5 +765,54 @@ exports.stats = async (req, res) => {
   } catch (error) {
     logger.error('获取举手统计失败', { error: error.message });
     fail(res, 500, '获取举手统计失败');
+  }
+};
+
+/** 评分点掌握情况（考试系统）：按试卷看全班每个评分点的掌握情况 */
+exports.mastery = async (req, res) => {
+  try {
+    const cls = await teacherClass(req, res, req.params.classId);
+    if (!cls) return;
+    const PointMastery = require('../models/PointMastery');
+    const { ExamPractice } = require('../models/ExamPractice');
+    const { summarize } = require('../services/pointMastery');
+    const papers = await PointMastery.aggregate([
+      { $match: { class: cls._id } },
+      { $group: { _id: '$paper', lastAt: { $max: '$lastAt' } } },
+      { $sort: { lastAt: -1 } },
+      { $limit: 100 }
+    ]);
+    const titles = papers.map(p => p._id);
+    const paper = titles.includes(req.query.paper) ? req.query.paper : titles[0] || '';
+    if (!paper) return res.json({ success: true, papers: [], paper: '', points: [], students: [] });
+    const practices = await ExamPractice.find({ class: cls._id, title: paper }).select('_id').lean();
+    const [rows, roster, asked] = await Promise.all([
+      PointMastery.find({ class: cls._id, paper }).select('student point passed lostCount').limit(50000).lean(),
+      dispatch.rosterOf(cls._id),
+      HelpRequest.find({ class: cls._id, practice: { $in: practices.map(p => p._id) } }).select('student tag').limit(20000).lean()
+    ]);
+    res.json({ success: true, papers: titles, paper, ...summarize(rows, roster, asked) });
+  } catch (error) {
+    logger.error('获取掌握情况失败', { error: error.message });
+    fail(res, 500, '获取掌握情况失败');
+  }
+};
+
+/** 学生自己已掌握的评分点（按试卷） */
+exports.myMastery = async (req, res) => {
+  try {
+    if (req.user.role !== 'student') return fail(res, 403, '仅限学生');
+    const PointMastery = require('../models/PointMastery');
+    const rows = await PointMastery.find({ student: userIdOf(req), passed: true })
+      .select('paper point passedAt').sort({ passedAt: -1 }).limit(2000).lean();
+    const papers = new Map();
+    for (const r of rows) {
+      if (!papers.has(r.paper)) papers.set(r.paper, []);
+      papers.get(r.paper).push(r.point);
+    }
+    res.json({ success: true, papers: [...papers.entries()].map(([paper, points]) => ({ paper, points })) });
+  } catch (error) {
+    logger.error('获取已掌握评分点失败', { error: error.message });
+    fail(res, 500, '获取失败');
   }
 };

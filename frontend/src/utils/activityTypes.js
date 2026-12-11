@@ -46,6 +46,11 @@ export const ACTIVITY_TYPES = [
     description: '学生使用在线表格编辑器完成Excel相关任务，支持公式、格式设置等功能。适合电子表格操作练习和数据处理。'
   },
   {
+    value: 'examsys', shortLabel: '考试系统', label: '考试系统练习', color: 'orange',
+    summary: '在考试系统中完成试卷',
+    description: '学生在课时页点“打开考试系统”自动登录，完成考试系统里的一张试卷（需要老师在考试系统中开始这张试卷）。交卷成绩计入平日成绩和积分：操作题单独一项，选择判断题按测验算，打字题按打字算。'
+  },
+  {
     value: 'html', shortLabel: 'HTML', label: 'HTML网页', color: 'volcano',
     summary: '网页代码编写',
     description: '学生在课时页面中编写HTML/CSS/JavaScript代码，右侧实时预览并显示练习提示，提交后教师批阅。适合Web前端开发入门和网页设计学习。'
@@ -63,7 +68,7 @@ const LEGACY_TYPES = Object.fromEntries(LEGACY_ACTIVITY_TYPES.map(type => [type.
 
 // 有自己记录的活动类型；其余活动需要提交文件（requireSubmission）或是 HTML 网页时记录在作业提交中。
 // 与后端 services/lessonProgress.js 的 sourceOf 保持一致。
-const OWN_RECORD_TYPES = new Set(['quiz', 'typing', 'flowchart', 'spreadsheet', 'fillblank', 'python']);
+const OWN_RECORD_TYPES = new Set(['quiz', 'typing', 'flowchart', 'spreadsheet', 'fillblank', 'python', 'examsys']);
 
 /** 学生提交保存在作业提交（AssignmentSubmission）中的活动：需要提交文件的活动、HTML 网页 */
 export const usesAssignmentSubmission = (activity) =>
@@ -96,7 +101,8 @@ export const SETTINGS_KEY = {
   spreadsheet: 'spreadsheetSettings',
   html: 'htmlSettings',
   fillblank: 'fillBlankSettings',
-  python: 'pythonSettings'
+  python: 'pythonSettings',
+  examsys: 'examsysSettings'
 };
 
 /** 内容就是正文的类型（阅读、练习，以及旧的视频、讨论） */
@@ -169,6 +175,10 @@ const SETTINGS_BUILDERS = {
   fillblank: (v = {}) => ({
     content: v.content || '',
     showCorrectAfterSubmit: v.showCorrectAfterSubmit ?? true
+  }),
+  examsys: (v = {}) => ({
+    paperKey: v.paperKey || '',
+    paperTitle: v.paperTitle || ''
   }),
   python: (v = {}) => ({
     starterCode: v.starterCode || '# 在这里编写你的Python代码\n',

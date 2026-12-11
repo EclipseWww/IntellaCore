@@ -160,7 +160,7 @@ const lessonSchema = new mongoose.Schema({
     type: {
       type: String,
       // video、discussion 为旧类型：不能再新建，管理员脚本“统一课时活动”会转为 reading
-      enum: ['video', 'reading', 'quiz', 'practice', 'discussion', 'typing', 'flowchart', 'spreadsheet', 'html', 'fillblank', 'python']
+      enum: ['video', 'reading', 'quiz', 'practice', 'discussion', 'typing', 'flowchart', 'spreadsheet', 'html', 'fillblank', 'python', 'examsys']
     },
     description: String,  // 旧字段：AI 评分提示词，已由 aiPrompt 代替（管理员脚本“统一课时活动”迁移）
     content: String,      // 活动内容 / 活动说明（Markdown）：所有类型统一，学生可见
@@ -270,6 +270,10 @@ const lessonSchema = new mongoose.Schema({
       instructions: String,           // 练习提示（Markdown），学生在编辑器右下方看到
       starterCode: String,            // 初始代码，学生第一次打开时编辑器里的内容
       timeLimit: Number
+    },
+    examsysSettings: {               // 考试系统练习：对应考试系统里的一张试卷
+      paperKey: String,               // 考试系统的试卷编号
+      paperTitle: String              // 试卷名称（考试系统同步过来的）
     },
     fillBlankSettings: {
       instructions: String,           // 活动说明

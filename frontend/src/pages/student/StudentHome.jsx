@@ -16,7 +16,7 @@ import {
 } from '@ant-design/icons';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip, ReferenceLine, ResponsiveContainer } from 'recharts';
 import { useNavigate } from 'react-router-dom';
-import { courseManagementAPI, typingAPI, classAPI } from '../../services/api';
+import { courseManagementAPI, typingAPI, classAPI, helpAPI } from '../../services/api';
 import { useSkin } from '../../theme/skin';
 import SubmissionHistoryModal from '../../components/Course/student/lesson/SubmissionHistoryModal';
 import { useResourceDownload } from '../../components/Course/student/lesson/ResourcePreview';
@@ -414,6 +414,38 @@ const Typing = ({ state, retry, onOpenTyping }) => {
   );
 };
 
+/* ---------- 已掌握（考试系统评分点）：没有记录时不显示 ---------- */
+const MASTERY_PAPERS = 3;
+const Mastery = () => {
+  const [papers, setPapers] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await helpAPI.myMastery();
+        if (alive && res?.success) setPapers(res.papers || []);
+      } catch {
+        // 没有考试系统记录或加载失败时不显示
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+  if (!papers.length) return null;
+  return (
+    <section className="sh-panel" data-testid="sh-mastery">
+      <header className="sh-panel-head"><h3>已掌握</h3></header>
+      <div className="sh-pad">
+        {papers.slice(0, MASTERY_PAPERS).map(p => (
+          <div key={p.paper} className="sh-mastery">
+            <div className="sh-mastery-title">{p.paper}<span className="sh-count">{p.points.length}</span></div>
+            <div>{p.points.map(point => <Tag key={point} className="sh-pass" bordered={false}>{point}</Tag>)}</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+};
+
 /** 首页的提交记录转成作业详情弹窗（与课时页共用）需要的格式 */
 export const toHistorySubmission = (item) => {
   // 后端返回 gradeSource：manual 为教师评分，automatic（旧数据）、ppt_auto、excel_auto 为自动评分
@@ -486,7 +518,10 @@ const StudentHome = ({ onOpenTyping }) => {
       <CourseStrip state={course} retry={retryCourse} />
       <div className="sh-grid">
         <Submissions state={submissions} retry={retrySubmissions} onViewDetail={setDetail} />
-        <Typing state={typing} retry={retryTyping} onOpenTyping={onOpenTyping} />
+        <div className="sh-side">
+          <Typing state={typing} retry={retryTyping} onOpenTyping={onOpenTyping} />
+          <Mastery />
+        </div>
       </div>
       <SubmissionHistoryModal
         open={!!detail}

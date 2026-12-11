@@ -7,7 +7,7 @@ test('score items get lesson and activity titles and are sorted newest first', a
   const controller = load(require.resolve('./analyticsController'), {
     '../models/TypingRecord': {}, '../models/AssignmentSubmission': {}, '../models/QuizSubmission': {},
     '../models/FlowchartSubmission': {}, '../models/PythonSubmission': {}, '../models/FillBlankSubmission': {},
-    '../models/SpreadsheetSubmission': {}, '../models/User': {}, '../utils/semesterUtils': {},
+    '../models/SpreadsheetSubmission': {}, '../services/examResults': {}, '../models/User': {}, '../utils/semesterUtils': {},
     mongoose: { Types: { ObjectId: { isValid: id => /^[0-9a-f]{24}$/.test(id) } } },
     '../models/Lesson': { find: () => ({ select() { return this; }, lean: async () => [{ _id: lessonId, title: '第一课', activities: [{ _id: 'a1', title: '打字热身' }] }] }) }
   });
@@ -28,7 +28,7 @@ test('semester=current is resolved with the server clock, not the student comput
   const controller = load(require.resolve('./analyticsController'), {
     '../models/TypingRecord': {}, '../models/AssignmentSubmission': {}, '../models/QuizSubmission': {},
     '../models/FlowchartSubmission': {}, '../models/PythonSubmission': {}, '../models/FillBlankSubmission': {},
-    '../models/SpreadsheetSubmission': {}, '../models/User': {}, '../models/Lesson': {},
+    '../models/SpreadsheetSubmission': {}, '../services/examResults': {}, '../models/User': {}, '../models/Lesson': {},
     '../utils/semesterUtils': { getCurrentSemester: () => '2026-2027-1' },
     mongoose: { Types: { ObjectId: { isValid: () => true } } }
   });
@@ -50,7 +50,7 @@ test('learning stats are filtered by the same semester range as daily scores', (
   const controller = load(require.resolve('./analyticsController'), {
     '../models/TypingRecord': {}, '../models/AssignmentSubmission': {}, '../models/QuizSubmission': {},
     '../models/FlowchartSubmission': {}, '../models/PythonSubmission': {}, '../models/FillBlankSubmission': {},
-    '../models/SpreadsheetSubmission': {}, '../models/User': {}, '../models/Lesson': {},
+    '../models/SpreadsheetSubmission': {}, '../services/examResults': {}, '../models/User': {}, '../models/Lesson': {},
     '../utils/semesterUtils': {
       getCurrentSemester: () => '2026-2027-1',
       parseSemesterDateRange: s => (s === '2026-2027-1' ? { startDate: start, endDate: end } : { startDate: null, endDate: null })

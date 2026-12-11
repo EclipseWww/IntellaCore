@@ -181,6 +181,7 @@ export function HelpProvider({ children }) {
             </Tooltip>
           </div>
           <div className="help-card-text">{helping.text}</div>
+          <div className="help-card-hint">请对方指出卡在哪一步，讲清思路，由对方自己操作</div>
           <div className="help-card-actions">
             <Tooltip title="交给其他同学或老师">
               <Button size="small" onClick={() => act(() => helpAPI.abandon(helping._id))} disabled={busy}>转交他人</Button>

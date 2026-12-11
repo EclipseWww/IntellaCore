@@ -55,6 +55,7 @@ test('测验和打字考核中不提供 AI', () => {
 test('举手：阅读、视频和只能提交一次的测验、打字考核不能举手', () => {
   expect(canRaiseHelp(reading)).toBe(false);
   expect(canRaiseHelp({ type: 'video', title: '视频' })).toBe(false);
+  expect(canRaiseHelp({ type: 'examsys', title: '考试系统练习' })).toBe(false);
   expect(canRaiseHelp(practice)).toBe(true);
   expect(canRaiseHelp({ type: 'python' })).toBe(true);
   expect(canRaiseHelp(quiz)).toBe(false);

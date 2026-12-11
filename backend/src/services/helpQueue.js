@@ -64,12 +64,13 @@ const GOOD_GRADES = new Set(['A+', 'A']);
 
 /**
  * 给求助者挑选帮忙的同学，按优先顺序返回
- * 1. 座位在 radius 以内、已完成这个活动的同学，近的优先
+ * 1. 座位在 radius 以内、已完成这个活动（或已通过求助的评分点）的同学：
+ *    通过了同一评分点的优先，其次近的优先
  * 2. 附近没有完成的同学时：平日成绩 A+、A 的同学（不限距离），已完成的、近的优先
  *
  * @param {object} p
  * @param {string} p.seat 求助者座位
- * @param {Array} p.candidates [{ id, name, seat, done, grade }] 在线、空闲的同学（不含求助者）
+ * @param {Array} p.candidates [{ id, name, seat, done, match, grade }] 在线、空闲的同学（不含求助者）；match=已通过求助的评分点
  * @param {number} p.radius
  * @returns {Array} [{ ...candidate, basis, distance }]
  */
@@ -78,7 +79,10 @@ function rankHelpers({ seat, candidates = [], radius = DEFAULT_SETTINGS.radius }
   const near = c => radius === 0 || c.distance <= radius;
   const byDistance = (a, b) => a.distance - b.distance || String(a.seat || '').localeCompare(String(b.seat || ''));
 
-  const done = withDistance.filter(c => c.done && near(c)).sort(byDistance).map(c => ({ ...c, basis: 'done' }));
+  const done = withDistance
+    .filter(c => (c.done || c.match) && near(c))
+    .sort((a, b) => (Number(!!b.match) - Number(!!a.match)) || byDistance(a, b))
+    .map(c => ({ ...c, basis: c.match ? 'point' : 'done' }));
   if (done.length) return done;
   return withDistance
     .filter(c => GOOD_GRADES.has(c.grade))
@@ -136,6 +140,7 @@ const isQuizRepeatable = activity => {
  */
 function helpAllowed(activity, types = DEFAULT_SETTINGS.types) {
   if (!activity || !sourceOf(activity)) return false;
+  if (activity.type === 'examsys') return false; // 考试系统练习在考试系统里举手
   if (!types.includes(activity.type)) return false;
   if (activity.type === 'quiz') return isQuizRepeatable(activity);
   if (activity.type === 'typing' && activity.typingSettings && activity.typingSettings.allowOnce) return false;
@@ -155,6 +160,28 @@ function countsTowardLimit(r) {
   const involved = (r.offers && r.offers.length > 0) || !!r.offer || !!r.helper || !!r.takenAt;
   return involved || r.closedBy !== 'student';
 }
+
+// ===== 排队顺序 =====
+const LONG_WAIT_MS = 3 * 60 * 1000;
+
+/**
+ * 求助的处理顺序（派单和老师列表共用）：
+ *   1. 等了 3 分钟以上的，先来先办
+ *   2. 本节课被帮过次数少的在前（第一次举手的同学不用排在常举手的同学后面）
+ *   3. 先来先办
+ * @param {Array} requests 进行中的求助
+ * @param {Map} helped studentId -> 本节课已经得到帮助的次数
+ */
+function queueOrder(requests = [], helped = new Map(), now = Date.now()) {
+  const t = r => new Date(r.createdAt).getTime();
+  const long = r => now - t(r) >= LONG_WAIT_MS;
+  const count = r => helped.get(String(r.student && r.student._id ? r.student._id : r.student)) || 0;
+  return [...requests].sort((a, b) =>
+    (long(b) - long(a)) || (long(a) ? 0 : count(a) - count(b)) || (t(a) - t(b)));
+}
+
+/** 已经得到帮助：同学帮好或老师处理完的 */
+const wasHelped = r => r.status === 'resolved' && (!!r.helper || !!r.takenAt || r.closedBy === 'teacher');
 
 // ===== 标签 =====
 // 按顺序匹配，具体的在前、笼统的在后；关键词一律小写比较
@@ -333,6 +360,9 @@ module.exports = {
   helpAllowed,
   peerAllowed,
   countsTowardLimit,
+  LONG_WAIT_MS,
+  queueOrder,
+  wasHelped,
   keywordTag,
   PRESET_TAGS,
   similarity,

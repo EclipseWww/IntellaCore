@@ -63,6 +63,15 @@
   word-break: break-all;
 }
 
+.help-card-hint {
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #f0f5ff;
+  color: #1d39c4;
+  font-size: 12px;
+}
+
 .help-card-actions {
   display: flex;
   justify-content: flex-end;

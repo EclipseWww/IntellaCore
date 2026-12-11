@@ -7,5 +7,7 @@ const router = express.Router();
 router.get('/ping', examsys.keyAuth, examsys.ping);
 router.post('/sync', examsys.keyAuth, examsys.sync);
 router.post('/bind', examsys.keyAuth, examsys.bind);
+router.post('/papers', examsys.keyAuth, examsys.papers);
+router.post('/redeem', examsys.keyAuth, examsys.redeem);
 
 module.exports = router;

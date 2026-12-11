@@ -37,6 +37,12 @@ describe('保存活动', () => {
     expect(saved.requireSubmission).toBe(false);
     expect(saved.allowedFormats).toEqual([]);
   });
+  test('考试系统练习保存试卷编号和名称，算需要完成的活动', () => {
+    const saved = buildActivityFromForm({ title: '图表', type: 'examsys', examsysSettings: { paperKey: 'e7', paperTitle: '图表练习', extra: 1 } });
+    expect(saved.examsysSettings).toEqual({ paperKey: 'e7', paperTitle: '图表练习' });
+    expect(saved.requireSubmission).toBe(false);
+    expect(isTrackedActivity({ type: 'examsys' })).toBe(true);
+  });
   test('测验设置：不允许多次提交时最多一次', () => {
     const saved = buildActivityFromForm({ title: 'q', type: 'quiz', quizSettings: { quiz: 'z', allowMultipleAttempts: false, maxAttempts: 5 } });
     expect(saved.quizSettings.maxAttempts).toBe(1);

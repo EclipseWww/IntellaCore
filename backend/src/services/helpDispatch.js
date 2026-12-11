@@ -39,9 +39,10 @@ const caches = {
   progress: new Map(), // `${classId}:${lessonId}` -> { at, value }
   period: new Map(),   // classId -> { at, value: 本节课开始时间 }
   grades: new Map(),   // classId -> { at, value: Map(id -> grade), promise }
-  exam: new Map()      // practiceId -> { at, value: { practice, best: Map(id -> { score, at }) } }
+  exam: new Map(),     // practiceId -> { at, value: { practice, best: Map(id -> { score, at }) } }
+  helped: new Map()    // classId -> { at, value: Map(id -> 本节课得到帮助次数) }
 };
-const TTL = { context: 30e3, cls: 5e3, roster: 60e3, lesson: 60e3, progress: 8e3, grades: 30 * 60e3, period: 30e3, exam: 5e3 };
+const TTL = { context: 30e3, cls: 5e3, roster: 60e3, lesson: 60e3, progress: 8e3, grades: 30 * 60e3, period: 30e3, exam: 5e3, helped: 10e3 };
 
 async function cached(name, key, load) {
   const map = caches[name];
@@ -53,6 +54,7 @@ async function cached(name, key, load) {
 }
 
 function invalidateClass(classId) {
+  caches.helped.delete(str(classId));
   caches.cls.delete(str(classId));
 }
 
@@ -106,21 +108,26 @@ function lessonOf(lessonId) {
 
 const activityOf = (lesson, activityId) => (lesson?.activities || []).find(a => sameId(a._id, activityId)) || null;
 
-/** 考试系统练习：每位学生的最高得分和最后一次评分时间 */
+/** 考试系统练习：每位学生的最高得分、最后一次评分时间和通过过的评分点 */
 function examProgress(practiceId) {
   return cached('exam', str(practiceId), async () => {
     const { ExamPractice, ExamAttempt } = require('../models/ExamPractice');
     const practice = await ExamPractice.findById(practiceId).lean();
     const best = new Map();
+    const passed = new Map(); // studentId -> 通过过的评分点
     if (practice) {
-      const rows = await ExamAttempt.find({ practice: practice._id }).select('student score maxScore at').lean();
+      const rows = await ExamAttempt.find({ practice: practice._id }).select('student score maxScore at passed').lean();
       for (const a of rows) {
         const key = str(a.student);
         const cur = best.get(key);
         if (!cur || a.score > cur.score) best.set(key, { score: a.score, maxScore: a.maxScore, at: a.at });
+        if (a.passed && a.passed.length) {
+          if (!passed.has(key)) passed.set(key, new Set());
+          for (const p of a.passed) passed.get(key).add(p);
+        }
       }
     }
-    return { practice, best };
+    return { practice, best, passed };
   });
 }
 
@@ -129,8 +136,12 @@ const examDone = (entry, passPercent) => !!entry && entry.maxScore > 0 && entry.
 /** 求助对应的“任务”：课时活动或考试系统练习。done(id) 这位同学完成了没有 */
 async function taskOf(r, classId, settings) {
   if (r.practice) {
-    const { best } = await examProgress(r.practice);
-    return { peer: true, done: id => examDone(best.get(id), settings.examPass) };
+    const { best, passed } = await examProgress(r.practice);
+    return {
+      peer: true,
+      done: id => examDone(best.get(id), settings.examPass),
+      match: id => !!r.point && !!passed.get(id)?.has(r.point)
+    };
   }
   const lesson = await lessonOf(r.lesson);
   const activity = activityOf(lesson, r.activityId);
@@ -204,7 +215,7 @@ async function runAdvance(classId) {
   }
 
   if (!cls || !cls.isInClass || !cls.settings.enabled || !cls.settings.peerEnabled) return;
-  const pending = active.filter(r => r.status === 'open' && !r.offer);
+  const pending = queue.queueOrder(active.filter(r => r.status === 'open' && !r.offer), await helpedMap(classId), now);
   if (!pending.length) return;
 
   const busy = new Set();
@@ -236,7 +247,8 @@ async function runAdvance(classId) {
       id,
       name: students.get(id).name,
       seat: students.get(id).seat,
-      done: task.done(id)
+      done: task.done(id),
+      match: task.match ? task.match(id) : false
     }));
     let ranked = queue.rankHelpers({ seat: r.seat, candidates, radius: settings.radius });
     if (!ranked.length) {
@@ -337,6 +349,20 @@ async function requestsUsedMap(classId) {
     used.set(str(r.student), (used.get(str(r.student)) || 0) + 1);
   }
   return used;
+}
+
+/** 本节课全班每人已经得到帮助几次：studentId -> 次数（排队时少的优先） */
+function helpedMap(classId) {
+  return cached('helped', str(classId), async () => {
+    const since = await periodStart(classId);
+    const list = await HelpRequest.find({ class: classId, status: 'resolved', createdAt: { $gte: since } })
+      .select('student status helper takenAt closedBy').lean();
+    const helped = new Map();
+    for (const r of list) {
+      if (queue.wasHelped(r)) helped.set(str(r.student), (helped.get(str(r.student)) || 0) + 1);
+    }
+    return helped;
+  });
 }
 
 // ===== 积分 =====
@@ -472,6 +498,7 @@ module.exports = {
   periodStart,
   requestsUsed,
   requestsUsedMap,
+  helpedMap,
   settle,
   revoke,
   sweep,

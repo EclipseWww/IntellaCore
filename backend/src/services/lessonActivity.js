@@ -11,9 +11,10 @@ const PythonSubmission = require('../models/PythonSubmission');
 const FillBlankSubmission = require('../models/FillBlankSubmission');
 const SpreadsheetSubmission = require('../models/SpreadsheetSubmission');
 const HtmlProject = require('../models/HtmlProject');
+const ExamResult = require('../models/ExamResult');
 
 // 会产生提交记录、可以据此判断的活动类型
-const TRACKABLE_TYPES = new Set(['quiz', 'typing', 'flowchart', 'spreadsheet', 'html', 'fillblank', 'python']);
+const TRACKABLE_TYPES = new Set(['quiz', 'typing', 'flowchart', 'spreadsheet', 'html', 'fillblank', 'python', 'examsys']);
 
 const isLessonTrackable = (lesson) =>
   !!lesson && (lesson.activities || []).some(a => TRACKABLE_TYPES.has(a.type) || a.requireSubmission);
@@ -26,7 +27,8 @@ const SOURCES = [
   { model: PythonSubmission, student: 'studentId', lesson: 'lessonId', times: ['createdAt', 'submittedAt'], extra: { status: 'submitted' } },
   { model: FillBlankSubmission, student: 'studentId', lesson: 'lessonId', times: ['createdAt', 'submittedAt'], extra: { status: { $ne: 'draft' } } },
   { model: SpreadsheetSubmission, student: 'userId', lesson: 'lessonId', times: ['createdAt', 'submittedAt'], extra: { status: { $ne: 'draft' } } },
-  { model: HtmlProject, student: 'creator', lesson: 'linkedAssignment.lesson', times: ['linkedAssignment.submittedAt'], extra: {} }
+  { model: HtmlProject, student: 'creator', lesson: 'linkedAssignment.lesson', times: ['linkedAssignment.submittedAt'], extra: {} },
+  { model: ExamResult, student: 'student', lesson: 'lesson', times: ['submittedAt'], extra: {} }
 ];
 
 const pick = (doc, path) => path.split('.').reduce((v, k) => (v == null ? v : v[k]), doc);

@@ -12,11 +12,19 @@
  *   GET  /api/examsys/ping   检查密钥，返回教师姓名和正在上课的班级
  *   POST /api/examsys/sync   { session: { key, title, maxScore, previewOnly? }, clients: [...], scores: [...], actions: [...] }
  *   POST /api/examsys/bind   { classId, identityKey, examName, examNumber, ip, studentId } 手动关联/解除关联
+ *   POST /api/examsys/papers { papers: [{ key, title }] } 试卷列表（课时里添加“考试系统练习”时选择）
+ *   POST /api/examsys/redeem { ticket } 学生从平台一键打开考试系统时，用凭证换取学生身份
+ *
+ * 交卷成绩（scores[].kind = 'submit'）对应到课时里的“考试系统练习”活动，计入平日成绩和积分（services/examResults）。
  */
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const ExamLink = require('../models/ExamLink');
 const { ExamPractice, ExamAttempt, ExamBinding } = require('../models/ExamPractice');
+const { recordAttempt } = require('../services/pointMastery');
+const examResults = require('../services/examResults');
+const ExamTicket = require('../models/ExamTicket');
+const ExamResult = require('../models/ExamResult');
 const HelpRequest = require('../models/HelpRequest');
 const Class = require('../models/Class');
 const User = require('../models/User');
@@ -243,10 +251,10 @@ async function practiceFor(teacher, classId, session) {
   if (hit && Date.now() - hit.at < 15e3 && hit.title === session.title) return hit;
   const doc = await ExamPractice.findOneAndUpdate(
     { teacher: teacher._id, sessionKey: session.key, class: classId },
-    { $set: { title: session.title, maxScore: session.maxScore, lastSyncAt: new Date() } },
+    { $set: { title: session.title, paperKey: session.paperKey || '', maxScore: session.maxScore, lastSyncAt: new Date() } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   ).lean();
-  const value = { at: Date.now(), id: str(doc._id), title: doc.title, linksSig: hit?.linksSig || '' };
+  const value = { at: Date.now(), id: str(doc._id), title: doc.title, paperKey: doc.paperKey || '', linksSig: hit?.linksSig || '' };
   practiceCache.set(key, value);
   return value;
 }
@@ -382,7 +390,15 @@ async function runAs(handler, uid, id, body) {
   return { ok: status < 400 && payload?.success !== false, message: payload?.message || '' };
 }
 
-const cleanLost = list => (Array.isArray(list) ? list : []).map(cleanText).filter(Boolean).slice(0, 20).map(t => t.slice(0, 60));
+const cleanLost = (list, max = 20) => (Array.isArray(list) ? list : []).map(cleanText).filter(Boolean).slice(0, max).map(t => t.slice(0, 60));
+const PART_KINDS = ['operation', 'objective', 'typing'];
+/** 分题型得分 [{ kind, score, maxScore }]；没有时为 undefined */
+const cleanParts = list => {
+  const parts = (Array.isArray(list) ? list : [])
+    .filter(p => p && PART_KINDS.includes(p.kind) && Number(p.maxScore) > 0)
+    .map(p => ({ kind: p.kind, score: Math.max(0, Number(p.score) || 0), maxScore: Number(p.maxScore) }));
+  return parts.length ? parts : undefined;
+};
 
 /** 在考试系统里举手 */
 async function raise({ uid, cls, classId, practice, students, action, usedMap }) {
@@ -410,6 +426,7 @@ async function raise({ uid, cls, classId, practice, students, action, usedMap })
     seat: me.seat || '',
     text,
     tag: queue.tagFor(text, examples, lost[0] || ''),
+    point: lost[0] || '',
     scoreAt: best.has(uid) ? best.get(uid).score : null,
     overLimit
   });
@@ -427,6 +444,7 @@ exports.sync = async (req, res) => {
     const session = {
       key: cleanText(body.session?.key).slice(0, 100),
       title: cleanText(body.session?.title).slice(0, 100) || '考试系统练习',
+      paperKey: cleanText(body.session?.paperKey).slice(0, 100),
       maxScore: Math.max(0, Number(body.session?.maxScore) || 0)
     };
     if (!previewOnly && !session.key) return fail(res, 400, '缺少场次');
@@ -476,8 +494,24 @@ exports.sync = async (req, res) => {
         score,
         maxScore: Math.max(0, Number(s.maxScore) || session.maxScore),
         kind: s.kind === 'submit' ? 'submit' : 'preview',
-        lost: cleanLost(s.lost)
+        lost: cleanLost(s.lost),
+        passed: cleanLost(s.passed, 60),
+        parts: cleanParts(s.parts)
       });
+      await recordAttempt({ classId, student: uid, paper: practice.title, passed: cleanLost(s.passed, 60), lost: cleanLost(s.lost) })
+        .catch(error => logger.error('记录评分点掌握情况失败', { error: error.message }));
+      if (s.kind === 'submit') {
+        await examResults.recordSubmit({
+          student: uid,
+          classId,
+          practice: practice.id,
+          paperKey: practice.paperKey,
+          paperTitle: practice.title,
+          score,
+          maxScore: Math.max(0, Number(s.maxScore) || session.maxScore),
+          parts: cleanParts(s.parts)
+        }).catch(error => logger.error('记录考试系统练习成绩失败', { error: error.message }));
+      }
       scored = true;
       const pending = await HelpRequest.find({ practice: practice.id, student: uid, 'reward.state': 'pending' }).lean();
       for (const r of pending) await dispatch.settle(r).catch(error => logger.error('结算互助积分失败', { error: error.message }));
@@ -626,6 +660,138 @@ exports.bind = async (req, res) => {
   } catch (error) {
     logger.error('保存考试系统账号关联失败', { error: error.message });
     fail(res, 500, '保存失败');
+  }
+};
+
+// ===== 试卷列表与一键打开考试系统 =====
+const cleanPapers = list => {
+  const seen = new Set();
+  const out = [];
+  for (const p of Array.isArray(list) ? list : []) {
+    const key = cleanText(p && p.key).slice(0, 100);
+    const title = cleanText(p && p.title).slice(0, 100);
+    if (!key || !title || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, title });
+    if (out.length >= 500) break;
+  }
+  return out;
+};
+
+/** 考试系统教师端同步试卷列表（课时里添加“考试系统练习”时选择） */
+exports.papers = async (req, res) => {
+  try {
+    const papers = cleanPapers(req.body && req.body.papers);
+    await ExamLink.updateOne({ teacher: req.examTeacher._id }, { $set: { papers, papersAt: new Date() } });
+    res.json({ success: true, count: papers.length });
+  } catch (error) {
+    logger.error('同步考试系统试卷失败', { error: error.message });
+    fail(res, 500, '同步试卷失败');
+  }
+};
+
+/** 教师：考试系统里的试卷（课时编辑选择用） */
+exports.teacherPapers = async (req, res) => {
+  try {
+    if (!teacherOnly(req, res)) return;
+    const link = await ExamLink.findOne({ teacher: teacherIdOf(req) }).select('papers papersAt').lean();
+    res.json({ success: true, papers: link?.papers || [], papersAt: link?.papersAt || null });
+  } catch (error) {
+    logger.error('获取考试系统试卷失败', { error: error.message });
+    fail(res, 500, '获取试卷失败');
+  }
+};
+
+const RUNNING_MS = 30e3;
+const TICKET_MS = 2 * 60 * 1000;
+
+/** 学生课时页的考试系统练习活动：本班考试系统是否正在进行这张试卷 */
+async function examActivityContext(req, res) {
+  if (req.user.role !== 'student') {
+    fail(res, 403, '仅限学生');
+    return null;
+  }
+  const uid = str(req.user._id || req.user.id);
+  if (!mongoose.isValidObjectId(req.params.lessonId)) {
+    fail(res, 404, '活动不存在');
+    return null;
+  }
+  const lesson = await dispatch.lessonOf(req.params.lessonId);
+  const activity = dispatch.activityOf(lesson, req.params.activityId);
+  if (!activity || activity.type !== 'examsys' || activity.isPublished === false) {
+    fail(res, 404, '活动不存在');
+    return null;
+  }
+  const paperKey = activity.examsysSettings?.paperKey || '';
+  const { classId } = await dispatch.studentContext(uid);
+  const cls = classId ? await dispatch.classInfo(classId) : null;
+  const practice = cls && cls.isInClass && paperKey
+    ? await ExamPractice.findOne({ class: classId, paperKey, lastSyncAt: { $gte: new Date(Date.now() - RUNNING_MS) } })
+      .sort({ lastSyncAt: -1 }).select('teacher title').lean()
+    : null;
+  return { uid, lesson, activity, paperKey, classId, practice };
+}
+
+exports.activityStatus = async (req, res) => {
+  try {
+    const ctx = await examActivityContext(req, res);
+    if (!ctx) return;
+    const results = await ExamResult.find({ student: ctx.uid, lesson: ctx.lesson._id, activityId: str(ctx.activity._id) })
+      .select('score maxScore parts submittedAt').lean();
+    res.json({
+      success: true,
+      paperTitle: ctx.activity.examsysSettings?.paperTitle || '',
+      running: !!ctx.practice,
+      result: examResults.summaryOf(results)
+    });
+  } catch (error) {
+    logger.error('获取考试系统练习状态失败', { error: error.message });
+    fail(res, 500, '获取状态失败');
+  }
+};
+
+/** 学生点“打开考试系统”：生成 2 分钟内有效的登录凭证，浏览器用 itexam:// 打开考试系统学生端 */
+exports.launch = async (req, res) => {
+  try {
+    const ctx = await examActivityContext(req, res);
+    if (!ctx) return;
+    if (!ctx.practice) return fail(res, 409, '老师还没有在考试系统中开始这张试卷');
+    const token = crypto.randomBytes(18).toString('base64url');
+    await ExamTicket.create({
+      tokenHash: hashKey(token),
+      student: ctx.uid,
+      class: ctx.classId,
+      teacher: ctx.practice.teacher,
+      lesson: ctx.lesson._id,
+      activityId: str(ctx.activity._id),
+      paperKey: ctx.paperKey,
+      expiresAt: new Date(Date.now() + TICKET_MS)
+    });
+    res.json({ success: true, url: `itexam://login?t=${token}`, expiresIn: TICKET_MS / 1000 });
+  } catch (error) {
+    logger.error('生成考试系统登录凭证失败', { error: error.message });
+    fail(res, 500, '打开考试系统失败');
+  }
+};
+
+/** 考试系统教师端用学生交来的凭证换取学生身份（只能用一次，只能是这位教师的班级） */
+exports.redeem = async (req, res) => {
+  try {
+    const token = String((req.body && req.body.ticket) || '').trim();
+    if (!token) return fail(res, 400, '缺少凭证');
+    const now = new Date();
+    const ticket = await ExamTicket.findOneAndUpdate(
+      { tokenHash: hashKey(token), teacher: req.examTeacher._id, usedAt: null, expiresAt: { $gt: now } },
+      { $set: { usedAt: now } },
+      { new: true }
+    ).lean();
+    if (!ticket) return fail(res, 404, '凭证无效或已过期，请在平台上重新打开');
+    const user = await User.findById(ticket.student).select('name username seatNumber').lean();
+    if (!user) return fail(res, 404, '学生不存在');
+    res.json({ success: true, name: user.name || '', username: user.username || '', seat: user.seatNumber || '', paperKey: ticket.paperKey });
+  } catch (error) {
+    logger.error('考试系统凭证登录失败', { error: error.message });
+    fail(res, 500, '凭证登录失败');
   }
 };
 

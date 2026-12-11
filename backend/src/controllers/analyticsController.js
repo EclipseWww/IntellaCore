@@ -9,6 +9,7 @@ const SpreadsheetSubmission = require('../models/SpreadsheetSubmission');
 const User = require('../models/User');
 const mongoose = require('mongoose');
 const semesterUtils = require('../utils/semesterUtils');
+const examScores = require('../services/examResults');
 
 /**
  * 获取学生的打字记录统计
@@ -573,6 +574,21 @@ const describeScoreItems = async (list) => {
 };
 exports.describeScoreItems = describeScoreItems;
 
+/** 考试系统练习成绩，按学生分组：studentId -> [ExamResult] */
+const examResultsByStudent = async (studentIds, startDate, endDate) => {
+  const rows = await require('../models/ExamResult').find({
+    student: { $in: studentIds },
+    ...(startDate && endDate ? { submittedAt: { $gte: startDate, $lte: endDate } } : {})
+  }).select('student lesson activityId score maxScore parts').lean();
+  const map = new Map();
+  for (const r of rows) {
+    const sId = String(r.student);
+    if (!map.has(sId)) map.set(sId, []);
+    map.get(sId).push(r);
+  }
+  return map;
+};
+
 exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
   // 验证学生ID是否有效
   if (!mongoose.Types.ObjectId.isValid(studentId)) {
@@ -841,9 +857,32 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
     spreadsheetScore += spreadsheetScoreMap[key];
   }
 
+  // 考试系统练习：操作题单独一项，选择判断题算进测验，打字题算进打字
+  const examResults = await require('../models/ExamResult').find({
+    student: new mongoose.Types.ObjectId(studentId),
+    ...(startDate && endDate ? { submittedAt: { $gte: startDate, $lte: endDate } } : {})
+  }).select('lesson activityId score maxScore parts submittedAt').lean();
+  const examMaps = examScores.dailyMaps(examResults);
+  const examTime = {};
+  for (const r of examResults) {
+    const key = `${r.lesson}_${r.activityId}_exam`;
+    if (!examTime[key] || r.submittedAt > examTime[key].submittedAt) examTime[key] = r;
+  }
+  for (const [type, map] of [['examsys', examMaps.operation], ['quiz', examMaps.quiz], ['typing', examMaps.typing]]) {
+    for (const [key, value] of Object.entries(map)) {
+      const r = examTime[key];
+      noteItem(type, key, r.lesson, r.activityId, value, r.submittedAt);
+    }
+  }
+  Object.assign(quizScoreMap, examMaps.quiz);
+  Object.assign(typingScoreMap, examMaps.typing);
+  quizScore += examScores.sumMap(examMaps.quiz);
+  typingScore += examScores.sumMap(examMaps.typing);
+  const examsysScore = examScores.sumMap(examMaps.operation);
+
   // 计算综合成绩 - 使用原始分数，不做加权
   const dailyScore = typingScore + assignmentScore + quizScore +
-    flowchartScore + pythonScore + fillblankScore + spreadsheetScore;
+    flowchartScore + pythonScore + fillblankScore + spreadsheetScore + examsysScore;
 
   // 计算成绩等级和是否及格
   let grade = '';
@@ -1169,6 +1208,13 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
         totalSubmissions: spreadsheetSubmissions.length
       }
     },
+    examsys: {
+      score: Math.round(examsysScore * 100) / 100,
+      count: Object.keys(examMaps.operation).length,
+      details: {
+        totalSubmissions: examResults.length
+      }
+    },
     dailyScore: Math.round(dailyScore * 100) / 100,
     grade: grade,
     isPassing: isPassing,
@@ -1373,6 +1419,8 @@ exports.calculateClassDailyScores = async (req, res) => {
       spreadsheetSubmissionsMap[sId].push(sub);
     });
 
+    const examResultsMap = await examResultsByStudent(studentIds, startDate, endDate);
+
     // 计算所有学生的成绩
     const studentsScores = [];
     let totalScore = 0;
@@ -1530,9 +1578,17 @@ exports.calculateClassDailyScores = async (req, res) => {
         spreadsheetScore += spreadsheetActivityScoreMap[key];
       }
 
+      // 考试系统练习：操作题单独一项，选择判断题算进测验，打字题算进打字
+      const examMaps = examScores.dailyMaps(examResultsMap.get(sId) || []);
+      Object.assign(quizScoreMap, examMaps.quiz);
+      Object.assign(typingActivityScoreMap, examMaps.typing);
+      quizScore += examScores.sumMap(examMaps.quiz);
+      typingScore += examScores.sumMap(examMaps.typing);
+      const examsysScore = examScores.sumMap(examMaps.operation);
+
       // 计算综合成绩 - 使用原始分数，不做加权
       const dailyScore = typingScore + assignmentScore + quizScore +
-        flowchartScore + pythonScore + fillblankScore + spreadsheetScore;
+        flowchartScore + pythonScore + fillblankScore + spreadsheetScore + examsysScore;
       totalScore += dailyScore;
 
       studentsScores.push({
@@ -1570,6 +1626,10 @@ exports.calculateClassDailyScores = async (req, res) => {
         spreadsheet: {
           score: Math.round(spreadsheetScore * 100) / 100,
           count: Object.keys(spreadsheetActivityScoreMap).length
+        },
+        examsys: {
+          score: Math.round(examsysScore * 100) / 100,
+          count: Object.keys(examMaps.operation).length
         },
         dailyScore: Math.round(dailyScore * 100) / 100
       });
@@ -1793,6 +1853,8 @@ exports.calculateDailyScoresForStudents = async (studentIds, semester) => {
     spreadsheetSubmissionsMap[sId].push(sub);
   });
 
+  const examResultsMap = await examResultsByStudent(studentIds, startDate, endDate);
+
   const studentsScores = [];
 
   for (const studentIdObj of studentIds) {
@@ -1884,7 +1946,12 @@ exports.calculateDailyScoresForStudents = async (studentIds, semester) => {
     }
     for (const k in sheetMap) spreadsheetScore += sheetMap[k];
 
-    const dailyScore = quizScore + typingScore + assignmentScore + flowchartScore + pythonScore + fillblankScore + spreadsheetScore;
+    // 考试系统练习：操作题单独一项，选择判断题算进测验，打字题算进打字
+    const examMaps = examScores.dailyMaps(examResultsMap.get(studentId) || []);
+    const examsysScore = examScores.sumMap(examMaps.operation);
+
+    const dailyScore = quizScore + typingScore + assignmentScore + flowchartScore + pythonScore + fillblankScore + spreadsheetScore +
+      examsysScore + examScores.sumMap(examMaps.quiz) + examScores.sumMap(examMaps.typing);
 
     studentsScores.push({
       studentId: studentId,

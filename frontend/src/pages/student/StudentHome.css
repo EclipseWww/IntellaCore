@@ -50,6 +50,11 @@
   .sh-grid > :last-child { order: -1; }
 }
 
+.sh-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sh-mastery + .sh-mastery { margin-top: 12px; }
+.sh-mastery-title { display: flex; gap: 8px; align-items: baseline; margin-bottom: 6px; font-weight: 500; color: var(--sh-ink); }
+.sh-mastery .sh-pass.ant-tag { margin: 0 6px 4px 0; }
+
 .sh-panel { background: #fff; border: 1px solid var(--sh-border); border-radius: 12px; overflow: hidden; }
 .sh-panel-head { display: flex; align-items: center; gap: 8px; padding: 14px 20px 10px; }
 .sh-panel-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--sh-ink); }

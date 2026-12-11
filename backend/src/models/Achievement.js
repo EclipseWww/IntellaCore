@@ -131,6 +131,8 @@ const pointTransactionSchema = new mongoose.Schema({
       'free_practice',
       'peer_help',
       'peer_help_revoked',
+      'exam_reward',
+      'exam_reward_revoked',
       'other'
     ]
   },
@@ -149,6 +151,7 @@ const pointTransactionSchema = new mongoose.Schema({
 
 const achievementSchema = new mongoose.Schema({
   quizAwards: { type: Map, of: Number, default: {}, select: false },
+  examAwards: { type: Map, of: Number, default: {}, select: false }, // 考试系统练习已发积分：`${课时}:${活动}:${题型}` -> 积分
   shopReceipts: { type: [mongoose.Schema.Types.Mixed], default: [], select: false },
   studentId: {
     type: mongoose.Schema.Types.ObjectId,

@@ -190,3 +190,36 @@ test('the AI prompt numbers every group and the reply is parsed leniently', () =
   assert.deepEqual(q.parseTidy('好的：{"tags":{"2":"自动填充"}}', groups), ['', '自动填充', '']);
   assert.deepEqual(q.parseTidy('无法处理', groups), ['', '', '']);
 });
+
+test('queueOrder: long waits first, then students helped fewer times, then first come', () => {
+  const now = new Date('2026-12-11T10:10:00').getTime();
+  const at = min => new Date(now - min * 60e3);
+  const list = [
+    { _id: 'a', student: 'sa', createdAt: at(2) },   // 被帮过 2 次
+    { _id: 'b', student: 'sb', createdAt: at(1) },   // 首次
+    { _id: 'c', student: 'sc', createdAt: at(4) },   // 等了 4 分钟，被帮过 3 次
+    { _id: 'd', student: 'sd', createdAt: at(0.5) }  // 首次，最晚
+  ];
+  const helped = new Map([['sa', 2], ['sc', 3]]);
+  assert.deepEqual(q.queueOrder(list, helped, now).map(r => r._id), ['c', 'b', 'd', 'a']);
+  assert.deepEqual(q.queueOrder(list, new Map(), now).map(r => r._id), ['c', 'a', 'b', 'd']);
+});
+
+test('wasHelped counts resolved requests handled by a classmate or the teacher', () => {
+  assert.equal(q.wasHelped({ status: 'resolved', helper: 'x' }), true);
+  assert.equal(q.wasHelped({ status: 'resolved', takenAt: new Date() }), true);
+  assert.equal(q.wasHelped({ status: 'resolved', closedBy: 'teacher' }), true);
+  assert.equal(q.wasHelped({ status: 'resolved', closedBy: 'student' }), false, 'solved it alone');
+  assert.equal(q.wasHelped({ status: 'cancelled', closedBy: 'teacher', takenAt: new Date() }), false);
+  assert.equal(q.wasHelped({ status: 'helping', helper: 'x' }), false);
+});
+
+test('rankHelpers prefers a nearby classmate who passed the same scoring point', () => {
+  const candidates = [
+    { id: '1', seat: 'A2', done: true },
+    { id: '2', seat: 'A4', done: false, match: true },
+    { id: '3', seat: 'H8', done: true, match: true }
+  ];
+  const ranked = q.rankHelpers({ seat: 'A1', candidates, radius: 3 });
+  assert.deepEqual(ranked.map(c => [c.id, c.basis]), [['2', 'point'], ['1', 'done']]);
+});

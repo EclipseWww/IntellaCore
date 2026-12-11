@@ -55,6 +55,8 @@ export function newlyAddedActivities(previous = [], next = []) {
  */
 export const canRaiseHelp = (activity) => {
   if (!isTrackedActivity(activity)) return false;
+  // 考试系统练习在考试系统里举手
+  if (activity.type === 'examsys') return false;
   if (activity.type === 'quiz') {
     const settings = activity.quizSettings || {};
     return !!settings.allowMultipleAttempts && Number(settings.maxAttempts || 1) > 1;

@@ -7,7 +7,7 @@
  *   progress[studentId][activityId] = {
  *     state:  'saved' | 'submitted' | 'graded'   // 没有记录的活动不出现
  *     done:   是否算作完成
- *     score:  数字或 null（作业、流程图、表格、Python、填空为 0-10 分；测验为正确率；打字为平均速度）
+ *     score:  数字或 null（作业、流程图、表格、Python、填空为 0-10 分；测验为正确率；考试系统练习为得分率；打字为平均速度）
  *     percent: 得分率 0-100 或 null（10 分制换算成百分比，测验即正确率；打字、未评分为 null），教师端按它给分数上色
  *     targetSpeed: 仅打字：活动的目标速度（没设置时 30 字/分），教师端按是否达到目标给速度上色
  *     text:   表格里显示的简短文字，如“已批阅: 8”“85%”“62字/分”
@@ -25,7 +25,7 @@ const time = d => (d ? new Date(d).toLocaleString('zh-CN', { hour12: false }) : 
 const later = (a, b) => (new Date(a || 0) >= new Date(b || 0));
 
 // 有自己记录集合的活动类型；其余需要提交的活动（练习文件、HTML 网页）记录在作业提交中
-const OWN_COLLECTION_TYPES = new Set(['quiz', 'typing', 'flowchart', 'spreadsheet', 'fillblank', 'python']);
+const OWN_COLLECTION_TYPES = new Set(['quiz', 'typing', 'flowchart', 'spreadsheet', 'fillblank', 'python', 'examsys']);
 
 /** 活动的记录来源；返回 null 表示不需要学生完成（阅读、视频等） */
 function sourceOf(activity) {
@@ -96,6 +96,16 @@ const SUMMARIZERS = {
     if (r.status === 'graded') return { ...gradedEntry(score, r.submittedAt), detail };
     return { state: 'submitted', done: true, score, text: score != null ? `已提交: ${score}分` : '已提交', detail, at: r.submittedAt };
   },
+  // 考试系统练习：交卷的最好一次得分率
+  examsys(records) {
+    const best = records.reduce((a, b) => (b.score / (b.maxScore || 1) > a.score / (a.maxScore || 1) ? b : a));
+    const percent = best.maxScore > 0 ? Math.round((best.score / best.maxScore) * 100) : 0;
+    return {
+      state: 'submitted', done: true, score: percent, text: `${percent}%`,
+      detail: `${best.score}/${best.maxScore} 分，交卷 ${records.length} 次，${time(best.submittedAt)}`,
+      at: best.submittedAt
+    };
+  },
   python(records) {
     const r = records[0];
     if (r.status !== 'submitted') return { state: 'saved', done: false, score: null, text: '草稿', detail: '已保存草稿，未提交', at: r.updatedAt };
@@ -107,7 +117,7 @@ const SUMMARIZERS = {
 /** 得分率：10 分制换算成百分比，测验本身就是正确率；打字速度不是得分，返回 null */
 function percentOf(source, score) {
   if (score == null || !Number.isFinite(Number(score)) || source === 'typing') return null;
-  const percent = source === 'quiz' ? Number(score) : Number(score) * 10;
+  const percent = source === 'quiz' || source === 'examsys' ? Number(score) : Number(score) * 10;
   return Math.max(0, Math.min(100, Math.round(percent)));
 }
 
@@ -120,6 +130,7 @@ function queries() {
     flowchart: { model: require('../models/FlowchartSubmission'), student: 'userId', lesson: 'lessonId', activity: 'activityId', select: 'status grade.score submittedAt updatedAt', extra: {} },
     spreadsheet: { model: require('../models/SpreadsheetSubmission'), student: 'userId', lesson: 'lessonId', activity: 'activityId', select: 'status grade.score submittedAt updatedAt', extra: {} },
     fillblank: { model: require('../models/FillBlankSubmission'), student: 'studentId', lesson: 'lessonId', activity: 'activityId', select: 'status autoScore grade.bonusScore correctCount blanksWithAnswers submittedAt updatedAt', extra: {} },
+    examsys: { model: require('../models/ExamResult'), student: 'student', lesson: 'lesson', activity: 'activityId', select: 'score maxScore submittedAt', extra: {} },
     python: { model: require('../models/PythonSubmission'), student: 'studentId', lesson: 'lessonId', activity: 'activityId', select: 'status score gradedBy submittedAt updatedAt', extra: {} }
   };
 }

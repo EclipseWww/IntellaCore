@@ -1,0 +1,88 @@
+.examsys-activity {
+  border: 1px solid #f0f0f0;
+  border-radius: 12px;
+  background: #fff;
+  padding: 20px 24px;
+}
+
+.examsys-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.examsys-icon {
+  font-size: 28px;
+  color: #fa8c16;
+}
+
+.examsys-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.examsys-paper {
+  font-size: 16px;
+  font-weight: 600;
+  color: #262626;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.examsys-state {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #8c8c8c;
+}
+
+.examsys-state.is-running {
+  color: #389e0d;
+}
+
+.examsys-result {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #f0f0f0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+
+.examsys-score {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: #595959;
+}
+
+.examsys-score b {
+  font-size: 28px;
+  color: #262626;
+  font-variant-numeric: tabular-nums;
+}
+
+.examsys-count {
+  margin-left: 6px;
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+.examsys-parts {
+  display: flex;
+  gap: 20px;
+}
+
+.examsys-part {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+.examsys-part b {
+  font-size: 15px;
+  color: #262626;
+  font-variant-numeric: tabular-nums;
+}

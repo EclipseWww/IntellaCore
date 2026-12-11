@@ -28,6 +28,7 @@ const examPracticeSchema = new mongoose.Schema({
   class: { type: ObjectId, ref: 'Class', required: true },
   sessionKey: { type: String, required: true }, // 考试系统的场次（教师端的 session_id 等）
   title: { type: String, default: '' },
+  paperKey: { type: String, default: '' }, // 考试系统的试卷编号（对应课时里的“考试系统练习”活动）
   maxScore: { type: Number, default: 0 },
   lastSyncAt: { type: Date, default: Date.now },
   links: { type: [examLinkSnapshotSchema], default: [] } // 最近一次同步的账号关联快照
@@ -59,7 +60,12 @@ const examAttemptSchema = new mongoose.Schema({
   score: { type: Number, required: true },
   maxScore: { type: Number, default: 0 },
   kind: { type: String, enum: ['preview', 'submit'], default: 'preview' },
-  lost: { type: [String], default: [] }, // 没得分的评分点
+  lost: { type: [String], default: [] },   // 没得分的评分点
+  passed: { type: [String], default: [] }, // 得分的评分点
+  parts: {                                 // 分题型得分：操作题、选择判断题、打字题
+    type: [{ _id: false, kind: String, score: Number, maxScore: Number }],
+    default: undefined
+  },
   at: { type: Date, default: Date.now }
 }, { timestamps: false });
 

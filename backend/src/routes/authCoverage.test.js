@@ -44,6 +44,8 @@ const PUBLIC = new Set([
   'GET /api/examsys/ping',
   'POST /api/examsys/sync',
   'POST /api/examsys/bind',
+  'POST /api/examsys/papers',
+  'POST /api/examsys/redeem',
   'OPTIONS *'
 ]);
 

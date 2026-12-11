@@ -89,6 +89,13 @@ const duration = ms => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+// 还没人处理的求助等待时间：3 分钟起橙色，5 分钟起红色
+const waitColor = (kind, waited) => {
+  if (kind === 'peer' || kind === 'teacher') return undefined;
+  if (waited >= 5 * 60 * 1000) return '#ff4d4f';
+  if (waited >= 3 * 60 * 1000) return '#fa8c16';
+  return undefined;
+};
 const seatName = (seat, name) => [seat, name].filter(Boolean).join(' ');
 const clock = t => (t ? new Date(t).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 
@@ -455,8 +462,15 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
     return (
       <div key={r._id} style={{ padding: '10px 12px', borderLeft: `3px solid ${STATUS[kind].color}`, background: '#fafafa', borderRadius: 6, marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Text strong>{seatName(r.seat, r.studentName)}</Text>
-          <Text type="secondary" style={{ fontSize: 12 }}>{duration(now() - r.createdAt)}</Text>
+          <Tooltip title={r.helped ? `本节课已得到帮助 ${r.helped} 次` : '本节课首次求助'}>
+            <Text strong>{seatName(r.seat, r.studentName)}</Text>
+          </Tooltip>
+          {(() => {
+            const waited = now() - r.createdAt;
+            const color = waitColor(kind, waited);
+            const text = <Text type={color ? undefined : 'secondary'} strong={!!color} style={{ fontSize: 12, color }}>{duration(waited)}</Text>;
+            return color ? <Tooltip title="等待较久，优先处理">{text}</Tooltip> : text;
+          })()}
           {r.overLimit && (
             <Tooltip title="本节课举手次数已满，只派给老师">
               <Tag color="default" style={{ marginInlineEnd: 0 }}>超次数</Tag>
