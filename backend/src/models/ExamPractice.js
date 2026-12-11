@@ -62,8 +62,8 @@ const examAttemptSchema = new mongoose.Schema({
   kind: { type: String, enum: ['preview', 'submit'], default: 'preview' },
   lost: { type: [String], default: [] },   // 没得分的评分点
   passed: { type: [String], default: [] }, // 得分的评分点
-  parts: {                                 // 分题型得分：操作题、选择判断题、打字题
-    type: [{ _id: false, kind: String, score: Number, maxScore: Number }],
+  parts: {                                 // 分项得分：每道操作题、每道打字题、选择判断题合计
+    type: [{ _id: false, kind: String, key: String, label: String, score: Number, maxScore: Number }],
     default: undefined
   },
   at: { type: Date, default: Date.now }

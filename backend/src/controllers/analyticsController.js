@@ -565,7 +565,7 @@ const describeScoreItems = async (list) => {
       return {
         type: item.type,
         lessonTitle: lesson ? lesson.title : '',
-        activityTitle: activity ? activity.title : '',
+        activityTitle: [activity ? activity.title : '', item.label].filter(Boolean).join(' · '),
         score: Math.round(item.score * 100) / 100,
         time: item.time || null
       };
@@ -606,11 +606,11 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
 
   // 记录每个计分活动的最高分，供学生查看成绩来源
   const scoreItems = new Map();
-  const noteItem = (type, key, lessonId, activityId, score, time) => {
+  const noteItem = (type, key, lessonId, activityId, score, time, label = '') => {
     const itemKey = `${type}:${key}`;
     const prev = scoreItems.get(itemKey);
     if (!prev || score > prev.score) {
-      scoreItems.set(itemKey, { type, lessonId: lessonId ? String(lessonId) : null, activityId: activityId ? String(activityId) : null, score, time });
+      scoreItems.set(itemKey, { type, lessonId: lessonId ? String(lessonId) : null, activityId: activityId ? String(activityId) : null, score, time, label });
     }
   };
 
@@ -857,21 +857,23 @@ exports.calculateStudentDailyScoreInternal = async (studentId, semester) => {
     spreadsheetScore += spreadsheetScoreMap[key];
   }
 
-  // 考试系统练习：操作题单独一项，选择判断题算进测验，打字题算进打字
+  // 考试系统练习：每道操作题各一项，选择判断题合计算进测验，每道打字题算进打字
   const examResults = await require('../models/ExamResult').find({
     student: new mongoose.Types.ObjectId(studentId),
     ...(startDate && endDate ? { submittedAt: { $gte: startDate, $lte: endDate } } : {})
   }).select('lesson activityId score maxScore parts submittedAt').lean();
   const examMaps = examScores.dailyMaps(examResults);
   const examTime = {};
+  const examLabels = {}; // 计分项名称，如“操作题 第2题”（一张试卷有多项时区分得分明细）
   for (const r of examResults) {
-    const key = `${r.lesson}_${r.activityId}_exam`;
+    const key = examScores.dailyKeyBase(r);
     if (!examTime[key] || r.submittedAt > examTime[key].submittedAt) examTime[key] = r;
+    for (const [id, item] of Object.entries(examScores.partPercents(r))) examLabels[`${key}:${id}`] = item.label;
   }
   for (const [type, map] of [['examsys', examMaps.operation], ['quiz', examMaps.quiz], ['typing', examMaps.typing]]) {
     for (const [key, value] of Object.entries(map)) {
-      const r = examTime[key];
-      noteItem(type, key, r.lesson, r.activityId, value, r.submittedAt);
+      const r = examTime[key.split(':')[0]];
+      noteItem(type, key, r.lesson, r.activityId, value, r.submittedAt, examLabels[key]);
     }
   }
   Object.assign(quizScoreMap, examMaps.quiz);
@@ -1578,7 +1580,7 @@ exports.calculateClassDailyScores = async (req, res) => {
         spreadsheetScore += spreadsheetActivityScoreMap[key];
       }
 
-      // 考试系统练习：操作题单独一项，选择判断题算进测验，打字题算进打字
+      // 考试系统练习：每道操作题各一项，选择判断题合计算进测验，每道打字题算进打字
       const examMaps = examScores.dailyMaps(examResultsMap.get(sId) || []);
       Object.assign(quizScoreMap, examMaps.quiz);
       Object.assign(typingActivityScoreMap, examMaps.typing);
@@ -1946,7 +1948,7 @@ exports.calculateDailyScoresForStudents = async (studentIds, semester) => {
     }
     for (const k in sheetMap) spreadsheetScore += sheetMap[k];
 
-    // 考试系统练习：操作题单独一项，选择判断题算进测验，打字题算进打字
+    // 考试系统练习：每道操作题各一项，选择判断题合计算进测验，每道打字题算进打字
     const examMaps = examScores.dailyMaps(examResultsMap.get(studentId) || []);
     const examsysScore = examScores.sumMap(examMaps.operation);
 

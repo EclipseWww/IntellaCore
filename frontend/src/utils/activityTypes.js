@@ -48,7 +48,7 @@ export const ACTIVITY_TYPES = [
   {
     value: 'examsys', shortLabel: '考试系统', label: '考试系统练习', color: 'orange',
     summary: '在考试系统中完成试卷',
-    description: '学生在课时页点“打开考试系统”自动登录，完成考试系统里的一张试卷（需要老师在考试系统中开始这张试卷）。交卷成绩计入平日成绩和积分：操作题单独一项，选择判断题按测验算，打字题按打字算。'
+    description: '学生在课时页点“打开考试系统”自动登录，完成考试系统里的一张试卷（需要老师在考试系统中开始这张试卷）。交卷成绩计入平日成绩和积分：每道操作题、每道打字题各算一项，选择判断题合计按一个测验算，每项最高 10 分、100 积分。'
   },
   {
     value: 'html', shortLabel: 'HTML', label: 'HTML网页', color: 'volcano',

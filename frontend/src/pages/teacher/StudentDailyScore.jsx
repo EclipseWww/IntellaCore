@@ -14,7 +14,7 @@ export const CATEGORIES = [
   { key: 'flowchart', name: '流程图', color: '#e8684a', rule: '每个流程图活动取老师评分最高的一次（0–10）' },
   { key: 'fillblank', name: '填空', color: '#3ea6c9', rule: '每个填空活动取最高一次，自动评分加奖励分，最高 10 分' },
   { key: 'spreadsheet', name: '电子表格', color: '#d86fa4', rule: '每个电子表格活动取老师评分最高的一次，折算为 0–10' },
-  { key: 'examsys', name: '操作题', color: '#a0785a', rule: '考试系统练习的操作题，每个活动取最好一次，得分率 × 10；选择判断题算进测验，打字题算进打字' }
+  { key: 'examsys', name: '操作题', color: '#a0785a', rule: '考试系统练习的每道操作题各算一项，取最好一次，得分率 × 10；选择判断题合计算进测验，每道打字题算进打字' }
 ];
 const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map(c => [c.key, c]));
 

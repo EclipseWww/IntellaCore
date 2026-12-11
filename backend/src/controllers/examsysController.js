@@ -392,11 +392,18 @@ async function runAs(handler, uid, id, body) {
 
 const cleanLost = (list, max = 20) => (Array.isArray(list) ? list : []).map(cleanText).filter(Boolean).slice(0, max).map(t => t.slice(0, 60));
 const PART_KINDS = ['operation', 'objective', 'typing'];
-/** 分题型得分 [{ kind, score, maxScore }]；没有时为 undefined */
+/** 分项得分 [{ kind, key, label, score, maxScore }]；没有时为 undefined */
 const cleanParts = list => {
   const parts = (Array.isArray(list) ? list : [])
     .filter(p => p && PART_KINDS.includes(p.kind) && Number(p.maxScore) > 0)
-    .map(p => ({ kind: p.kind, score: Math.max(0, Number(p.score) || 0), maxScore: Number(p.maxScore) }));
+    .map(p => ({
+      kind: p.kind,
+      key: String(p.key || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), // 题目编号：每道操作题、打字题各算一项
+      label: cleanText(p.label).slice(0, 40),
+      score: Math.max(0, Number(p.score) || 0),
+      maxScore: Number(p.maxScore)
+    }))
+    .slice(0, 60);
   return parts.length ? parts : undefined;
 };
 

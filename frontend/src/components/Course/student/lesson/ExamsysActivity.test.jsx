@@ -40,14 +40,15 @@ test('老师没开始这张试卷时不能打开', async () => {
 test('正在进行时可以打开，显示最好成绩和各题型得分', async () => {
   helpAPI.examActivity.mockResolvedValue({
     success: true, paperTitle: '图表练习', running: true,
-    result: { score: 80, maxScore: 100, percent: 80, count: 2, parts: [{ kind: 'operation', score: 60, maxScore: 60 }, { kind: 'objective', score: 20, maxScore: 40 }] }
+    result: { score: 80, maxScore: 100, percent: 80, count: 2, parts: [{ kind: 'operation', key: 'q1', label: '操作题 第1题', score: 30, maxScore: 30 }, { kind: 'operation', key: 'q2', label: '操作题 第2题', score: 30, maxScore: 30 }, { kind: 'objective', score: 20, maxScore: 40 }] }
   });
   helpAPI.examLaunch.mockResolvedValue({ success: true, url: '#itexam' });
   await act(async () => root.render(<ExamsysActivity lessonId="l1" activity={activity} />));
   await flush();
   expect(container.textContent).toContain('考试系统正在进行这张试卷');
   expect(container.textContent).toContain('最好成绩');
-  expect(container.textContent).toContain('操作题60/60');
+  expect(container.textContent).toContain('操作题 第1题30/30');
+  expect(container.textContent).toContain('操作题 第2题30/30');
   expect(container.textContent).toContain('选择判断题20/40');
   expect(openButton().disabled).toBe(false);
   await act(async () => { openButton().click(); });

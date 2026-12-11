@@ -3,26 +3,39 @@ const assert = require('node:assert/strict');
 const { partPercents, bestPercents, dailyMaps, sumMap, summaryOf } = require('./examResults');
 
 const L = '64b000000000000000000001';
+const op = (key, score) => ({ kind: 'operation', key, label: `操作题 ${key}`, score, maxScore: 30 });
 
-test('each part counts like the platform activity it matches, best attempt, max 10', () => {
+test('each operation and typing question is its own item; choice/judgement together is one quiz item', () => {
   const results = [
-    { lesson: L, activityId: 'a', score: 50, maxScore: 100, parts: [
-      { kind: 'operation', score: 30, maxScore: 60 }, { kind: 'objective', score: 20, maxScore: 20 }, { kind: 'typing', score: 0, maxScore: 20 }
+    { lesson: L, activityId: 'a', score: 0, maxScore: 0, parts: [
+      op('q1', 30), op('q2', 6), { kind: 'objective', key: '', score: 20, maxScore: 20 },
+      { kind: 'typing', key: 'q5', score: 0, maxScore: 10 }, { kind: 'typing', key: 'q6', score: 10, maxScore: 10 }
     ] },
-    { lesson: L, activityId: 'a', score: 70, maxScore: 100, parts: [
-      { kind: 'operation', score: 54, maxScore: 60 }, { kind: 'objective', score: 10, maxScore: 20 }, { kind: 'typing', score: 6, maxScore: 20 }
+    { lesson: L, activityId: 'a', score: 0, maxScore: 0, parts: [
+      op('q1', 15), op('q2', 27), { kind: 'objective', key: '', score: 10, maxScore: 20 },
+      { kind: 'typing', key: 'q5', score: 6, maxScore: 10 }, { kind: 'typing', key: 'q6', score: 0, maxScore: 10 }
     ] }
   ];
   const maps = dailyMaps(results);
-  assert.deepEqual(Object.values(maps.operation), [9]);
+  assert.deepEqual(maps.operation, { [`${L}_a_exam:operation:q1`]: 10, [`${L}_a_exam:operation:q2`]: 9 });
   assert.deepEqual(Object.values(maps.quiz), [10]);
-  assert.deepEqual(Object.values(maps.typing), [3]);
-  assert.equal(sumMap(maps.operation) + sumMap(maps.quiz) + sumMap(maps.typing), 22);
-  assert.deepEqual(bestPercents(results), { operation: 90, objective: 100, typing: 30 });
+  assert.deepEqual(Object.values(maps.typing).sort(), [10, 6].sort());
+  assert.equal(sumMap(maps.operation) + sumMap(maps.quiz) + sumMap(maps.typing), 45);
+  const best = bestPercents(results);
+  assert.deepEqual(Object.fromEntries(Object.entries(best).map(([k, v]) => [k, v.percent])),
+    { 'operation:q1': 100, 'operation:q2': 90, objective: 100, 'typing:q5': 60, 'typing:q6': 100 });
+  assert.equal(best['operation:q2'].label, '操作题 q2');
 });
 
-test('a result without parts counts as operation; zero-point parts are ignored', () => {
-  assert.deepEqual(partPercents({ score: 8, maxScore: 10 }), { operation: 80 });
+test('two operation questions: at most 20 daily points (200 points)', () => {
+  const maps = dailyMaps([{ lesson: L, activityId: 'a', parts: [op('q1', 30), op('q2', 30)] }]);
+  assert.equal(sumMap(maps.operation), 20);
+  const best = bestPercents([{ parts: [op('q1', 30), op('q2', 30)] }]);
+  assert.equal(Object.values(best).reduce((a, b) => a + b.percent, 0), 200);
+});
+
+test('a result without parts counts as one operation question; zero-point parts are ignored', () => {
+  assert.deepEqual(partPercents({ score: 8, maxScore: 10 }), { operation: { kind: 'operation', label: '操作题', percent: 80 } });
   assert.deepEqual(partPercents({ score: 8, maxScore: 10, parts: [{ kind: 'typing', score: 0, maxScore: 0 }] }), {});
 });
 

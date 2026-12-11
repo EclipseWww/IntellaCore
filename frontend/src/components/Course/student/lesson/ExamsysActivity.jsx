@@ -81,8 +81,8 @@ const ExamsysActivity = ({ lessonId, activity, onResult }) => {
           {result.parts?.length > 0 && (
             <div className="examsys-parts">
               {result.parts.map(p => (
-                <div key={p.kind} className="examsys-part">
-                  <span>{PART_LABELS[p.kind] || p.kind}</span>
+                <div key={`${p.kind}:${p.key || ''}`} className="examsys-part">
+                  <span>{p.label || PART_LABELS[p.kind] || p.kind}</span>
                   <b>{fmt(p.score)}/{fmt(p.maxScore)}</b>
                 </div>
               ))}

@@ -1,11 +1,11 @@
 /**
  * 考试系统练习成绩：交卷后记录到课时里的“考试系统练习”活动，计入积分和平日成绩
  *
- * 平日成绩（与平台其他活动一致，每项最高 10 分，取最好一次）：
- *   操作题    得分率 × 10，单独一项“操作题”
- *   选择判断题 得分率 × 10，算进“测验”
- *   打字题    得分率 × 10，算进“打字”
- * 积分（与测验一致）：每个题型按最好一次的得分率给分（0~100），成绩提高了补发差额，不重复发
+ * 按项计分（与平台其他活动一致，每项最高 10 分、100 积分，取最好一次）：
+ *   每道操作题      得分率 × 10，算进“操作题”
+ *   选择判断题合计   得分率 × 10，算进“测验”
+ *   每道打字题      得分率 × 10，算进“打字”
+ * 积分（与测验一致）：每项按最好一次的得分率给分（0~100），成绩提高了补发差额，不重复发
  */
 const mongoose = require('mongoose');
 const ExamResult = require('../models/ExamResult');
@@ -17,7 +17,13 @@ const str = v => (v == null ? '' : String(v && v._id ? v._id : v));
 const PART_LABELS = { operation: '操作题', objective: '选择判断题', typing: '打字题' };
 const TICKET_LOOKBACK_MS = 4 * 60 * 60 * 1000;
 
-/** 每个题型的得分率（0~100）；没有分题型时整卷算操作题 */
+/** 计分项编号：每道操作题、打字题为 `operation:q12`，选择判断题合计为 `objective` */
+const itemIdOf = p => (p.key ? `${p.kind}:${p.key}` : p.kind);
+
+/**
+ * 每个计分项的得分率（0~100）：itemId -> { kind, label, percent }
+ * 没有分项时整卷算一道操作题
+ */
 function partPercents(result) {
   const parts = result.parts && result.parts.length
     ? result.parts
@@ -26,34 +32,38 @@ function partPercents(result) {
   for (const p of parts) {
     if (!(p.maxScore > 0) || !PART_LABELS[p.kind]) continue;
     const percent = Math.max(0, Math.min(100, (p.score / p.maxScore) * 100));
-    out[p.kind] = Math.max(out[p.kind] || 0, percent);
+    const id = itemIdOf(p);
+    if (!out[id] || percent > out[id].percent) out[id] = { kind: p.kind, label: p.label || PART_LABELS[p.kind], percent };
   }
   return out;
 }
 
-/** 多次交卷取每个题型最好的一次 */
+/** 多次交卷取每一项最好的一次：itemId -> { kind, label, percent } */
 function bestPercents(results) {
   const best = {};
   for (const r of results) {
-    for (const [kind, percent] of Object.entries(partPercents(r))) {
-      best[kind] = Math.max(best[kind] || 0, percent);
+    for (const [id, item] of Object.entries(partPercents(r))) {
+      if (!best[id] || item.percent > best[id].percent) best[id] = item;
     }
   }
   return best;
 }
 
+/** 活动的平日成绩键前缀；完整的键是 `${前缀}:${计分项}` */
+const dailyKeyBase = r => `${str(r.lesson)}_${r.activityId}_exam`;
+
 /**
- * 平日成绩：每个活动每个题型最高 10 分
- * @returns {{ operation: object, quiz: object, typing: object }} 各为 `${lesson}_${activity}` -> 分数
+ * 平日成绩：每个计分项最高 10 分
+ * @returns {{ operation: object, quiz: object, typing: object }} 各为 `${lesson}_${activity}_exam:${计分项}` -> 分数
  */
 function dailyMaps(results) {
   const maps = { operation: {}, quiz: {}, typing: {} };
   const target = { operation: 'operation', objective: 'quiz', typing: 'typing' };
   for (const r of results) {
-    const key = `${str(r.lesson)}_${r.activityId}_exam`;
-    for (const [kind, percent] of Object.entries(partPercents(r))) {
-      const map = maps[target[kind]];
-      const s = Math.min(10, percent / 10);
+    for (const [id, item] of Object.entries(partPercents(r))) {
+      const key = `${dailyKeyBase(r)}:${id}`;
+      const map = maps[target[item.kind]];
+      const s = Math.min(10, item.percent / 10);
       if (map[key] == null || s > map[key]) map[key] = s;
     }
   }
@@ -104,19 +114,20 @@ async function settlePoints(student, lesson, activityId, title = '') {
   if (!(await Achievement.exists({ studentId: student }))) {
     await Achievement.updateOne({ studentId: student }, { $setOnInsert: { studentId: student, totalPoints: 0, level: 1 } }, { upsert: true });
   }
-  for (const [kind, percent] of Object.entries(best)) {
-    const target = Math.round(percent);
-    const key = `examAwards.${str(lesson)}:${activityId}:${kind}`;
+  for (const [id, item] of Object.entries(best)) {
+    const target = Math.round(item.percent);
+    const awardKey = `${str(lesson)}:${activityId}:${id}`;
+    const key = `examAwards.${awardKey}`;
     for (let attempt = 0; attempt < 5; attempt++) {
       const achievement = await Achievement.findOne({ studentId: student }).select('+examAwards').lean();
-      const tracked = achievement?.examAwards?.[`${str(lesson)}:${activityId}:${kind}`];
+      const tracked = achievement?.examAwards?.[awardKey];
       const delta = target - (tracked || 0);
       if (delta <= 0) break;
       const transaction = {
         _id: new mongoose.Types.ObjectId(),
         amount: delta,
         type: 'exam_reward',
-        description: `考试系统练习${title ? `：${title}` : ''}（${PART_LABELS[kind]}）`,
+        description: `考试系统练习${title ? `：${title}` : ''}（${item.label}）`,
         relatedId: new mongoose.Types.ObjectId(str(lesson)),
         timestamp: new Date()
       };
@@ -162,4 +173,4 @@ async function recordSubmit({ student, classId, practice, paperKey, paperTitle, 
   return doc;
 }
 
-module.exports = { PART_LABELS, partPercents, bestPercents, dailyMaps, sumMap, summaryOf, activityFor, settlePoints, recordSubmit };
+module.exports = { PART_LABELS, itemIdOf, dailyKeyBase, partPercents, bestPercents, dailyMaps, sumMap, summaryOf, activityFor, settlePoints, recordSubmit };
