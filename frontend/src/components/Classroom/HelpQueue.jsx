@@ -484,7 +484,8 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
           </Tooltip>
         </div>
         <div style={{ margin: '4px 0', wordBreak: 'break-all' }}>
-          <Text type="secondary" style={{ fontSize: 12 }}>{r.activityTitle} · </Text>{r.text}
+          <Text type="secondary" style={{ fontSize: 12 }}>{r.activityTitle} · </Text>{r.skills?.length ? r.skills.join('、') : r.text}
+          {r.skills?.length > 0 && r.note && <div data-testid="help-note"><Text type="secondary" style={{ fontSize: 12 }}>备注：</Text>{r.note}</div>}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <TagEditor request={r} onSaved={reload} />
@@ -528,7 +529,7 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
             </Popconfirm>
           )}
         </div>
-        <div style={{ fontSize: 12, color: '#8c8c8c', wordBreak: 'break-all' }}>{r.activityTitle} · {r.text}{r.tag ? ` · ${r.tag}` : ''}</div>
+        <div style={{ fontSize: 12, color: '#8c8c8c', wordBreak: 'break-all' }}>{r.activityTitle} · {r.skills?.length ? r.skills.join('、') : r.text}{r.skills?.length > 0 && r.note ? ` · 备注：${r.note}` : ''}{r.tag ? ` · ${r.tag}` : ''}</div>
       </div>
     );
   };

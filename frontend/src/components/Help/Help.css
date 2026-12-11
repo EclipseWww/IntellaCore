@@ -103,6 +103,18 @@
   margin-bottom: 4px;
 }
 
+.help-skill-count {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: normal;
+  color: #8c8c8c;
+}
+
+.help-tag:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .help-skill-name {
   margin-bottom: 4px;
   font-size: 12px;

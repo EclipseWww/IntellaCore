@@ -3,6 +3,8 @@ import { Button, Input } from 'antd';
 import { helpAPI } from '../../../../services/api';
 import { seatName, useHelp, useHelpBusy } from '../../../Help/HelpDesk';
 
+const MAX_SKILLS = 3;
+
 /** 举手图标（SVG，学生机是 Win7，不用 emoji） */
 export const HandIcon = ({ size = 22 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -27,10 +29,10 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [tags, setTags] = useState([]);
-  // 表格、演示文稿类活动：先选不会的知识点（或“其他问题”），文字为补充说明
+  // 表格、演示文稿类活动：先选需要帮助的知识点（最多 3 个，或“其他问题”），文字为补充说明
   const [skillGroups, setSkillGroups] = useState([]);
   const [other, setOther] = useState('其他问题');
-  const [skill, setSkill] = useState('');
+  const [picked, setPicked] = useState([]);
   useHelpBusy(!available);
 
   // 打开面板时加载本活动的常见问题和知识点
@@ -48,17 +50,25 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
       .catch(() => { if (!cancelled) { setTags([]); setSkillGroups([]); } });
     return () => { cancelled = true; };
   }, [open, lessonId, activityId, state?.mine]);
-  useEffect(() => { setSkill(''); setText(''); }, [activityId]);
+  useEffect(() => { setPicked([]); setText(''); }, [activityId]);
 
   const pickSkill = skillGroups.length > 0;
-  const isOther = skill === other;
+  const isOther = picked.includes(other);
+  const full = picked.length >= MAX_SKILLS;
   // 选了知识点就能提交；选“其他问题”或没有知识点的活动要写问题
-  const ready = pickSkill ? !!skill && (!isOther || !!text.trim()) : !!text.trim();
+  const ready = pickSkill ? picked.length > 0 && (!isOther || !!text.trim()) : !!text.trim();
+  // 知识点可多选（最多 3 个）；“其他问题”只能单独选
+  const toggle = s => setPicked(list => {
+    if (list.includes(s)) return list.filter(x => x !== s);
+    if (s === other) return [other];
+    const rest = list.filter(x => x !== other);
+    return rest.length >= MAX_SKILLS ? rest : [...rest, s];
+  });
 
   const raise = () => act(async () => {
-    await helpAPI.raise({ lessonId, activityId, text: text.trim(), ...(pickSkill ? { skill } : {}) });
+    await helpAPI.raise({ lessonId, activityId, text: text.trim(), ...(pickSkill ? { skills: picked } : {}) });
     setText('');
-    setSkill('');
+    setPicked([]);
   });
 
   const mine = state?.mine;
@@ -108,6 +118,7 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
                 <>
                   <div className="help-panel-title">
                     {pickSkill ? '需要帮助的知识点' : '遇到的问题'}
+                    {pickSkill && <span className="help-skill-count">最多选 {MAX_SKILLS} 个</span>}
                   </div>
                   {pickSkill && (
                     <div className="help-skills" data-testid="help-skills">
@@ -116,13 +127,13 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
                           {skillGroups.length > 1 && <div className="help-skill-name">{g.name}</div>}
                           <div className="help-tags">
                             {g.skills.map(s => (
-                              <button type="button" key={s} className={`help-tag${skill === s ? ' on' : ''}`} onClick={() => setSkill(s)}>{s}</button>
+                              <button type="button" key={s} className={`help-tag${picked.includes(s) ? ' on' : ''}`} disabled={full && !picked.includes(s)} onClick={() => toggle(s)}>{s}</button>
                             ))}
                           </div>
                         </div>
                       ))}
                       <div className="help-tags">
-                        <button type="button" className={`help-tag${isOther ? ' on' : ''}`} onClick={() => setSkill(other)}>{other}</button>
+                        <button type="button" className={`help-tag${isOther ? ' on' : ''}`} onClick={() => toggle(other)}>{other}</button>
                       </div>
                     </div>
                   )}

@@ -148,16 +148,26 @@ async function taskOf(r, classId, settings) {
     return {
       peer: true,
       done: id => examDone(best.get(id), settings.examPass),
-      match: id => !!r.point && !!passed.get(id)?.has(r.point)
+      // 选了几个知识点时，派给这几个都做对过的同学；旧版选的是一个评分点
+      match: id => {
+        const need = r.skills?.length ? r.skills : (r.point ? [r.point] : []);
+        const got = passed.get(id);
+        return need.length > 0 && !!got && need.every(p => got.has(p));
+      }
     };
   }
   const lesson = await lessonOf(r.lesson);
   const activity = activityOf(lesson, r.activityId);
   if (!queue.peerAllowed(activity)) return { peer: false };
   const progress = lesson && sourceOf(activity) ? await classProgress(classId, lesson) : {};
-  // 选了知识点的：优先派给在考试系统练习里掌握了这个知识点的同学
-  const mastered = r.point ? await skillMasters(classId, r.point) : null;
-  return { peer: true, done: id => !!progress[id]?.[r.activityId]?.done, match: mastered ? id => mastered.has(id) : undefined };
+  // 选了知识点的：优先派给在考试系统练习里掌握了这些知识点的同学
+  const need = r.skills?.length ? r.skills : (r.point ? [r.point] : []);
+  const masters = need.length ? await Promise.all(need.map(s => skillMasters(classId, s))) : null;
+  return {
+    peer: true,
+    done: id => !!progress[id]?.[r.activityId]?.done,
+    match: masters ? id => masters.every(m => m.has(id)) : undefined
+  };
 }
 
 /** 本班掌握了某个知识点的同学（考试系统练习记录） */

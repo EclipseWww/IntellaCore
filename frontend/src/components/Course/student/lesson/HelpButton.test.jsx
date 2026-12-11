@@ -66,10 +66,10 @@ test('写下卡在哪里后举手，常见问题可以一键填入', async () =>
   expect(helpAPI.raise).toHaveBeenCalledWith({ lessonId: 'L1', activityId: 'A1', text: '自动填充' });
 });
 
-test('表格、演示文稿类活动先选不会的知识点，补充说明可不填；选“其他问题”要写清楚', async () => {
+test('表格、演示文稿类活动先选知识点（可多选，最多 3 个），补充说明可不填；“其他问题”单独选且要写清楚', async () => {
   helpAPI.me.mockResolvedValue(state());
   helpAPI.raise.mockResolvedValue({ success: true });
-  helpAPI.tags.mockResolvedValue({ success: true, tags: ['自动填充'], other: '其他问题', skillGroups: [{ name: '表格', skills: ['合并单元格', '条件格式'] }] });
+  helpAPI.tags.mockResolvedValue({ success: true, tags: ['自动填充'], other: '其他问题', skillGroups: [{ name: '表格', skills: ['合并单元格', '条件格式', '图表', '筛选'] }] });
   await render();
   await click(document.querySelector('.floating-help-btn'));
   expect(document.querySelector('[data-testid="help-skills"]')).not.toBeNull();
@@ -82,10 +82,16 @@ test('表格、演示文稿类活动先选不会的知识点，补充说明可�
   expect(button('提交求助').disabled).toBe(true);
   expect(tag('自动填充')).toBeTruthy();
 
-  await click(tag('合并单元格'));
+  await click(tag('合并单元格')); // 选知识点时取消“其他问题”
+  await click(tag('条件格式'));
+  await click(tag('图表'));
+  expect(tag('其他问题').className).not.toContain('on');
+  expect(tag('筛选').disabled).toBe(true); // 已选 3 个
+  await click(tag('图表')); // 再点取消
+  expect(tag('筛选').disabled).toBe(false);
   expect(button('提交求助').disabled).toBe(false);
   await click(button('提交求助'));
-  expect(helpAPI.raise).toHaveBeenCalledWith({ lessonId: 'L1', activityId: 'A1', text: '', skill: '合并单元格' });
+  expect(helpAPI.raise).toHaveBeenCalledWith({ lessonId: 'L1', activityId: 'A1', text: '', skills: ['合并单元格', '条件格式'] });
 });
 
 test('举手后显示派给了谁，同学帮忙时可以选“未解决”', async () => {

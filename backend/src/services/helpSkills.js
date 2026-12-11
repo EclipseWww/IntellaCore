@@ -41,6 +41,30 @@ function skillGroupsFor(activity, paperSkills = []) {
 /** 这道活动要求选知识点时，学生提交的知识点是否有效（含“其他问题”） */
 const validSkill = (groups, skill) => skill === OTHER || groups.some(g => g.skills.includes(skill));
 
+const MAX_SKILLS = 3;
+const clean = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+
+/**
+ * 举手内容：选的知识点（最多 3 个，“其他问题”不能和知识点同时选）+ 学生自己写的备注
+ * @param {Array} groups 可选的知识点分组；为空时不要求选知识点，只看备注
+ * @param {string[]|string} skills 选的知识点（旧版客户端传单个 skill）
+ * @param {string} note 备注（最多 50 字）
+ * @returns {{ error } | { skills, note, text }} text 为显示用：“知识点1、知识点2：备注”
+ */
+function composeRequest(groups, skills, note) {
+  const n = clean(note);
+  if (n.length > 50) return { error: '最多 50 个字' };
+  const picked = [...new Set((Array.isArray(skills) ? skills : [skills]).map(clean).filter(Boolean))];
+  if (!groups.length) return n ? { skills: [], note: n, text: n } : { error: '请输入问题描述' };
+  if (!picked.length || picked.some(s => !validSkill(groups, s))) return { error: '请选择需要帮助的知识点' };
+  if (picked.includes(OTHER)) {
+    if (picked.length > 1) return { error: '“其他问题”不能和知识点同时选' };
+    return n ? { skills: [], note: n, text: n } : { error: '请写清楚遇到的问题' };
+  }
+  if (picked.length > MAX_SKILLS) return { error: `最多选 ${MAX_SKILLS} 个知识点` };
+  return { skills: picked, note: n, text: `${picked.join('、')}${n ? `：${n}` : ''}` };
+}
+
 /** 考试系统练习这张试卷记录过的知识点（知识点按考试名称记录，用试卷编号找到用过这张试卷的考试） */
 async function paperSkillsOf(activity) {
   const paperKey = activity?.type === 'examsys' ? String(activity.examsysSettings?.paperKey || '') : '';
@@ -51,4 +75,6 @@ async function paperSkillsOf(activity) {
   return titles.length ? SkillMastery.distinct('skill', { paper: { $in: titles } }) : [];
 }
 
-module.exports = { EXCEL_SKILLS, PPT_SKILLS, OTHER, skillGroupsFor, validSkill, paperSkillsOf };
+const ALL_GROUPS = [GROUPS.excel, GROUPS.ppt];
+
+module.exports = { EXCEL_SKILLS, PPT_SKILLS, OTHER, MAX_SKILLS, ALL_GROUPS, skillGroupsFor, validSkill, composeRequest, paperSkillsOf };

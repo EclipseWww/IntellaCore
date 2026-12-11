@@ -45,7 +45,9 @@ const helpRequestSchema = new mongoose.Schema({
   student: { type: ObjectId, ref: 'User', required: true },
   studentName: { type: String, default: '' },
   seat: { type: String, default: '' },
-  text: { type: String, required: true, maxlength: 50 },
+  text: { type: String, required: true, maxlength: 120 }, // 显示用：选的知识点和备注，或学生写的问题
+  skills: { type: [String], default: [] },       // 选的知识点（表格、演示文稿类活动，最多 3 个）
+  note: { type: String, default: '', maxlength: 50 }, // 学生自己写的备注 / 问题（老师都能看到）
   tag: { type: String, default: '', maxlength: 20 },
   tagBy: { type: String, enum: ['auto', 'teacher'], default: 'auto' }, // teacher：老师改过或整理过（含 AI 生成后老师确认的）
   status: {

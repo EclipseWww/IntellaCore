@@ -57,6 +57,8 @@ function teacherView(r) {
     activityId: r.activityId,
     activityTitle: r.activityTitle,
     text: r.text,
+    skills: r.skills || [],
+    note: r.note || '',
     tag: r.tag,
     tagBy: r.tagBy,
     status: r.status,
@@ -225,9 +227,6 @@ exports.create = async (req, res) => {
     const { uid, ctx, cls } = side;
     if (!canRaise(cls)) return fail(res, 403, cls.isInClass ? '求助功能已关闭' : '上课期间才能求助');
     const { lessonId, activityId } = req.body || {};
-    const note = cleanText(req.body?.text);
-    const skill = cleanText(req.body?.skill);
-    if (note.length > 50) return fail(res, 400, '最多 50 个字');
     if (!validId(lessonId) || !activityId) return fail(res, 400, '请先打开一个活动');
 
     const existing = await HelpRequest.findOne({ student: uid, status: { $in: ACTIVE } }).lean();
@@ -237,12 +236,11 @@ exports.create = async (req, res) => {
     const activity = dispatch.activityOf(lesson, activityId);
     if (!lesson || !activity) return fail(res, 404, '活动不存在');
     if (!queue.helpAllowed(activity, cls.settings.types)) return fail(res, 400, '该活动不支持求助');
-    // 表格、演示文稿类活动：必须选一个不会的知识点（补充说明可不填），选“其他问题”时要写清楚
+    // 表格、演示文稿类活动：必须选需要帮助的知识点（最多 3 个，补充说明可不填），选“其他问题”时要写清楚
     const skillGroups = helpSkills.skillGroupsFor(activity, await helpSkills.paperSkillsOf(activity));
-    const known = skillGroups.length && skill && skill !== helpSkills.OTHER;
-    if (skillGroups.length && !helpSkills.validSkill(skillGroups, skill)) return fail(res, 400, '请选择不会的知识点');
-    const text = note || (known ? skill : '');
-    if (!text) return fail(res, 400, '请输入问题描述');
+    const content = helpSkills.composeRequest(skillGroups, req.body?.skills ?? req.body?.skill, req.body?.text);
+    if (content.error) return fail(res, 400, content.error);
+    const { text, skills, note } = content;
     // 超过每节课举手次数：照常举手，但只给老师、不派给同学（不告诉学生）
     const max = cls.settings.maxRequests;
     const overLimit = max > 0 && await dispatch.requestsUsed(uid, ctx.classId) >= max;
@@ -261,8 +259,10 @@ exports.create = async (req, res) => {
       studentName: me.name || ctx.name,
       seat: me.seat || '',
       text,
-      tag: known ? skill : queue.tagFor(text, examples),
-      point: known ? skill : '',
+      skills,
+      note,
+      tag: skills.length ? skills[0] : queue.tagFor(text, examples),
+      point: skills[0] || '',
       overLimit
     });
     await dispatch.advance(ctx.classId, { force: true });
