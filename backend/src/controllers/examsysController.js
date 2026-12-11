@@ -802,5 +802,158 @@ exports.redeem = async (req, res) => {
   }
 };
 
+// ===== 作业评阅：考试系统练习的成绩明细 =====
+const pct = (score, max) => (max > 0 ? Math.round((score / max) * 1000) / 10 : 0);
+
+/** 交卷时本班平台上在上哪节课（判断交卷为什么没记到这个活动） */
+async function lessonSessionAt(classId, at) {
+  const LessonSession = require('../models/LessonSession');
+  const t = new Date(at);
+  const rows = await LessonSession.find({ class: classId, status: { $ne: 'skipped' }, startAt: { $lte: new Date(t.getTime() + 15 * 60e3) }, endAt: { $gte: new Date(t.getTime() - 6 * 3600e3) } })
+    .select('lesson status startAt endAt startedAt endedAt').lean();
+  return rows.find(r => {
+    const from = new Date(r.startedAt || r.startAt).getTime();
+    const to = new Date(r.status === 'in_progress' ? Date.now() : (r.endedAt || r.endAt)).getTime();
+    return t.getTime() >= from && t.getTime() <= to;
+  }) || null;
+}
+
+/**
+ * 教师：课时里“考试系统练习”活动的成绩明细
+ *   recorded   已记到本活动的学生：最好成绩、交卷次数、每个计分项的最好得分率、平日成绩分和已发积分
+ *   unrecorded 在考试系统里交过同一试卷、但没有记到本活动的学生，附原因（活动未发布、当时没在上这节课、记到了其他课时……）
+ *   previewOnly 只做过评分预览、没有交卷的学生（评分预览不计分）
+ */
+exports.activityReview = async (req, res) => {
+  try {
+    if (!teacherOnly(req, res)) return;
+    const { lessonId, activityId } = req.params;
+    if (!mongoose.isValidObjectId(lessonId)) return fail(res, 404, '活动不存在');
+    const Lesson = require('../models/Lesson');
+    const Achievement = require('../models/Achievement');
+    const lesson = await Lesson.findById(lessonId).select('title course activities').lean();
+    const activity = (lesson?.activities || []).find(a => sameId(a._id, activityId));
+    if (!activity || activity.type !== 'examsys') return fail(res, 404, '活动不存在');
+    if (!(await access.canMaintainCourseId(req.user, lesson.course))) return fail(res, 403, '无权查看该课程');
+
+    const paperKey = activity.examsysSettings?.paperKey || '';
+    const published = activity.isPublished !== false;
+    const results = await ExamResult.find({ lesson: lesson._id, activityId: str(activity._id) })
+      .select('student class score maxScore parts submittedAt').lean();
+
+    // 在考试系统里交过同一试卷的记录（评分记录保留 30 天）
+    const classIds = req.user.role === 'admin'
+      ? null
+      : (await Class.find(access.withClassAccess(req.user, {})).select('_id').lean()).map(c => c._id);
+    const practices = paperKey
+      ? await ExamPractice.find({ paperKey, ...(classIds ? { class: { $in: classIds } } : {}) }).select('_id class title').lean()
+      : [];
+    const attempts = practices.length
+      ? await ExamAttempt.find({ practice: { $in: practices.map(p => p._id) } }).select('student class score maxScore kind at').limit(20000).lean()
+      : [];
+
+    const studentIds = [...new Set([...results.map(r => str(r.student)), ...attempts.map(a => str(a.student))])];
+    const [users, achievements] = await Promise.all([
+      User.find({ _id: { $in: studentIds } }).select('name username seatNumber classId').populate('classId', 'grade name type title').lean(),
+      Achievement.find({ studentId: { $in: studentIds } }).select('studentId +examAwards').lean()
+    ]);
+    const userMap = new Map(users.map(u => [str(u._id), u]));
+    const awardPrefix = `${str(lesson._id)}:${str(activity._id)}:`;
+    const awardsOf = uid => {
+      const a = achievements.find(x => sameId(x.studentId, uid));
+      const map = a?.examAwards instanceof Map ? Object.fromEntries(a.examAwards) : (a?.examAwards || {});
+      return Object.entries(map).filter(([k]) => k.startsWith(awardPrefix)).reduce((sum, [, v]) => sum + (Number(v) || 0), 0);
+    };
+    const studentOf = uid => {
+      const u = userMap.get(uid) || {};
+      const c = u.classId && typeof u.classId === 'object' ? u.classId : null;
+      return { id: uid, name: u.name || '', username: u.username || '', seat: u.seatNumber || '', grade: c?.grade ?? null, className: c?.name ?? null, classLabel: c ? classLabel(c) : '' };
+    };
+
+    // 已记到本活动
+    const byStudent = new Map();
+    for (const r of results) {
+      const k = str(r.student);
+      if (!byStudent.has(k)) byStudent.set(k, []);
+      byStudent.get(k).push(r);
+    }
+    const recorded = [...byStudent.entries()].map(([uid, list]) => {
+      const summary = examResults.summaryOf(list);
+      const items = Object.entries(examResults.bestPercents(list)).map(([id, it]) => ({
+        id, kind: it.kind, label: it.label, percent: Math.round(it.percent * 10) / 10, daily: Math.round(Math.min(10, it.percent / 10) * 10) / 10
+      }));
+      return {
+        student: studentOf(uid),
+        best: { score: summary.score, maxScore: summary.maxScore, percent: summary.percent },
+        count: list.length,
+        lastAt: list.reduce((m, r) => (new Date(r.submittedAt) > m ? new Date(r.submittedAt) : m), new Date(0)),
+        items,
+        daily: Math.round(items.reduce((sum, it) => sum + it.daily, 0) * 10) / 10,
+        points: awardsOf(uid)
+      };
+    });
+
+    // 交过卷但没记到本活动 / 只做过评分预览
+    const recordedIds = new Set(byStudent.keys());
+    const attemptsBy = new Map();
+    for (const a of attempts) {
+      const k = str(a.student);
+      if (recordedIds.has(k)) continue;
+      if (!attemptsBy.has(k)) attemptsBy.set(k, []);
+      attemptsBy.get(k).push(a);
+    }
+    const unrecorded = [];
+    const previewOnly = [];
+    const lessonTitles = new Map();
+    const titleOf = async id => {
+      const k = str(id);
+      if (!lessonTitles.has(k)) lessonTitles.set(k, (await Lesson.findById(k).select('title').lean())?.title || '其他课时');
+      return lessonTitles.get(k);
+    };
+    for (const [uid, list] of attemptsBy) {
+      const submits = list.filter(a => a.kind === 'submit');
+      const pool = submits.length ? submits : list;
+      const best = pool.reduce((a, b) => (pct(b.score, b.maxScore) > pct(a.score, a.maxScore) ? b : a));
+      const row = {
+        student: studentOf(uid),
+        best: { score: best.score, maxScore: best.maxScore, percent: pct(best.score, best.maxScore) },
+        count: pool.length,
+        lastAt: pool.reduce((m, a) => (new Date(a.at) > m ? new Date(a.at) : m), new Date(0))
+      };
+      if (!submits.length) {
+        previewOnly.push({ ...row, reason: '只做了评分预览，没有交卷（评分预览不计平日成绩和积分）' });
+        continue;
+      }
+      const last = submits.reduce((a, b) => (new Date(b.at) > new Date(a.at) ? b : a));
+      let reason;
+      const elsewhere = await ExamResult.findOne({ student: uid, paperKey, submittedAt: { $gte: new Date(new Date(last.at).getTime() - 10 * 60e3) } })
+        .sort({ submittedAt: -1 }).select('lesson').lean();
+      if (elsewhere) {
+        reason = `成绩记到了其他课时「${await titleOf(elsewhere.lesson)}」的考试系统练习`;
+      } else if (!published) {
+        reason = '活动未发布：交卷时不会对应到未发布的活动';
+      } else {
+        const ls = await lessonSessionAt(last.class, last.at);
+        if (!ls) reason = '交卷时本班在平台上没有在上课，且学生没有从平台“打开考试系统”进入';
+        else if (!sameId(ls.lesson, lesson._id)) reason = `交卷时本班在平台上在上「${ls.lesson ? await titleOf(ls.lesson) : '未选课时'}」，不是这节课`;
+        else reason = '交卷时没有对应到本活动（可能是交卷时还没有关联到平台账号）';
+      }
+      unrecorded.push({ ...row, reason });
+    }
+
+    const byName = (a, b) => String(a.student.seat || a.student.name).localeCompare(String(b.student.seat || b.student.name), 'zh-CN', { numeric: true });
+    res.json({
+      success: true,
+      activity: { title: activity.title || '', paperKey, paperTitle: activity.examsysSettings?.paperTitle || '', published },
+      recorded: recorded.sort(byName),
+      unrecorded: unrecorded.sort(byName),
+      previewOnly: previewOnly.sort(byName)
+    });
+  } catch (error) {
+    logger.error('获取考试系统练习明细失败', { error: error.message });
+    fail(res, 500, '获取明细失败');
+  }
+};
+
 exports._internal = { examSessionForClass, examLinkForStudent, saveBinding };
 exports._test = { matchStudent, normName, normIp, identityKeys, identityKeyOf, ipCache, practiceCache, bindingsCache, liveLobby };

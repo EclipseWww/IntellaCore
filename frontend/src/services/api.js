@@ -292,6 +292,7 @@ export const helpAPI = {
   examPapers: async () => (await api.get('/help/exam-papers')).data,
   examActivity: async (lessonId, activityId) => (await api.get(`/help/exam-activity/${lessonId}/${activityId}`)).data,
   examLaunch: async (lessonId, activityId) => (await api.post(`/help/exam-activity/${lessonId}/${activityId}/launch`)).data,
+  examReview: async (lessonId, activityId) => (await api.get(`/help/exam-activity/${lessonId}/${activityId}/review`)).data,
   examKey: async () => (await api.get('/help/exam-key')).data,
   createExamKey: async () => (await api.post('/help/exam-key')).data,
   deleteExamKey: async () => (await api.delete('/help/exam-key')).data,

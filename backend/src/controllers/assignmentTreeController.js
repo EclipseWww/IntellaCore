@@ -69,7 +69,7 @@ exports.getAssignmentTree = async (req, res) => {
         });
 
         // 需要提交的活动类型
-        const submittableTypes = ['flowchart', 'spreadsheet', 'fillblank', 'html', 'python', 'quiz'];
+        const submittableTypes = ['flowchart', 'spreadsheet', 'fillblank', 'html', 'python', 'quiz', 'examsys'];
 
         // 构建级联选择器格式的数据
         const cascaderOptions = courses.map(course => {

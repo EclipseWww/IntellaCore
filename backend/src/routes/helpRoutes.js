@@ -18,6 +18,7 @@ router.delete('/exam-key', examsys.deleteKey);
 router.get('/exam-papers', examsys.teacherPapers);
 router.get('/exam-activity/:lessonId/:activityId', examsys.activityStatus);
 router.post('/exam-activity/:lessonId/:activityId/launch', examsys.launch);
+router.get('/exam-activity/:lessonId/:activityId/review', examsys.activityReview);
 router.get('/settings', help.settingsList);
 router.put('/settings', help.batchSettings);
 router.get('/class/:classId', help.classList);

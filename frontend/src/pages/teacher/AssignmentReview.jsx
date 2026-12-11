@@ -31,6 +31,7 @@ import PptReview from './components/review/PptReview';
 import WordReview from './components/review/WordReview';
 import PythonReview from './components/review/PythonReview';
 import QuizReview from './components/review/QuizReview';
+import ExamsysReview from './components/review/ExamsysReview';
 import { LeftOutlined, RightOutlined, CheckCircleOutlined, DownloadOutlined, QuestionCircleOutlined, ThunderboltOutlined, SettingOutlined, SaveOutlined, FileSearchOutlined, SortAscendingOutlined } from '@ant-design/icons';
 import { Light as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { github } from 'react-syntax-highlighter/dist/esm/styles/hljs';
@@ -153,6 +154,8 @@ const AssignmentReview = () => {
 
   // 测验活动状态
   const [isQuizActivity, setIsQuizActivity] = useState(false);
+  // 考试系统练习：只读的成绩明细
+  const [isExamsysActivity, setIsExamsysActivity] = useState(false);
   const [currentQuizId, setCurrentQuizId] = useState(null);
   const [currentActivityId, setCurrentActivityId] = useState(null);
 
@@ -422,6 +425,7 @@ const AssignmentReview = () => {
 
     // 重置测验状态
     setIsQuizActivity(false);
+    setIsExamsysActivity(false);
     setCurrentQuizId(null);
     setCurrentActivityId(null);
 
@@ -547,6 +551,9 @@ const AssignmentReview = () => {
               const quizValue = activity.quizSettings?.quiz;
               const quizId = quizValue?._id || quizValue;
               setCurrentQuizId(quizId);
+              setCurrentActivityId(activityId);
+            } else if (activity?.type === 'examsys') {
+              setIsExamsysActivity(true);
               setCurrentActivityId(activityId);
             } else {
               setIsFlowchartActivity(false);
@@ -2633,6 +2640,16 @@ const AssignmentReview = () => {
                 sortMode={sortMode}
                 onSortChange={handleSortChange}
                 testCases={activityDetails?.testCases || []}
+              />
+            </div>
+          ) : isExamsysActivity ? (
+            /* 考试系统练习成绩明细 */
+            <div style={{ marginTop: '20px' }}>
+              <ExamsysReview
+                lessonId={selectedKeys[2]}
+                activityId={currentActivityId}
+                selectedClass={selectedClass}
+                onClassOptionsLoaded={(classes) => setClassOptions(classes)}
               />
             </div>
           ) : isQuizActivity ? (
