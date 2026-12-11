@@ -143,10 +143,15 @@ const examDone = (entry, passPercent) => !!entry && entry.maxScore > 0 && entry.
 
 /** 求助对应的“任务”：课时活动或考试系统练习。done(id) 这位同学完成了没有 */
 async function taskOf(r, classId, settings) {
+  // 求助选的知识点：考试系统练习记录里掌握了的同学（最后的备选）
+  const need = r.skills?.length ? r.skills : [];
+  const masters = need.length ? await Promise.all(need.map(s => skillMasters(classId, s))) : null;
+  const mastered = masters ? id => masters.every(m => m.has(id)) : undefined;
   if (r.practice) {
     const { best, passed } = await examProgress(r.practice);
     return {
       peer: true,
+      mastered,
       done: id => examDone(best.get(id), settings.examPass),
       // 选了几个知识点时，派给这几个都做对过的同学；旧版选的是一个评分点
       match: id => {
@@ -160,14 +165,7 @@ async function taskOf(r, classId, settings) {
   const activity = activityOf(lesson, r.activityId);
   if (!queue.peerAllowed(activity)) return { peer: false };
   const progress = lesson && sourceOf(activity) ? await classProgress(classId, lesson) : {};
-  // 选了知识点的：优先派给在考试系统练习里掌握了这些知识点的同学
-  const need = r.skills?.length ? r.skills : (r.point ? [r.point] : []);
-  const masters = need.length ? await Promise.all(need.map(s => skillMasters(classId, s))) : null;
-  return {
-    peer: true,
-    done: id => !!progress[id]?.[r.activityId]?.done,
-    match: masters ? id => masters.every(m => m.has(id)) : undefined
-  };
+  return { peer: true, mastered, done: id => !!progress[id]?.[r.activityId]?.done };
 }
 
 /** 本班掌握了某个知识点的同学（考试系统练习记录） */
@@ -277,10 +275,12 @@ async function runAdvance(classId) {
       name: students.get(id).name,
       seat: students.get(id).seat,
       done: task.done(id),
-      match: task.match ? task.match(id) : false
+      match: task.match ? task.match(id) : false,
+      mastered: task.mastered ? task.mastered(id) : false
     }));
     let ranked = queue.rankHelpers({ seat: r.seat, candidates, radius: settings.radius });
-    if (!ranked.length) {
+    // 附近没有做到的同学：看平日成绩 A+、A（成绩只在需要时读），再看掌握了知识点的
+    if (!ranked.length || ranked[0].basis === 'skill') {
       const grades = await classGrades(classId);
       ranked = queue.rankHelpers({ seat: r.seat, candidates: candidates.map(c => ({ ...c, grade: grades.get(c.id) })), radius: settings.radius });
     }

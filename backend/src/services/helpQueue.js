@@ -63,14 +63,17 @@ function seatDistance(a, b) {
 const GOOD_GRADES = new Set(['A+', 'A']);
 
 /**
- * 给求助者挑选帮忙的同学，按优先顺序返回
- * 1. 座位在 radius 以内、已完成这个活动（或已通过求助的评分点）的同学：
- *    通过了同一评分点的优先，其次近的优先
- * 2. 附近没有完成的同学时：平日成绩 A+、A 的同学（不限距离），已完成的、近的优先
+ * 给求助者挑选帮忙的同学，按优先顺序返回（前一档有人就不看后一档）
+ * 1. 座位在 radius 以内、在这个活动里已经做到了的同学：已完成这个活动，
+ *    或（考试系统练习）在这次练习里做对了求助选的评分点 / 知识点；做对了所选知识点的优先，其次近的优先
+ * 2. 平日成绩 A+、A 的同学（不限距离）：已完成的、近的优先
+ * 3. 最后的备选：在考试系统练习记录里掌握了求助选的知识点的同学（不限距离，近的优先）。
+ *    掌握的同学到后期会很多，但不一定认真做了当前的练习，所以放最后
  *
  * @param {object} p
  * @param {string} p.seat 求助者座位
- * @param {Array} p.candidates [{ id, name, seat, done, match, grade }] 在线、空闲的同学（不含求助者）；match=已通过求助的评分点
+ * @param {Array} p.candidates [{ id, name, seat, done, match, mastered, grade }] 在线、空闲的同学（不含求助者）；
+ *   match=在本活动里做对了求助选的评分点 / 知识点；mastered=考试系统练习记录里掌握了求助选的知识点
  * @param {number} p.radius
  * @returns {Array} [{ ...candidate, basis, distance }]
  */
@@ -84,10 +87,15 @@ function rankHelpers({ seat, candidates = [], radius = DEFAULT_SETTINGS.radius }
     .sort((a, b) => (Number(!!b.match) - Number(!!a.match)) || byDistance(a, b))
     .map(c => ({ ...c, basis: c.match ? 'point' : 'done' }));
   if (done.length) return done;
-  return withDistance
+  const graded = withDistance
     .filter(c => GOOD_GRADES.has(c.grade))
     .sort((a, b) => (Number(!!b.done) - Number(!!a.done)) || byDistance(a, b))
     .map(c => ({ ...c, basis: 'grade' }));
+  if (graded.length) return graded;
+  return withDistance
+    .filter(c => c.mastered)
+    .sort(byDistance)
+    .map(c => ({ ...c, basis: 'skill' }));
 }
 
 /**

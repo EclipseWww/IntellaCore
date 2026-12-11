@@ -18,7 +18,7 @@ const offerSchema = new mongoose.Schema({
   helper: { type: ObjectId, ref: 'User', required: true },
   helperName: { type: String, default: '' },
   helperSeat: { type: String, default: '' },
-  basis: { type: String, enum: ['point', 'done', 'grade'], required: true }, // point=已通过求助的评分点；done=已完成本活动；grade=平日成绩 A/A+
+  basis: { type: String, enum: ['point', 'done', 'grade', 'skill'], required: true }, // point=本活动里做对了求助选的评分点/知识点；done=已完成本活动；grade=平日成绩 A/A+；skill=考试系统练习记录里掌握了所选知识点
   points: { type: Number, default: 0 },
   at: { type: Date, default: Date.now },
   expiresAt: { type: Date, required: true }

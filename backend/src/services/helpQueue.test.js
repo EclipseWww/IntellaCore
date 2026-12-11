@@ -224,6 +224,17 @@ test('rankHelpers prefers a nearby classmate who passed the same scoring point',
   assert.deepEqual(ranked.map(c => [c.id, c.basis]), [['2', 'point'], ['1', 'done']]);
 });
 
+test('rankHelpers tiers: done in this activity (nearby) > A+/A grade > mastered the skill elsewhere (last resort)', () => {
+  const mastered = { id: 'm', seat: 'A2', mastered: true };
+  const graded = { id: 'g', seat: 'H8', grade: 'A' };
+  const doneNear = { id: 'd', seat: 'A3', done: true };
+  const pick = cands => q.rankHelpers({ seat: 'A1', candidates: cands, radius: 2 }).map(c => [c.id, c.basis]);
+  assert.deepEqual(pick([mastered, graded, doneNear]), [['d', 'done']]);
+  assert.deepEqual(pick([mastered, graded]), [['g', 'grade']], 'A/A+ before students who only mastered it elsewhere');
+  assert.deepEqual(pick([mastered, { id: 'm2', seat: 'H8', mastered: true }, { id: 'x', seat: 'A2' }]), [['m', 'skill'], ['m2', 'skill']], 'last resort: any distance, nearest first');
+  assert.deepEqual(pick([{ id: 'x', seat: 'A2' }]), []);
+});
+
 test('lessonReward: submit after raising; when there was a score before, the new score must be higher', () => {
   const q = require('./helpQueue');
   const createdAt = new Date('2026-12-11T09:00:00Z');

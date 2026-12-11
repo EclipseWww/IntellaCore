@@ -174,7 +174,7 @@ export const HELP_TYPE_OPTIONS = [
 /** 举手参数（上课页齿轮和“举手设置”页共用） */
 export const HELP_FIELDS = [
   { key: 'types', label: '可举手的活动', types: true, tip: '这些活动显示举手按钮；测验只给老师，不派给同学' },
-  { key: 'peerEnabled', label: '派给同学', switch: true, tip: '先派给附近已完成的同学，没有时派给平日成绩 A、A+ 的同学；测验不派' },
+  { key: 'peerEnabled', label: '派给同学', switch: true, tip: '先派给附近已完成本活动的同学，其次平日成绩 A+、A 的同学，最后是考试系统练习里掌握了所选知识点的同学；测验不派' },
   { key: 'points', label: '基础积分', props: { min: 0, max: 500, step: 10 } },
   { key: 'radius', label: '距离', props: { min: 0, max: 20, addonAfter: '座' }, tip: '已完成的同学离求助者几个座位以内（斜对角也算 1 个），0 为不限' },
   { key: 'offerSeconds', label: '等待接单', props: { min: 5, max: 60, addonAfter: '秒' } },
