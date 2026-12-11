@@ -89,7 +89,7 @@ const authController = {
       }
       // 学生登录：确定本次登录的班级（行政班或参加的教学班）并检查状态 + 单点登录会话处理
       else if (user.role === 'student') {
-        const userWithClass = await User.findById(user._id).select('classId loginHistory seatNumber loginHandoff');
+        const userWithClass = await User.findById(user._id).select('classId loginHistory seatNumber loginHandoff sessionIp');
         const CLASS_FIELDS = 'type title grade name selectedClassroomLayout allowIpChange skipSeatSelection isInClass currentLesson currentCourse currentUnit autoRedirectToLesson status';
         // 行政班可以为空：只在本机房上社团/选修课的学生没有行政班，只能登录参加的教学班
         const adminClass = userWithClass.classId
@@ -173,9 +173,10 @@ const authController = {
           oldIp = boundIp;
         }
 
-        // 检查设备冲突问题
+        // 检查设备冲突问题：已登录的会话在别的电脑上才算冲突；在同一台电脑（IP 相同）上重新登录直接替换原会话
         if (user.sessionId && user.sessionExpiresAt && user.sessionExpiresAt > now) {
-          hasDeviceConflict = true;
+          const sessionIp = user.sessionIp || userWithClass.loginHistory?.[0]?.ip || null;
+          if (!sessionIp || sessionIp !== currentIp) hasDeviceConflict = true;
         }
 
         // 根据问题类型返回相应的错误响应（审批请求发给所选班级的老师）
@@ -236,6 +237,7 @@ const authController = {
         await User.findByIdAndUpdate(user._id, {
           sessionId: newSessionId,
           sessionExpiresAt,
+          sessionIp: currentIp,
           sessionClassId: classId,
           ...(handoff && { loginHandoff: { classId: null, ip: null, expiresAt: null } })
         });

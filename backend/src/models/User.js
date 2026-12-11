@@ -142,6 +142,11 @@ const userSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
+  // 当前会话登录时的 IP：同一台电脑重新登录不算设备冲突
+  sessionIp: {
+    type: String,
+    default: null
+  },
   // 界面皮肤（教师、管理员自己选择）：default 或 liquid-glass；学生用所在班级负责教师的皮肤
   uiSkin: { type: String, enum: ['default', 'liquid-glass'], default: undefined },
   // 当前登录会话所属的班级（学生在登录页所选的行政班或教学班）；为空表示行政班

@@ -8,9 +8,9 @@ const jwt = require('jsonwebtoken');
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 const response = () => ({ statusCode: 200, status(v) { this.statusCode = v; return this; }, json(v) { this.body = v; return this; } });
 
-async function setup({ isInClass, loginHistory = [], sessionId } = {}) {
+async function setup({ isInClass, loginHistory = [], sessionId, sessionIp } = {}) {
   const student = { _id: 'stu1', username: 's1', name: '张三', role: 'student', isActive: true, classId: 'c1', seatNumber: 3,
-    password: await bcrypt.hash('right-pass', 4), loginHistory, sessionId, sessionExpiresAt: sessionId ? new Date(Date.now() + 3600e3) : undefined,
+    password: await bcrypt.hash('right-pass', 4), loginHistory, sessionId, sessionExpiresAt: sessionId ? new Date(Date.now() + 3600e3) : undefined, sessionIp,
     addLoginRecord: async () => {} };
   const select = value => ({ select: async () => value });
   const mocks = {
@@ -57,6 +57,21 @@ test('outside class time nothing about the student is revealed (no IP / device /
 
 test('during class an existing session on another device still triggers the approval flow', async () => {
   const c = await setup({ isInClass: true, sessionId: 'other-device' });
+  const res = await login(c, undefined);
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.code, 'DEVICE_CONFLICT');
+});
+
+test('during class logging in again on the same computer (same IP as the active session) is not a conflict', async () => {
+  const c = await setup({ isInClass: true, sessionId: 'same-pc', sessionIp: '10.0.0.5' });
+  assert.equal((await login(c, undefined)).statusCode, 200);
+  // 旧会话没有记下 IP 时，按最近一次登录的 IP 判断
+  const legacy = await setup({ isInClass: true, sessionId: 'same-pc', loginHistory: [{ ip: '10.0.0.5' }] });
+  assert.equal((await login(legacy, undefined)).statusCode, 200);
+});
+
+test('during class an active session from a different IP still needs approval', async () => {
+  const c = await setup({ isInClass: true, sessionId: 'other-pc', sessionIp: '10.0.0.9', loginHistory: [{ ip: '10.0.0.5' }] });
   const res = await login(c, undefined);
   assert.equal(res.statusCode, 409);
   assert.equal(res.body.code, 'DEVICE_CONFLICT');

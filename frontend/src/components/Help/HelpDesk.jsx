@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { createPortal } from 'react-dom';
 import { Outlet } from 'react-router-dom';
 import { Button, Progress, Tooltip, message } from 'antd';
-import { helpAPI } from '../../services/api';
+import { helpAPI, POINTS_MAYBE_CHANGED } from '../../services/api';
 import './Help.css';
 
 // 有事时每 3 秒查询（派单只等 15 秒），页面在后台或本班没开启举手时慢一些
@@ -69,7 +69,10 @@ export function HelpProvider({ children }) {
         const key = `${r._id}:${r.state}`;
         if (seenRef.current.has(key)) continue;
         seenRef.current.add(key);
-        if (r.state === 'awarded') message.success(`协助 ${r.studentName} 完成，+${r.points} 积分`);
+        if (r.state === 'awarded') {
+          message.success(`协助 ${r.studentName} 完成，+${r.points} 积分`);
+          window.dispatchEvent(new Event(POINTS_MAYBE_CHANGED));
+        }
         else if (r.state === 'pending') message.info(`积分待发放：${r.studentName} 提交并提高得分后到账 ${r.points} 积分`);
         else if (r.state === 'void') message.warning(`本次未计积分：${r.reason}`);
       }

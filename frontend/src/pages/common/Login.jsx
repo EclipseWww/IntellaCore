@@ -98,7 +98,6 @@ const IconWrap = ({ children }) => (
 );
 
 const Login = () => {
-  const confirmSeatMapRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const skin = useSkin();
   const { siteName, schoolName, iconUrl } = useSiteBranding();
@@ -113,13 +112,11 @@ const Login = () => {
   const [seatMap, setSeatMap] = useState([]);
   const [selectedSeat, setSelectedSeat] = useState(null);
   const [seatMapVisible, setSeatMapVisible] = useState(false);
-  const [confirmSeatMapVisible, setConfirmSeatMapVisible] = useState(false);
   const [formValues, setFormValues] = useState(null);
   const [studentsWithoutSeat, setStudentsWithoutSeat] = useState([]);
   const [maxColumns, setMaxColumns] = useState(6);
   const [maxRows, setMaxRows] = useState(8);
   const [selectedLayout, setSelectedLayout] = useState(null);
-  const [selectedStudentName, setSelectedStudentName] = useState('');
 
   // 登录请求相关状态
   const [loginRequestModal, setLoginRequestModal] = useState({
@@ -310,20 +307,7 @@ const Login = () => {
     const values = { ...raw, username };
     setFormValues(values);
 
-    const student = students.find(s => s.username === username);
-
-    if (student) {
-      if (student.seatNumber) {
-        setSelectedSeat(student.seatNumber);
-        setSelectedStudentName(student.name);
-        setConfirmSeatMapVisible(true);
-      } else {
-        setSelectedStudentName(student.name);
-        loginUser(values);
-      }
-    } else {
-      loginUser(values);
-    }
+    loginUser(values);
   };
 
   const loginUser = (values) => {
@@ -423,19 +407,12 @@ const Login = () => {
     }
   };
 
-  const handleConfirmLogin = () => {
-    if (!formValues) return;
-    setConfirmSeatMapVisible(false);
-    loginUser(formValues);
-  };
-
   const handleClassChange = (classId) => {
     setAutoClassTip('');
     form.setFieldsValue({ username: '', name: '', studentId: undefined });
     fetchClassStudents(classId);
     previewClassSkin(classId); // 换成该班负责教师选择的界面皮肤
     setSelectedSeat(null);
-    setSelectedStudentName('');
   };
 
   // 清理轮询定时器
@@ -571,9 +548,6 @@ const Login = () => {
         username: selectedStudent.username,
         name: selectedStudent.name
       });
-
-      setSelectedStudentName(selectedStudent.name);
-
       if (selectedStudent.seatNumber) {
         setSelectedSeat(selectedStudent.seatNumber);
       }
@@ -592,7 +566,6 @@ const Login = () => {
         studentId: selectedStudent?._id
       });
 
-      setSelectedStudentName(seat.studentName);
       setSeatMapVisible(false);
     }
   };
@@ -604,7 +577,6 @@ const Login = () => {
       studentId: student._id
     });
 
-    setSelectedStudentName(student.name);
     setSeatMapVisible(false);
   };
 
@@ -720,156 +692,6 @@ const Login = () => {
                       transition: 'all 0.2s ease'
                     }}
                     onClick={() => handleNoSeatStudentClick(student)}
-                  >
-                    {student.name}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  // 确认座位弹窗打开后自动滚动到高亮座位
-  useEffect(() => {
-    if (confirmSeatMapVisible && confirmSeatMapRef.current && selectedSeat) {
-      // 等待DOM渲染完成后滚动
-      const timer = setTimeout(() => {
-        const highlighted = confirmSeatMapRef.current.querySelector('[data-seat-highlighted="true"]');
-        if (highlighted) {
-          highlighted.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 100);
-      return () => clearTimeout(timer);
-    }
-  }, [confirmSeatMapVisible, selectedSeat]);
-
-  const renderConfirmSeatMap = () => {
-    if (seatMap.length === 0 && studentsWithoutSeat.length === 0) return (
-      <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
-        该班级还未分配座位
-      </div>
-    );
-
-    const getResponsiveGridStyle = () => {
-      const maxCols = Math.min(maxColumns, Math.floor((window.innerWidth - 100) / 60));
-      return {
-        display: 'grid',
-        gap: '6px',
-        gridTemplateColumns: `repeat(${maxCols > 0 ? maxCols : 1}, minmax(44px, 1fr))`
-      };
-    };
-
-    const gridStyle = getResponsiveGridStyle();
-
-    const rows = {};
-    seatMap.forEach(seat => {
-      const row = seat.id.substring(1);
-      if (!rows[row]) rows[row] = [];
-      rows[row].push(seat);
-    });
-
-    const sortedRows = Object.keys(rows).sort((a, b) => Number(a) - Number(b));
-
-    return (
-      <div ref={confirmSeatMapRef} style={{
-        padding: '12px',
-        maxHeight: 'calc(80vh - 220px)',
-        minHeight: '120px',
-        overflowY: 'auto',
-        overflowX: 'hidden',
-        borderRadius: '8px',
-        border: '1px solid #f1f5f9',
-        backgroundColor: '#fafbfc'
-      }}>
-        <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-          <div style={{ flex: 3, minWidth: '250px' }}>
-            <div style={{
-              background: 'linear-gradient(135deg, var(--lg-4158d0, #4158D0) 0%, var(--lg-c850c0, #C850C0) 100%)',
-              color: 'white',
-              textAlign: 'center',
-              padding: '8px',
-              marginBottom: '12px',
-              borderRadius: '6px',
-              fontWeight: '600',
-              fontSize: '13px'
-            }}>讲台</div>
-
-            {sortedRows.map(rowNum => (
-              <div key={rowNum} style={{ ...gridStyle, marginBottom: '6px' }}>
-                {rows[rowNum].sort((a, b) => a.id.localeCompare(b.id)).map(seat => {
-                  const isHighlighted = seat.id === selectedSeat;
-                  let seatStyle = {
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    borderRadius: '6px',
-                    border: '1px solid #e2e8f0',
-                    backgroundColor: '#f8fafc',
-                    cursor: 'default',
-                    minHeight: '40px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    transition: 'all 0.2s ease'
-                  };
-
-                  if (seat.occupied) {
-                    seatStyle.backgroundColor = '#f0f9ff';
-                    seatStyle.borderColor = '#93c5fd';
-                  } else {
-                    seatStyle.backgroundColor = '#f1f5f9';
-                    seatStyle.color = '#cbd5e1';
-                  }
-
-                  if (isHighlighted) {
-                    seatStyle.backgroundColor = '#dcfce7';
-                    seatStyle.borderColor = '#4ade80';
-                    seatStyle.boxShadow = '0 0 0 3px rgba(74, 222, 128, 0.4)';
-                    seatStyle.transform = 'scale(1.05)';
-                  }
-
-                  return (
-                    <div
-                      key={seat.id}
-                      style={seatStyle}
-                      data-seat-highlighted={isHighlighted ? 'true' : undefined}
-                    >
-                      <div style={{ fontWeight: '600', fontSize: '11px', color: isHighlighted ? '#166534' : '#64748b' }}>{seat.id}</div>
-                      <div style={{ fontSize: '12px', marginTop: '1px', fontWeight: isHighlighted ? '600' : '400' }}>
-                        {seat.occupied ? seat.studentName : '空'}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-
-          {studentsWithoutSeat.length > 0 && (
-            <div style={{ flex: 1, minWidth: '140px' }}>
-              <div style={{
-                padding: '12px',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px',
-                backgroundColor: '#fafafa',
-                maxHeight: '200px',
-                overflowY: 'auto'
-              }}>
-                <h4 style={{ margin: '0 0 8px', color: '#64748b', fontSize: '12px', fontWeight: '600' }}>未分配座位</h4>
-                {studentsWithoutSeat.map(student => (
-                  <div
-                    key={student._id}
-                    style={{
-                      margin: '4px 0',
-                      padding: '6px 10px',
-                      borderRadius: '6px',
-                      backgroundColor: 'white',
-                      border: '1px solid #e2e8f0',
-                      cursor: 'default',
-                      fontSize: '12px'
-                    }}
                   >
                     {student.name}
                   </div>
@@ -1137,129 +959,6 @@ const Login = () => {
         }}
       >
         {renderSeatMap()}
-      </Modal>
-
-      {/* 登录前座位确认模态框 - 优化布局：确保确认按钮始终可见 */}
-      <Modal
-        rootClassName="login-modal"
-        title={
-          <span style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b' }}>
-            请确认你的座位
-          </span>
-        }
-        open={confirmSeatMapVisible}
-        onCancel={() => setConfirmSeatMapVisible(false)}
-        footer={null}
-        width={Math.min(900, window.innerWidth - 40)}
-        centered
-        styles={{
-          body: { padding: '0', overflow: 'hidden' },
-          content: { borderRadius: '20px', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }
-        }}
-      >
-        {/* 固定顶部区域：学生信息 + 座位号 */}
-        <div style={{
-          padding: '16px 24px 12px',
-          flexShrink: 0
-        }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px'
-          }}>
-            <div>
-              <div style={{
-                fontSize: '15px',
-                color: '#1e293b',
-                marginBottom: '4px'
-              }}>
-                你好，<span style={{ fontWeight: '600' }}>{selectedStudentName || '同学'}</span>
-              </div>
-              <div style={{ color: '#94a3b8', fontSize: '13px' }}>请确认你正在使用的电脑对应下方座位图中高亮的座位是否正确</div>
-            </div>
-            {selectedSeat ? (
-              <div style={{
-                padding: '8px 20px',
-                backgroundColor: '#f0fdf4',
-                border: '2px solid #4ade80',
-                borderRadius: '10px',
-                color: '#166534',
-                fontSize: '15px',
-                fontWeight: '600',
-                flexShrink: 0,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}>
-                <SeatIcon /> 座位：{selectedSeat}
-              </div>
-            ) : (
-              <div style={{
-                padding: '8px 16px',
-                backgroundColor: '#fef2f2',
-                border: '1px solid #fecaca',
-                borderRadius: '10px',
-                color: '#991b1b',
-                fontSize: '13px',
-                flexShrink: 0
-              }}>
-                未分配座位
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* 可滚动的座位图区域 */}
-        <div style={{ flex: '1 1 auto', overflow: 'hidden', padding: '0 24px' }}>
-          {renderConfirmSeatMap()}
-        </div>
-
-        {/* 固定底部：确认按钮区域 - 始终可见 */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          gap: '12px',
-          padding: '16px 24px',
-          borderTop: '1px solid #f1f5f9',
-          backgroundColor: 'white',
-          flexShrink: 0
-        }}>
-          <span style={{ flex: 1, fontSize: '13px', color: '#94a3b8' }}>
-            座位图中绿色高亮的就是你的位置
-          </span>
-          <Button
-            onClick={() => setConfirmSeatMapVisible(false)}
-            style={{
-              height: '44px',
-              padding: '0 24px',
-              borderRadius: '10px',
-              fontWeight: '500'
-            }}
-          >
-            取消
-          </Button>
-          <Button
-            type="primary"
-            className="login-submit"
-            onClick={handleConfirmLogin}
-            loading={loading}
-            style={{
-              height: '44px',
-              padding: '0 32px',
-              borderRadius: '10px',
-              fontWeight: '600',
-              background: 'linear-gradient(135deg, #4158D0 0%, #C850C0 100%)',
-              border: 'none',
-              boxShadow: '0 4px 14px rgba(65, 88, 208, 0.25)',
-              fontSize: '15px'
-            }}
-          >
-            确认并登录
-          </Button>
-        </div>
       </Modal>
 
       {/* 登录请求弹窗 */}

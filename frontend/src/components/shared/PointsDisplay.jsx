@@ -1,10 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Typography, Badge, Tooltip, Spin } from 'antd';
 import { GiftOutlined } from '@ant-design/icons';
 import { getPointBalance, subscribeToPointsChange } from '../../services/achievementService';
 import { formatPoints } from '../../utils/points';
+import { POINTS_MAYBE_CHANGED } from '../../services/api';
 
 const { Text } = Typography;
+
+const REFRESH_DELAY = 800;      // 写操作后稍等一下再查（连续操作只查一次）
+const POLL_INTERVAL = 60 * 1000; // 老师评分、举手积分到账等后台变化：页面在前台时每分钟查一次
 
 /**
  * 积分显示组件，显示学生当前积分
@@ -18,56 +22,60 @@ const PointsDisplay = ({ size = 'default', showIcon = true, onPointsChange = nul
   const [points, setPoints] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const onChangeRef = useRef(onPointsChange);
+  onChangeRef.current = onPointsChange;
 
   useEffect(() => {
-    const fetchPoints = async () => {
+    let alive = true;
+    let timer = null;
+    const apply = (value) => {
+      if (!alive) return;
+      setPoints(value);
+      if (onChangeRef.current) onChangeRef.current(value);
+    };
+
+    const fetchPoints = async (first = false) => {
       try {
-        setLoading(true);
         const response = await getPointBalance();
         if (response.success) {
-          setPoints(response.totalPoints);
-          if (onPointsChange) {
-            onPointsChange(response.totalPoints);
-          }
-        } else {
+          apply(response.totalPoints);
+          if (alive) setError(null);
+        } else if (first && alive) {
           setError('获取积分失败');
         }
       } catch (err) {
-        console.error('获取积分失败:', err);
+        if (!first || !alive) return; // 刷新失败时保留原来的积分
         setError('获取积分失败');
-
-        // 尝试从本地存储获取
         const userData = JSON.parse(localStorage.getItem('user') || '{}');
-        if (userData.totalPoints) {
-          setPoints(formatPoints(userData.totalPoints));
-          if (onPointsChange) {
-            onPointsChange(formatPoints(userData.totalPoints));
-          }
-        } else {
-          setPoints(0);
-          if (onPointsChange) {
-            onPointsChange(0);
-          }
-        }
+        apply(userData.totalPoints ? formatPoints(userData.totalPoints) : 0);
       } finally {
-        setLoading(false);
+        if (first && alive) setLoading(false);
       }
     };
 
-    fetchPoints();
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fetchPoints(), REFRESH_DELAY);
+    };
+    const onVisible = () => { if (!document.hidden) schedule(); };
 
-    // 订阅积分变化事件
-    const unsubscribe = subscribeToPointsChange((newPoints) => {
-      console.log('积分变化:', newPoints);
-      setPoints(newPoints);
-      if (onPointsChange) {
-        onPointsChange(newPoints);
-      }
-    });
+    fetchPoints(true);
+    const unsubscribe = subscribeToPointsChange(apply);
+    window.addEventListener(POINTS_MAYBE_CHANGED, schedule);
+    window.addEventListener('focus', schedule);
+    document.addEventListener('visibilitychange', onVisible);
+    const poll = setInterval(() => { if (!document.hidden) fetchPoints(); }, POLL_INTERVAL);
 
-    // 组件卸载时取消订阅
-    return () => unsubscribe();
-  }, [onPointsChange]);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      clearInterval(poll);
+      unsubscribe();
+      window.removeEventListener(POINTS_MAYBE_CHANGED, schedule);
+      window.removeEventListener('focus', schedule);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
 
   // 字体大小映射
   const fontSizeMap = {

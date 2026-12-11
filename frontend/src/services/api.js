@@ -68,8 +68,15 @@ api.interceptors.request.use(
 );
 
 // 响应拦截器
+// 写操作成功后积分可能变了（兑换、众筹、提交作业等），通知顶栏刷新积分
+export const POINTS_MAYBE_CHANGED = 'points-maybe-changed';
+
 api.interceptors.response.use(
   (response) => {
+    const method = (response.config?.method || 'get').toLowerCase();
+    if (method !== 'get' && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(POINTS_MAYBE_CHANGED));
+    }
     return response;
   },
   (error) => {
