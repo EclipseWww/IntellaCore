@@ -27,22 +27,38 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [tags, setTags] = useState([]);
+  // 表格、演示文稿类活动：先选不会的知识点（或“其他问题”），文字为补充说明
+  const [skillGroups, setSkillGroups] = useState([]);
+  const [other, setOther] = useState('其他问题');
+  const [skill, setSkill] = useState('');
   useHelpBusy(!available);
 
-  // 打开面板时加载本活动的常见问题
+  // 打开面板时加载本活动的常见问题和知识点
   const activityId = activity?._id;
   useEffect(() => {
     if (!open || !lessonId || !activityId || state?.mine) return;
     let cancelled = false;
     helpAPI.tags(lessonId, activityId)
-      .then(data => { if (!cancelled) setTags(data?.tags || []); })
-      .catch(() => { if (!cancelled) setTags([]); });
+      .then(data => {
+        if (cancelled) return;
+        setTags(data?.tags || []);
+        setSkillGroups(data?.skillGroups || []);
+        if (data?.other) setOther(data.other);
+      })
+      .catch(() => { if (!cancelled) { setTags([]); setSkillGroups([]); } });
     return () => { cancelled = true; };
   }, [open, lessonId, activityId, state?.mine]);
+  useEffect(() => { setSkill(''); setText(''); }, [activityId]);
+
+  const pickSkill = skillGroups.length > 0;
+  const isOther = skill === other;
+  // 选了知识点就能提交；选“其他问题”或没有知识点的活动要写问题
+  const ready = pickSkill ? !!skill && (!isOther || !!text.trim()) : !!text.trim();
 
   const raise = () => act(async () => {
-    await helpAPI.raise({ lessonId, activityId, text: text.trim() });
+    await helpAPI.raise({ lessonId, activityId, text: text.trim(), ...(pickSkill ? { skill } : {}) });
     setText('');
+    setSkill('');
   });
 
   const mine = state?.mine;
@@ -91,9 +107,26 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
               ) : (
                 <>
                   <div className="help-panel-title">
-                    遇到的问题
+                    {pickSkill ? '哪里不会？' : '遇到的问题'}
                   </div>
-                  {tags.length > 0 && (
+                  {pickSkill && (
+                    <div className="help-skills" data-testid="help-skills">
+                      {skillGroups.map(g => (
+                        <div key={g.name} className="help-skill-group">
+                          {skillGroups.length > 1 && <div className="help-skill-name">{g.name}</div>}
+                          <div className="help-tags">
+                            {g.skills.map(s => (
+                              <button type="button" key={s} className={`help-tag${skill === s ? ' on' : ''}`} onClick={() => setSkill(s)}>{s}</button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                      <div className="help-tags">
+                        <button type="button" className={`help-tag${isOther ? ' on' : ''}`} onClick={() => setSkill(other)}>{other}</button>
+                      </div>
+                    </div>
+                  )}
+                  {(!pickSkill || isOther) && tags.length > 0 && (
                     <div className="help-tags">
                       {tags.map(tag => (
                         <button type="button" key={tag} className={`help-tag${text === tag ? ' on' : ''}`} onClick={() => setText(tag)}>{tag}</button>
@@ -106,16 +139,16 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
                     maxLength={50}
                     showCount
                     autoSize={{ minRows: 2, maxRows: 3 }}
-                    placeholder={activity ? `${activity.title}：` : ''}
+                    placeholder={pickSkill ? (isOther ? '写清楚遇到的问题' : '补充说明（可不填）') : (activity ? `${activity.title}：` : '')}
                     onPressEnter={event => {
-                      if (!event.shiftKey && text.trim()) {
+                      if (!event.shiftKey && ready) {
                         event.preventDefault();
                         raise();
                       }
                     }}
                   />
                   <div className="help-card-actions">
-                    <Button type="primary" block onClick={raise} loading={busy} disabled={!text.trim() || !activityId || !state.enabled}>提交求助</Button>
+                    <Button type="primary" block onClick={raise} loading={busy} disabled={!ready || !activityId || !state.enabled}>提交求助</Button>
                   </div>
                 </>
               )}

@@ -26,6 +26,7 @@ const HelpRequest = require('../models/HelpRequest');
 const Class = require('../models/Class');
 const access = require('../services/teachingAccess');
 const queue = require('../services/helpQueue');
+const helpSkills = require('../services/helpSkills');
 const dispatch = require('../services/helpDispatch');
 const logger = require('../utils/logger');
 
@@ -191,11 +192,17 @@ exports.me = async (req, res) => {
   }
 };
 
-/** 本活动的常见问题：预设关键词标签或老师改过的标签，按次数排列 */
+/**
+ * 本活动的常见问题：预设关键词标签或老师改过的标签，按次数排列；
+ * 表格、演示文稿类活动另给可选的知识点 skillGroups [{ name, skills }]（学生必须选一个，或选“其他问题”）
+ */
 exports.tags = async (req, res) => {
   try {
     const { lessonId, activityId } = req.query;
-    if (!validId(lessonId) || !activityId) return res.json({ success: true, tags: [] });
+    if (!validId(lessonId) || !activityId) return res.json({ success: true, tags: [], skillGroups: [] });
+    const lesson = await dispatch.lessonOf(lessonId);
+    const activity = dispatch.activityOf(lesson, activityId);
+    const skillGroups = activity ? helpSkills.skillGroupsFor(activity, await helpSkills.paperSkillsOf(activity)) : [];
     const rows = await HelpRequest.aggregate([
       { $match: { lesson: new mongoose.Types.ObjectId(String(lessonId)), activityId: String(activityId), tag: { $ne: '' }, createdAt: { $gte: new Date(Date.now() - 180 * 86400000) } } },
       { $group: { _id: '$tag', count: { $sum: 1 }, teacher: { $max: { $cond: [{ $eq: ['$tagBy', 'teacher'] }, 1, 0] } } } },
@@ -204,7 +211,7 @@ exports.tags = async (req, res) => {
     ]);
     // 学生的原话不给别的同学看：只列预设标签和老师定的标签
     const tags = rows.filter(r => r.teacher || queue.PRESET_TAGS.has(r._id)).slice(0, 6).map(r => r._id);
-    res.json({ success: true, tags });
+    res.json({ success: true, tags, skillGroups, other: helpSkills.OTHER });
   } catch (error) {
     logger.error('获取常见问题失败', { error: error.message });
     fail(res, 500, '获取常见问题失败');
@@ -218,9 +225,9 @@ exports.create = async (req, res) => {
     const { uid, ctx, cls } = side;
     if (!canRaise(cls)) return fail(res, 403, cls.isInClass ? '求助功能已关闭' : '上课期间才能求助');
     const { lessonId, activityId } = req.body || {};
-    const text = cleanText(req.body?.text);
-    if (!text) return fail(res, 400, '请输入问题描述');
-    if (text.length > 50) return fail(res, 400, '最多 50 个字');
+    const note = cleanText(req.body?.text);
+    const skill = cleanText(req.body?.skill);
+    if (note.length > 50) return fail(res, 400, '最多 50 个字');
     if (!validId(lessonId) || !activityId) return fail(res, 400, '请先打开一个活动');
 
     const existing = await HelpRequest.findOne({ student: uid, status: { $in: ACTIVE } }).lean();
@@ -230,6 +237,12 @@ exports.create = async (req, res) => {
     const activity = dispatch.activityOf(lesson, activityId);
     if (!lesson || !activity) return fail(res, 404, '活动不存在');
     if (!queue.helpAllowed(activity, cls.settings.types)) return fail(res, 400, '该活动不支持求助');
+    // 表格、演示文稿类活动：必须选一个不会的知识点（补充说明可不填），选“其他问题”时要写清楚
+    const skillGroups = helpSkills.skillGroupsFor(activity, await helpSkills.paperSkillsOf(activity));
+    const known = skillGroups.length && skill && skill !== helpSkills.OTHER;
+    if (skillGroups.length && !helpSkills.validSkill(skillGroups, skill)) return fail(res, 400, '请选择不会的知识点');
+    const text = note || (known ? skill : '');
+    if (!text) return fail(res, 400, '请输入问题描述');
     // 超过每节课举手次数：照常举手，但只给老师、不派给同学（不告诉学生）
     const max = cls.settings.maxRequests;
     const overLimit = max > 0 && await dispatch.requestsUsed(uid, ctx.classId) >= max;
@@ -248,7 +261,8 @@ exports.create = async (req, res) => {
       studentName: me.name || ctx.name,
       seat: me.seat || '',
       text,
-      tag: queue.tagFor(text, examples),
+      tag: known ? skill : queue.tagFor(text, examples),
+      point: known ? skill : '',
       overLimit
     });
     await dispatch.advance(ctx.classId, { force: true });

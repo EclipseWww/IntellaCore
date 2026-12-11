@@ -38,7 +38,7 @@ const helpRequestSchema = new mongoose.Schema({
   lesson: { type: ObjectId, ref: 'Lesson', default: null, required() { return !this.practice; } },
   practice: { type: ObjectId, ref: 'ExamPractice', default: null },
   scoreAt: { type: Number, default: null },     // 考试系统练习：举手时的最高得分（之后分数提高了才发积分）
-  point: { type: String, default: '' },         // 考试系统练习：学生选的没得分的评分点（优先派给通过了这一点的同学）
+  point: { type: String, default: '' },         // 考试系统里举手：选的没得分的评分点；平台上表格、演示文稿类活动：选的知识点（优先派给通过或掌握了的同学）
   overLimit: { type: Boolean, default: false }, // 超过每节课举手次数：只给老师，不派给同学
   activityId: { type: String, required: true },
   activityTitle: { type: String, default: '' },

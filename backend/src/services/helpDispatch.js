@@ -39,10 +39,11 @@ const caches = {
   progress: new Map(), // `${classId}:${lessonId}` -> { at, value }
   period: new Map(),   // classId -> { at, value: 本节课开始时间 }
   grades: new Map(),   // classId -> { at, value: Map(id -> grade), promise }
+  skill: new Map(),    // `${classId}:${知识点}` -> { at, value: Set(掌握了的同学) }
   exam: new Map(),     // practiceId -> { at, value: { practice, best: Map(id -> { score, at }) } }
   helped: new Map()    // classId -> { at, value: Map(id -> 本节课得到帮助次数) }
 };
-const TTL = { context: 30e3, cls: 5e3, roster: 60e3, lesson: 60e3, progress: 8e3, grades: 30 * 60e3, period: 30e3, exam: 5e3, helped: 10e3 };
+const TTL = { context: 30e3, cls: 5e3, roster: 60e3, lesson: 60e3, progress: 8e3, grades: 30 * 60e3, period: 30e3, exam: 5e3, skill: 60e3, helped: 10e3 };
 
 async function cached(name, key, load) {
   const map = caches[name];
@@ -152,7 +153,18 @@ async function taskOf(r, classId, settings) {
   const activity = activityOf(lesson, r.activityId);
   if (!queue.peerAllowed(activity)) return { peer: false };
   const progress = lesson && sourceOf(activity) ? await classProgress(classId, lesson) : {};
-  return { peer: true, done: id => !!progress[id]?.[r.activityId]?.done };
+  // 选了知识点的：优先派给在考试系统练习里掌握了这个知识点的同学
+  const mastered = r.point ? await skillMasters(classId, r.point) : null;
+  return { peer: true, done: id => !!progress[id]?.[r.activityId]?.done, match: mastered ? id => mastered.has(id) : undefined };
+}
+
+/** 本班掌握了某个知识点的同学（考试系统练习记录） */
+function skillMasters(classId, skill) {
+  return cached('skill', `${str(classId)}:${skill}`, async () => {
+    const SkillMastery = require('../models/SkillMastery');
+    const ids = await SkillMastery.distinct('student', { class: classId, skill, passed: true });
+    return new Set(ids.map(str));
+  });
 }
 
 /** 全班在这个课时的完成情况 */
