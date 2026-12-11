@@ -40,16 +40,19 @@ test('helpers who finished the activity nearby come first, nearest first', () =>
   assert.ok(ranked.every(c => c.basis === 'done'));
 });
 
-test('with nobody nearby finished, A+ and A students are matched (finished first, then nearest)', () => {
+test('with nobody nearby finished, nearby A+ and A students are matched (finished first, then nearest)', () => {
   const candidates = [
     { id: 'far-done', seat: 'F1', done: true, grade: 'B' },
     { id: 'a-near', seat: 'C1', done: false, grade: 'A' },
     { id: 'aplus-far-done', seat: 'F4', done: true, grade: 'A+' },
     { id: 'b-near', seat: 'A1', done: false, grade: 'B+' },
-    { id: 'a-noseat', seat: '', done: false, grade: 'A+' }
+    { id: 'a-noseat', seat: '', done: false, grade: 'A+' },
+    { id: 'aplus-next', seat: 'B1', done: false, grade: 'A+' }
   ];
   const ranked = q.rankHelpers({ seat: 'A1', candidates, radius: 2 });
-  assert.deepEqual(ranked.map(c => c.id), ['aplus-far-done', 'a-near', 'a-noseat']);
+  assert.deepEqual(ranked.map(c => c.id), ['aplus-next', 'a-near'], 'outside the radius or without a seat: not matched');
+  const notDone = [{ id: 'a-far', seat: 'H8', grade: 'A' }, { id: 'a-noseat', seat: '', grade: 'A+' }];
+  assert.deepEqual(q.rankHelpers({ seat: 'A1', candidates: notDone, radius: 0 }).map(c => c.id), ['a-far', 'a-noseat'], 'radius 0: any distance');
   assert.ok(ranked.every(c => c.basis === 'grade'));
   assert.deepEqual(q.rankHelpers({ seat: 'A1', candidates: [{ id: 'x', seat: 'B1', done: false, grade: 'C' }] }), []);
 });
@@ -226,12 +229,12 @@ test('rankHelpers prefers a nearby classmate who passed the same scoring point',
 
 test('rankHelpers tiers: done in this activity (nearby) > A+/A grade > mastered the skill elsewhere (last resort)', () => {
   const mastered = { id: 'm', seat: 'A2', mastered: true };
-  const graded = { id: 'g', seat: 'H8', grade: 'A' };
+  const graded = { id: 'g', seat: 'C1', grade: 'A' };
   const doneNear = { id: 'd', seat: 'A3', done: true };
   const pick = cands => q.rankHelpers({ seat: 'A1', candidates: cands, radius: 2 }).map(c => [c.id, c.basis]);
   assert.deepEqual(pick([mastered, graded, doneNear]), [['d', 'done']]);
   assert.deepEqual(pick([mastered, graded]), [['g', 'grade']], 'A/A+ before students who only mastered it elsewhere');
-  assert.deepEqual(pick([mastered, { id: 'm2', seat: 'H8', mastered: true }, { id: 'x', seat: 'A2' }]), [['m', 'skill'], ['m2', 'skill']], 'last resort: any distance, nearest first');
+  assert.deepEqual(pick([{ id: 'm2', seat: 'C2', mastered: true }, mastered, { id: 'far', seat: 'H8', mastered: true, grade: 'A+' }, { id: 'x', seat: 'A2' }]), [['m', 'skill'], ['m2', 'skill']], 'last resort: within the radius, nearest first');
   assert.deepEqual(pick([{ id: 'x', seat: 'A2' }]), []);
 });
 
