@@ -125,6 +125,26 @@ function submittedAfter(entry, createdAt) {
   return new Date(entry.at).getTime() > new Date(createdAt).getTime();
 }
 
+/**
+ * 课时活动的积分结算：求助者举手之后提交了，而且分数比举手时高
+ *   举手前没有得分（没交过或没评分）：举手后提交就算
+ *   举手前有得分：举手后的得分要更高；新提交还没评分时等评分，到结算期限还没评分就算
+ * @param {object} p
+ * @param {boolean} p.tracked 活动需要学生提交（有完成记录）
+ * @param {object} p.entry 求助者现在的完成记录（lessonProgress 的一项：{ done, at, score }）
+ * @param {Date} p.createdAt 举手时间
+ * @param {number|null} p.scoreAt 举手时的得分（没有时为 null）
+ * @param {boolean} p.ended 已下课（或超过结算期限）
+ */
+function lessonReward({ tracked, entry, createdAt, scoreAt = null, ended }) {
+  const after = submittedAfter(entry, createdAt);
+  if (!after) return settleReward({ tracked, submittedAfter: false, ended });
+  if (scoreAt == null) return settleReward({ tracked, submittedAfter: true, ended });
+  const score = entry.score == null ? null : Number(entry.score);
+  if (score == null) return settleReward({ tracked, submittedAfter: ended, ended });
+  return settleReward({ tracked, submittedAfter: score > Number(scoreAt), ended, voidReason: '对方举手后分数没有提高' });
+}
+
 /** 帮忙的同学点“帮好了”后，求助者这么久没确认就按解决处理 */
 const AUTO_CONFIRM_MS = 2 * 60 * 1000;
 
@@ -354,6 +374,7 @@ module.exports = {
   rankHelpers,
   rewardPoints,
   settleReward,
+  lessonReward,
   submittedAfter,
   AUTO_CONFIRM_MS,
   isQuizRepeatable,

@@ -70,7 +70,7 @@ export function HelpProvider({ children }) {
         if (seenRef.current.has(key)) continue;
         seenRef.current.add(key);
         if (r.state === 'awarded') message.success(`协助 ${r.studentName} 完成，+${r.points} 积分`);
-        else if (r.state === 'pending') message.info(`积分待发放：${r.studentName} 提交后到账 ${r.points} 积分`);
+        else if (r.state === 'pending') message.info(`积分待发放：${r.studentName} 提交并提高得分后到账 ${r.points} 积分`);
         else if (r.state === 'void') message.warning(`本次未计积分：${r.reason}`);
       }
       sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seenRef.current].slice(-50)));

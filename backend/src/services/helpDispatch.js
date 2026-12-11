@@ -419,12 +419,9 @@ async function settle(r, { ended = false } = {}) {
     const lesson = await lessonOf(r.lesson);
     const activity = activityOf(lesson, r.activityId);
     const tracked = !!(lesson && sourceOf(activity));
-    let after = false;
-    if (tracked) {
-      const progress = await lessonProgress(lesson, [r.student]);
-      after = queue.submittedAfter(progress[str(r.student)]?.[r.activityId], r.createdAt);
-    }
-    decision = queue.settleReward({ tracked, submittedAfter: after, ended });
+    const progress = tracked ? await lessonProgress(lesson, [r.student]) : {};
+    // 举手之后提交了，而且分数比举手时高（举手前没有得分时提交就算）
+    decision = queue.lessonReward({ tracked, entry: progress[str(r.student)]?.[r.activityId], createdAt: r.createdAt, scoreAt: r.scoreAt, ended });
   }
   if (decision.state === 'pending') return 'pending';
 

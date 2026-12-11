@@ -223,3 +223,21 @@ test('rankHelpers prefers a nearby classmate who passed the same scoring point',
   const ranked = q.rankHelpers({ seat: 'A1', candidates, radius: 3 });
   assert.deepEqual(ranked.map(c => [c.id, c.basis]), [['2', 'point'], ['1', 'done']]);
 });
+
+test('lessonReward: submit after raising; when there was a score before, the new score must be higher', () => {
+  const q = require('./helpQueue');
+  const createdAt = new Date('2026-12-11T09:00:00Z');
+  const after = score => ({ done: true, at: '2026-12-11T09:05:00Z', score });
+  const run = (entry, scoreAt, ended = false) => q.lessonReward({ tracked: true, entry, createdAt, scoreAt, ended });
+  assert.equal(run(after(6), null).state, 'awarded', 'no score before: submitting is enough');
+  assert.equal(run(after(null), null).state, 'awarded', 'no score before, waiting for grading: submitting is enough');
+  assert.equal(run(after(8), 6).state, 'awarded');
+  assert.equal(run(after(6), 6).state, 'pending', 'same score: can still resubmit');
+  const same = run(after(6), 6, true);
+  assert.deepEqual([same.state, same.reason], ['void', '对方举手后分数没有提高']);
+  assert.equal(run(after(null), 6).state, 'pending', 'new submission not graded yet: wait');
+  assert.equal(run(after(null), 6, true).state, 'awarded', 'still not graded at the deadline: count the submission');
+  const none = run({ done: true, at: '2026-12-11T08:50:00Z', score: 9 }, 6, true);
+  assert.deepEqual([none.state, none.reason], ['void', '对方举手后没有提交']);
+  assert.equal(q.lessonReward({ tracked: false, entry: after(9), createdAt, scoreAt: null, ended: false }).state, 'void');
+});

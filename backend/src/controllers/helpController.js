@@ -27,6 +27,7 @@ const Class = require('../models/Class');
 const access = require('../services/teachingAccess');
 const queue = require('../services/helpQueue');
 const helpSkills = require('../services/helpSkills');
+const { lessonProgress, sourceOf } = require('../services/lessonProgress');
 const dispatch = require('../services/helpDispatch');
 const logger = require('../utils/logger');
 
@@ -241,6 +242,12 @@ exports.create = async (req, res) => {
     const content = helpSkills.composeRequest(skillGroups, req.body?.skills ?? req.body?.skill, req.body?.text);
     if (content.error) return fail(res, 400, content.error);
     const { text, skills, note } = content;
+    // 举手时的得分：之后分数提高了才给帮忙的同学发积分
+    let scoreAt = null;
+    if (sourceOf(activity)) {
+      const entry = (await lessonProgress(lesson, [uid]))[String(uid)]?.[String(activityId)];
+      if (entry?.done && entry.score != null && Number.isFinite(Number(entry.score))) scoreAt = Number(entry.score);
+    }
     // 超过每节课举手次数：照常举手，但只给老师、不派给同学（不告诉学生）
     const max = cls.settings.maxRequests;
     const overLimit = max > 0 && await dispatch.requestsUsed(uid, ctx.classId) >= max;
@@ -263,6 +270,7 @@ exports.create = async (req, res) => {
       note,
       tag: skills.length ? skills[0] : queue.tagFor(text, examples),
       point: skills[0] || '',
+      scoreAt,
       overLimit
     });
     await dispatch.advance(ctx.classId, { force: true });
