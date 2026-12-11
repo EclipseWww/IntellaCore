@@ -30,6 +30,7 @@ const Class = require('../models/Class');
 const User = require('../models/User');
 const access = require('../services/teachingAccess');
 const queue = require('../services/helpQueue');
+const helpSkills = require('../services/helpSkills');
 const dispatch = require('../services/helpDispatch');
 const help = require('./helpController');
 const logger = require('../utils/logger');
@@ -411,7 +412,10 @@ const cleanParts = list => {
 async function raise({ uid, cls, classId, practice, students, action, usedMap }) {
   if (!canRaise(cls)) return { ok: false, message: cls.isInClass ? '求助功能已关闭' : '上课期间才能求助' };
   if (!cls.settings.types.includes('examsys')) return { ok: false, message: '本班未开启考试系统求助' };
-  const text = cleanText(action.text);
+  // 新版考试系统：选的知识点（表格、演示文稿题必须选一个，或“其他问题”）；旧版：选的没得分的评分点（lost）
+  const skill = cleanText(action.skill).slice(0, 20);
+  const known = !!skill && skill !== helpSkills.OTHER && [...helpSkills.EXCEL_SKILLS, ...helpSkills.PPT_SKILLS].includes(skill);
+  const text = cleanText(action.text) || (known ? skill : '');
   if (!text) return { ok: false, message: '请输入问题描述' };
   if (text.length > 50) return { ok: false, message: '最多 50 个字' };
   if (await HelpRequest.exists({ student: uid, status: { $in: ACTIVE } })) return { ok: false, message: '已有进行中的求助' };
@@ -432,8 +436,8 @@ async function raise({ uid, cls, classId, practice, students, action, usedMap })
     studentName: me.name || '',
     seat: me.seat || '',
     text,
-    tag: queue.tagFor(text, examples, lost[0] || ''),
-    point: lost[0] || '',
+    tag: known ? skill : queue.tagFor(text, examples, lost[0] || ''),
+    point: known ? skill : (lost[0] || ''),
     scoreAt: best.has(uid) ? best.get(uid).score : null,
     overLimit
   });
@@ -503,6 +507,7 @@ exports.sync = async (req, res) => {
         kind: s.kind === 'submit' ? 'submit' : 'preview',
         lost: cleanLost(s.lost),
         passed: cleanLost(s.passed, 60),
+        skills: cleanLost(s.skills?.passed, 60),
         parts: cleanParts(s.parts)
       });
       await recordAttempt({ classId, student: uid, paper: practice.title, passed: cleanLost(s.passed, 60), lost: cleanLost(s.lost) })

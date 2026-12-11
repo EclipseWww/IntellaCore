@@ -73,7 +73,7 @@ test('表格、演示文稿类活动先选不会的知识点，补充说明可�
   await render();
   await click(document.querySelector('.floating-help-btn'));
   expect(document.querySelector('[data-testid="help-skills"]')).not.toBeNull();
-  expect(document.body.textContent).toContain('哪里不会？');
+  expect(document.body.textContent).toContain('需要帮助的知识点');
   expect(document.body.textContent).not.toContain('自动填充'); // 常见问题只在“其他问题”时显示
   expect(button('提交求助').disabled).toBe(true);
   const tag = text => [...document.querySelectorAll('.help-tag')].find(t => t.textContent === text);

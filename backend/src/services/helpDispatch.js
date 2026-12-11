@@ -116,9 +116,9 @@ function examProgress(practiceId) {
     const practice = await ExamPractice.findById(practiceId).lean();
     const best = new Map();   // 最好成绩（评分预览和交卷都算，用于判断做完了没有）
     const submit = new Map(); // 交卷的最好成绩
-    const passed = new Map(); // studentId -> 通过过的评分点
+    const passed = new Map(); // studentId -> 通过过的评分点和做对过的知识点
     if (practice) {
-      const rows = await ExamAttempt.find({ practice: practice._id }).select('student score maxScore at passed kind').lean();
+      const rows = await ExamAttempt.find({ practice: practice._id }).select('student score maxScore at passed skills kind').lean();
       for (const a of rows) {
         const key = str(a.student);
         const cur = best.get(key);
@@ -127,9 +127,11 @@ function examProgress(practiceId) {
           const s = submit.get(key);
           if (!s || a.score > s.score) submit.set(key, { score: a.score, maxScore: a.maxScore, at: a.at });
         }
-        if (a.passed && a.passed.length) {
+        // 求助选的可能是评分点（旧版考试系统）或知识点
+        const got = [...(a.passed || []), ...(a.skills || [])];
+        if (got.length) {
           if (!passed.has(key)) passed.set(key, new Set());
-          for (const p of a.passed) passed.get(key).add(p);
+          for (const p of got) passed.get(key).add(p);
         }
       }
     }

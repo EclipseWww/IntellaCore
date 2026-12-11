@@ -107,7 +107,7 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
               ) : (
                 <>
                   <div className="help-panel-title">
-                    {pickSkill ? '哪里不会？' : '遇到的问题'}
+                    {pickSkill ? '需要帮助的知识点' : '遇到的问题'}
                   </div>
                   {pickSkill && (
                     <div className="help-skills" data-testid="help-skills">
