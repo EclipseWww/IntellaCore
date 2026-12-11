@@ -795,8 +795,8 @@ const ClassroomManagement = () => {
         </div>
 
         {/* 课程选择 */}
-        {/* 选择框宽 420（窗口窄时可缩小）；课时名不省略，课程/单元名先省略；鼠标移上去显示完整路径 */}
-        <div style={{ display: 'flex', alignItems: 'center', flex: '0 1 420px', minWidth: 0 }}>
+        {/* 基准宽 260、最多 420：右侧多出按钮（如登录请求）时先收窄选择框，不换行 */}
+        <div style={{ display: 'flex', alignItems: 'center', flex: '1 1 260px', maxWidth: 420, minWidth: 0 }}>
           <Text strong style={{ marginRight: '8px', whiteSpace: 'nowrap' }}>课程：</Text>
           <Cascader
             style={{ flex: 1, minWidth: 0 }}
@@ -935,16 +935,17 @@ const ClassroomManagement = () => {
             );
           })()}
           {loginRequests.length > 0 && (
-            <Badge count={loginRequests.length} offset={[-5, 5]}>
-              <Button
-                type="default"
-                icon={<UserSwitchOutlined />}
-                onClick={() => setLoginRequestDrawerVisible(true)}
-                size="middle"
-              >
-                登录请求
-              </Button>
-            </Badge>
+            <Tooltip title="登录请求">
+              <Badge count={loginRequests.length} offset={[-5, 5]}>
+                <Button
+                  type="default"
+                  icon={<UserSwitchOutlined />}
+                  onClick={() => setLoginRequestDrawerVisible(true)}
+                  size="middle"
+                  aria-label="登录请求"
+                />
+              </Badge>
+            </Tooltip>
           )}
           <Button
             type={settings.isInClass ? "danger" : "primary"}
