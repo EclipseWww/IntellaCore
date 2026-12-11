@@ -113,21 +113,26 @@ function examProgress(practiceId) {
   return cached('exam', str(practiceId), async () => {
     const { ExamPractice, ExamAttempt } = require('../models/ExamPractice');
     const practice = await ExamPractice.findById(practiceId).lean();
-    const best = new Map();
+    const best = new Map();   // 最好成绩（评分预览和交卷都算，用于判断做完了没有）
+    const submit = new Map(); // 交卷的最好成绩
     const passed = new Map(); // studentId -> 通过过的评分点
     if (practice) {
-      const rows = await ExamAttempt.find({ practice: practice._id }).select('student score maxScore at passed').lean();
+      const rows = await ExamAttempt.find({ practice: practice._id }).select('student score maxScore at passed kind').lean();
       for (const a of rows) {
         const key = str(a.student);
         const cur = best.get(key);
         if (!cur || a.score > cur.score) best.set(key, { score: a.score, maxScore: a.maxScore, at: a.at });
+        if (a.kind === 'submit') {
+          const s = submit.get(key);
+          if (!s || a.score > s.score) submit.set(key, { score: a.score, maxScore: a.maxScore, at: a.at });
+        }
         if (a.passed && a.passed.length) {
           if (!passed.has(key)) passed.set(key, new Set());
           for (const p of a.passed) passed.get(key).add(p);
         }
       }
     }
-    return { practice, best, passed };
+    return { practice, best, submit, passed };
   });
 }
 

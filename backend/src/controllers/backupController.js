@@ -24,6 +24,7 @@ const LessonSession = require('../models/LessonSession');
 const TypingRecord = require('../models/TypingRecord');
 const ExamResult = require('../models/ExamResult');
 const PointMastery = require('../models/PointMastery');
+const SkillMastery = require('../models/SkillMastery');
 const TypingText = require('../models/TypingText');
 const Achievement = require('../models/Achievement');
 const Progress = require('../models/Progress');
@@ -198,6 +199,7 @@ exports.exportBackup = async (req, res) => {
       { model: SpreadsheetSubmission, fileName: 'spreadsheetSubmissions.json' },
       { model: ExamResult, fileName: 'examResults.json' },
       { model: PointMastery, fileName: 'pointMastery.json' },
+      { model: SkillMastery, fileName: 'skillMastery.json' },
       { model: PracticeSession, fileName: 'practiceSessions.json' },
       { model: UserMessage, fileName: 'userMessages.json' }
     ];
@@ -453,6 +455,7 @@ exports.importBackup = async (req, res) => {
       { model: SpreadsheetSubmission, fileName: 'spreadsheetSubmissions.json' },
       { model: ExamResult, fileName: 'examResults.json' },
       { model: PointMastery, fileName: 'pointMastery.json' },
+      { model: SkillMastery, fileName: 'skillMastery.json' },
       { model: PracticeSession, fileName: 'practiceSessions.json' },
       { model: UserMessage, fileName: 'userMessages.json' }
     ];
@@ -806,6 +809,7 @@ exports.createBackup = async (req, res) => {
           { model: SpreadsheetSubmission, fileName: 'spreadsheetSubmissions.json' },
           { model: ExamResult, fileName: 'examResults.json' },
           { model: PointMastery, fileName: 'pointMastery.json' },
+          { model: SkillMastery, fileName: 'skillMastery.json' },
           { model: PracticeSession, fileName: 'practiceSessions.json' },
           { model: UserMessage, fileName: 'userMessages.json' }
         ];

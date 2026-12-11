@@ -1,33 +1,44 @@
 /**
- * 评分点掌握情况：考试系统每次评分后更新，教师按试卷查看全班，学生只看自己已掌握的
+ * 评分点掌握情况：考试系统每次评分后更新，教师按试卷查看全班评分点；
+ * 学生首页看自己已掌握的知识点（评分点按检查类型归并，太细的评分点不给学生看）
  */
 const PointMastery = require('../models/PointMastery');
+const SkillMastery = require('../models/SkillMastery');
 
 const str = v => (v == null ? '' : String(v && v._id ? v._id : v));
 
-/** 记录一次评分：得分的评分点记为已掌握（之后没得分也不取消），没得分的累计次数 */
-async function recordAttempt({ classId, student, paper, passed = [], lost = [], at = new Date() }) {
+/**
+ * 一次评分的掌握情况写入 model（field 为评分点或知识点字段）：
+ * 得分的记为已掌握（之后没得分也不取消），没得分的累计次数
+ */
+async function record(model, field, { classId, student, paper, passed = [], lost = [], at = new Date() }) {
   const title = String(paper || '').trim();
   if (!classId || !student || !title) return;
-  const key = point => ({ class: classId, student, paper: title, point });
+  const key = name => ({ class: classId, student, paper: title, [field]: name });
   const ops = [];
-  for (const point of passed) {
-    ops.push({ updateOne: { filter: { ...key(point), passed: false }, update: { $set: { passed: true, passedAt: at, lastAt: at } } } });
-    ops.push({ updateOne: { filter: key(point), update: { $set: { lastAt: at }, $setOnInsert: { passed: true, passedAt: at } }, upsert: true } });
+  for (const name of passed) {
+    ops.push({ updateOne: { filter: { ...key(name), passed: false }, update: { $set: { passed: true, passedAt: at, lastAt: at } } } });
+    ops.push({ updateOne: { filter: key(name), update: { $set: { lastAt: at }, $setOnInsert: { passed: true, passedAt: at } }, upsert: true } });
   }
-  for (const point of lost) {
-    if (passed.includes(point)) continue;
-    ops.push({ updateOne: { filter: key(point), update: { $set: { lastAt: at }, $inc: { lostCount: 1 }, $setOnInsert: { passed: false } }, upsert: true } });
+  for (const name of lost) {
+    if (passed.includes(name)) continue;
+    ops.push({ updateOne: { filter: key(name), update: { $set: { lastAt: at }, $inc: { lostCount: 1 }, $setOnInsert: { passed: false } }, upsert: true } });
   }
   if (!ops.length) return;
   try {
-    await PointMastery.bulkWrite(ops, { ordered: true });
+    await model.bulkWrite(ops, { ordered: true });
   } catch (error) {
-    // 两次评分同时写入同一评分点（唯一索引冲突）：再写一次就是更新
+    // 两次评分同时写入同一项（唯一索引冲突）：再写一次就是更新
     if (error.code !== 11000) throw error;
-    await PointMastery.bulkWrite(ops, { ordered: false }).catch(() => {});
+    await model.bulkWrite(ops, { ordered: false }).catch(() => {});
   }
 }
+
+/** 记录一次评分的评分点（教师按试卷查看全班） */
+const recordAttempt = args => record(PointMastery, 'point', args);
+
+/** 记录一次评分的知识点（学生首页“已掌握”）：考试系统按检查类型把评分点归成的知识点 */
+const recordSkills = args => record(SkillMastery, 'skill', args);
 
 /**
  * 全班某张试卷的掌握情况
@@ -70,4 +81,4 @@ function summarize(rows = [], roster = new Map(), asked = []) {
   return { points: pointList, students };
 }
 
-module.exports = { recordAttempt, summarize };
+module.exports = { recordAttempt, recordSkills, summarize };

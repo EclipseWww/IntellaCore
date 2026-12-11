@@ -21,7 +21,7 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const ExamLink = require('../models/ExamLink');
 const { ExamPractice, ExamAttempt, ExamBinding } = require('../models/ExamPractice');
-const { recordAttempt } = require('../services/pointMastery');
+const { recordAttempt, recordSkills } = require('../services/pointMastery');
 const examResults = require('../services/examResults');
 const ExamTicket = require('../models/ExamTicket');
 const ExamResult = require('../models/ExamResult');
@@ -507,6 +507,10 @@ exports.sync = async (req, res) => {
       });
       await recordAttempt({ classId, student: uid, paper: practice.title, passed: cleanLost(s.passed, 60), lost: cleanLost(s.lost) })
         .catch(error => logger.error('记录评分点掌握情况失败', { error: error.message }));
+      if (s.skills) {
+        await recordSkills({ classId, student: uid, paper: practice.title, passed: cleanLost(s.skills.passed, 60), lost: cleanLost(s.skills.lost, 60) })
+          .catch(error => logger.error('记录知识点掌握情况失败', { error: error.message }));
+      }
       if (s.kind === 'submit') {
         await examResults.recordSubmit({
           student: uid,
@@ -549,7 +553,7 @@ exports.sync = async (req, res) => {
     if (!previewOnly && cls.isInClass) await dispatch.advance(classId, { force: actions.length > 0 || scored });
 
     // 关联快照与每个学生的状态
-    const { best } = practice ? await dispatch.examProgress(practice.id) : { best: new Map() };
+    const { best, submit } = practice ? await dispatch.examProgress(practice.id) : { best: new Map(), submit: new Map() };
     const now = Date.now();
     const active = await HelpRequest.find({ class: classId, status: { $in: ACTIVE } }).sort({ createdAt: 1 }).lean();
     const uids = [...new Set([...clientMatch.values()].map(m => m.uid).filter(Boolean))];
@@ -564,7 +568,8 @@ exports.sync = async (req, res) => {
       const m = clientMatch.get(cid) || { uid: null, matchBy: null, identityKey: identityKeyOf(c) };
       const uid = m.uid;
       const stu = uid ? students.get(uid) : null;
-      const bestEntry = uid ? best.get(uid) : null;
+      // 交过卷显示交卷的最好成绩，否则显示评分预览的最好成绩
+      const bestEntry = !uid ? null : submit.get(uid) ? { ...submit.get(uid), submitted: true } : best.get(uid);
       links.push({
         clientId: cid,
         identityKey: m.identityKey,
@@ -579,7 +584,8 @@ exports.sync = async (req, res) => {
         seat: stu?.seat || '',
         matchBy: m.matchBy || null,
         score: bestEntry ? bestEntry.score : null,
-        maxScore: bestEntry ? bestEntry.maxScore : (session.maxScore || null)
+        maxScore: bestEntry ? bestEntry.maxScore : (session.maxScore || null),
+        submitted: !!bestEntry?.submitted // 交过卷时为交卷的最好成绩，否则为评分预览的最好成绩
       });
 
       if (!uid) {
@@ -614,7 +620,7 @@ exports.sync = async (req, res) => {
     if (previewOnly) {
       liveLobby.set(classId, { at: now, title: session.title, maxScore: session.maxScore, links });
     } else if (practice) {
-      const sig = JSON.stringify(links.map(l => [l.identityKey, l.student, l.matchBy, l.examStatus, l.score]));
+      const sig = JSON.stringify(links.map(l => [l.identityKey, l.student, l.matchBy, l.examStatus, l.score, l.submitted]));
       const cacheKey = `${req.examTeacher._id}:${session.key}:${classId}`;
       const hit = practiceCache.get(cacheKey);
       if (!hit || hit.linksSig !== sig) {
@@ -739,6 +745,20 @@ async function examActivityContext(req, res) {
   return { uid, lesson, activity, paperKey, classId, practice };
 }
 
+/**
+ * 还没交卷时，本班今天这张试卷最近一次评分预览的成绩（评分预览不计分，只给学生看“已评分，未交卷”）
+ * @returns {{ score, maxScore, at } | null}
+ */
+async function latestPreview({ uid, classId, paperKey }) {
+  if (!classId || !paperKey) return null;
+  const practices = await ExamPractice.find({ class: classId, paperKey, lastSyncAt: { $gte: startOfToday() } }).select('_id').lean();
+  if (!practices.length) return null;
+  // 最近一次是交卷（成绩记到了别的课时活动）时不显示
+  const last = await ExamAttempt.findOne({ practice: { $in: practices.map(p => p._id) }, student: uid })
+    .sort({ at: -1 }).select('score maxScore at kind').lean();
+  return last && last.kind === 'preview' ? { score: last.score, maxScore: last.maxScore, at: last.at } : null;
+}
+
 exports.activityStatus = async (req, res) => {
   try {
     const ctx = await examActivityContext(req, res);
@@ -749,7 +769,8 @@ exports.activityStatus = async (req, res) => {
       success: true,
       paperTitle: ctx.activity.examsysSettings?.paperTitle || '',
       running: !!ctx.practice,
-      result: examResults.summaryOf(results)
+      result: examResults.summaryOf(results),
+      preview: results.length ? null : await latestPreview(ctx)
     });
   } catch (error) {
     logger.error('获取考试系统练习状态失败', { error: error.message });

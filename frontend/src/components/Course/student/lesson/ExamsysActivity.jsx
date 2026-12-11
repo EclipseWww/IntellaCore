@@ -10,7 +10,7 @@ const fmt = n => (Math.round(Number(n || 0) * 10) / 10).toString();
 
 /**
  * 课时中的考试系统练习：老师在考试系统中开始这张试卷后，学生点“打开考试系统”自动登录；
- * 交卷后这里显示最好成绩
+ * 交卷后这里显示最好成绩；只评分没交卷时显示评分成绩并标“未交卷”（评分不计分）
  */
 const ExamsysActivity = ({ lessonId, activity, onResult }) => {
   const [status, setStatus] = useState(null);
@@ -55,6 +55,7 @@ const ExamsysActivity = ({ lessonId, activity, onResult }) => {
   if (!status && !error) return <div className="lesson-loading-block"><Spin><div style={{ height: 80 }} /></Spin></div>;
 
   const result = status?.result;
+  const preview = !result ? status?.preview : null;
   return (
     <div className="examsys-activity">
       <div className="examsys-head">
@@ -76,7 +77,7 @@ const ExamsysActivity = ({ lessonId, activity, onResult }) => {
         <div className="examsys-result">
           <div className="examsys-score">
             <b>{fmt(result.score)}</b><span>/ {fmt(result.maxScore)} 分</span>
-            <Tooltip title={`交卷 ${result.count} 次，取最好一次`}><span className="examsys-count">最好成绩</span></Tooltip>
+            <Tooltip title={`交卷 ${result.count} 次，取最好一次`}><span className="examsys-count">已交卷</span></Tooltip>
           </div>
           {result.parts?.length > 0 && (
             <div className="examsys-parts">
@@ -88,6 +89,17 @@ const ExamsysActivity = ({ lessonId, activity, onResult }) => {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {preview && (
+        <div className="examsys-result" data-testid="examsys-preview">
+          <div className="examsys-score">
+            <b>{fmt(preview.score)}</b><span>/ {fmt(preview.maxScore)} 分</span>
+            <Tooltip title="交卷后计入成绩和积分">
+              <span className="examsys-count is-pending">已评分，未交卷</span>
+            </Tooltip>
+          </div>
         </div>
       )}
     </div>

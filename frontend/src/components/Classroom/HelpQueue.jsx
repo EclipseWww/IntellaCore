@@ -404,9 +404,11 @@ function ExamLinksTab({ classId, examSession, students, onSaved }) {
                 {l.ip && <Text type="secondary" style={{ fontSize: 12 }}>{l.ip}</Text>}
                 <span style={{ flex: 1 }} />
                 {l.score != null && (
-                  <Text style={{ fontSize: 12, color: '#1677ff', fontWeight: 500 }}>
-                    {l.score}{l.maxScore ? `/${l.maxScore}` : '分'}
-                  </Text>
+                  <Tooltip title={l.submitted ? '交卷的最好成绩' : '评分不计分，交卷后计分'}>
+                    <Text style={{ fontSize: 12, color: l.submitted ? '#1677ff' : '#d46b08', fontWeight: 500 }}>
+                      {l.submitted ? '已交卷' : '已评分，未交卷'} {l.score}{l.maxScore ? `/${l.maxScore}` : '分'}
+                    </Text>
+                  </Tooltip>
                 )}
                 <Tag color={badge.color} style={{ marginInlineEnd: 0 }}>{badge.text}</Tag>
               </div>

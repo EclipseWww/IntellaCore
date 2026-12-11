@@ -798,17 +798,18 @@ exports.mastery = async (req, res) => {
   }
 };
 
-/** 学生自己已掌握的评分点（按试卷） */
+/** 学生自己已掌握的知识点（按试卷；知识点由考试系统按评分点的检查类型归并，不显示细碎的评分点） */
 exports.myMastery = async (req, res) => {
   try {
     if (req.user.role !== 'student') return fail(res, 403, '仅限学生');
-    const PointMastery = require('../models/PointMastery');
-    const rows = await PointMastery.find({ student: userIdOf(req), passed: true })
-      .select('paper point passedAt').sort({ passedAt: -1 }).limit(2000).lean();
+    const SkillMastery = require('../models/SkillMastery');
+    const rows = await SkillMastery.find({ student: userIdOf(req), passed: true })
+      .select('paper skill passedAt').sort({ passedAt: -1 }).limit(2000).lean();
     const papers = new Map();
     for (const r of rows) {
       if (!papers.has(r.paper)) papers.set(r.paper, []);
-      papers.get(r.paper).push(r.point);
+      const list = papers.get(r.paper);
+      if (!list.includes(r.skill)) list.push(r.skill); // 同一试卷在不同班级做过时只算一次
     }
     res.json({ success: true, papers: [...papers.entries()].map(([paper, points]) => ({ paper, points })) });
   } catch (error) {

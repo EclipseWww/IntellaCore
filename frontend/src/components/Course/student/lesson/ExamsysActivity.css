@@ -69,6 +69,10 @@
   color: #8c8c8c;
 }
 
+.examsys-count.is-pending {
+  color: #d46b08;
+}
+
 .examsys-parts {
   display: flex;
   flex-wrap: wrap;

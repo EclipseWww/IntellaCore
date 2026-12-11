@@ -46,7 +46,8 @@ test('正在进行时可以打开，显示最好成绩和各题型得分', async
   await act(async () => root.render(<ExamsysActivity lessonId="l1" activity={activity} />));
   await flush();
   expect(container.textContent).toContain('考试系统正在进行这张试卷');
-  expect(container.textContent).toContain('最好成绩');
+  expect(container.textContent).toContain('已交卷');
+  expect(container.querySelector('[data-testid="examsys-preview"]')).toBeNull();
   expect(container.textContent).toContain('操作题 第1题30/30');
   expect(container.textContent).toContain('操作题 第2题30/30');
   expect(container.textContent).toContain('选择判断题20/40');
@@ -54,4 +55,17 @@ test('正在进行时可以打开，显示最好成绩和各题型得分', async
   await act(async () => { openButton().click(); });
   await flush();
   expect(helpAPI.examLaunch).toHaveBeenCalledWith('l1', 'a1');
+});
+
+test('只评分没交卷时显示评分成绩并标明未交卷', async () => {
+  helpAPI.examActivity.mockResolvedValue({
+    success: true, paperTitle: '图表练习', running: true, result: null,
+    preview: { score: 45, maxScore: 100, at: '2026-12-11T02:00:00Z' }
+  });
+  await act(async () => root.render(<ExamsysActivity lessonId="l1" activity={activity} />));
+  await flush();
+  const preview = container.querySelector('[data-testid="examsys-preview"]');
+  expect(preview.textContent).toContain('45/ 100 分');
+  expect(preview.textContent).toContain('已评分，未交卷');
+  expect(container.textContent).not.toContain('已交卷');
 });

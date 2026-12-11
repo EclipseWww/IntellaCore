@@ -16,7 +16,8 @@ const examLinkSnapshotSchema = new mongoose.Schema({
   seat: { type: String, default: '' },
   matchBy: { type: String, enum: ['manual', 'name', 'username', 'ip', null], default: null },
   score: { type: Number, default: null },
-  maxScore: { type: Number, default: null }
+  maxScore: { type: Number, default: null },
+  submitted: { type: Boolean, default: false } // 交过卷（score 为交卷的最好成绩）；否则 score 为评分预览的成绩
 }, { _id: false });
 
 /**

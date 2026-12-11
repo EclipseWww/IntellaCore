@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { summarize } = require('./pointMastery');
+const SkillMastery = require('../models/SkillMastery');
+const PointMastery = require('../models/PointMastery');
+const { summarize, recordSkills, recordAttempt } = require('./pointMastery');
 
 test('summarize: pass rate per point (hardest first) and each student\'s passed / lost points and asked tags', () => {
   const rows = [
@@ -19,4 +21,30 @@ test('summarize: pass rate per point (hardest first) and each student\'s passed 
   assert.deepEqual(b.asked, [{ tag: '图表', count: 2 }]);
   const c = out.students.find(s => s.id === 'c');
   assert.deepEqual([c.passed, c.lost], [[], []], 'never graded');
+});
+
+test('recordSkills writes knowledge points to SkillMastery (passed once stays passed), not PointMastery', async (t) => {
+  const calls = [];
+  t.mock.method(SkillMastery, 'bulkWrite', async ops => { calls.push(ops); });
+  const pointWrite = t.mock.method(PointMastery, 'bulkWrite', async () => {});
+  const at = new Date('2026-12-11T02:00:00Z');
+  await recordSkills({ classId: 'c1', student: 's1', paper: ' 图表练习 ', passed: ['合并单元格'], lost: ['填充颜色', '合并单元格'], at });
+  assert.equal(pointWrite.mock.callCount(), 0);
+  assert.equal(calls.length, 1);
+  const ops = calls[0].map(o => o.updateOne);
+  assert.deepEqual(ops.map(o => o.filter.skill), ['合并单元格', '合并单元格', '填充颜色']);
+  assert.equal(ops[0].filter.paper, '图表练习');
+  assert.deepEqual(ops[0].update.$set, { passed: true, passedAt: at, lastAt: at });
+  assert.deepEqual(ops[2].update.$inc, { lostCount: 1 });
+  assert.equal(ops[2].upsert, true);
+
+  await recordSkills({ classId: 'c1', student: 's1', paper: '', passed: ['图表'] });
+  assert.equal(calls.length, 1, 'no paper -> nothing recorded');
+});
+
+test('recordAttempt still records detailed scoring points to PointMastery', async (t) => {
+  const write = t.mock.method(PointMastery, 'bulkWrite', async () => {});
+  await recordAttempt({ classId: 'c1', student: 's1', paper: '图表练习', passed: ['合并单元格A2:E2'] });
+  assert.equal(write.mock.callCount(), 1);
+  assert.equal(write.mock.calls[0].arguments[0][0].updateOne.filter.point, '合并单元格A2:E2');
 });
