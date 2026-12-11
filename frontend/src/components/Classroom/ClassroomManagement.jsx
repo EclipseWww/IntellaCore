@@ -6,7 +6,7 @@ import SeatingChart from './SeatingChart';
 import SubmissionStatusDrawer from './SubmissionStatusDrawer';
 import { HelpQueueDrawer, helpBySeat, useHelpQueue } from './HelpQueue';
 import { HandIcon } from '../Course/student/lesson/HelpButton';
-import { RocketOutlined, DesktopOutlined, EyeOutlined, EyeInvisibleOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined } from '@ant-design/icons';
+import { RocketOutlined, DesktopOutlined, EyeOutlined, EyeInvisibleOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined, LinkOutlined } from '@ant-design/icons';
 import { quizAPI } from '../../services/api';
 import { formatClassName } from '../../utils/className';
 import { isTrackedActivity } from '../../utils/activityTypes';
@@ -54,6 +54,7 @@ const ClassroomManagement = () => {
   const [loadingLoginRequests, setLoadingLoginRequests] = useState(false);
   const [loginRequestDrawerVisible, setLoginRequestDrawerVisible] = useState(false);
   const [helpDrawerVisible, setHelpDrawerVisible] = useState(false);
+  const [helpDrawerTab, setHelpDrawerTab] = useState('active');
   const loginRequestPollingRef = useRef(null);
 
   // ───── 与课表联动：上课前/开课时自动切到这节课的班级，并刷新课时 ─────
@@ -907,13 +908,32 @@ const ClassroomManagement = () => {
               <Button
                 type="default"
                 icon={<span className="anticon"><HandIcon size={15} /></span>}
-                onClick={() => setHelpDrawerVisible(true)}
+                onClick={() => { setHelpDrawerTab('active'); setHelpDrawerVisible(true); }}
                 size="middle"
               >
                 举手
               </Button>
             </Badge>
           )}
+          {help.data?.examSession && (() => {
+            const links = help.data.examSession.links || [];
+            const matched = links.filter(l => l.student).length;
+            const unmatched = links.length - matched;
+            return (
+              <Badge count={unmatched} offset={[-5, 5]}>
+                <Tooltip title={`考试系统账号关联：已关联 ${matched}/${links.length} 人`}>
+                  <Button
+                    type="default"
+                    icon={<LinkOutlined />}
+                    onClick={() => { setHelpDrawerTab('exam'); setHelpDrawerVisible(true); }}
+                    size="middle"
+                  >
+                    考试关联 {matched}/{links.length}
+                  </Button>
+                </Tooltip>
+              </Badge>
+            );
+          })()}
           {loginRequests.length > 0 && (
             <Badge count={loginRequests.length} offset={[-5, 5]}>
               <Button
@@ -1109,6 +1129,8 @@ const ClassroomManagement = () => {
         data={help.data}
         reload={help.reload}
         now={help.now}
+        students={students}
+        initialTab={helpDrawerTab}
       />
 
       {/* 登录请求抽屉 */}

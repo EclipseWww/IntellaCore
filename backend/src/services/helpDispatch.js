@@ -1,7 +1,8 @@
 /**
  * 课堂举手求助：派单与积分结算（访问数据库的部分）
  *
- * 学生在课时页每几秒查询一次自己的求助状态，同时登记“在线”（presence）。
+ * 学生在网页上每几秒查询一次自己的求助状态，同时登记“在线”（presence）；
+ * 在考试系统里的学生由考试系统教师端代为查询、登记（来源 exam）。
  * 派单在这些查询和老师端查询时顺带进行（每个班每秒最多一次），不需要单独的定时任务：
  *   - 派单超时的，记为超时，这位同学 1 分钟内不再收到派单
  *   - 还没人处理、也没在派单中的求助，按 helpQueue.rankHelpers 挑一位空闲的同学派单
@@ -28,7 +29,7 @@ const str = v => (v == null ? '' : String(v && v._id ? v._id : v));
 const sameId = (a, b) => a != null && b != null && str(a) === str(b);
 
 // ===== 内存缓存 =====
-const presence = new Map(); // studentId -> { classId, at }
+const presence = new Map(); // studentId -> { classId, sources: { web: { at, available }, exam: { at, available } } }
 const cooldown = new Map(); // studentId -> until
 const caches = {
   context: new Map(),  // studentId -> { at, value: { classId, name } }
@@ -37,9 +38,10 @@ const caches = {
   lesson: new Map(),   // lessonId -> { at, value }
   progress: new Map(), // `${classId}:${lessonId}` -> { at, value }
   period: new Map(),   // classId -> { at, value: 本节课开始时间 }
-  grades: new Map()    // classId -> { at, value: Map(id -> grade), promise }
+  grades: new Map(),   // classId -> { at, value: Map(id -> grade), promise }
+  exam: new Map()      // practiceId -> { at, value: { practice, best: Map(id -> { score, at }) } }
 };
-const TTL = { context: 30e3, cls: 5e3, roster: 60e3, lesson: 60e3, progress: 8e3, grades: 30 * 60e3, period: 30e3 };
+const TTL = { context: 30e3, cls: 5e3, roster: 60e3, lesson: 60e3, progress: 8e3, grades: 30 * 60e3, period: 30e3, exam: 5e3 };
 
 async function cached(name, key, load) {
   const map = caches[name];
@@ -54,13 +56,23 @@ function invalidateClass(classId) {
   caches.cls.delete(str(classId));
 }
 
+function invalidateExam(practiceId) {
+  caches.exam.delete(str(practiceId));
+}
+
 /**
  * 登记学生在线
- * @param {boolean} available 课时页在前台、且不在测验或打字考核中：只派单给这样的同学
+ * @param {boolean} available 网页在前台、且不在测验或打字考核中（考试系统：连着教师端）：只派单给这样的同学
+ * @param {string} source web（网页）或 exam（考试系统）；任何一个来源可以接单就算可以
  */
-function touch(studentId, classId, available = true) {
-  presence.set(str(studentId), { classId: str(classId), at: Date.now(), available: !!available });
+function touch(studentId, classId, available = true, source = 'web') {
+  const key = str(studentId);
+  const prev = presence.get(key);
+  const sources = prev && prev.classId === str(classId) ? prev.sources : {};
+  presence.set(key, { classId: str(classId), sources: { ...sources, [source]: { at: Date.now(), available: !!available } } });
 }
+
+const isPresent = (p, now) => Object.values(p.sources || {}).some(x => x.available && now - x.at <= PRESENCE_MS);
 
 /** 学生本次登录所在的班级和姓名 */
 function studentContext(studentId) {
@@ -80,11 +92,11 @@ function classInfo(classId) {
   });
 }
 
-/** 班级学生：id -> { name, seat }（教学班的座位取成员记录） */
+/** 班级学生：id -> { name, seat, username }（教学班的座位取成员记录） */
 function rosterOf(classId) {
   return cached('roster', str(classId), async () => {
-    const list = await roster.findRoster(classId, { select: 'name seatNumber' });
-    return new Map(list.map(s => [str(s._id), { name: s.name || '', seat: s.seatNumber || '' }]));
+    const list = await roster.findRoster(classId, { select: 'name seatNumber username' });
+    return new Map(list.map(s => [str(s._id), { name: s.name || '', seat: s.seatNumber || '', username: s.username || '' }]));
   });
 }
 
@@ -93,6 +105,39 @@ function lessonOf(lessonId) {
 }
 
 const activityOf = (lesson, activityId) => (lesson?.activities || []).find(a => sameId(a._id, activityId)) || null;
+
+/** 考试系统练习：每位学生的最高得分和最后一次评分时间 */
+function examProgress(practiceId) {
+  return cached('exam', str(practiceId), async () => {
+    const { ExamPractice, ExamAttempt } = require('../models/ExamPractice');
+    const practice = await ExamPractice.findById(practiceId).lean();
+    const best = new Map();
+    if (practice) {
+      const rows = await ExamAttempt.find({ practice: practice._id }).select('student score maxScore at').lean();
+      for (const a of rows) {
+        const key = str(a.student);
+        const cur = best.get(key);
+        if (!cur || a.score > cur.score) best.set(key, { score: a.score, maxScore: a.maxScore, at: a.at });
+      }
+    }
+    return { practice, best };
+  });
+}
+
+const examDone = (entry, passPercent) => !!entry && entry.maxScore > 0 && entry.score / entry.maxScore * 100 >= passPercent - 1e-9;
+
+/** 求助对应的“任务”：课时活动或考试系统练习。done(id) 这位同学完成了没有 */
+async function taskOf(r, classId, settings) {
+  if (r.practice) {
+    const { best } = await examProgress(r.practice);
+    return { peer: true, done: id => examDone(best.get(id), settings.examPass) };
+  }
+  const lesson = await lessonOf(r.lesson);
+  const activity = activityOf(lesson, r.activityId);
+  if (!queue.peerAllowed(activity)) return { peer: false };
+  const progress = lesson && sourceOf(activity) ? await classProgress(classId, lesson) : {};
+  return { peer: true, done: id => !!progress[id]?.[r.activityId]?.done };
+}
 
 /** 全班在这个课时的完成情况 */
 async function classProgress(classId, lesson) {
@@ -173,7 +218,7 @@ async function runAdvance(classId) {
   const students = await rosterOf(classId);
   const present = [];
   for (const [id, p] of presence) {
-    if (p.classId !== str(classId) || !p.available || now - p.at > PRESENCE_MS) continue;
+    if (p.classId !== str(classId) || !isPresent(p, now)) continue;
     if ((cooldown.get(id) || 0) > now || !students.has(id)) continue;
     present.push(id);
   }
@@ -184,15 +229,13 @@ async function runAdvance(classId) {
     const excluded = new Set((r.excluded || []).map(str));
     const available = present.filter(id => !busy.has(id) && !excluded.has(id));
     if (!available.length) continue;
-    const lesson = await lessonOf(r.lesson);
-    const activity = activityOf(lesson, r.activityId);
-    if (!queue.peerAllowed(activity)) continue;
-    const progress = lesson && sourceOf(activity) ? await classProgress(classId, lesson) : {};
+    const task = await taskOf(r, classId, settings);
+    if (!task.peer) continue;
     const candidates = available.map(id => ({
       id,
       name: students.get(id).name,
       seat: students.get(id).seat,
-      done: !!progress[id]?.[r.activityId]?.done
+      done: task.done(id)
     }));
     let ranked = queue.rankHelpers({ seat: r.seat, candidates, radius: settings.radius });
     if (!ranked.length) {
@@ -282,6 +325,19 @@ async function requestsUsed(studentId, classId) {
   return list.filter(queue.countsTowardLimit).length;
 }
 
+/** 本节课全班每人已经举手几次：studentId -> 次数 */
+async function requestsUsedMap(classId) {
+  const since = await periodStart(classId);
+  const list = await HelpRequest.find({ class: classId, createdAt: { $gte: since } })
+    .select('student status offers.result offer helper takenAt closedBy').lean();
+  const used = new Map();
+  for (const r of list) {
+    if (!queue.countsTowardLimit(r)) continue;
+    used.set(str(r.student), (used.get(str(r.student)) || 0) + 1);
+  }
+  return used;
+}
+
 // ===== 积分 =====
 const rewardText = r => `帮助同学：${r.studentName || ''}${r.activityTitle ? `（${r.activityTitle}）` : ''}`;
 
@@ -292,15 +348,28 @@ const rewardText = r => `帮助同学：${r.studentName || ''}${r.activityTitle 
  */
 async function settle(r, { ended = false } = {}) {
   if (!r || r.reward?.state !== 'pending') return r?.reward?.state;
-  const lesson = await lessonOf(r.lesson);
-  const activity = activityOf(lesson, r.activityId);
-  const tracked = !!(lesson && sourceOf(activity));
-  let after = false;
-  if (tracked) {
-    const progress = await lessonProgress(lesson, [r.student]);
-    after = queue.submittedAfter(progress[str(r.student)]?.[r.activityId], r.createdAt);
+  let decision;
+  if (r.practice) {
+    // 考试系统练习：举手之后评过分，而且比举手时的最高分高
+    const { ExamAttempt } = require('../models/ExamPractice');
+    const improved = await ExamAttempt.exists({
+      practice: r.practice,
+      student: r.student,
+      at: { $gt: r.createdAt },
+      score: { $gt: r.scoreAt == null ? -1 : r.scoreAt }
+    });
+    decision = queue.settleReward({ tracked: true, submittedAfter: !!improved, ended, voidReason: '对方举手后分数没有提高' });
+  } else {
+    const lesson = await lessonOf(r.lesson);
+    const activity = activityOf(lesson, r.activityId);
+    const tracked = !!(lesson && sourceOf(activity));
+    let after = false;
+    if (tracked) {
+      const progress = await lessonProgress(lesson, [r.student]);
+      after = queue.submittedAfter(progress[str(r.student)]?.[r.activityId], r.createdAt);
+    }
+    decision = queue.settleReward({ tracked, submittedAfter: after, ended });
   }
-  const decision = queue.settleReward({ tracked, submittedAfter: after, ended });
   if (decision.state === 'pending') return 'pending';
 
   if (decision.state === 'void') {
@@ -392,12 +461,16 @@ module.exports = {
   rosterOf,
   lessonOf,
   activityOf,
+  examProgress,
+  examDone,
   peerAllowed: queue.peerAllowed,
   invalidateClass,
+  invalidateExam,
   advance,
   closeHelped,
   periodStart,
   requestsUsed,
+  requestsUsedMap,
   settle,
   revoke,
   sweep,

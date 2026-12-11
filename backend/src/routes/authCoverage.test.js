@@ -40,6 +40,10 @@ const PUBLIC = new Set([
   'PUT /api/games/play/_save',
   'GET /api/games/play/:gameId/*',
   'GET /api/games/play/:gameId',
+  // 考试系统教师端：用教师生成的密钥（X-Exam-Key）认证
+  'GET /api/examsys/ping',
+  'POST /api/examsys/sync',
+  'POST /api/examsys/bind',
   'OPTIONS *'
 ]);
 

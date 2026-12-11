@@ -10,15 +10,21 @@ const DEFAULT_SETTINGS = Object.freeze({
   radius: 2,            // 已完成的同学：座位距离上限（0 = 不限）
   offerSeconds: 15,     // 每次派单等待接受的秒数
   maxMultiplier: 2,     // 动态积分最高倍数
-  maxRequests: 3        // 每节课每人最多举手几次（0 = 不限）
+  maxRequests: 3,       // 每节课每人最多举手几次（0 = 不限）
+  examPass: 80,         // 考试系统练习：得分率达到多少（%）算完成，可以帮别人
+  types: ['practice', 'python', 'examsys'] // 哪些活动显示举手按钮
 });
+
+/** 可以选择显示举手按钮的活动类型（阅读、视频、讨论、打字没有对错或是考核，不列出） */
+const HELP_TYPES = ['practice', 'python', 'spreadsheet', 'flowchart', 'html', 'fillblank', 'quiz', 'examsys'];
 
 const LIMITS = {
   points: [0, 500],
   radius: [0, 20],
   offerSeconds: [5, 60],
   maxMultiplier: [1, 5],
-  maxRequests: [0, 20]
+  maxRequests: [0, 20],
+  examPass: [1, 100]
 };
 
 const clamp = (v, [min, max]) => Math.min(max, Math.max(min, v));
@@ -29,6 +35,7 @@ function normalizeSettings(raw = {}) {
   if (!raw || typeof raw !== 'object') return s;
   if (typeof raw.enabled === 'boolean') s.enabled = raw.enabled;
   if (typeof raw.peerEnabled === 'boolean') s.peerEnabled = raw.peerEnabled;
+  if (Array.isArray(raw.types)) s.types = HELP_TYPES.filter(t => raw.types.includes(t));
   for (const key of Object.keys(LIMITS)) {
     const n = Number(raw[key]);
     if (raw[key] !== undefined && raw[key] !== null && Number.isFinite(n)) {
@@ -101,10 +108,10 @@ function rewardPoints({ base = DEFAULT_SETTINGS.points, attempts = 0, waitedMs =
  * @param {boolean} p.submittedAfter 求助者在举手之后提交了这个活动
  * @param {boolean} p.ended 已下课（或超过结算期限）
  */
-function settleReward({ tracked, submittedAfter, ended }) {
+function settleReward({ tracked, submittedAfter, ended, voidReason = '对方举手后没有提交' }) {
   if (!tracked) return { state: 'void', reason: '这个活动不计积分' };
   if (submittedAfter) return { state: 'awarded', reason: '' };
-  if (ended) return { state: 'void', reason: '对方举手后没有提交' };
+  if (ended) return { state: 'void', reason: voidReason };
   return { state: 'pending', reason: '' };
 }
 
@@ -127,8 +134,9 @@ const isQuizRepeatable = activity => {
  * 活动能不能举手：阅读、视频等不需要提交的不能；只能提交一次的测验、打字考核也不能
  * （与前端 lessonHelpers.canRaiseHelp 一致）
  */
-function helpAllowed(activity) {
+function helpAllowed(activity, types = DEFAULT_SETTINGS.types) {
   if (!activity || !sourceOf(activity)) return false;
+  if (!types.includes(activity.type)) return false;
   if (activity.type === 'quiz') return isQuizRepeatable(activity);
   if (activity.type === 'typing' && activity.typingSettings && activity.typingSettings.allowOnce) return false;
   return true;
@@ -215,7 +223,7 @@ const fallbackTag = text => cleanText(text).replace(/[\p{P}\s]+/gu, '').slice(0,
  * @param {string} text
  * @param {Array} examples [{ text, tag }] 老师改过标签的描述
  */
-function tagFor(text, examples = []) {
+function tagFor(text, examples = [], hint = '') {
   let best = null;
   for (const ex of examples) {
     if (!ex || !ex.tag) continue;
@@ -224,7 +232,8 @@ function tagFor(text, examples = []) {
     if (score >= 0.5 && (!best || score > best.score)) best = { tag: ex.tag, score };
   }
   if (best) return best.tag;
-  return keywordTag(text) || fallbackTag(text);
+  // hint：考试系统评分时没得分的评分点（如“条件格式”），比学生的描述准
+  return keywordTag(text) || (hint ? cleanText(hint).slice(0, 20) : '') || fallbackTag(text);
 }
 
 /**
@@ -308,6 +317,7 @@ function parseTidy(raw, groups) {
 
 module.exports = {
   DEFAULT_SETTINGS,
+  HELP_TYPES,
   tagGroups,
   tidyMessages,
   parseTidy,

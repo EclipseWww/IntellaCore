@@ -47,8 +47,9 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
 
   const mine = state?.mine;
   if (!state) return null;
-  // 举手按钮：本班开启、当前活动可以举手时显示；已经举手时一直显示（查看状态、放下手）
-  const showButton = !!mine || (state.enabled && canRaise);
+  // 举手按钮：本班开启、当前活动可以举手、而且是老师选的活动类型时显示；已经举手时一直显示（查看状态、放下手）
+  const typeOk = !state.types || state.types.includes(activity?.type);
+  const showButton = !!mine || (state.enabled && canRaise && typeOk);
   const left = state.left;
 
   const statusLine = () => {

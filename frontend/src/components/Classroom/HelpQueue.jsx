@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Drawer, Empty, Input, InputNumber, Modal, Popconfirm, Popover, Space, Switch, Tabs, Tag, Tooltip, Typography, message } from 'antd';
+import { Button, Drawer, Empty, Input, InputNumber, Modal, Popconfirm, Popover, Select, Space, Switch, Tabs, Tag, Tooltip, Typography, message } from 'antd';
 import { SettingOutlined } from '@ant-design/icons';
 import { helpAPI } from '../../services/api';
 
@@ -152,30 +152,60 @@ export function NumberSetting({ value, onSave, ...props }) {
   );
 }
 
+/** 可以选择显示举手按钮的活动类型 */
+export const HELP_TYPE_OPTIONS = [
+  { value: 'practice', label: '练习' },
+  { value: 'python', label: 'Python' },
+  { value: 'spreadsheet', label: '电子表格' },
+  { value: 'flowchart', label: '流程图' },
+  { value: 'html', label: '网页' },
+  { value: 'fillblank', label: '填空' },
+  { value: 'quiz', label: '可重做的测验' },
+  { value: 'examsys', label: '考试系统练习' }
+];
+
 /** 举手参数（上课页齿轮和“举手设置”页共用） */
 export const HELP_FIELDS = [
+  { key: 'types', label: '可举手的活动', types: true, tip: '这些活动显示举手按钮；测验只给老师，不派给同学' },
   { key: 'peerEnabled', label: '派给同学', switch: true, tip: '先派给附近已完成的同学，没有时派给平日成绩 A、A+ 的同学；测验不派' },
   { key: 'points', label: '基础积分', props: { min: 0, max: 500, step: 10 } },
   { key: 'radius', label: '距离', props: { min: 0, max: 20, addonAfter: '座' }, tip: '已完成的同学离求助者几个座位以内（斜对角也算 1 个），0 为不限' },
   { key: 'offerSeconds', label: '等待接单', props: { min: 5, max: 60, addonAfter: '秒' } },
   { key: 'maxMultiplier', label: '最高倍数', props: { min: 1, max: 5, step: 0.5 }, tip: '被拒绝或超时一次、多等 1 分钟各加 10%，求助的人比空闲的同学多时加 20%' },
-  { key: 'maxRequests', label: '每节课举手', props: { min: 0, max: 20, addonAfter: '次' }, tip: '每人每节课最多举手几次，0 为不限；自己取消、还没叫来人的不算' }
+  { key: 'maxRequests', label: '每节课举手', props: { min: 0, max: 20, addonAfter: '次' }, tip: '每人每节课最多举手几次，0 为不限；自己取消、还没叫来人的不算' },
+  { key: 'examPass', label: '考试系统完成线', props: { min: 1, max: 100, addonAfter: '%' }, tip: '考试系统练习评分达到满分的这个比例，算做完了，可以派单帮别人' }
 ];
 
 export const helpFieldLabel = field => (field.tip
   ? <Tooltip title={field.tip}><span style={{ borderBottom: '1px dashed #bfbfbf' }}>{field.label}</span></Tooltip>
   : field.label);
 
-export const helpFieldControl = (field, settings, save) => (field.switch
-  ? <Switch size="small" checked={!!settings[field.key]} onChange={v => save({ [field.key]: v })} />
-  : <NumberSetting value={settings[field.key]} onSave={v => save({ [field.key]: v })} {...field.props} />);
+export const helpFieldControl = (field, settings, save) => {
+  if (field.switch) return <Switch size="small" checked={!!settings[field.key]} onChange={v => save({ [field.key]: v })} />;
+  if (field.types) {
+    return (
+      <Select
+        size="small"
+        mode="multiple"
+        style={{ width: 220 }}
+        maxTagCount="responsive"
+        placeholder="不显示举手"
+        options={HELP_TYPE_OPTIONS}
+        getPopupContainer={trigger => trigger.parentNode}
+        value={settings.types || []}
+        onChange={v => save({ types: v })}
+      />
+    );
+  }
+  return <NumberSetting value={settings[field.key]} onSave={v => save({ [field.key]: v })} {...field.props} />;
+};
 
 function SettingsPanel({ classId, settings, onSaved }) {
   const save = async patch => {
     if (await call(() => helpAPI.updateSettings(classId, patch))) onSaved();
   };
   return (
-    <div style={{ width: 250 }}>
+    <div style={{ width: 320 }}>
       {HELP_FIELDS.map(field => (
         <div key={field.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, marginBottom: 10 }}>
           {helpFieldLabel(field)}
@@ -290,11 +320,117 @@ export function TagTidyModal({ open, onClose, classId, onSaved }) {
   );
 }
 
+const MATCH_BY = {
+  manual: { color: 'purple', text: '手动关联' },
+  name: { color: 'green', text: '姓名' },
+  username: { color: 'blue', text: '学号' },
+  ip: { color: 'cyan', text: 'IP' }
+};
+
+function ExamLinksTab({ classId, examSession, students, onSaved }) {
+  const [onlyUnmatched, setOnlyUnmatched] = useState(false);
+  const [savingKey, setSavingKey] = useState('');
+  const links = examSession?.links || [];
+  const unmatchedCount = links.filter(l => !l.student).length;
+  const visible = onlyUnmatched ? links.filter(l => !l.student) : links;
+  const options = (students || []).map(s => ({
+    value: s._id,
+    label: `${s.seatNumber ? `${s.seatNumber} ` : ''}${s.name || ''}${s.username ? ` (${s.username})` : ''}`
+  }));
+
+  const bind = async (link, studentId) => {
+    setSavingKey(link.identityKey);
+    const ok = await call(
+      () => helpAPI.examBind(classId, {
+        identityKey: link.identityKey,
+        examName: link.examName,
+        examNumber: link.examNumber,
+        ip: link.ip,
+        studentId: studentId || null
+      }),
+      studentId ? '已关联' : '已解除关联'
+    );
+    setSavingKey('');
+    if (ok) onSaved();
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+        <Tag color={examSession.active ? 'green' : 'default'} style={{ marginInlineEnd: 0 }}>
+          {examSession.active ? '实时同步中' : `最近同步 ${clock(examSession.lastSyncAt)}`}
+        </Tag>
+        <Text strong ellipsis style={{ maxWidth: 160 }}>{examSession.title}</Text>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          已关联 {links.length - unmatchedCount}/{links.length}
+        </Text>
+        <span style={{ flex: 1 }} />
+        {unmatchedCount > 0 && (
+          <Switch
+            size="small"
+            checked={onlyUnmatched}
+            onChange={setOnlyUnmatched}
+            checkedChildren={`未关联 ${unmatchedCount}`}
+            unCheckedChildren={`未关联 ${unmatchedCount}`}
+          />
+        )}
+      </div>
+      {!visible.length ? (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={links.length ? '全部已关联' : '暂无在线考生'} />
+      ) : (
+        visible.map(l => {
+          const badge = l.student ? (MATCH_BY[l.matchBy] || { color: 'green', text: '已关联' }) : { color: 'orange', text: '未关联' };
+          return (
+            <div
+              key={l.clientId || l.identityKey}
+              style={{
+                padding: '8px 10px',
+                marginBottom: 8,
+                borderRadius: 6,
+                background: l.student ? '#fafafa' : '#fff7e6',
+                border: `1px solid ${l.student ? '#f0f0f0' : '#ffd591'}`
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                <Text strong>{l.examName || '未登录'}</Text>
+                {l.examNumber && <Text type="secondary" style={{ fontSize: 12 }}>#{l.examNumber}</Text>}
+                {l.ip && <Text type="secondary" style={{ fontSize: 12 }}>{l.ip}</Text>}
+                <span style={{ flex: 1 }} />
+                {l.score != null && (
+                  <Text style={{ fontSize: 12, color: '#1677ff', fontWeight: 500 }}>
+                    {l.score}{l.maxScore ? `/${l.maxScore}` : '分'}
+                  </Text>
+                )}
+                <Tag color={badge.color} style={{ marginInlineEnd: 0 }}>{badge.text}</Tag>
+              </div>
+              <Select
+                size="small"
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="选择对应的平台学生"
+                style={{ width: '100%' }}
+                loading={savingKey === l.identityKey}
+                value={l.student || undefined}
+                options={options}
+                onChange={v => bind(l, v || null)}
+              />
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
 /** 举手列表（上课页右侧抽屉） */
-export function HelpQueueDrawer({ open, onClose, classId, data, reload, now }) {
-  const [tab, setTab] = useState('active');
+export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, students = [], initialTab = 'active' }) {
+  const [tab, setTab] = useState(initialTab);
   const [tidyOpen, setTidyOpen] = useState(false);
   const [, setTick] = useState(0);
+  useEffect(() => {
+    if (open) setTab(initialTab);
+  }, [open, initialTab]);
   useEffect(() => {
     if (!open) return undefined;
     const timer = setInterval(() => setTick(t => t + 1), 1000);
@@ -420,7 +556,12 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now }) {
             key: 'closed',
             label: `今天 ${closed.length}`,
             children: closed.length ? closed.map(renderClosed) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有记录" />
-          }
+          },
+          ...(data?.examSession ? [{
+            key: 'exam',
+            label: `考试关联 ${data.examSession.links.filter(l => l.student).length}/${data.examSession.links.length}`,
+            children: <ExamLinksTab classId={classId} examSession={data.examSession} students={students} onSaved={reload} />
+          }] : [])
         ]}
       />
       <TagTidyModal open={tidyOpen} onClose={() => setTidyOpen(false)} classId={classId} onSaved={reload} />

@@ -155,3 +155,13 @@ test('显示本节课还能举手几次，用完后不能再举手', async () =>
   expect(document.querySelector('.help-panel').textContent).toContain('举手次数用完了');
   expect(button('举手')).toBeUndefined();
 });
+
+test('不是老师选的活动类型时不显示举手按钮', async () => {
+  helpAPI.me.mockResolvedValue(state({ types: ['python'] }));
+  await render();
+  expect(document.querySelector('.floating-help')).toBeNull();
+  helpAPI.me.mockResolvedValue(state({ types: ['practice', 'python'] }));
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  await flush();
+  expect(document.querySelector('.floating-help')).not.toBeNull();
+});

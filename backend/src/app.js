@@ -139,6 +139,7 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/ai-tools', require('./routes/aiToolRoutes'));
 app.use('/api/ai-usage', require('./routes/aiUsageRoutes'));
 app.use('/api/help', require('./routes/helpRoutes'));
+app.use('/api/examsys', require('./routes/examsysRoutes'));
 app.use('/api/review', reviewRoutes);
 app.use('/api/settings', settingRoutes);
 app.use('/api/course-units', courseUnitRoutes);

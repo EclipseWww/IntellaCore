@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Layout, Button, Space, Avatar, Typography, Modal, message } from 'antd';
-import { LockOutlined, UserOutlined } from '@ant-design/icons';
+import { Layout, Button, Space, Avatar, Typography, Modal, Tag, Tooltip, message } from 'antd';
+import { LockOutlined, UserOutlined, LinkOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PointsDisplay from '../components/shared/PointsDisplay';
 import { useSiteBranding } from '../utils/siteBranding';
+import { useHelp } from '../components/Help/HelpDesk';
 
 const { Header } = Layout;
 const { Text, Title } = Typography;
@@ -12,6 +13,8 @@ const StudentHeader = () => {
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem('user'));
   const { siteName } = useSiteBranding();
+  const help = useHelp();
+  const examLink = help?.state?.examLink;
   const [clickCount, setClickCount] = useState(0);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [teacherPassword, setTeacherPassword] = useState('');
@@ -124,7 +127,24 @@ const StudentHeader = () => {
         </Title>
       </div>
 
-      <Space size={24}>
+      <Space size={16}>
+        {examLink && (
+          <Tooltip
+            title={examLink.linked
+              ? `场次：${examLink.title}｜考试账号：${examLink.examName || examLink.examNumber || '--'}${examLink.ip ? ` (${examLink.ip})` : ''}${examLink.score != null ? `｜得分 ${examLink.score}${examLink.maxScore ? `/${examLink.maxScore}` : ''}` : ''}`
+              : `本班正在进行《${examLink.title}》，暂未关联到你的考试账号，请核对考试系统姓名或联系老师`}
+          >
+            <Tag
+              icon={<LinkOutlined />}
+              color={examLink.linked ? 'success' : 'warning'}
+              style={{ marginInlineEnd: 0, borderRadius: 20, padding: '3px 10px', cursor: 'default' }}
+            >
+              {examLink.linked
+                ? `考试已关联${examLink.score != null ? ` · ${examLink.score}分` : ''}`
+                : '考试未关联'}
+            </Tag>
+          </Tooltip>
+        )}
         <div className="student-header-chip" style={{
           display: 'flex',
           alignItems: 'center',

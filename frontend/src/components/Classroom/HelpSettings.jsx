@@ -1,8 +1,90 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Popconfirm, Switch, Table, Tag, message } from 'antd';
+import { Button, Card, Descriptions, Popconfirm, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { helpAPI } from '../../services/api';
 import { compareClasses, formatClassName } from '../../utils/className';
 import { HELP_FIELDS, helpFieldControl, helpFieldLabel } from './HelpQueue';
+
+const { Text } = Typography;
+
+const timeText = t => (t ? new Date(t).toLocaleString('zh-CN', { hour12: false }) : '还没用过');
+
+/** 考试系统联动：生成密钥，填到考试系统教师端；密钥只在生成时显示一次 */
+export function ExamLinkCard() {
+  const [info, setInfo] = useState(null);
+  const [newKey, setNewKey] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setInfo(await helpAPI.examKey());
+    } catch (error) {
+      setInfo({ exists: false });
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const create = async () => {
+    setBusy(true);
+    try {
+      const result = await helpAPI.createExamKey();
+      setNewKey(result.key);
+      load();
+    } catch (error) {
+      message.error(error.response?.data?.message || '生成失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    try {
+      await helpAPI.deleteExamKey();
+      setNewKey('');
+      load();
+    } catch (error) {
+      message.error(error.response?.data?.message || '删除失败');
+    }
+  };
+
+  return (
+    <Card title="考试系统联动" style={{ marginTop: 16 }}>
+      <Descriptions size="small" column={1}>
+        {info?.activeSession && (
+          <Descriptions.Item label="当前联动">
+            <Tag color="green">同步中</Tag>
+            <Text>{info.activeSession.className} · {info.activeSession.title}</Text>
+            <Text type="secondary" style={{ marginLeft: 8 }}>
+              已关联 {info.activeSession.matchedCount}/{info.activeSession.totalCount} 人
+            </Text>
+          </Descriptions.Item>
+        )}
+        <Descriptions.Item label="平台地址"><Text copyable>{window.location.origin}</Text></Descriptions.Item>
+        <Descriptions.Item label="密钥">
+          {newKey ? (
+            <Text copyable code>{newKey}</Text>
+          ) : info?.exists ? (
+            <Text type="secondary">…{info.keyTail} · {timeText(info.lastUsedAt)}</Text>
+          ) : (
+            <Text type="secondary">未生成</Text>
+          )}
+        </Descriptions.Item>
+      </Descriptions>
+      <Space>
+        {info?.exists ? (
+          <>
+            <Popconfirm title="重新生成密钥？" description="旧密钥立即失效" onConfirm={create}>
+              <Button loading={busy}>重新生成</Button>
+            </Popconfirm>
+            <Popconfirm title="删除密钥？" description="考试系统将不能联动" onConfirm={remove}>
+              <Button danger>删除</Button>
+            </Popconfirm>
+          </>
+        ) : (
+          <Button type="primary" onClick={create} loading={busy}>生成密钥</Button>
+        )}
+      </Space>
+    </Card>
+  );
+}
 
 /** 教师端“举手设置”：任教的每个班单独设置举手参数，可以一键应用到其他班 */
 const HelpSettings = () => {
@@ -78,17 +160,20 @@ const HelpSettings = () => {
   ];
 
   return (
-    <Card title="举手设置">
-      <Table
-        rowKey="_id"
-        size="small"
-        loading={loading}
-        columns={columns}
-        dataSource={classes}
-        pagination={false}
-        scroll={{ x: 'max-content' }}
-      />
-    </Card>
+    <>
+      <Card title="举手设置">
+        <Table
+          rowKey="_id"
+          size="small"
+          loading={loading}
+          columns={columns}
+          dataSource={classes}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+        />
+      </Card>
+      <ExamLinkCard />
+    </>
   );
 };
 

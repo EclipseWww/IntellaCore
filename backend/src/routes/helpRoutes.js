@@ -1,6 +1,7 @@
 const express = require('express');
 const auth = require('../middleware/auth');
 const help = require('../controllers/helpController');
+const examsys = require('../controllers/examsysController');
 
 // 课堂举手求助（学生、教师权限在控制器内检查）
 const router = express.Router();
@@ -10,9 +11,13 @@ router.get('/me', help.me);
 router.get('/tags', help.tags);
 router.post('/', help.create);
 
+router.get('/exam-key', examsys.keyInfo);
+router.post('/exam-key', examsys.createKey);
+router.delete('/exam-key', examsys.deleteKey);
 router.get('/settings', help.settingsList);
 router.put('/settings', help.batchSettings);
 router.get('/class/:classId', help.classList);
+router.post('/class/:classId/exam-bind', help.examBind);
 router.put('/class/:classId/settings', help.updateSettings);
 router.post('/class/:classId/batch-done', help.batchDone);
 router.get('/class/:classId/tags', help.tagGroups);

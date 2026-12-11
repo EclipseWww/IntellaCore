@@ -1,12 +1,12 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { message } from 'antd';
-import { helpBySeat, TagTidyModal } from './HelpQueue';
+import { helpBySeat, HelpQueueDrawer, TagTidyModal } from './HelpQueue';
 import { helpAPI } from '../../services/api';
 
 jest.mock('../../services/api', () => ({
   __esModule: true,
-  helpAPI: { tagGroups: jest.fn(), suggestTags: jest.fn(), applyTags: jest.fn() }
+  helpAPI: { tagGroups: jest.fn(), suggestTags: jest.fn(), applyTags: jest.fn(), examBind: jest.fn() }
 }));
 
 test('座位图按求助状态着色、标出顺序和帮忙的同学', () => {
@@ -89,5 +89,79 @@ describe('整理标签', () => {
     expect(error).toHaveBeenCalledWith('无法连接 AI 服务');
     error.mockRestore();
     expect(inputs().map(i => i.value)).toEqual(['拖不出', '填充柄在哪', '缩进']);
+  });
+});
+
+describe('考试系统账号关联标签页', () => {
+  let container;
+  let root;
+  const originalStyle = window.getComputedStyle;
+  beforeEach(() => {
+    global.IS_REACT_ACT_ENVIRONMENT = true;
+    window.getComputedStyle = (el, pseudo) => { try { return originalStyle(el, pseudo); } catch { return { getPropertyValue: () => '' }; } };
+    window.matchMedia = jest.fn().mockImplementation(() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(async () => {
+    window.getComputedStyle = originalStyle;
+    await act(async () => root.unmount());
+    container.remove();
+    document.body.innerHTML = '';
+    jest.clearAllMocks();
+  });
+
+  test('没有考试系统同步数据时不显示“考试关联”页，有时显示并支持关联统计', async () => {
+    await act(async () => {
+      root.render(
+        <HelpQueueDrawer
+          open
+          onClose={() => {}}
+          classId="C1"
+          data={{ inClass: true, settings: { enabled: true }, active: [], closed: [], clusters: [], examSession: null }}
+          reload={() => {}}
+          now={() => Date.now()}
+        />
+      );
+    });
+    expect(document.body.textContent).not.toContain('考试关联');
+
+    await act(async () => {
+      root.render(
+        <HelpQueueDrawer
+          open
+          onClose={() => {}}
+          classId="C1"
+          initialTab="exam"
+          data={{
+            inClass: true,
+            settings: { enabled: true },
+            active: [],
+            closed: [],
+            clusters: [],
+            examSession: {
+              title: 'Excel 练习',
+              active: true,
+              lastSyncAt: new Date().toISOString(),
+              links: [
+                { clientId: 'c1', identityKey: 'num:E1', examName: '张三', examNumber: 'E1', ip: '10.0.0.1', student: 'u1', studentName: '张三', username: '202401', seat: 'A1', matchBy: 'name', score: 90, maxScore: 100 },
+                { clientId: 'c2', identityKey: 'num:E2', examName: '匿名', examNumber: 'E2', ip: '10.0.0.2', student: null, studentName: '', username: '', seat: '', matchBy: null, score: null, maxScore: 100 }
+              ]
+            }
+          }}
+          students={[
+            { _id: 'u1', name: '张三', username: '202401', seatNumber: 'A1' },
+            { _id: 'u2', name: '李四', username: '202402', seatNumber: 'A2' }
+          ]}
+          reload={() => {}}
+          now={() => Date.now()}
+        />
+      );
+    });
+    expect(document.body.textContent).toContain('考试关联 1/2');
+    expect(document.body.textContent).toContain('Excel 练习');
+    expect(document.body.textContent).toContain('实时同步中');
+    expect(document.body.textContent).toContain('未关联');
   });
 });

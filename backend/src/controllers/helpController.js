@@ -96,12 +96,89 @@ async function studentSide(req, res) {
 
 const canRaise = cls => !!(cls && cls.isInClass && cls.settings.enabled);
 
+/**
+ * 一位学生看到的举手状态（网页 /api/help/me 和考试系统共用）
+ * @param {Array} active 本班进行中的求助
+ * @param {Array} recent 这位同学最近 30 分钟有积分结果的帮忙
+ */
+function studentState({ uid, cls, active, now, recent = [], left = null }) {
+  const enabled = canRaise(cls);
+  const mine = active.find(r => sameId(r.student, uid)) || null;
+  const offer = active.find(r => r.status === 'open' && r.offer && sameId(r.offer.helper, uid) && ms(r.offer.expiresAt) > now) || null;
+  // 点了“帮好了”的不再显示（等对方确认），可以接下一单
+  const helping = active.find(r => r.status === 'helping' && sameId(r.helper, uid) && !r.helperDoneAt) || null;
+  let position = null;
+  if (mine && mine.status === 'open') {
+    position = active.filter(r => r.status === 'open').findIndex(r => sameId(r._id, mine._id)) + 1;
+  }
+  return {
+    now,
+    enabled,
+    peer: enabled && cls.settings.peerEnabled,
+    types: cls.settings.types,
+    left,
+    mine: mine && {
+      _id: mine._id,
+      status: mine.status,
+      text: mine.text,
+      activityId: mine.activityId,
+      activityTitle: mine.activityTitle,
+      lesson: mine.lesson,
+      practice: mine.practice,
+      helperName: mine.helperName,
+      helperSeat: mine.helperSeat,
+      helperDone: !!mine.helperDoneAt,
+      offer: mine.offer ? { helperName: mine.offer.helperName, helperSeat: mine.offer.helperSeat, expiresAt: ms(mine.offer.expiresAt) } : null,
+      position,
+      createdAt: ms(mine.createdAt)
+    },
+    offer: offer && {
+      _id: offer._id,
+      studentName: offer.studentName,
+      seat: offer.seat,
+      activityTitle: offer.activityTitle,
+      text: offer.text,
+      points: offer.offer.points,
+      basis: offer.offer.basis,
+      expiresAt: ms(offer.offer.expiresAt),
+      seconds: cls.settings.offerSeconds
+    },
+    helping: helping && {
+      _id: helping._id,
+      studentName: helping.studentName,
+      seat: helping.seat,
+      activityTitle: helping.activityTitle,
+      text: helping.text,
+      points: helping.points
+    },
+    rewards: recent.map(r => ({ _id: r._id, state: r.reward.state, points: r.reward.points, reason: r.reward.reason, studentName: r.studentName }))
+  };
+}
+
+/** 最近 30 分钟有积分结果的帮忙（按帮忙的同学分组） */
+async function recentRewards(helperIds, now = Date.now()) {
+  const rows = await HelpRequest.find({ helper: { $in: helperIds }, closedAt: { $gte: new Date(now - 30 * 60 * 1000) }, 'reward.state': { $ne: 'none' } })
+    .select('helper reward studentName closedAt').sort({ closedAt: -1 }).limit(200).lean();
+  const byHelper = new Map();
+  for (const r of rows) {
+    const key = str(r.helper);
+    if (!byHelper.has(key)) byHelper.set(key, []);
+    if (byHelper.get(key).length < 10) byHelper.get(key).push(r);
+  }
+  return byHelper;
+}
+
+/** 本节课还能举手几次（不限次数、已经举手或不能举手时为 null） */
+async function leftFor(uid, classId, cls, mine) {
+  if (!canRaise(cls) || mine || !(cls.settings.maxRequests > 0)) return null;
+  return Math.max(0, cls.settings.maxRequests - await dispatch.requestsUsed(uid, classId));
+}
+
 exports.me = async (req, res) => {
   try {
     const side = await studentSide(req, res);
     if (!side) return;
     const { uid, ctx, cls } = side;
-    const enabled = canRaise(cls);
     if (cls.isInClass) {
       dispatch.touch(uid, ctx.classId, req.query.available !== '0');
       await dispatch.advance(ctx.classId);
@@ -109,62 +186,13 @@ exports.me = async (req, res) => {
     const now = Date.now();
     const active = await HelpRequest.find({ class: ctx.classId, status: { $in: ACTIVE } }).sort({ createdAt: 1 }).lean();
     const mine = active.find(r => sameId(r.student, uid)) || null;
-    const offer = active.find(r => r.status === 'open' && r.offer && sameId(r.offer.helper, uid) && ms(r.offer.expiresAt) > now) || null;
-    // 点了“帮好了”的不再显示（等对方确认），可以接下一单
-    const helping = active.find(r => r.status === 'helping' && sameId(r.helper, uid) && !r.helperDoneAt) || null;
-    const recent = await HelpRequest.find({ helper: uid, closedAt: { $gte: new Date(now - 30 * 60 * 1000) }, 'reward.state': { $ne: 'none' } })
-      .select('reward studentName').sort({ closedAt: -1 }).limit(10).lean();
-
-    let position = null;
-    if (mine && mine.status === 'open') {
-      position = active.filter(r => r.status === 'open').findIndex(r => sameId(r._id, mine._id)) + 1;
-    }
-    // 本节课还能举手几次（不限时为 null）
-    let left = null;
-    if (enabled && !mine && cls.settings.maxRequests > 0) {
-      left = Math.max(0, cls.settings.maxRequests - await dispatch.requestsUsed(uid, ctx.classId));
-    }
-    res.json({
-      success: true,
-      now,
-      enabled,
-      peer: enabled && cls.settings.peerEnabled,
-      left,
-      mine: mine && {
-        _id: mine._id,
-        status: mine.status,
-        text: mine.text,
-        activityId: mine.activityId,
-        activityTitle: mine.activityTitle,
-        lesson: mine.lesson,
-        helperName: mine.helperName,
-        helperSeat: mine.helperSeat,
-        helperDone: !!mine.helperDoneAt,
-        offer: mine.offer ? { helperName: mine.offer.helperName, helperSeat: mine.offer.helperSeat, expiresAt: ms(mine.offer.expiresAt) } : null,
-        position,
-        createdAt: ms(mine.createdAt)
-      },
-      offer: offer && {
-        _id: offer._id,
-        studentName: offer.studentName,
-        seat: offer.seat,
-        activityTitle: offer.activityTitle,
-        text: offer.text,
-        points: offer.offer.points,
-        basis: offer.offer.basis,
-        expiresAt: ms(offer.offer.expiresAt),
-        seconds: cls.settings.offerSeconds
-      },
-      helping: helping && {
-        _id: helping._id,
-        studentName: helping.studentName,
-        seat: helping.seat,
-        activityTitle: helping.activityTitle,
-        text: helping.text,
-        points: helping.points
-      },
-      rewards: recent.map(r => ({ _id: r._id, state: r.reward.state, points: r.reward.points, reason: r.reward.reason, studentName: r.studentName }))
-    });
+    const examsys = require('./examsysController');
+    const [recent, left, examLink] = await Promise.all([
+      recentRewards([uid], now),
+      leftFor(uid, ctx.classId, cls, mine),
+      examsys._internal.examLinkForStudent(uid, ctx.classId)
+    ]);
+    res.json({ success: true, ...studentState({ uid, cls, active, now, recent: recent.get(uid) || [], left }), examLink });
   } catch (error) {
     logger.error('获取举手状态失败', { error: error.message });
     fail(res, 500, '获取举手状态失败');
@@ -209,7 +237,7 @@ exports.create = async (req, res) => {
     const lesson = await dispatch.lessonOf(lessonId);
     const activity = dispatch.activityOf(lesson, activityId);
     if (!lesson || !activity) return fail(res, 404, '活动不存在');
-    if (!queue.helpAllowed(activity)) return fail(res, 400, '这个活动不能举手');
+    if (!queue.helpAllowed(activity, cls.settings.types)) return fail(res, 400, '这个活动不能举手');
     const max = cls.settings.maxRequests;
     if (max > 0 && await dispatch.requestsUsed(uid, ctx.classId) >= max) return fail(res, 403, `本节课已举手 ${max} 次`);
 
@@ -434,9 +462,11 @@ exports.classList = async (req, res) => {
     const cls = await teacherClass(req, res, req.params.classId);
     if (!cls) return;
     await dispatch.advance(cls._id);
-    const [active, closed] = await Promise.all([
+    const examsys = require('./examsysController');
+    const [active, closed, examSession] = await Promise.all([
       HelpRequest.find({ class: cls._id, status: { $in: ACTIVE } }).sort({ createdAt: 1 }).lean(),
-      HelpRequest.find({ class: cls._id, status: { $nin: ACTIVE }, createdAt: { $gte: startOfToday() } }).sort({ closedAt: -1 }).limit(200).lean()
+      HelpRequest.find({ class: cls._id, status: { $nin: ACTIVE }, createdAt: { $gte: startOfToday() } }).sort({ closedAt: -1 }).limit(200).lean(),
+      examsys._internal.examSessionForClass(cls._id)
     ]);
     res.json({
       success: true,
@@ -445,11 +475,36 @@ exports.classList = async (req, res) => {
       settings: queue.normalizeSettings(cls.helpSettings),
       active: active.map(teacherView),
       closed: closed.map(teacherView),
-      clusters: queue.clusters(active)
+      clusters: queue.clusters(active),
+      examSession
     });
   } catch (error) {
     logger.error('获取举手列表失败', { error: error.message });
     fail(res, 500, '获取举手列表失败');
+  }
+};
+
+/** 教师手动把考试系统里的某位考生关联到本班平台学生（或解除关联） */
+exports.examBind = async (req, res) => {
+  try {
+    const cls = await teacherClass(req, res, req.params.classId);
+    if (!cls) return;
+    const examsys = require('./examsysController');
+    const body = req.body || {};
+    const out = await examsys._internal.saveBinding({
+      classId: cls._id,
+      identityKey: body.identityKey,
+      examName: body.examName,
+      examNumber: body.examNumber,
+      ip: body.ip,
+      studentId: body.studentId || null,
+      actorId: req.user._id || req.user.id
+    });
+    if (!out.ok) return fail(res, out.status || 400, out.message);
+    res.json({ success: true });
+  } catch (error) {
+    logger.error('保存考试系统账号关联失败', { error: error.message });
+    fail(res, 500, '保存失败');
   }
 };
 
@@ -692,3 +747,6 @@ exports.revoke = async (req, res) => {
     fail(res, 500, '操作失败');
   }
 };
+
+// 考试系统联动（examsysController）共用
+exports._internal = { studentState, recentRewards, canRaise, teacherView };

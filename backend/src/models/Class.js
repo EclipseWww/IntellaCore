@@ -205,7 +205,9 @@ const classSchema = new mongoose.Schema({
     radius: { type: Number, default: 2 },           // 已完成的同学：座位距离上限（0 = 不限）
     offerSeconds: { type: Number, default: 15 },    // 每次派单等待接受的秒数
     maxMultiplier: { type: Number, default: 2 },    // 动态积分最高倍数
-    maxRequests: { type: Number, default: 3 }       // 每节课每人最多举手几次（0 = 不限）
+    maxRequests: { type: Number, default: 3 },      // 每节课每人最多举手几次（0 = 不限）
+    examPass: { type: Number, default: 80 },        // 考试系统练习：得分率达到多少（%）算完成
+    types: { type: [String], default: undefined }   // 哪些活动显示举手按钮（没有设置时用默认值）
   }
 }, {
   timestamps: true

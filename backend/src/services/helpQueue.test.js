@@ -84,20 +84,37 @@ test('rewards need the requester to submit after raising the hand; untracked act
   assert.equal(q.submittedAfter(undefined, raised), false);
 });
 
-test('only activities that need submitting, and not one-shot quizzes or typing exams, allow raising a hand', () => {
-  assert.equal(q.helpAllowed({ type: 'reading' }), false);
-  assert.equal(q.helpAllowed({ type: 'video' }), false);
-  assert.equal(q.helpAllowed({ type: 'reading', requireSubmission: true }), true);
+test('only activities that need submitting and whose type the teacher picked allow raising a hand', () => {
+  const all = q.HELP_TYPES;
+  assert.equal(q.helpAllowed({ type: 'reading' }, all), false);
+  assert.equal(q.helpAllowed({ type: 'video' }, all), false);
+  assert.equal(q.helpAllowed({ type: 'reading', requireSubmission: true }, all), false, 'reading is never offered');
+  assert.equal(q.helpAllowed({ type: 'practice', requireSubmission: true }, all), true);
+  assert.equal(q.helpAllowed({ type: 'practice' }, all), false, 'practice without submission is not tracked');
+  for (const type of ['python', 'spreadsheet', 'flowchart', 'fillblank', 'html']) assert.equal(q.helpAllowed({ type }, all), true, type);
+  assert.equal(q.helpAllowed({ type: 'quiz', quizSettings: {} }, all), false);
+  assert.equal(q.helpAllowed({ type: 'quiz', quizSettings: { allowMultipleAttempts: true, maxAttempts: 1 } }, all), false);
+  assert.equal(q.helpAllowed({ type: 'quiz', quizSettings: { allowMultipleAttempts: true, maxAttempts: 3 } }, all), true);
+  assert.equal(q.helpAllowed({ type: 'typing', typingSettings: { allowOnce: false } }, all), false, 'typing is never offered');
+  assert.equal(q.helpAllowed(null, all), false);
+  // 默认只有练习、Python 和考试系统练习
+  assert.deepEqual(q.normalizeSettings().types, ['practice', 'python', 'examsys']);
   assert.equal(q.helpAllowed({ type: 'practice', requireSubmission: true }), true);
-  for (const type of ['python', 'spreadsheet', 'flowchart', 'fillblank', 'html']) assert.equal(q.helpAllowed({ type }), true, type);
-  assert.equal(q.helpAllowed({ type: 'quiz', quizSettings: {} }), false);
-  assert.equal(q.helpAllowed({ type: 'quiz', quizSettings: { allowMultipleAttempts: true, maxAttempts: 1 } }), false);
-  assert.equal(q.helpAllowed({ type: 'quiz', quizSettings: { allowMultipleAttempts: true, maxAttempts: 3 } }), true);
-  assert.equal(q.helpAllowed({ type: 'typing', typingSettings: { allowOnce: true } }), false);
-  assert.equal(q.helpAllowed({ type: 'typing', typingSettings: { allowOnce: false } }), true);
-  assert.equal(q.helpAllowed(null), false);
+  assert.equal(q.helpAllowed({ type: 'python' }), true);
+  assert.equal(q.helpAllowed({ type: 'spreadsheet' }), false);
+  assert.deepEqual(q.normalizeSettings({ types: ['spreadsheet', 'typing', 'quiz'] }).types, ['spreadsheet', 'quiz'], 'unknown types dropped');
+  assert.deepEqual(q.normalizeSettings({ types: [] }).types, []);
   assert.equal(q.peerAllowed({ type: 'quiz' }), false, 'quizzes go to the teacher only');
   assert.equal(q.peerAllowed({ type: 'python' }), true);
+});
+
+test('exam system settings: pass line and failed scoring point as tag', () => {
+  assert.equal(q.normalizeSettings().examPass, 80);
+  assert.equal(q.normalizeSettings({ examPass: 0 }).examPass, 1);
+  assert.equal(q.normalizeSettings({ examPass: 150 }).examPass, 100);
+  assert.equal(q.tagFor('不会弄', [], '条件格式：成绩低于60分标红'), '条件格式：成绩低于60分标红');
+  assert.equal(q.tagFor('自动填充拖不出来', [], '条件格式'), '自动填充', 'keyword from the student text wins');
+  assert.equal(q.settleReward({ tracked: true, submittedAfter: false, ended: true, voidReason: '分数没有提高' }).reason, '分数没有提高');
 });
 
 test('requests that never called anyone do not use up the per-lesson limit', () => {

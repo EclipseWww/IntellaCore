@@ -12,7 +12,7 @@ const { ObjectId } = mongoose.Schema.Types;
  *   resolved / cancelled / expired  已结束（expired：下课时还没结束，系统关闭）
  *
  * 积分（只给帮忙的同学）：同学帮忙后求助者点“解决了”（或帮忙的同学点“帮好了”后 2 分钟没确认）记为 pending，
- * 求助者在举手之后提交了这个活动才发放；下课还没提交则作废。
+ * 求助者在举手之后提交了这个活动（考试系统练习：举手后评分且分数提高了）才发放；下课还没提交则作废。
  */
 const offerSchema = new mongoose.Schema({
   helper: { type: ObjectId, ref: 'User', required: true },
@@ -34,7 +34,10 @@ const offerLogSchema = new mongoose.Schema({
 
 const helpRequestSchema = new mongoose.Schema({
   class: { type: ObjectId, ref: 'Class', required: true },
-  lesson: { type: ObjectId, ref: 'Lesson', required: true },
+  // 课时活动（lesson + activityId），或考试系统练习（practice；activityId 为练习的 id）
+  lesson: { type: ObjectId, ref: 'Lesson', default: null, required() { return !this.practice; } },
+  practice: { type: ObjectId, ref: 'ExamPractice', default: null },
+  scoreAt: { type: Number, default: null }, // 考试系统练习：举手时的最高得分（之后分数提高了才发积分）
   activityId: { type: String, required: true },
   activityTitle: { type: String, default: '' },
   student: { type: ObjectId, ref: 'User', required: true },
