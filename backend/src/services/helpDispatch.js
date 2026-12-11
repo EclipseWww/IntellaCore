@@ -39,11 +39,12 @@ const caches = {
   progress: new Map(), // `${classId}:${lessonId}` -> { at, value }
   period: new Map(),   // classId -> { at, value: 本节课开始时间 }
   grades: new Map(),   // classId -> { at, value: Map(id -> grade), promise }
+  cancels: new Map(),  // classId -> { at, value: Map(studentId -> { count, lastAt }) }
   skill: new Map(),    // `${classId}:${知识点}` -> { at, value: Set(掌握了的同学) }
   exam: new Map(),     // practiceId -> { at, value: { practice, best: Map(id -> { score, at }) } }
   helped: new Map()    // classId -> { at, value: Map(id -> 本节课得到帮助次数) }
 };
-const TTL = { context: 30e3, cls: 5e3, roster: 60e3, lesson: 60e3, progress: 8e3, grades: 30 * 60e3, period: 30e3, exam: 5e3, skill: 60e3, helped: 10e3 };
+const TTL = { context: 30e3, cls: 5e3, roster: 60e3, lesson: 60e3, progress: 8e3, grades: 30 * 60e3, period: 30e3, exam: 5e3, skill: 60e3, cancels: 5e3, helped: 10e3 };
 
 async function cached(name, key, load) {
   const map = caches[name];
@@ -346,6 +347,27 @@ async function closeHelped(r, closedBy) {
   return done;
 }
 
+// ===== 撤销求助的冷却 =====
+/** 本节课每位学生自己撤销求助的次数和最近一次时间：Map(studentId -> { count, lastAt }) */
+function cancelsMap(classId) {
+  return cached('cancels', str(classId), async () => {
+    const since = await periodStart(classId);
+    const rows = await HelpRequest.aggregate([
+      { $match: { class: new mongoose.Types.ObjectId(str(classId)), status: 'cancelled', closedBy: 'student', closedAt: { $gte: since } } },
+      { $group: { _id: '$student', count: { $sum: 1 }, lastAt: { $max: '$closedAt' } } }
+    ]);
+    return new Map(rows.map(r => [str(r._id), { count: r.count, lastAt: r.lastAt }]));
+  });
+}
+
+/** 一位学生的撤销冷却：{ cancels, cooldownMs, notice } */
+async function cancelStateOf(classId, studentId, now = Date.now()) {
+  const info = (await cancelsMap(classId)).get(str(studentId)) || {};
+  return queue.cancelState({ ...info, now });
+}
+
+const invalidateCancels = classId => caches.cancels.delete(str(classId));
+
 // ===== 每节课最多举手几次 =====
 /** 本节课从什么时候开始：进行中的课节；没有课节（手动上课没对上节次）时按预定下课时间往前 45 分钟 */
 function periodStart(classId) {
@@ -508,6 +530,9 @@ async function sweep(now = new Date()) {
 
 module.exports = {
   ACTIVE,
+  cancelsMap,
+  cancelStateOf,
+  invalidateCancels,
   touch,
   studentContext,
   classInfo,

@@ -153,6 +153,24 @@ function lessonReward({ tracked, entry, createdAt, scoreAt = null, ended }) {
   return settleReward({ tracked, submittedAfter: score > Number(scoreAt), ended, voidReason: '对方举手后分数没有提高' });
 }
 
+// ===== 撤销求助的冷却 =====
+// 本节课第一次撤销不受限（可能是点错、写错）；之后再举手时提醒，第二次起每次撤销后 1 分钟内不能举手
+const FREE_CANCELS = 1;
+const CANCEL_COOLDOWN_MS = 60 * 1000;
+const RAISE_NOTICE = '老师和同学会按顺序来帮你，请耐心等待；再撤销的话，要等 1 分钟才能再举手';
+const cooldownText = ms => `刚撤销过求助，先回顾一下题目、自己再试一试，${Math.ceil(ms / 1000)} 秒后可以再举手`;
+
+/**
+ * 学生本节课撤销求助的情况
+ * @param {number} count 本节课自己撤销了几次
+ * @param {Date} lastAt 最近一次撤销的时间
+ * @returns {{ cancels, cooldownMs, notice }} cooldownMs>0 时不能举手；notice 为再举手时的提醒
+ */
+function cancelState({ count = 0, lastAt = null, now = Date.now() } = {}) {
+  const cooldownMs = count > FREE_CANCELS && lastAt ? Math.max(0, new Date(lastAt).getTime() + CANCEL_COOLDOWN_MS - now) : 0;
+  return { cancels: count, cooldownMs, notice: count >= FREE_CANCELS ? RAISE_NOTICE : '' };
+}
+
 /** 帮忙的同学点“帮好了”后，求助者这么久没确认就按解决处理 */
 const AUTO_CONFIRM_MS = 2 * 60 * 1000;
 
@@ -382,6 +400,9 @@ module.exports = {
   rankHelpers,
   rewardPoints,
   settleReward,
+  cancelState,
+  cooldownText,
+  CANCEL_COOLDOWN_MS,
   lessonReward,
   submittedAfter,
   AUTO_CONFIRM_MS,

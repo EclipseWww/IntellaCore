@@ -106,7 +106,7 @@ const canRaise = cls => !!(cls && cls.isInClass && cls.settings.enabled);
  * @param {Array} active 本班进行中的求助
  * @param {Array} recent 这位同学最近 30 分钟有积分结果的帮忙
  */
-function studentState({ uid, cls, active, now, recent = [] }) {
+function studentState({ uid, cls, active, now, recent = [], cancel = null }) {
   const enabled = canRaise(cls);
   const mine = active.find(r => sameId(r.student, uid)) || null;
   const offer = active.find(r => r.status === 'open' && r.offer && sameId(r.offer.helper, uid) && ms(r.offer.expiresAt) > now) || null;
@@ -121,6 +121,10 @@ function studentState({ uid, cls, active, now, recent = [] }) {
     enabled,
     peer: enabled && cls.settings.peerEnabled,
     types: cls.settings.types,
+    // 撤销求助：本节课撤销了几次、还要等多久才能再举手、再举手时的提醒
+    cancels: cancel ? cancel.cancels : 0,
+    cooldownMs: cancel ? cancel.cooldownMs : 0,
+    notice: cancel ? cancel.notice : '',
     mine: mine && {
       _id: mine._id,
       status: mine.status,
@@ -184,11 +188,12 @@ exports.me = async (req, res) => {
     const now = Date.now();
     const active = await HelpRequest.find({ class: ctx.classId, status: { $in: ACTIVE } }).sort({ createdAt: 1 }).lean();
     const examsys = require('./examsysController');
-    const [recent, examLink] = await Promise.all([
+    const [recent, examLink, cancel] = await Promise.all([
       recentRewards([uid], now),
-      examsys._internal.examLinkForStudent(uid, ctx.classId)
+      examsys._internal.examLinkForStudent(uid, ctx.classId),
+      dispatch.cancelStateOf(ctx.classId, uid, now)
     ]);
-    res.json({ success: true, ...studentState({ uid, cls, active, now, recent: recent.get(uid) || [] }), examLink });
+    res.json({ success: true, ...studentState({ uid, cls, active, now, recent: recent.get(uid) || [], cancel }), examLink });
   } catch (error) {
     logger.error('获取举手状态失败', { error: error.message });
     fail(res, 500, '获取举手状态失败');
@@ -232,6 +237,9 @@ exports.create = async (req, res) => {
 
     const existing = await HelpRequest.findOne({ student: uid, status: { $in: ACTIVE } }).lean();
     if (existing) return fail(res, 409, '已有进行中的求助');
+    // 本节课撤销过两次以上：每次撤销后 1 分钟内不能再举手
+    const cancel = await dispatch.cancelStateOf(ctx.classId, uid);
+    if (cancel.cooldownMs > 0) return fail(res, 429, queue.cooldownText(cancel.cooldownMs));
 
     const lesson = await dispatch.lessonOf(lessonId);
     const activity = dispatch.activityOf(lesson, activityId);
@@ -274,7 +282,7 @@ exports.create = async (req, res) => {
       overLimit
     });
     await dispatch.advance(ctx.classId, { force: true });
-    res.json({ success: true, id: doc._id, peer: !overLimit && cls.settings.peerEnabled && dispatch.peerAllowed(activity) });
+    res.json({ success: true, id: doc._id, peer: !overLimit && cls.settings.peerEnabled && dispatch.peerAllowed(activity), notice: cancel.notice });
   } catch (error) {
     logger.error('举手失败', { error: error.message });
     fail(res, 500, '举手失败');
@@ -302,6 +310,7 @@ exports.cancel = async (req, res) => {
       { $set: { status: 'cancelled', offer: null, closedAt: new Date(), closedBy: 'student' } }
     );
     if (!r) return fail(res, 404, '求助已结束');
+    dispatch.invalidateCancels(r.class);
     res.json({ success: true });
   } catch (error) {
     logger.error('取消举手失败', { error: error.message });

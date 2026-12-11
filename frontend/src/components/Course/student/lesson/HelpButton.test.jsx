@@ -188,3 +188,36 @@ test('不是老师选的活动类型时不显示举手按钮', async () => {
   await flush();
   expect(document.querySelector('.floating-help')).not.toBeNull();
 });
+
+test('撤销过一次：再举手时提醒，再撤销要确认', async () => {
+  helpAPI.me.mockResolvedValue(state({ cancels: 1, cooldownMs: 0, notice: '老师和同学会按顺序来帮你，请耐心等待；再撤销的话，要等 1 分钟才能再举手' }));
+  await render();
+  await click(document.querySelector('.floating-help-btn'));
+  expect(document.querySelector('[data-testid="help-notice"]').textContent).toContain('请耐心等待');
+
+  helpAPI.me.mockResolvedValue(state({ cancels: 1, mine: { _id: 'R1', status: 'open', text: '拖不出', activityTitle: '填充序列', position: 1 } }));
+  helpAPI.cancel.mockResolvedValue({ success: true });
+  await act(async () => { root.unmount(); });
+  root = createRoot(container);
+  await render();
+  await click(document.querySelector('.floating-help-btn'));
+  await click(button('撤销求助'));
+  expect(helpAPI.cancel).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain('撤销后 1 分钟内不能再举手');
+  await click(button('撤销'));
+  expect(helpAPI.cancel).toHaveBeenCalledWith('R1');
+});
+
+test('冷却中不能提交，显示倒计时', async () => {
+  helpAPI.me.mockResolvedValue(state({ cancels: 2, cooldownMs: 40000, notice: 'x' }));
+  await render();
+  await click(document.querySelector('.floating-help-btn'));
+  expect(document.querySelector('[data-testid="help-cooldown"]').textContent).toContain('40 秒后可以再举手');
+  await act(async () => {
+    const input = document.querySelector('textarea');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(input, '不会');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(button('提交求助').disabled).toBe(true);
+});

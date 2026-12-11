@@ -420,6 +420,9 @@ async function raise({ uid, cls, classId, practice, students, action, usedMap })
   if (content.error) return { ok: false, message: content.error };
   const { text, skills, note } = content;
   if (await HelpRequest.exists({ student: uid, status: { $in: ACTIVE } })) return { ok: false, message: '已有进行中的求助' };
+  // 本节课撤销过两次以上：每次撤销后 1 分钟内不能再举手
+  const cancel = await dispatch.cancelStateOf(classId, uid);
+  if (cancel.cooldownMs > 0) return { ok: false, message: queue.cooldownText(cancel.cooldownMs) };
   // 超过每节课举手次数：照常举手，但只给老师（不告诉学生）
   const max = cls.settings.maxRequests;
   const overLimit = max > 0 && (usedMap.get(uid) || 0) >= max;
@@ -446,7 +449,7 @@ async function raise({ uid, cls, classId, practice, students, action, usedMap })
   });
   usedMap.set(uid, (usedMap.get(uid) || 0) + 1);
   await dispatch.advance(classId, { force: true });
-  return { ok: true, message: '' };
+  return { ok: true, message: cancel.notice }; // 本节课撤销过：提醒耐心等待（新版考试系统显示）
 }
 
 const remaining = (expiresAt, now) => (expiresAt ? Math.max(0, expiresAt - now) : 0);
@@ -566,6 +569,7 @@ exports.sync = async (req, res) => {
     const active = await HelpRequest.find({ class: classId, status: { $in: ACTIVE } }).sort({ createdAt: 1 }).lean();
     const uids = [...new Set([...clientMatch.values()].map(m => m.uid).filter(Boolean))];
     const recent = await recentRewards(uids, now);
+    const cancels = await dispatch.cancelsMap(classId);
     const states = {};
     const unmatched = [];
     const links = [];
@@ -607,7 +611,7 @@ exports.sync = async (req, res) => {
         };
         continue;
       }
-      const state = studentState({ uid, cls, active, now, recent: recent.get(uid) || [] });
+      const state = studentState({ uid, cls, active, now, recent: recent.get(uid) || [], cancel: queue.cancelState({ ...(cancels.get(uid) || {}), now }) });
       // 考试系统的电脑时间可能和服务器不一样：派单给剩余毫秒数
       if (state.offer) state.offer.remainingMs = remaining(state.offer.expiresAt, now);
       if (state.mine && state.mine.offer) state.mine.offer.remainingMs = remaining(state.mine.offer.expiresAt, now);

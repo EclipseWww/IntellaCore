@@ -255,3 +255,16 @@ test('lessonReward: submit after raising; when there was a score before, the new
   assert.deepEqual([none.state, none.reason], ['void', '对方举手后没有提交']);
   assert.equal(q.lessonReward({ tracked: false, entry: after(9), createdAt, scoreAt: null, ended: false }).state, 'void');
 });
+
+test('cancelState: first cancel is free, then a reminder; from the second cancel on, 1 minute before raising again', () => {
+  const now = new Date('2026-12-11T09:10:00Z').getTime();
+  const ago = s => new Date(now - s * 1000);
+  assert.deepEqual(q.cancelState({ count: 0, now }), { cancels: 0, cooldownMs: 0, notice: '' });
+  const once = q.cancelState({ count: 1, lastAt: ago(5), now });
+  assert.equal(once.cooldownMs, 0, 'first cancel: may raise again right away');
+  assert.ok(once.notice.includes('1 分钟'), 'but is reminded');
+  assert.equal(q.cancelState({ count: 2, lastAt: ago(20), now }).cooldownMs, 40000);
+  assert.equal(q.cancelState({ count: 3, lastAt: ago(61), now }).cooldownMs, 0, 'cooldown over');
+  assert.equal(q.cooldownText(40000), '刚撤销过求助，先回顾一下题目、自己再试一试，40 秒后可以再举手');
+  assert.equal(q.cooldownText(1), '刚撤销过求助，先回顾一下题目、自己再试一试，1 秒后可以再举手');
+});

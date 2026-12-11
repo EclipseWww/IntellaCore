@@ -103,6 +103,13 @@
   margin-bottom: 4px;
 }
 
+.help-notice {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #d46b08;
+}
+
 .help-skill-count {
   margin-left: 8px;
   font-size: 12px;
