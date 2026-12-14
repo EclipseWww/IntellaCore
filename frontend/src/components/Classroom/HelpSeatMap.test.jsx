@@ -60,19 +60,23 @@ test('画出座位和派单路径，点座位显示半径范围', async () => {
   expect(helpAPI.paths).toHaveBeenCalledWith('c1', 7);
   const svg = container.querySelector('svg[aria-label="举手座位图"]');
   expect(svg.textContent).toContain('甲');
-  expect(svg.textContent).toContain('举 2');
-  expect(svg.textContent).toContain('帮 1');
+  expect(svg.textContent).toContain('举2');
+  expect(svg.textContent).toContain('帮1');
   // 两条路径：帮好了（实线）、拒绝（虚线）
   expect(svg.querySelectorAll('g[data-outcome="helped"]').length).toBe(1);
-  expect(svg.querySelectorAll('g[data-outcome="refused"] path[stroke-dasharray="6 6"]').length).toBe(1);
+  expect(svg.querySelectorAll('g[data-outcome="refused"] path[stroke-dasharray="3 4"]').length).toBe(1);
   expect(container.textContent).toContain('当前设置 2');
 
-  const desk = svg.querySelectorAll('g.help-map-desk rect[rx="10"]')[0]; // 第一张桌子 A1
+  const desk = svg.querySelectorAll('g.help-map-desk rect')[0]; // 第一张桌子 A1
   await act(async () => { desk.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   expect(svg.querySelector('rect.help-map-ring')).not.toBeNull();
 
-  // 鼠标移到座位上：提示挂在 body 上；只更新一次，移动不重画
+  // 取消选中后，鼠标移到座位上：只显示提示，其他座位和路径不变暗
+  await act(async () => { desk.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  expect(svg.querySelector('rect.help-map-ring')).toBeNull();
   await act(async () => { desk.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+  expect([...svg.querySelectorAll('g.help-map-desk')].every(g => g.getAttribute('opacity') === '1')).toBe(true);
+  expect([...svg.querySelectorAll('g.help-map-line')].every(g => Number(g.getAttribute('opacity')) >= 0.3)).toBe(true);
   const tip = document.body.querySelector('.help-map-tip');
   expect(tip.parentElement).toBe(document.body);
   expect(tip.textContent).toContain('举手 2');
