@@ -506,7 +506,7 @@ router.post('/scripts/run', scriptController.runScript);
 const examsys = require('../controllers/examsysController');
 router.get('/exam-keys', examsys.adminKeys);
 router.post('/exam-keys/room/:roomId', examsys.adminCreateKey);
-router.delete('/exam-keys/:linkId', examsys.adminDeleteKey);
+router.delete('/exam-keys/room/:roomId', examsys.adminDeleteKey);
 
 module.exports = router;
 

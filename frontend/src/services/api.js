@@ -303,7 +303,7 @@ export const helpAPI = {
   // 考试系统联动密钥（管理员为每个机房管理）
   examKeys: async () => (await api.get('/admin/exam-keys')).data,
   createExamKey: async (roomId) => (await api.post(`/admin/exam-keys/room/${roomId}`)).data,
-  deleteExamKey: async (linkId) => (await api.delete(`/admin/exam-keys/${linkId}`)).data,
+  deleteExamKey: async (roomId) => (await api.delete(`/admin/exam-keys/room/${roomId}`)).data,
   batchSettings: async (classIds, settings) => (await api.put('/help/settings', { classIds, settings })).data,
   batchDone: async (classId, ids) => (await api.post(`/help/class/${classId}/batch-done`, { ids })).data,
   take: async (id) => (await api.post(`/help/${id}/take`)).data,

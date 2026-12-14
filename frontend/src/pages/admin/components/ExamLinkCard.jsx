@@ -9,11 +9,10 @@ const timeText = t => (t ? new Date(t).toLocaleString('zh-CN', { hour12: false }
 
 /**
  * 考试系统联动：每个机房一把密钥，填到这个机房的考试系统教师端，哪位老师在这个机房上课都能联动。
- * 密钥只在生成时显示一次。旧版本按教师生成的密钥列在下面，只能删除。
+ * 密钥只在生成时显示一次。
  */
 const ExamLinkCard = () => {
   const [rooms, setRooms] = useState([]);
-  const [legacy, setLegacy] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
 
@@ -21,7 +20,6 @@ const ExamLinkCard = () => {
     try {
       const result = await helpAPI.examKeys();
       setRooms(result?.rooms || []);
-      setLegacy(result?.legacy || []);
     } catch (error) {
       message.error(error.response?.data?.message || '获取考试系统密钥失败');
     } finally {
@@ -51,9 +49,9 @@ const ExamLinkCard = () => {
     }
   };
 
-  const remove = async linkId => {
+  const remove = async room => {
     try {
-      await helpAPI.deleteExamKey(linkId);
+      await helpAPI.deleteExamKey(room._id);
       load();
     } catch (error) {
       message.error(error.response?.data?.message || '删除失败');
@@ -93,29 +91,13 @@ const ExamLinkCard = () => {
           <Popconfirm title="重新生成密钥？" description="旧密钥立即失效" onConfirm={() => create(r)}>
             <Button size="small" type="link" loading={busyId === r._id}>重新生成</Button>
           </Popconfirm>
-          <Popconfirm title="删除密钥？" description="这个机房的考试系统将不能联动" onConfirm={() => remove(r.linkId)}>
+          <Popconfirm title="删除密钥？" description="这个机房的考试系统将不能联动" onConfirm={() => remove(r)}>
             <Button size="small" type="link" danger>删除</Button>
           </Popconfirm>
         </Space>
       ) : (
         <Button size="small" type="link" loading={busyId === r._id} onClick={() => create(r)}>生成密钥</Button>
       ))
-    }
-  ];
-
-  const legacyColumns = [
-    { title: '教师', key: 'name', render: (_, r) => <span>{r.name} <Text type="secondary">{r.username}</Text></span> },
-    keyColumn,
-    sessionColumn,
-    {
-      title: '',
-      key: 'actions',
-      align: 'right',
-      render: (_, r) => (
-        <Popconfirm title="删除密钥？" description="用这把密钥的考试系统将不能联动" onConfirm={() => remove(r.linkId)}>
-          <Button size="small" type="link" danger>删除</Button>
-        </Popconfirm>
-      )
     }
   ];
 
@@ -132,12 +114,6 @@ const ExamLinkCard = () => {
         scroll={{ x: 'max-content' }}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有机房" /> }}
       />
-      {legacy.length > 0 && (
-        <>
-          <p className="admin-muted" style={{ marginTop: 16 }}>教师密钥（旧版本）</p>
-          <Table rowKey="_id" size="small" columns={legacyColumns} dataSource={legacy} pagination={false} scroll={{ x: 'max-content' }} />
-        </>
-      )}
     </Card>
   );
 };

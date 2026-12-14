@@ -32,11 +32,10 @@ const button = text => [...document.querySelectorAll('button')].find(b => b.text
 
 test('管理员为机房生成考试系统密钥，明文只显示一次，列表只显示末 4 位', async () => {
   helpAPI.examKeys
-    .mockResolvedValueOnce({ success: true, rooms: [{ _id: 'r1', name: '一号机房', exists: false, linkId: null }], legacy: [] })
+    .mockResolvedValueOnce({ success: true, rooms: [{ _id: 'r1', name: '一号机房', exists: false }] })
     .mockResolvedValue({
       success: true,
-      rooms: [{ _id: 'r1', name: '一号机房', exists: true, linkId: 'L1', keyTail: 'wxyz', lastUsedAt: null }],
-      legacy: [{ _id: 'L0', linkId: 'L0', name: '王老师', username: 'T01', exists: true, keyTail: 'abcd' }]
+      rooms: [{ _id: 'r1', name: '一号机房', exists: true, keyTail: 'wxyz', lastUsedAt: null }]
     });
   helpAPI.createExamKey.mockResolvedValue({ success: true, key: 'icx_abcdwxyz', keyTail: 'wxyz' });
   helpAPI.deleteExamKey.mockResolvedValue({ success: true });
@@ -44,7 +43,6 @@ test('管理员为机房生成考试系统密钥，明文只显示一次，列�
   await flush();
   expect(container.textContent).toContain('一号机房');
   expect(container.textContent).toContain('未生成');
-  expect(container.textContent).not.toContain('旧版本');
 
   await act(async () => { button('生成密钥').click(); });
   await flush();
@@ -52,6 +50,12 @@ test('管理员为机房生成考试系统密钥，明文只显示一次，列�
   expect(document.body.textContent).toContain('icx_abcdwxyz');
   expect(container.textContent).toContain('…wxyz');
   expect(button('重新生成')).toBeTruthy();
-  // 旧版本的教师密钥只能删除
-  expect(container.textContent).toContain('王老师');
+
+  await act(async () => { button('删除').click(); });
+  await flush();
+  // 气泡确认框的确定按钮（生成密钥的提示框也有一个，取最后出现的）
+  const confirm = [...document.querySelectorAll('.ant-popconfirm .ant-btn-primary')].pop();
+  await act(async () => { confirm.click(); });
+  await flush();
+  expect(helpAPI.deleteExamKey).toHaveBeenCalledWith('r1');
 });

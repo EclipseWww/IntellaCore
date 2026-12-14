@@ -63,12 +63,12 @@ test('考试系统密钥只有管理员可以查看、生成和删除', async ()
   };
   for (const handler of [examsys.adminKeys, examsys.adminCreateKey, examsys.adminDeleteKey]) {
     const r = res();
-    await handler({ user: { _id: 't1', role: 'teacher' }, params: { teacherId: 't1' } }, r);
+    await handler({ user: { _id: 't1', role: 'teacher' }, params: { roomId: 'r1' } }, r);
     assert.equal(r.statusCode, 403);
     assert.equal(r.body.success, false);
   }
   const bad = res();
-  await examsys.adminCreateKey({ user: { _id: 'a1', role: 'admin' }, params: { teacherId: 'not-an-id' } }, bad);
+  await examsys.adminCreateKey({ user: { _id: 'a1', role: 'admin' }, params: { roomId: 'not-an-id' } }, bad);
   assert.equal(bad.statusCode, 400);
 });
 
@@ -97,13 +97,13 @@ test('机房密钥：认证得到机房，不需要教师', async () => {
     let called = false;
     await examsys.keyAuth(req, { status: () => ({ json: () => {} }) }, () => { called = true; });
     assert.equal(called, true);
-    assert.deepEqual(req.examLink, { _id: 'L1', room: ROOM, roomName: '一号机房', teacher: null });
+    assert.deepEqual(req.examLink, { _id: 'L1', room: ROOM, roomName: '一号机房' });
   });
 });
 
 test('机房密钥：只用选了这个机房、正在上课的班级，哪位老师的都可以', async () => {
   const { liveClasses, canUseClass } = examsys._test;
-  const link = { _id: 'L1', room: ROOM, teacher: null };
+  const link = { _id: 'L1', room: ROOM };
   let query;
   await withStubs([[ClassModel, 'find', q => { query = q; return chain([{ _id: 'c1', teacher: 't9', selectedClassroomLayout: ROOM }]); }]], async () => {
     const { classes, fallback } = await liveClasses(link);
@@ -118,7 +118,7 @@ test('机房密钥：只用选了这个机房、正在上课的班级，哪位�
 
 test('机房密钥：本机房没有正在上课的班级时，在全校上课的班级里按姓名找，对不上就不联动', async () => {
   const { pickClass } = examsys._test;
-  const link = { _id: 'L1', room: ROOM, teacher: null };
+  const link = { _id: 'L1', room: ROOM };
   const others = [{ _id: 'c2', teacher: 't2' }, { _id: 'c3', teacher: 't3' }];
   const rosters = { c2: new Map([['u1', { name: '张三' }]]), c3: new Map([['u2', { name: '李四' }]]) };
   await withStubs([

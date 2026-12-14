@@ -2,16 +2,20 @@ const ExamLink = require('../models/ExamLink');
 const logger = require('../utils/logger');
 
 /**
- * 考试系统密钥改为按机房：旧索引 teacher_1 要求每条都有教师（没有教师的机房密钥会冲突），
- * 启动时删除旧索引，建立只约束有值记录的新索引。
+ * 考试系统密钥改为按机房：删除旧版本按教师生成的密钥和旧索引 teacher_1，再建立机房唯一索引。
  */
 async function migrateExamLinks() {
   try {
+    const removed = await ExamLink.collection.deleteMany({ room: { $exists: false } });
+    if (removed.deletedCount) logger.info('已删除旧版本的教师考试系统密钥', { count: removed.deletedCount });
     const indexes = await ExamLink.collection.indexes();
-    const old = indexes.find(i => i.name === 'teacher_1' && !i.partialFilterExpression);
-    if (old) {
-      await ExamLink.collection.dropIndex('teacher_1');
-      logger.info('已删除旧的考试系统密钥索引 teacher_1');
+    for (const name of ['teacher_1', 'room_1']) {
+      // room_1 在过渡版本里是部分索引，重建为普通唯一索引
+      const index = indexes.find(i => i.name === name);
+      if (index && (name === 'teacher_1' || index.partialFilterExpression)) {
+        await ExamLink.collection.dropIndex(name);
+        logger.info('已删除旧的考试系统密钥索引', { name });
+      }
     }
     await ExamLink.createIndexes();
   } catch (error) {
