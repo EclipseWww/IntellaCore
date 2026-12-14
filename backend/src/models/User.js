@@ -147,8 +147,8 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: null
   },
-  // 界面皮肤（教师、管理员自己选择）：default 或 liquid-glass；学生用所在班级负责教师的皮肤
-  uiSkin: { type: String, enum: ['default', 'liquid-glass'], default: undefined },
+  // 界面皮肤（每个人自己在顶栏选择，见 config/uiSkins.js）；没有选过时用默认皮肤
+  uiSkin: { type: String, enum: require('../config/uiSkins').SKINS, default: undefined },
   // 当前登录会话所属的班级（学生在登录页所选的行政班或教学班）；为空表示行政班
   sessionClassId: {
     type: mongoose.Schema.Types.ObjectId,

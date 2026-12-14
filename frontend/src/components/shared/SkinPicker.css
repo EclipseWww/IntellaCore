@@ -1,6 +1,5 @@
 /* 顶栏“界面皮肤”弹出框 */
-.skin-picker { display: flex; flex-direction: column; gap: 8px; width: 340px; }
-.skin-picker-tip { margin: 0 0 4px; color: #738078; font-size: 12px; line-height: 1.6; }
+.skin-picker { display: flex; flex-direction: column; gap: 8px; width: 260px; }
 .skin-option {
   display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; text-align: left;
   border: 1px solid #dce3de; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; color: inherit;
@@ -9,9 +8,7 @@
 .skin-option.active { border-color: #326b59; background: #f3f8f5; }
 .skin-option:disabled { cursor: wait; }
 .skin-option:focus-visible { outline: 2px solid #326b59; outline-offset: 2px; }
-.skin-option-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-.skin-option-text strong { color: #25352f; }
-.skin-option-text span { color: #738078; font-size: 12px; line-height: 1.5; }
+.skin-option-label { flex: 1; min-width: 0; color: #25352f; font-weight: 500; }
 .skin-option-check { color: #326b59; }
 .skin-swatch { position: relative; flex-shrink: 0; width: 64px; height: 42px; border-radius: 6px; overflow: hidden; border: 1px solid #dce3de; background: #f4f6f3; }
 .skin-swatch i { position: absolute; background: #fff; border: 1px solid #e3e8e3; }
@@ -31,3 +28,18 @@
 }
 .lg-skin-button:hover { background: rgba(255, 255, 255, .75); }
 .lg-skin-button:focus-visible { outline: 2px solid #326b59; outline-offset: 2px; }
+
+/* 学生顶栏的圆形按钮：极简皮肤下在蓝色渐变上，液态玻璃下在浅色玻璃条上（不再加模糊，避免玻璃叠玻璃） */
+.student-skin-button {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; padding: 0;
+  border: 1px solid rgba(255, 255, 255, .3); border-radius: 50%; cursor: pointer; color: #fff; font-size: 17px;
+  background: rgba(255, 255, 255, .15); transition: background .2s;
+}
+.student-skin-button:hover { background: rgba(255, 255, 255, .28); }
+.student-skin-button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+[data-skin="liquid-glass"] .student-skin-button {
+  color: var(--lg-ink); border-color: rgba(255, 255, 255, .9);
+  background: rgba(255, 255, 255, .6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 4px 14px rgba(31, 66, 52, .08);
+}
+[data-skin="liquid-glass"] .student-skin-button:hover { background: rgba(255, 255, 255, .85); }
+[data-skin="liquid-glass"] .student-skin-button:focus-visible { outline-color: var(--lg-accent); }

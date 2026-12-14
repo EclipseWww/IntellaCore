@@ -17,7 +17,7 @@ import {
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip, ReferenceLine, ResponsiveContainer } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import { courseManagementAPI, typingAPI, classAPI, helpAPI } from '../../services/api';
-import { useSkin } from '../../theme/skin';
+import { isGlassSkin, useSkin } from '../../theme/skin';
 import SubmissionHistoryModal from '../../components/Course/student/lesson/SubmissionHistoryModal';
 import { useResourceDownload } from '../../components/Course/student/lesson/ResourcePreview';
 import './StudentHome.css';
@@ -338,7 +338,7 @@ const SpeedTooltip = ({ active, payload }) => {
 const Typing = ({ state, retry, onOpenTyping }) => {
   const skin = useSkin();
   // 折线用辅助色（玻璃皮肤青色），不和按钮的主色抢
-  const accent = skin === 'liquid-glass' ? '#3b8ea5' : '#1677ff';
+  const accent = isGlassSkin(skin) ? '#3b8ea5' : '#1677ff';
   const { records = [], stats = null } = state.data || {};
 
   const chart = useMemo(() => records.slice(0, TYPING_CHART).reverse().map((r, i) => ({

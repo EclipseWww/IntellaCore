@@ -1,5 +1,5 @@
 import React from 'react';
-import { useSkin } from '../../theme/skin';
+import { isGlassSkin, useSkin } from '../../theme/skin';
 
 /**
  * 液态玻璃皮肤下的页面外框：彩色背景 + 圆角半透明大卡片（variant="card"），
@@ -8,7 +8,7 @@ import { useSkin } from '../../theme/skin';
  */
 const SkinFrame = ({ children, variant = 'card' }) => {
   const skin = useSkin();
-  if (skin !== 'liquid-glass') return children;
+  if (!isGlassSkin(skin)) return children;
   if (variant === 'bare') return <div className="lg-frame lg-frame-bare">{children}</div>;
   return (
     <div className="lg-frame">

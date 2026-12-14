@@ -2,25 +2,33 @@ import { useEffect, useState } from 'react';
 import api from '../services/api';
 
 /**
- * 界面皮肤：教师在顶栏“界面皮肤”里自己选择，同时用于自己负责的班级的学生
- * （社团课等教学班按负责教师的设置，共同执教的教师不影响）。
- * 当前皮肤写在 <html data-skin> 上，各页面的 CSS 按它切换（theme/liquidGlass.css）。
+ * 界面皮肤：每个人（教师、学生、管理员）在顶栏自己选择，保存在自己的账号上，不跟随班级。
+ *
+ * 每个皮肤属于一种“外观”（family）：
+ *   - liquid-glass：彩色背景 + 玻璃导航（theme/liquidGlass.css、pages/teacher/LiquidGlassSkin.css）
+ *   - default：原来的白色外观
+ * 当前外观写在 <html data-skin>，当前皮肤写在 <html data-skin-id>；页面 CSS 只按 data-skin 切换，
+ * 组件里用 isGlassSkin(skin) 判断，不要直接比较皮肤名。
+ *
+ * 以后加皮肤：在 SKINS 里加一项（同一外观换颜色时设置 family 和 vars，vars 会写到 <html> 的 CSS 变量上，
+ * 如 { '--lg-accent': '#3b6fd6' }），后端 backend/src/config/uiSkins.js 同步加上名字。
+ * 让学生自己调色时，也是生成一组 vars 应用到 <html> 上。
  */
 export const SKINS = [
-  { value: 'default', label: '默认', description: '原来的白色外观，适合所有浏览器和电脑' },
-  { value: 'liquid-glass', label: '液态玻璃', description: '彩色背景上的半透明玻璃，部分按钮有折射效果；需要 Chrome 或 Edge，旧电脑可能变慢' },
+  { value: 'liquid-glass', family: 'liquid-glass', label: 'Liquid Glass 液态玻璃' },
+  { value: 'default', family: 'default', label: '极简' },
 ];
+export const DEFAULT_SKIN = 'liquid-glass';
 
-// 这台电脑上次使用的皮肤：登录页在选好班级之前先用它
+const find = value => SKINS.find(s => s.value === value);
+const normalize = value => (find(value) ? value : DEFAULT_SKIN);
+/** 皮肤属于液态玻璃外观 */
+export const isGlassSkin = value => find(normalize(value)).family === 'liquid-glass';
+
+// 这台电脑上次使用的皮肤：登录前的页面（登录页、电脑登记页）先用它，没有就用默认皮肤
 const CACHE_KEY = 'uiSkin';
-const isKnown = value => SKINS.some(s => s.value === value);
 const readCache = () => {
-  try {
-    const value = localStorage.getItem(CACHE_KEY);
-    return isKnown(value) ? value : 'default';
-  } catch (e) {
-    return 'default';
-  }
+  try { return normalize(localStorage.getItem(CACHE_KEY)); } catch (e) { return DEFAULT_SKIN; }
 };
 const loggedIn = () => {
   try { return !!localStorage.getItem('token'); } catch (e) { return false; }
@@ -29,17 +37,28 @@ const loggedIn = () => {
 let current = readCache();
 let request = null;
 const listeners = new Set();
+let appliedVars = [];
+
+const paint = (value) => {
+  const skin = find(value);
+  const root = document.documentElement;
+  root.dataset.skin = skin.family;
+  root.dataset.skinId = skin.value;
+  appliedVars.forEach(name => root.style.removeProperty(name));
+  appliedVars = Object.keys(skin.vars || {});
+  appliedVars.forEach(name => root.style.setProperty(name, skin.vars[name]));
+};
 
 const apply = (value) => {
-  const next = isKnown(value) ? value : 'default';
+  const next = normalize(value);
   current = next;
-  document.documentElement.dataset.skin = next;
+  paint(next);
   try { localStorage.setItem(CACHE_KEY, next); } catch (e) { /* 存不了就下次再读 */ }
   listeners.forEach(fn => fn(next));
 };
-document.documentElement.dataset.skin = current;
+paint(current);
 
-// 登录后读取自己的皮肤（学生为所在班级负责教师的皮肤）；未登录时沿用这台电脑上次的皮肤
+// 登录后读取自己的皮肤；未登录时沿用这台电脑上次的皮肤
 const load = () => {
   if (!loggedIn()) return Promise.resolve();
   if (!request) {
@@ -50,24 +69,18 @@ const load = () => {
   return request;
 };
 
+/** 登录页打开时：没有登录就用这台电脑的皮肤（退出登录会清空，回到默认皮肤） */
+export const showDeviceSkin = () => {
+  if (!loggedIn()) apply(readCache());
+};
+
 /** 登录成功后调用：按新账号重新读取皮肤 */
 export const refreshSkin = () => {
   request = null;
   return load();
 };
 
-/** 登录页选好班级后：先换成该班负责教师的皮肤 */
-export const previewClassSkin = (classId) => {
-  if (!classId) return Promise.resolve();
-  return api.get(`/settings/ui-skin/class/${encodeURIComponent(classId)}`)
-    .then(({ data }) => apply(data?.value))
-    .catch(() => {});
-};
-
-/** 没有登录的页面按给定的皮肤显示（如电脑登记页用开启登记的老师的皮肤） */
-export const previewSkin = (value) => apply(value);
-
-/** 教师保存自己的皮肤，当前页面立即切换 */
+/** 保存自己的皮肤，当前页面立即切换 */
 export const saveMySkin = async (value) => {
   const { data } = await api.put('/settings/ui-skin', { value });
   apply(data?.value);

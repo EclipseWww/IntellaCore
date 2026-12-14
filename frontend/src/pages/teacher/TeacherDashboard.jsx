@@ -4,7 +4,7 @@ import { ConfigProvider, Layout, Menu } from 'antd';
 import teacherTheme from '../../theme/teacherTheme';
 import './TeacherDashboard.css';
 import './LiquidGlassSkin.css';
-import { useSkin } from '../../theme/skin';
+import { isGlassSkin, useSkin } from '../../theme/skin';
 import TeacherHeader from '../../layouts/TeacherHeader';
 import PendingReviews from '../../components/Review/PendingReviews';
 import ReviewHistory from '../../components/Review/ReviewHistory';
@@ -81,7 +81,7 @@ const TeacherDashboard = () => {
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
   const skin = useSkin();
-  const glass = skin === 'liquid-glass';
+  const glass = isGlassSkin(skin);
   // 液态玻璃皮肤下侧栏离屏幕边缘 12px，像一块漂浮的玻璃
   const navWidth = collapsed ? 80 : 224;
   const navGap = glass ? 12 : 0;
@@ -278,9 +278,9 @@ const TeacherDashboard = () => {
             background: glass ? 'transparent' : '#fff',
             borderRight: '1px solid #f0f0f0',
             overflow: 'auto',
-            height: `calc(100vh - ${64 + navGap * 2}px)`,
+            height: `calc(100vh - ${64 + navGap}px)`, // 液态玻璃：顶端紧贴顶栏（药丸下方已有留白），底部和左边留 navGap
             position: 'fixed',
-            top: 64 + navGap,
+            top: 64,
             left: navGap,
             zIndex: 10
           }}

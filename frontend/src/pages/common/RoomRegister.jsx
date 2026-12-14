@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button, Card, Input, Modal, Result, Spin, Tooltip, Typography, message } from 'antd';
 import { classroomLayoutAPI } from '../../services/api';
-import { previewSkin } from '../../theme/skin';
 
 const { Title, Text } = Typography;
 
@@ -44,7 +43,6 @@ const RoomRegister = () => {
     try {
       const res = await classroomLayoutAPI.getRegistration(code);
       setData(res);
-      if (!silent && res.skin) previewSkin(res.skin);
       const key = res.current ? `${res.current.seat}:${res.current.status}` : '';
       if (!silent || key !== currentKey.current) {
         // 默认选中：已确认的座位；否则绑定这台电脑的学生中人数最多的座位；再否则待确认记录的座位

@@ -1,7 +1,6 @@
 const mongoose = require('mongoose');
 const ClassroomLayout = require('../models/ClassroomLayout');
 const Class = require('../models/Class');
-const User = require('../models/User');
 const roomSeats = require('../services/roomSeats');
 const logger = require('../utils/logger');
 
@@ -266,10 +265,6 @@ exports.getRegistration = async (req, res) => {
     markOnline(layout._id, ip);
     const mine = (layout.seats || []).find(s => s.ip === ip);
     const elsewhere = mine ? null : await ClassroomLayout.findOne({ _id: { $ne: layout._id }, 'seats.ip': ip }).select('name').lean();
-    // 登记页用开启登记的老师的界面皮肤（学生电脑上没有人登录）
-    const starter = layout.registration.startedBy
-      ? await User.findById(layout.registration.startedBy).select('uiSkin').lean()
-      : null;
     // 现场统计：绑定这台电脑的学生和他们的座位（只返回姓名、班级和座位）
     const bindings = await roomSeats.bindingsOfIp(layout._id, ip);
     res.json({
@@ -285,7 +280,6 @@ exports.getRegistration = async (req, res) => {
         note: mine.note || null
       } : null,
       otherRoom: elsewhere ? elsewhere.name : null,
-      skin: require('../services/uiSkin').normalize(starter && starter.uiSkin),
       students: bindings.students,
       suggestedSeat: bindings.suggestedSeat,
       seats: (layout.seats || [])

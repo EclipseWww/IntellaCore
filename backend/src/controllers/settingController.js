@@ -216,7 +216,7 @@ const settingController = {
     }
   },
 
-  // 界面皮肤：教师、管理员读自己的设置；学生读本次登录所在班级负责教师的设置
+  // 界面皮肤：每个人读自己的设置
   async getMySkin(req, res) {
     try {
       res.json({ value: await uiSkin.skinForUser(req.user._id || req.user.id) });
@@ -226,26 +226,15 @@ const settingController = {
     }
   },
 
-  // 教师、管理员设置自己的界面皮肤（同时用于自己负责的班级的学生）
+  // 每个人（教师、学生、管理员）设置自己的界面皮肤
   async updateMySkin(req, res) {
     try {
-      if (!['teacher', 'admin'].includes(req.user.role)) return res.status(403).json({ message: '只有教师可以设置界面皮肤' });
       const { value } = req.body || {};
       if (!uiSkin.SKINS.includes(value)) return res.status(400).json({ message: '不支持的皮肤' });
       await User.updateOne({ _id: req.user._id || req.user.id }, { $set: { uiSkin: value } });
       res.json({ value });
     } catch (error) {
       logger.error('保存界面皮肤失败', { error: error.message, stack: error.stack });
-      res.status(500).json({ message: '服务器错误' });
-    }
-  },
-
-  // 登录页选好班级后读取该班负责教师的皮肤（登录前，不需要登录；只返回皮肤名）
-  async getClassSkin(req, res) {
-    try {
-      res.json({ value: await uiSkin.skinForClass(req.params.classId) });
-    } catch (error) {
-      logger.error('获取班级界面皮肤失败', { error: error.message, stack: error.stack });
       res.status(500).json({ message: '服务器错误' });
     }
   },

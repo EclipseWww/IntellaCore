@@ -81,6 +81,11 @@ Apple 的原话是：Liquid Glass 是给导航和控件用的独立功能层，�
 
 ## 七、实现约定
 
+- 皮肤列表在 `frontend/src/theme/skin.js` 的 `SKINS`（后端 `backend/src/config/uiSkins.js` 同步）。每个人在顶栏自己选择，存在自己的账号上（`User.uiSkin`），不跟随班级；没选过的、登录页和电脑登记页用默认皮肤 `DEFAULT_SKIN`（液态玻璃）。学生的选择按钮只放在学生顶栏（首页、课程页），课时页不放
+- 每个皮肤有一个外观 `family`：`<html data-skin>` 是外观（`liquid-glass` / `default`），`<html data-skin-id>` 是具体皮肤。CSS 只按 `data-skin` 写；组件里用 `isGlassSkin(skin)` 判断，不直接比较皮肤名
+- 教师工作台、管理员控制台的内容卡片和侧栏顶端紧贴顶栏下沿（64px）：顶栏药丸下方已有 12px 留白，再加外边距会比左右边距显得宽
+- 以后加同一外观的配色（或让学生自己调色）：在 `SKINS` 加一项，设置 `family` 和 `vars`（如 `{ '--lg-accent': '#3b6fd6' }`），`vars` 写到 `<html>` 的 CSS 变量上，覆盖 `liquidGlass.css` 里的 `--lg-*`。所以新样式的颜色一律用 `--lg-*` 变量
+
 - 所有样式都加 `[data-skin="liquid-glass"]` 前缀（教师工作台用 `.teacher-workspace.lg-skin`），**默认皮肤不受任何影响**；每次改完两种皮肤都要截图对比
 - 公共样式和学生、登录、页面外框在 `frontend/src/theme/liquidGlass.css`；教师工作台和管理员控制台在 `frontend/src/pages/teacher/LiquidGlassSkin.css`
 - 没有专门样式的页面用 `SkinFrame` 包一层（`card`：放进白色内容面板；`bare`：只换背景）

@@ -817,11 +817,19 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.16.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.17.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.17.0 (2026-12-14)</strong>
+                                    <ul>
+                                        <li>界面皮肤改为每个人自己选择，不再跟随班级：教师、管理员点顶栏的“界面皮肤”，学生点首页和课程页顶栏右侧的调色板按钮（课时页不显示，避免分心），选择后立即保存并切换，下次登录仍然有效。学生不再使用班级负责教师的皮肤；电脑登记页也不再跟随开启登记的老师。</li>
+                                        <li>两个皮肤改名为“Liquid Glass 液态玻璃”和“极简”（原“默认”）。没有选过皮肤的教师和学生，以及登录页、电脑登记页，默认使用液态玻璃；觉得电脑变慢可随时切换到极简。</li>
+                                        <li>液态玻璃皮肤下教师工作台、管理员控制台的内容区和侧栏上移，紧贴顶栏，和顶栏按钮之间的空隙与左右边距一致，不再显得偏宽。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.16.0 (2026-12-11)</strong>
                                     <ul>

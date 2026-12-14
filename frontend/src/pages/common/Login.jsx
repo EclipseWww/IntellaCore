@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import api, { classAPI, loginRequestAPI } from '../../services/api';
 import { ExclamationCircleOutlined, LoadingOutlined, SyncOutlined } from '@ant-design/icons';
 import { formatClassName, groupLoginClasses } from '../../utils/className';
-import { useSkin, previewClassSkin, refreshSkin } from '../../theme/skin';
+import { isGlassSkin, useSkin, refreshSkin, showDeviceSkin } from '../../theme/skin';
 import LiquidGlassPill from '../../components/shared/LiquidGlassPill';
 import { useSiteBranding } from '../../utils/siteBranding';
 
@@ -100,6 +100,7 @@ const IconWrap = ({ children }) => (
 const Login = () => {
   const [loading, setLoading] = useState(false);
   const skin = useSkin();
+  useEffect(() => { showDeviceSkin(); }, []);
   const { siteName, schoolName, iconUrl } = useSiteBranding();
   // 班级下拉分组：[{ key, label, items: [班级] }]
   const [classes, setClasses] = useState([]);
@@ -196,7 +197,6 @@ const Login = () => {
         if (pick) {
           form.setFieldsValue({ classId: pick });
           fetchClassStudents(pick);
-          previewClassSkin(pick);
           const cls = list.find(c => String(c._id) === String(pick));
           setAutoClassTip(pick === hint
             ? `已为你选好：${formatClassName(cls)}`
@@ -322,7 +322,7 @@ const Login = () => {
       api.post('/auth/login', loginData)
         .then(response => {
           localStorage.setItem('token', response.data.token);
-          refreshSkin(); // 按登录的账号（学生按所选班级的负责教师）读取界面皮肤
+          refreshSkin(); // 按登录的账号读取自己的界面皮肤
           const userInfo = {
             ...response.data.user,
             seatNumber: response.data.user.seatNumber,
@@ -411,7 +411,6 @@ const Login = () => {
     setAutoClassTip('');
     form.setFieldsValue({ username: '', name: '', studentId: undefined });
     fetchClassStudents(classId);
-    previewClassSkin(classId); // 换成该班负责教师选择的界面皮肤
     setSelectedSeat(null);
   };
 
@@ -756,7 +755,7 @@ const Login = () => {
           }}>
             {iconUrl
               ? <img src={iconUrl} alt="" width={64} height={64} style={{ objectFit: 'contain', borderRadius: 14 }} />
-              : <Logo glass={skin === 'liquid-glass'} />}
+              : <Logo glass={isGlassSkin(skin)} />}
           </div>
           <h1 className="login-title" style={{
             fontSize: '28px',
@@ -765,7 +764,7 @@ const Login = () => {
             margin: '0 0 8px',
             letterSpacing: '-0.5px'
           }}>{siteName}</h1>
-          {skin === 'liquid-glass' ? (
+          {isGlassSkin(skin) ? (
             <LiquidGlassPill className="login-subtitle-pill" padding="0 20px">欢迎回来，请登录您的账户</LiquidGlassPill>
           ) : (
             <p className="login-subtitle" style={{

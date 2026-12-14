@@ -6,7 +6,7 @@ import 'dayjs/locale/zh-cn';
 import Router from './router';
 import './App.css';
 import './theme/liquidGlass.css';
-import { useSkin } from './theme/skin';
+import { isGlassSkin, useSkin } from './theme/skin';
 import { useSiteBranding } from './utils/siteBranding';
 
 // 组件自带的文字（空表格、分页、日期选择等）显示中文
@@ -21,7 +21,7 @@ function App() {
   const skin = useSkin(); // 读取界面皮肤，写到 <html data-skin> 上，各页面的 CSS 按它切换
   useSiteBranding(); // 读取网站名称和图标，设置浏览器标签页
   return (
-    <ConfigProvider locale={zhCN} theme={skin === 'liquid-glass' ? GLASS_THEME : undefined}>
+    <ConfigProvider locale={zhCN} theme={isGlassSkin(skin) ? GLASS_THEME : undefined}>
       <Layout className="layout">
         <Content>
           <Router />

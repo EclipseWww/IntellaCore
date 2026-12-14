@@ -5,10 +5,10 @@ import { SKINS, saveMySkin, useSkin } from '../../theme/skin';
 import './SkinPicker.css';
 
 /**
- * 顶栏的“界面皮肤”按钮：教师选择自己的皮肤，选择后立即保存。
- * 负责的班级（行政班和自己负责的社团课）的学生也使用这个皮肤。
+ * 顶栏的“界面皮肤”按钮：每个人选择自己的皮肤，选择后立即保存并切换。
+ * variant：teacher 教师顶栏（极简皮肤下的文字按钮，液态玻璃下的圆形按钮）；student 学生顶栏的圆形按钮。
  */
-const SkinPicker = ({ glass = false }) => {
+const SkinPicker = ({ variant = 'teacher', glass = false }) => {
   const skin = useSkin();
   const [saving, setSaving] = useState(false);
 
@@ -17,7 +17,6 @@ const SkinPicker = ({ glass = false }) => {
     setSaving(true);
     try {
       await saveMySkin(value);
-      message.success('界面皮肤已保存，学生下次登录或刷新页面后生效');
     } catch (e) {
       message.error('保存失败，请稍后再试');
     } finally {
@@ -27,10 +26,6 @@ const SkinPicker = ({ glass = false }) => {
 
   const content = (
     <div className="skin-picker">
-      <p className="skin-picker-tip">
-        你负责的班级（行政班和你负责的社团课）的学生也会使用这个皮肤，学生下次登录或刷新页面后生效；
-        共同执教的班级按负责教师的设置。
-      </p>
       {SKINS.map(s => {
         const active = s.value === skin;
         return (
@@ -43,7 +38,7 @@ const SkinPicker = ({ glass = false }) => {
             onClick={() => choose(s.value)}
           >
             <span className={`skin-swatch skin-swatch-${s.value}`} aria-hidden="true"><i /><i /></span>
-            <span className="skin-option-text"><strong>{s.label}</strong><span>{s.description}</span></span>
+            <span className="skin-option-label">{s.label}</span>
             {active && <CheckOutlined className="skin-option-check" />}
           </button>
         );
@@ -51,11 +46,18 @@ const SkinPicker = ({ glass = false }) => {
     </div>
   );
 
+  let trigger;
+  if (variant === 'student') {
+    trigger = <button type="button" className="student-skin-button" aria-label="界面皮肤" title="界面皮肤"><BgColorsOutlined /></button>;
+  } else if (glass) {
+    trigger = <button type="button" className="lg-skin-button" aria-label="界面皮肤" title="界面皮肤"><BgColorsOutlined /></button>;
+  } else {
+    trigger = <Button type="link" icon={<BgColorsOutlined />} className="teacher-skin-button">界面皮肤</Button>;
+  }
+
   return (
     <Popover trigger="click" placement="bottomRight" title="界面皮肤" content={content}>
-      {glass
-        ? <button type="button" className="lg-skin-button" aria-label="界面皮肤" title="界面皮肤"><BgColorsOutlined /></button>
-        : <Button type="link" icon={<BgColorsOutlined />} className="teacher-skin-button">界面皮肤</Button>}
+      {trigger}
     </Popover>
   );
 };

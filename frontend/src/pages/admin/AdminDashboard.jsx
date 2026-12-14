@@ -10,7 +10,7 @@ import teacherTheme from '../../theme/teacherTheme';
 import '../teacher/TeacherDashboard.css';
 import '../teacher/LiquidGlassSkin.css';
 import './AdminDashboard.css';
-import { useSkin } from '../../theme/skin';
+import { isGlassSkin, useSkin } from '../../theme/skin';
 import TeacherHeader from '../../layouts/TeacherHeader';
 import ScheduleSettings from '../../components/Schedule/ScheduleSettings';
 import ScriptsTab from './components/ScriptsTab';
@@ -1037,7 +1037,7 @@ const AdminDashboard = () => {
   };
 
   // 液态玻璃皮肤：与教师工作台相同，侧栏离屏幕边缘 12px
-  const glass = skin === 'liquid-glass';
+  const glass = isGlassSkin(skin);
   const navWidth = collapsed ? 80 : 224;
   const navGap = glass ? 12 : 0;
 
@@ -1056,9 +1056,9 @@ const AdminDashboard = () => {
           style={{
             background: glass ? 'transparent' : '#fff',
             overflow: 'auto',
-            height: `calc(100vh - ${64 + navGap * 2}px)`,
+            height: `calc(100vh - ${64 + navGap}px)`, // 液态玻璃：顶端紧贴顶栏（药丸下方已有留白），底部和左边留 navGap
             position: 'fixed',
-            top: 64 + navGap,
+            top: 64,
             left: navGap,
             zIndex: 10
           }}
