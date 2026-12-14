@@ -26,6 +26,7 @@ const offerSchema = new mongoose.Schema({
 
 const offerLogSchema = new mongoose.Schema({
   helper: { type: ObjectId, ref: 'User', required: true },
+  seat: { type: String, default: '' }, // 派单时这位同学的座位（以前的记录没有，用现在的座位）
   basis: { type: String, default: '' },
   points: { type: Number, default: 0 },
   at: { type: Date, default: Date.now },

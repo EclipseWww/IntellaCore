@@ -4,6 +4,7 @@ import HelpPage from './HelpPage';
 
 jest.mock('./HelpStats', () => () => <div>stats-panel</div>);
 jest.mock('./HelpSettings', () => () => <div>settings-panel</div>);
+jest.mock('./HelpSeatMap', () => () => <div>map-panel</div>);
 
 let container;
 let root;
@@ -19,15 +20,15 @@ afterEach(async () => {
   container.remove();
 });
 
-test('举手页默认显示统计，标签顺序为统计、设置', async () => {
+test('举手页默认显示统计，标签顺序为统计、座位图、设置', async () => {
   const onTabChange = jest.fn();
   await act(async () => { root.render(<HelpPage onTabChange={onTabChange} />); });
   const tabs = [...container.querySelectorAll('.ant-tabs-tab')].map(t => t.textContent);
-  expect(tabs).toEqual(['统计', '设置']);
+  expect(tabs).toEqual(['统计', '座位图', '设置']);
   expect(container.textContent).toContain('stats-panel');
   expect(container.textContent).not.toContain('settings-panel');
 
-  await act(async () => { container.querySelectorAll('.ant-tabs-tab-btn')[1].click(); });
+  await act(async () => { container.querySelectorAll('.ant-tabs-tab-btn')[2].click(); });
   expect(onTabChange).toHaveBeenCalledWith('settings');
 });
 

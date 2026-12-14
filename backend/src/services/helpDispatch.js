@@ -214,7 +214,7 @@ async function classGrades(classId) {
 }
 
 // ===== 派单 =====
-const offerLog = (offer, result) => ({ helper: offer.helper, basis: offer.basis, points: offer.points, at: new Date(), result });
+const offerLog = (offer, result) => ({ helper: offer.helper, seat: offer.helperSeat || '', basis: offer.basis, points: offer.points, at: new Date(), result });
 
 async function runAdvance(classId) {
   const cls = await classInfo(classId);

@@ -337,7 +337,7 @@ exports.resolve = async (req, res) => {
         {
           $set: { status: 'open', helper: null, helperName: '', helperSeat: '', helperBasis: '', acceptedAt: null, helperDoneAt: null, points: 0 },
           $addToSet: { excluded: r.helper },
-          $push: { offers: { helper: r.helper, basis: r.helperBasis, points: r.points, at: new Date(), result: 'unsolved' } }
+          $push: { offers: { helper: r.helper, seat: r.helperSeat || '', basis: r.helperBasis, points: r.points, at: new Date(), result: 'unsolved' } }
         }
       );
       if (!back.modifiedCount) return fail(res, 409, '状态已变化，请重试');
@@ -376,7 +376,7 @@ exports.accept = async (req, res) => {
           acceptedAt: now,
           points: r.offer.points
         },
-        $push: { offers: { helper: uid, basis: r.offer.basis, points: r.offer.points, at: now, result: 'accepted' } }
+        $push: { offers: { helper: uid, seat: r.offer.helperSeat || '', basis: r.offer.basis, points: r.offer.points, at: now, result: 'accepted' } }
       }
     );
     if (!updated.modifiedCount) return fail(res, 409, '请求已超时');
@@ -398,7 +398,7 @@ exports.decline = async (req, res) => {
       {
         $set: { offer: null },
         $addToSet: { excluded: uid },
-        $push: { offers: { helper: uid, basis: r.offer.basis, points: r.offer.points, at: new Date(), result: 'declined' } }
+        $push: { offers: { helper: uid, seat: r.offer.helperSeat || '', basis: r.offer.basis, points: r.offer.points, at: new Date(), result: 'declined' } }
       }
     );
     await dispatch.advance(r.class, { force: true });
@@ -439,7 +439,7 @@ exports.abandon = async (req, res) => {
       {
         $set: { status: 'open', helper: null, helperName: '', helperSeat: '', helperBasis: '', acceptedAt: null, helperDoneAt: null, points: 0 },
         $addToSet: { excluded: uid },
-        $push: { offers: { helper: uid, basis: r.helperBasis, points: r.points, at: new Date(), result: 'abandoned' } }
+        $push: { offers: { helper: uid, seat: r.helperSeat || '', basis: r.helperBasis, points: r.points, at: new Date(), result: 'abandoned' } }
       }
     );
     await dispatch.advance(r.class, { force: true });
@@ -604,8 +604,8 @@ exports.take = async (req, res) => {
     if (!r) return;
     if (!['open', 'helping'].includes(r.status)) return fail(res, 409, '求助已结束');
     const log = r.status === 'helping'
-      ? { helper: r.helper, basis: r.helperBasis, points: r.points, at: new Date(), result: 'withdrawn' }
-      : r.offer && { helper: r.offer.helper, basis: r.offer.basis, points: r.offer.points, at: new Date(), result: 'withdrawn' };
+      ? { helper: r.helper, seat: r.helperSeat || '', basis: r.helperBasis, points: r.points, at: new Date(), result: 'withdrawn' }
+      : r.offer && { helper: r.offer.helper, seat: r.offer.helperSeat || '', basis: r.offer.basis, points: r.offer.points, at: new Date(), result: 'withdrawn' };
     await HelpRequest.updateOne(
       { _id: r._id, status: r.status },
       {
@@ -796,6 +796,30 @@ exports.stats = async (req, res) => {
   } catch (error) {
     logger.error('获取举手统计失败', { error: error.message });
     fail(res, 500, '获取举手统计失败');
+  }
+};
+
+/** 举手座位图：一段时间内本班的派单路径（谁帮了谁、派给谁被拒绝或超时） */
+exports.paths = async (req, res) => {
+  try {
+    const cls = await teacherClass(req, res, req.params.classId);
+    if (!cls) return;
+    const days = [1, 7, 30, 120].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
+    const since = startOfToday();
+    since.setDate(since.getDate() - (days - 1));
+    const { roomForClass } = require('../services/roomSeats');
+    const [requests, roster, room] = await Promise.all([
+      HelpRequest.find({ class: cls._id, createdAt: { $gte: since } })
+        .select('student studentName seat status helper helperName helperSeat helperBasis takenAt offers.helper offers.seat offers.basis offers.result')
+        .limit(20000).lean(),
+      dispatch.rosterOf(cls._id),
+      roomForClass(cls._id)
+    ]);
+    const { helpPaths } = require('../services/helpPaths');
+    res.json({ success: true, days, settings: queue.normalizeSettings(cls.helpSettings), ...helpPaths(requests, roster, room) });
+  } catch (error) {
+    logger.error('获取举手座位图失败', { error: error.message });
+    fail(res, 500, '获取举手座位图失败');
   }
 };
 

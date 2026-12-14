@@ -6,7 +6,7 @@ import { compareClasses, formatClassName } from '../../utils/className';
 
 const { Text } = Typography;
 
-const RANGES = [
+export const RANGES = [
   { label: '今天', value: 1 },
   { label: '7 天', value: 7 },
   { label: '30 天', value: 30 },
@@ -48,14 +48,10 @@ function ChartCard({ title, data, x, y, height = 220 }) {
   );
 }
 
-/** 教师端“举手 → 统计”：按班级和时间段查看举手、派单、积分情况，用来调整举手参数 */
-const HelpStats = () => {
+/** 任教的班级（默认选正在上课的班） */
+export function useHelpClasses() {
   const [classes, setClasses] = useState([]);
   const [classId, setClassId] = useState(null);
-  const [days, setDays] = useState(7);
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-
   useEffect(() => {
     helpAPI.settingsList()
       .then(result => {
@@ -66,6 +62,31 @@ const HelpStats = () => {
       })
       .catch(() => setClasses([]));
   }, []);
+  return { classes, classId, setClassId };
+}
+
+/** 班级、时间段选择（统计、座位图共用） */
+export function ClassRangePicker({ classes, classId, onClass, days, onDays }) {
+  return (
+    <Space wrap>
+      <Select
+        style={{ width: 160 }}
+        value={classId}
+        onChange={onClass}
+        options={classes.map(c => ({ value: c._id, label: formatClassName(c) }))}
+        placeholder="选择班级"
+      />
+      <Segmented options={RANGES} value={days} onChange={onDays} />
+    </Space>
+  );
+}
+
+/** 教师端“举手 → 统计”：按班级和时间段查看举手、派单、积分情况，用来调整举手参数 */
+const HelpStats = () => {
+  const { classes, classId, setClassId } = useHelpClasses();
+  const [days, setDays] = useState(7);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
     if (!classId) return;
@@ -99,18 +120,7 @@ const HelpStats = () => {
 
   return (
     <Card
-      extra={(
-        <Space wrap>
-          <Select
-            style={{ width: 160 }}
-            value={classId}
-            onChange={setClassId}
-            options={classes.map(c => ({ value: c._id, label: formatClassName(c) }))}
-            placeholder="选择班级"
-          />
-          <Segmented options={RANGES} value={days} onChange={setDays} />
-        </Space>
-      )}
+      extra={<ClassRangePicker classes={classes} classId={classId} onClass={setClassId} days={days} onDays={setDays} />}
       loading={loading && !data}
     >
       {!s ? <Empty /> : (

@@ -20,6 +20,7 @@ router.get('/settings', help.settingsList);
 router.put('/settings', help.batchSettings);
 router.get('/class/:classId', help.classList);
 router.get('/class/:classId/stats', help.stats);
+router.get('/class/:classId/paths', help.paths);
 router.get('/class/:classId/mastery', help.mastery);
 router.post('/class/:classId/exam-bind', help.examBind);
 router.put('/class/:classId/settings', help.updateSettings);

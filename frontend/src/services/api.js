@@ -294,6 +294,7 @@ export const helpAPI = {
   updateSettings: async (classId, settings) => (await api.put(`/help/class/${classId}/settings`, settings)).data,
   settingsList: async () => (await api.get('/help/settings')).data,
   stats: async (classId, days) => (await api.get(`/help/class/${classId}/stats`, { params: { days } })).data,
+  paths: async (classId, days) => (await api.get(`/help/class/${classId}/paths`, { params: { days } })).data,
   mastery: async (classId, paper) => (await api.get(`/help/class/${classId}/mastery`, { params: paper ? { paper } : {} })).data,
   myMastery: async () => (await api.get('/help/mastery/me')).data,
   examPapers: async () => (await api.get('/help/exam-papers')).data,
