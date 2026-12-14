@@ -50,6 +50,7 @@ import { activityKey, typeChangeWarning, newActivityDraft, duplicateActivity } f
 import MarkdownEditor from '../../components/shared/MarkdownEditor';
 import teacherTheme from '../../theme/teacherTheme';
 import { decodeHtmlBytes, showHtmlInWindow } from '../../utils/htmlResource';
+import { buildLessonDesignHtml, printLessonDesign } from './components/lessonEdit/lessonDesignPdf';
 import './LessonEdit.css';
 
 // 活动说明在学生端的显示位置
@@ -62,7 +63,9 @@ const instructionPlacement = (type) => {
 const EXPORT_MODES = [
   { key: 'full', label: '完整包（含媒体）' },
   { key: 'content', label: '内容包（不含媒体）' },
-  { key: 'media', label: '媒体包（单独迁移）' }
+  { key: 'media', label: '媒体包（单独迁移）' },
+  { type: 'divider' },
+  { key: 'pdf', label: '教学设计（PDF）' }
 ];
 
 const normalizeOfficeRuleScores = (rules = []) => {
@@ -868,8 +871,34 @@ const LessonEdit = () => {
     }
   };
 
+  // 导出教学设计 PDF（已保存的内容）：排版后打开打印对话框，选“另存为 PDF”
+  const handleExportDesign = async () => {
+    let teacherName = '';
+    try { teacherName = JSON.parse(localStorage.getItem('user'))?.name || ''; } catch (e) { /* 没有登录信息时不写教师 */ }
+    const html = buildLessonDesignHtml({
+      lesson,
+      course,
+      unit,
+      activities: activitiesRef.current,
+      teacherName,
+      baseHref: `${window.location.origin}/`,
+      lists: { quizzes, typingTexts, spreadsheets }
+    });
+    if (hasUnsaved()) message.info('未保存的修改不包含在内');
+    try {
+      await printLessonDesign(html);
+    } catch (error) {
+      console.error('导出教学设计失败:', error);
+      message.error('导出失败');
+    }
+  };
+
   // 导出课时（导出的是已保存的内容）
   const handleExportLesson = async (mode = 'full') => {
+    if (mode === 'pdf') {
+      handleExportDesign();
+      return;
+    }
     setExporting(true);
     message.loading({ content: '正在导出课时...', key: 'exportLesson', duration: 0 });
     try {
