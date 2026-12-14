@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Empty, Modal, Popconfirm, Space, Table, Tag, Typography, message } from 'antd';
+import { Button, Card, Empty, Modal, Popconfirm, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { ApiOutlined } from '@ant-design/icons';
 import { helpAPI } from '../../../services/api';
 
@@ -16,17 +16,22 @@ const ExamLinkCard = () => {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
 
-  const load = useCallback(async () => {
+  // silent：定时刷新“当前联动”时不弹出错误
+  const load = useCallback(async (silent = false) => {
     try {
       const result = await helpAPI.examKeys();
       setRooms(result?.rooms || []);
     } catch (error) {
-      message.error(error.response?.data?.message || '获取考试系统密钥失败');
+      if (!silent) message.error(error.response?.data?.message || '获取考试系统密钥失败');
     } finally {
       setLoading(false);
     }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const timer = setInterval(() => load(true), 15e3);
+    return () => clearInterval(timer);
+  }, [load]);
 
   const create = async room => {
     setBusyId(room._id);
@@ -68,14 +73,21 @@ const ExamLinkCard = () => {
   const sessionColumn = {
     title: '当前联动',
     key: 'session',
-    render: (_, r) => r.activeSession && (
-      <Space size={4} wrap>
-        <Tag color="green">同步中</Tag>
-        <Text>{r.activeSession.className} · {r.activeSession.title}</Text>
-        {r.activeSession.teacherName && <Text type="secondary">{r.activeSession.teacherName}</Text>}
-        <Text type="secondary">{r.activeSession.matchedCount}/{r.activeSession.totalCount} 人</Text>
-      </Space>
-    )
+    render: (_, r) => {
+      const st = r.activeSession;
+      if (!st) return null;
+      if (st.state === 'none') {
+        return <Tooltip title={st.message}><Tag color="orange">未找到班级</Tag></Tooltip>;
+      }
+      return (
+        <Space size={4} wrap>
+          {st.state === 'exam' ? <Tag color="green">考试中</Tag> : <Tag color="blue">候考</Tag>}
+          <Text>{[st.className, st.title].filter(Boolean).join(' · ')}</Text>
+          {st.teacherName && <Text type="secondary">{st.teacherName}</Text>}
+          <Text type="secondary">关联 {st.matchedCount}/{st.totalCount}</Text>
+        </Space>
+      );
+    }
   };
 
   const roomColumns = [

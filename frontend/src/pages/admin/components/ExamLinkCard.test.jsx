@@ -35,7 +35,7 @@ test('管理员为机房生成考试系统密钥，明文只显示一次，列�
     .mockResolvedValueOnce({ success: true, rooms: [{ _id: 'r1', name: '一号机房', exists: false }] })
     .mockResolvedValue({
       success: true,
-      rooms: [{ _id: 'r1', name: '一号机房', exists: true, keyTail: 'wxyz', lastUsedAt: null }]
+      rooms: [{ _id: 'r1', name: '一号机房', exists: true, keyTail: 'wxyz', lastUsedAt: null, activeSession: { state: 'lobby', className: '2024级1班', teacherName: '王老师', matchedCount: 0, totalCount: 0 } }]
     });
   helpAPI.createExamKey.mockResolvedValue({ success: true, key: 'icx_abcdwxyz', keyTail: 'wxyz' });
   helpAPI.deleteExamKey.mockResolvedValue({ success: true });
@@ -49,6 +49,8 @@ test('管理员为机房生成考试系统密钥，明文只显示一次，列�
   expect(helpAPI.createExamKey).toHaveBeenCalledWith('r1');
   expect(document.body.textContent).toContain('icx_abcdwxyz');
   expect(container.textContent).toContain('…wxyz');
+  expect(container.textContent).toContain('候考');
+  expect(container.textContent).toContain('2024级1班');
   expect(button('重新生成')).toBeTruthy();
 
   await act(async () => { button('删除').click(); });

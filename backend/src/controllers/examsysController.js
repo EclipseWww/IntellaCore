@@ -58,24 +58,26 @@ const isAdmin = (req, res) => {
   return false;
 };
 
-/** 每把密钥最近 30 秒内正在同步的考试（没有时不出现） */
+// 每把密钥最近一次同步的结果（内存，管理员页面“当前联动”用；1 分钟内没有同步就不显示）
+const linkStatus = new Map(); // linkId -> { at, state: 'exam' | 'lobby' | 'none', classLabel, teacher, title, matchedCount, totalCount, message }
+const STATUS_MS = 60e3;
+
 async function activeSessions(linkIds) {
-  const recent = await ExamPractice.find({ link: { $in: linkIds }, lastSyncAt: { $gte: new Date(Date.now() - 30e3) } })
-    .sort({ lastSyncAt: -1 }).populate('class', 'type grade name title').populate('teacher', 'name').lean();
-  const map = new Map();
-  for (const p of recent) {
-    const lid = str(p.link);
-    if (map.has(lid)) continue;
-    map.set(lid, {
-      title: p.title,
-      className: p.class ? classLabel(p.class) : '',
-      teacherName: p.teacher?.name || '',
-      lastSyncAt: p.lastSyncAt,
-      matchedCount: (p.links || []).filter(l => l.student).length,
-      totalCount: (p.links || []).length
-    });
-  }
-  return map;
+  const now = Date.now();
+  const fresh = linkIds.map(id => [str(id), linkStatus.get(str(id))]).filter(([, st]) => st && now - st.at < STATUS_MS);
+  const teacherIds = [...new Set(fresh.map(([, st]) => st.teacher).filter(Boolean))];
+  const teachers = teacherIds.length ? await User.find({ _id: { $in: teacherIds } }).select('name').lean() : [];
+  const nameOf = new Map(teachers.map(t => [str(t._id), t.name]));
+  return new Map(fresh.map(([id, st]) => [id, {
+    state: st.state,
+    className: st.classLabel || '',
+    teacherName: nameOf.get(st.teacher) || '',
+    title: st.title || '',
+    matchedCount: st.matchedCount || 0,
+    totalCount: st.totalCount || 0,
+    message: st.message || '',
+    lastSyncAt: new Date(st.at)
+  }]));
 }
 
 const keyView = (link, sessions) => ({
@@ -552,6 +554,7 @@ exports.sync = async (req, res) => {
 
     const { cls: target, message: noClass } = await pickClass(req.examLink, [...clients, ...scores, ...actions]);
     if (!target) {
+      linkStatus.set(str(req.examLink._id), { at: Date.now(), state: 'none', message: noClass, totalCount: clients.length });
       return res.json({
         success: true,
         classId: null,
@@ -725,6 +728,16 @@ exports.sync = async (req, res) => {
     const rosterList = [...students.entries()].map(([id, s]) => ({
       id, name: s.name || '', username: s.username || '', seat: s.seat || ''
     }));
+
+    linkStatus.set(str(req.examLink._id), {
+      at: Date.now(),
+      state: previewOnly ? 'lobby' : 'exam',
+      classLabel: classLabel(target),
+      teacher: str(target.teacher),
+      title: previewOnly ? '' : session.title,
+      matchedCount: links.filter(l => l.student).length,
+      totalCount: links.length
+    });
 
     res.json({
       success: true,
@@ -1078,4 +1091,4 @@ exports.activityReview = async (req, res) => {
 };
 
 exports._internal = { examSessionForClass, examLinkForStudent, saveBinding };
-exports._test = { liveClasses, pickClass, canUseClass, matchStudent, normName, normIp, identityKeys, identityKeyOf, ipCache, practiceCache, bindingsCache, liveLobby };
+exports._test = { linkStatus, activeSessions, liveClasses, pickClass, canUseClass, matchStudent, normName, normIp, identityKeys, identityKeyOf, ipCache, practiceCache, bindingsCache, liveLobby };

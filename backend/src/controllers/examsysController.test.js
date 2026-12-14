@@ -170,3 +170,20 @@ test('全校只有一个班在上课时直接用它，不看选的机房', async
     assert.equal(none.message, '平台上没有正在上课的班级');
   });
 });
+
+test('管理员页面“当前联动”：候考、考试中、找不到班级都显示，1 分钟内没同步不显示', async () => {
+  const { linkStatus, activeSessions } = examsys._test;
+  const UserModel = require('../models/User');
+  linkStatus.set('L1', { at: Date.now(), state: 'lobby', classLabel: '2024级1班', teacher: 't1', matchedCount: 0, totalCount: 0 });
+  linkStatus.set('L2', { at: Date.now(), state: 'none', message: '平台上没有正在上课的班级' });
+  linkStatus.set('L3', { at: Date.now() - 120e3, state: 'exam', classLabel: '2024级2班' });
+  await withStubs([[UserModel, 'find', () => chain([{ _id: 't1', name: '王老师' }])]], async () => {
+    const map = await activeSessions(['L1', 'L2', 'L3', 'L4']);
+    assert.equal(map.get('L1').state, 'lobby');
+    assert.equal(map.get('L1').teacherName, '王老师');
+    assert.equal(map.get('L2').message, '平台上没有正在上课的班级');
+    assert.equal(map.has('L3'), false);
+    assert.equal(map.has('L4'), false);
+  });
+  linkStatus.clear();
+});
