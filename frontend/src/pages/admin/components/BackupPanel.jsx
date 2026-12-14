@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Card, Table, Button, Space, Checkbox, Alert, Modal, message } from 'antd';
-import { CloudDownloadOutlined, CloudUploadOutlined, DeleteOutlined, ReloadOutlined, ExclamationCircleOutlined, DatabaseOutlined } from '@ant-design/icons';
+import { CloudDownloadOutlined, CloudUploadOutlined, DeleteOutlined, ReloadOutlined, DatabaseOutlined } from '@ant-design/icons';
 import api, { backupAPI } from '../../../services/api';
+import BackupPreviewModal from './BackupPreviewModal';
 
 // 备份与恢复：生成备份、导入备份、备份文件列表。导入成功后调用 onImported 刷新控制台数据
 const BackupPanel = ({ onImported }) => {
@@ -9,6 +10,8 @@ const BackupPanel = ({ onImported }) => {
   const [includeAssignments, setIncludeAssignments] = useState(true);
   const [backupList, setBackupList] = useState([]);
   const [backupListLoading, setBackupListLoading] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [importing, setImporting] = useState(false);
   const fileInputRef = useRef(null);
 
   const fetchBackupList = async () => {
@@ -60,55 +63,50 @@ const BackupPanel = ({ onImported }) => {
     }
   };
 
-  const handleImportBackup = (file) => {
-    Modal.confirm({
-      title: '确认导入备份',
-      icon: <ExclamationCircleOutlined />,
-      content: (
-        <div>
-          <Alert
-            message="重要警告"
-            description="导入备份将覆盖当前系统中的所有数据，此操作不可撤销。确定要继续吗？"
-            type="warning"
-            showIcon
-            style={{ marginBottom: 16 }}
-          />
-          <p>将使用以下设置导入备份：</p>
-          <ul style={{ marginLeft: '20px', marginTop: '8px' }}>
-            <li>资源文件：<strong>始终导入</strong></li>
-            <li>作业文件：<strong style={{ color: includeAssignments ? '#326b59' : '#cf1322' }}>{includeAssignments ? '导入' : '不导入'}</strong></li>
-          </ul>
-        </div>
-      ),
-      onOk: async () => {
-        try {
-          setBackupLoading(true);
-          message.loading({ content: '正在上传备份文件...', key: 'importBackup', duration: 0 });
-          const formData = new FormData();
-          formData.append('backupFile', file);
-          formData.append('includeAssignments', includeAssignments.toString());
-          const onProgress = (percent) => {
-            message.loading({ content: `正在上传备份文件... ${percent}%`, key: 'importBackup', duration: 0 });
-          };
-          await backupAPI.importBackup(formData, onProgress);
-          message.success({ content: '备份导入成功！', key: 'importBackup' });
-          onImported?.();
-          fetchBackupList();
-        } catch (error) {
-          console.error('导入备份失败:', error);
-          message.error({ content: '导入备份失败', key: 'importBackup' });
-        } finally {
-          setBackupLoading(false);
-        }
-      },
-      width: 500
-    });
+  // 选完文件先上传预览，确认后凭 previewId 导入
+  const handlePreviewBackup = async (file) => {
+    try {
+      setBackupLoading(true);
+      message.loading({ content: '正在读取备份文件...', key: 'importBackup', duration: 0 });
+      const formData = new FormData();
+      formData.append('backupFile', file);
+      const onProgress = (percent) => {
+        message.loading({ content: `正在上传备份文件... ${percent}%`, key: 'importBackup', duration: 0 });
+      };
+      const result = await backupAPI.previewBackup(formData, onProgress);
+      message.destroy('importBackup');
+      setPreview(result);
+    } catch (error) {
+      console.error('预览备份失败:', error);
+      message.error({ content: error.response?.data?.message || '无法读取备份文件', key: 'importBackup' });
+    } finally {
+      setBackupLoading(false);
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    try {
+      setImporting(true);
+      message.loading({ content: '正在导入备份...', key: 'importBackup', duration: 0 });
+      await backupAPI.importBackup({ previewId: preview.previewId, includeAssignments });
+      message.success({ content: '备份导入成功', key: 'importBackup' });
+      setPreview(null);
+      onImported?.();
+      fetchBackupList();
+    } catch (error) {
+      console.error('导入备份失败:', error);
+      message.error({ content: error?.message ? `导入备份失败：${error.message}` : '导入备份失败', key: 'importBackup' });
+      // 预览已失效时关闭弹窗，需重新选择文件
+      if (error?.message === '预览已失效，请重新选择备份文件') setPreview(null);
+    } finally {
+      setImporting(false);
+    }
   };
 
   const handleFileSelect = (event) => {
     const file = event.target.files[0];
     if (file) {
-      handleImportBackup(file);
+      handlePreviewBackup(file);
       event.target.value = null;
     }
   };
@@ -166,7 +164,17 @@ const BackupPanel = ({ onImported }) => {
             导入系统备份
           </Button>
         </Space>
-        <input type="file" ref={fileInputRef} style={{ display: 'none' }} onChange={handleFileSelect} accept=".zip" />
+        <input type="file" ref={fileInputRef} style={{ display: 'none' }} onChange={handleFileSelect} accept=".zip" data-testid="backup-file-input" />
+        <BackupPreviewModal
+          key={preview?.previewId || 'none'}
+          open={Boolean(preview)}
+          preview={preview}
+          includeAssignments={includeAssignments}
+          onIncludeAssignmentsChange={setIncludeAssignments}
+          confirmLoading={importing}
+          onOk={handleConfirmImport}
+          onCancel={() => setPreview(null)}
+        />
       </Card>
 
       <Card

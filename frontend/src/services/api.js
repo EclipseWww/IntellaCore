@@ -1579,8 +1579,30 @@ export const backupAPI = {
     }
   },
 
-  // 导入备份
+  // 恢复前预览：上传备份包，返回 { previewId, info, collections, hasUploads, hasAssignments }
+  previewBackup: async (formData, onProgress) => {
+    const response = await api.post('/backup/preview', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 600000,
+      onUploadProgress: onProgress ? (progressEvent) => {
+        if (progressEvent.total) onProgress(Math.round((progressEvent.loaded * 100) / progressEvent.total));
+      } : undefined
+    });
+    return response.data;
+  },
+
+  // 导入备份：传 FormData（含 backupFile）直接上传导入，或传 { previewId, includeAssignments } 凭预览导入
   importBackup: async (formData, onProgress) => {
+    if (!(formData instanceof FormData)) {
+      try {
+        const { previewId, includeAssignments = false } = formData || {};
+        const response = await api.post('/backup/import', { previewId, includeAssignments }, { timeout: 600000 });
+        return response.data;
+      } catch (error) {
+        console.error('导入备份失败:', error);
+        throw error.response?.data || error;
+      }
+    }
     try {
       console.log('开始上传备份文件...');
       console.log('FormData 内容:');
