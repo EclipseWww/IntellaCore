@@ -11,6 +11,7 @@ import { nowTz, atTz, setScheduleTz } from '../../utils/scheduleTime';
 import { classAPI } from '../../services/api';
 import { scheduleAPI } from '../../services/scheduleAPI';
 import { formatClassName } from '../../utils/className';
+import SessionSummary from './SessionSummary';
 
 const { Text } = Typography;
 const DAY_NAMES = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
@@ -67,9 +68,11 @@ const SessionModal = ({ sessionId, onClose }) => {
   const [lessonId, setLessonId] = useState(null);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState('attendance');
 
   useEffect(() => {
     if (!sessionId) return;
+    setTab('attendance');
     (async () => {
       try {
         const res = await scheduleAPI.getSession(sessionId);
@@ -102,39 +105,47 @@ const SessionModal = ({ sessionId, onClose }) => {
     } catch (e) { message.error(errMsg(e, '保存失败')); } finally { setSaving(false); }
   };
 
+  const attendancePane = data && (
+    <Space direction="vertical" style={{ width: '100%' }} size={12}>
+      <Space wrap>
+        <Text strong>{data.date} {data.periodName}</Text>
+        <span>本节课时：</span>
+        <Select style={{ width: 280 }} showSearch optionFilterProp="label" value={lessonId} onChange={setLessonId}
+          placeholder="未指定课时" options={lessons.map(l => ({ value: l._id, label: l.title }))} />
+      </Space>
+      <Input.TextArea rows={2} maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder="本节课备注（可选）" />
+      <Space>
+        <Button size="small" onClick={() => setRoster(r => r.map(s => ({ ...s, status: 'present' })))}>全部出勤</Button>
+        <Text type="secondary">
+          出勤 {counts.present || 0} · 迟到 {counts.late || 0} · 缺勤 {counts.absent || 0} · 请假 {counts.leave || 0}
+        </Text>
+        {!data.attendanceTaken && <Tag color="orange">尚未点名，保存后才会计入考勤</Tag>}
+        {data.attendanceSource === 'auto' && <Tag color="blue">已按登录自动生成：登录过的记出勤，没登录的记缺勤</Tag>}
+      </Space>
+      <Table size="small" rowKey="_id" pagination={false} scroll={{ y: 360 }} dataSource={roster}
+        columns={[
+          { title: '座号', dataIndex: 'seatNumber', width: 70 },
+          { title: '学号', dataIndex: 'username', width: 110 },
+          { title: '姓名', dataIndex: 'name', width: 100 },
+          {
+            title: '考勤', render: (_, s) => (
+              <Radio.Group size="small" optionType="button" buttonStyle="solid" options={ATT_OPTIONS}
+                value={s.status} onChange={e => setStatus(s._id, e.target.value)} />
+            )
+          }
+        ]} />
+    </Space>
+  );
+
   return (
     <Modal open={!!sessionId} onCancel={() => onClose()} title="上课记录与考勤" width={720}
-      onOk={save} okText="保存" confirmLoading={saving} destroyOnClose>
+      onOk={save} okText="保存" confirmLoading={saving} destroyOnClose
+      footer={tab === 'attendance' ? undefined : null}>
       {!data ? <Spin /> : (
-        <Space direction="vertical" style={{ width: '100%' }} size={12}>
-          <Space wrap>
-            <Text strong>{data.date} {data.periodName}</Text>
-            <span>本节课时：</span>
-            <Select style={{ width: 280 }} showSearch optionFilterProp="label" value={lessonId} onChange={setLessonId}
-              placeholder="未指定课时" options={lessons.map(l => ({ value: l._id, label: l.title }))} />
-          </Space>
-          <Input.TextArea rows={2} maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder="本节课备注（可选）" />
-          <Space>
-            <Button size="small" onClick={() => setRoster(r => r.map(s => ({ ...s, status: 'present' })))}>全部出勤</Button>
-            <Text type="secondary">
-              出勤 {counts.present || 0} · 迟到 {counts.late || 0} · 缺勤 {counts.absent || 0} · 请假 {counts.leave || 0}
-            </Text>
-            {!data.attendanceTaken && <Tag color="orange">尚未点名，保存后才会计入考勤</Tag>}
-            {data.attendanceSource === 'auto' && <Tag color="blue">已按登录自动生成：登录过的记出勤，没登录的记缺勤</Tag>}
-          </Space>
-          <Table size="small" rowKey="_id" pagination={false} scroll={{ y: 360 }} dataSource={roster}
-            columns={[
-              { title: '座号', dataIndex: 'seatNumber', width: 70 },
-              { title: '学号', dataIndex: 'username', width: 110 },
-              { title: '姓名', dataIndex: 'name', width: 100 },
-              {
-                title: '考勤', render: (_, s) => (
-                  <Radio.Group size="small" optionType="button" buttonStyle="solid" options={ATT_OPTIONS}
-                    value={s.status} onChange={e => setStatus(s._id, e.target.value)} />
-                )
-              }
-            ]} />
-        </Space>
+        <Tabs activeKey={tab} onChange={setTab} items={[
+          { key: 'attendance', label: '考勤', children: attendancePane },
+          ...(data.status === 'skipped' ? [] : [{ key: 'summary', label: '小结', children: <SessionSummary sessionId={sessionId} /> }])
+        ]} />
       )}
     </Modal>
   );

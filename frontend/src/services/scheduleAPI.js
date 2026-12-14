@@ -26,6 +26,7 @@ export const scheduleAPI = {
   updateSession: (id, data) => unwrap(api.patch(`/schedule/sessions/${id}`, data)),
   unskip: (id) => unwrap(api.delete(`/schedule/sessions/${id}/skip`)),
   setJudgement: (id, state) => unwrap(api.put(`/schedule/sessions/${id}/judgement`, { state })),
+  getSessionSummary: (id) => unwrap(api.get(`/schedule/sessions/${id}/summary`)),
   saveAttendance: (id, records) => unwrap(api.put(`/schedule/sessions/${id}/attendance`, { records })),
 
   listCourseLessons: (courseId) => unwrap(api.get(`/schedule/courses/${courseId}/lessons`)),
