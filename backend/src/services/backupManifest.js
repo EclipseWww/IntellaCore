@@ -39,6 +39,18 @@ const Spreadsheet = require('../models/Spreadsheet');
 const SpreadsheetSubmission = require('../models/SpreadsheetSubmission');
 const PracticeSession = require('../models/PracticeSession');
 const UserMessage = require('../models/UserMessage');
+const ClassMembership = require('../models/ClassMembership');
+const HelpRequest = require('../models/HelpRequest');
+const ExamLink = require('../models/ExamLink');
+const { ExamPractice, ExamBinding } = require('../models/ExamPractice');
+const HtmlActivityAsset = require('../models/HtmlActivityAsset');
+const AiTool = require('../models/AiTool');
+const AiUsage = require('../models/AiUsage');
+const QuestionChange = require('../models/QuestionChange');
+const ShopOperation = require('../models/ShopOperation');
+const CrowdfundingOperation = require('../models/CrowdfundingOperation');
+const GameSave = require('../models/GameSave');
+const GameStat = require('../models/GameStat');
 
 const BACKUP_MODELS = [
   { model: User, fileName: 'users.json' },
@@ -47,6 +59,7 @@ const BACKUP_MODELS = [
   { model: Lesson, fileName: 'lessons.json' },
   { model: Quiz, fileName: 'quizzes.json' },
   { model: Class, fileName: 'classes.json' },
+  { model: ClassMembership, fileName: 'classMemberships.json' },
   { model: AssignmentSubmission, fileName: 'assignmentsubmissions.json' },
   { model: Chat, fileName: 'chats.json' },
   { model: ClassroomLayout, fileName: 'classroomLayouts.json' },
@@ -83,7 +96,28 @@ const BACKUP_MODELS = [
   { model: PointMastery, fileName: 'pointMastery.json' },
   { model: SkillMastery, fileName: 'skillMastery.json' },
   { model: PracticeSession, fileName: 'practiceSessions.json' },
-  { model: UserMessage, fileName: 'userMessages.json' }
+  { model: UserMessage, fileName: 'userMessages.json' },
+  { model: HelpRequest, fileName: 'helpRequests.json' },
+  { model: ExamLink, fileName: 'examLinks.json' },
+  { model: ExamPractice, fileName: 'examPractices.json' },
+  { model: ExamBinding, fileName: 'examBindings.json' },
+  { model: HtmlActivityAsset, fileName: 'htmlActivityAssets.json' },
+  { model: AiTool, fileName: 'aiTools.json' },
+  { model: AiUsage, fileName: 'aiUsages.json' },
+  { model: QuestionChange, fileName: 'questionChanges.json' },
+  { model: ShopOperation, fileName: 'shopOperations.json' },
+  { model: CrowdfundingOperation, fileName: 'crowdfundingOperations.json' },
+  { model: GameSave, fileName: 'gameSaves.json' },
+  { model: GameStat, fileName: 'gameStats.json' }
 ];
 
-module.exports = { BACKUP_MODELS };
+// 不备份的模型（模型名 → 原因）。新增模型必须加到 BACKUP_MODELS 或这里，否则 backupManifest.test.js 会失败。
+// 恢复时清单外的集合不受影响；备份包里缺某个文件时该集合跳过、不清空（兼容旧备份包）。
+const EXCLUDED_MODELS = {
+  ExamTicket: '一键打开考试系统的临时凭证，2 分钟有效，1 天后自动删除',
+  ExamAttempt: '考试系统评分记录，只用于当堂互助判断，30 天后自动删除',
+  LoginRequest: '学生登录申请，5 分钟后过期自动删除',
+  BootstrapState: '本机“已初始化管理员”标记；有管理员账号时会自动重建，恢复时不应被备份包清掉（_id 为字符串）'
+};
+
+module.exports = { BACKUP_MODELS, EXCLUDED_MODELS };

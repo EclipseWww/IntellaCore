@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { BACKUP_MODELS } = require('./backupManifest');
+const { BACKUP_MODELS, EXCLUDED_MODELS } = require('./backupManifest');
 
 test('备份清单 fileName 不重复', () => {
   const names = BACKUP_MODELS.map((m) => m.fileName);
@@ -11,4 +11,27 @@ test('备份清单每项 model 都有 modelName', () => {
   for (const { model, fileName } of BACKUP_MODELS) {
     assert.ok(model && typeof model.modelName === 'string' && model.modelName, `${fileName} 缺少 modelName`);
   }
+});
+
+test('models 目录下每个模型都在备份清单或排除清单里', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const mongoose = require('mongoose');
+  const dir = path.join(__dirname, '..', 'models');
+  for (const f of fs.readdirSync(dir)) {
+    if (f.endsWith('.js') && !f.endsWith('.test.js')) require(path.join(dir, f));
+  }
+  const backedUp = new Set(BACKUP_MODELS.map((m) => m.model.modelName));
+  const missing = mongoose.modelNames().filter((n) => !backedUp.has(n) && !(n in EXCLUDED_MODELS));
+  assert.deepStrictEqual(missing, [], `以下模型既不在 BACKUP_MODELS 也不在 EXCLUDED_MODELS：${missing.join(', ')}`);
+  for (const name of Object.keys(EXCLUDED_MODELS)) {
+    assert.ok(!backedUp.has(name), `${name} 同时在备份和排除清单里`);
+    assert.ok(mongoose.modelNames().includes(name), `排除清单里的 ${name} 不是已注册的模型`);
+  }
+});
+
+test('恢复顺序：班级成员在用户和班级之后', () => {
+  const order = BACKUP_MODELS.map((m) => m.model.modelName);
+  assert.ok(order.indexOf('ClassMembership') > order.indexOf('User'));
+  assert.ok(order.indexOf('ClassMembership') > order.indexOf('Class'));
 });
