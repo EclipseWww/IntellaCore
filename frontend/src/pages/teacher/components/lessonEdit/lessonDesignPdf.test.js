@@ -41,4 +41,10 @@ describe('导出教学设计', () => {
     expect(html).not.toContain('script');
     expect(html).toContain('media-tag');
   });
+
+  test('任务清单显示成勾选框', () => {
+    const html = renderMarkdown('- [ ] 未做\n- [x] 已做');
+    expect(html).toContain('<li class="task"><span class="task-box"></span>未做');
+    expect(html).toContain('<span class="task-box done"></span>已做');
+  });
 });

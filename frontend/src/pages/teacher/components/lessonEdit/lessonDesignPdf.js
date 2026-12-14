@@ -26,7 +26,9 @@ export const renderMarkdown = (text) => {
   return html
     .replace(/<video[\s\S]*?<\/video>/gi, '<span class="media-tag">视频</span>')
     .replace(/<audio[\s\S]*?<\/audio>/gi, '<span class="media-tag">音频</span>')
-    .replace(/<iframe[\s\S]*?<\/iframe>/gi, '<span class="media-tag">内嵌网页</span>');
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, '<span class="media-tag">内嵌网页</span>')
+    // 任务清单 - [ ] / - [x]（学生端按 GFM 显示成勾选框）
+    .replace(/<li>(<p>)?\[( |x|X)\]\s*/g, (m, p, mark) => `<li class="task">${p || ''}<span class="task-box${mark === ' ' ? '' : ' done'}"></span>`);
 };
 
 const codeBlock = (code) => {
@@ -259,6 +261,9 @@ td.facts { color: #55625c; }
 .md h1, .md h2 { font-size: 11.5pt; }
 .md ul, .md ol { margin: 0 0 6pt; padding-left: 18pt; }
 .md li { margin: 1pt 0; }
+.md li.task { list-style: none; margin-left: -14pt; }
+.task-box { display: inline-block; width: 9pt; height: 9pt; margin-right: 5pt; border: 0.8pt solid #7d8a84; border-radius: 2pt; vertical-align: -1pt; }
+.task-box.done { background: #326b59; border-color: #326b59; box-shadow: inset 0 0 0 1.5pt #fff; }
 .md img { max-width: 100%; max-height: 120mm; height: auto; display: block; margin: 6pt auto; border-radius: 3pt; break-inside: avoid; }
 .md a { color: #326b59; text-decoration: none; }
 .md blockquote { margin: 6pt 0; padding: 4pt 10pt; border-left: 3pt solid #c9d8d1; color: #55625c; background: #f7faf8; }
