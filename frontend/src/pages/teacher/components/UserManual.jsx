@@ -804,7 +804,7 @@ const UserManual = () => {
                             showIcon
                         />
                         <ul>
-                            <li><strong>导出备份</strong>：生成包含所有数据库记录 (JSON) 及 <Text code>uploads/resources</Text> 资源的 ZIP 包。可选包含学生作业文件 (Assignments)。</li>
+                            <li><strong>导出备份</strong>：生成包含所有数据库记录 (JSON) 及 <Text code>uploads/resources</Text> 资源的 ZIP 包，班级名单、举手记录、考试系统关联等全部数据都在内。可选包含学生作业文件 (Assignments)。</li>
                             <li><strong>导入恢复</strong>：上传 ZIP 包还原数据。系统会自动处理数据库重置与文件恢复。</li>
                             <li><strong>后台执行</strong>：备份生成是在后台异步进行的，无需让页面一直加载等待。</li>
                         </ul>
@@ -830,11 +830,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.18.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.19.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.19.0 (2026-12-14)</strong>
+                                    <ul>
+                                        <li>数据备份补齐漏掉的数据：班级成员名单、举手记录、考试系统关联与练习、HTML 活动素材、AI 工具与用量、题目修改记录、商店与众筹记录、游戏存档等此前未备份，现在都包含在内；每天的自动备份与手动导出的内容一致（此前自动备份只含部分数据）。导入旧备份包时，包里没有的数据保持不变，不会被清空。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.18.0 (2026-12-14)</strong>
                                     <ul>
