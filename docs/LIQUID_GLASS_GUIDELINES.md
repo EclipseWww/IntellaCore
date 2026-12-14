@@ -83,7 +83,7 @@ Apple 的原话是：Liquid Glass 是给导航和控件用的独立功能层，�
 
 - 皮肤列表在 `frontend/src/theme/skin.js` 的 `SKINS`（后端 `backend/src/config/uiSkins.js` 同步）。每个人在顶栏自己选择，存在自己的账号上（`User.uiSkin`），不跟随班级；没选过的、登录页和电脑登记页用默认皮肤 `DEFAULT_SKIN`（液态玻璃）。学生的选择按钮只放在学生顶栏（首页、课程页），课时页不放
 - 每个皮肤有一个外观 `family`：`<html data-skin>` 是外观（`liquid-glass` / `default`），`<html data-skin-id>` 是具体皮肤。CSS 只按 `data-skin` 写；组件里用 `isGlassSkin(skin)` 判断，不直接比较皮肤名
-- 教师工作台、管理员控制台的内容卡片和侧栏顶端紧贴顶栏下沿（64px）：顶栏药丸下方已有 12px 留白，再加外边距会比左右边距显得宽
+- 教师工作台、管理员控制台的内容卡片和侧栏顶端紧贴顶栏下沿（64px）：顶栏药丸下方已有 12px 留白，再加外边距会比左右边距显得宽。顶栏下沿的模糊层（`.lg-header::before`）在页面顶部时只到顶栏下沿，往下滚动后才延伸 24px（`.lg-header-scrolled`），既不盖住卡片上边缘，滚动时也不会一刀切开
 - 系统页面也按分层做：启动画面（`public/index.html`，脚本加载前按这台电脑上次的皮肤显示，背景要和 `--lg-wallpaper` 保持一致）、页面加载中（`DeferredLoading`）、页面找不到或加载失败（`PageUnavailable`）、首次设置（`Setup`）都是彩色背景上一张不透明白卡片。整站彩色背景铺在 `<html>` 上，最外层 Layout 透明，懒加载的空白时间也不闪成灰白
 - 全局浮层（提示消息、通知、气泡卡片、下拉菜单、选择框和日期的下拉面板）按内容层处理：不透明白色、不加模糊，圆角 14px，描边和阴影与弹窗一致；文字提示用墨色 `#20322b` 底。`message`、`Modal.confirm` 等静态方法通过 App.jsx 里的 `ConfigProvider.config({ holderRender })` 跟随皮肤的主色
 - 以后加同一外观的配色（或让学生自己调色）：在 `SKINS` 加一项，设置 `family` 和 `vars`（如 `{ '--lg-accent': '#3b6fd6' }`），`vars` 写到 `<html>` 的 CSS 变量上，覆盖 `liquidGlass.css` 里的 `--lg-*`。所以新样式的颜色一律用 `--lg-*` 变量

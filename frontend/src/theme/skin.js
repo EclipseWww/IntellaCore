@@ -15,7 +15,7 @@ import api from '../services/api';
  * 让学生自己调色时，也是生成一组 vars 应用到 <html> 上。
  */
 export const SKINS = [
-  { value: 'liquid-glass', family: 'liquid-glass', label: 'Liquid Glass 液态玻璃' },
+  { value: 'liquid-glass', family: 'liquid-glass', label: 'Liquid Glass' },
   { value: 'default', family: 'default', label: '极简' },
 ];
 export const DEFAULT_SKIN = 'liquid-glass';

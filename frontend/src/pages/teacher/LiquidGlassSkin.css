@@ -6,17 +6,25 @@
 .teacher-workspace.lg-skin { background: var(--lg-wallpaper); background-attachment: fixed; }
 .lg-skin > .ant-layout, .lg-skin > .ant-layout > .ant-layout { background: transparent; }
 
-/* 顶栏：透明，下沿渐隐模糊，内容滚到下面时药丸会折射内容 */
+/* 顶栏：透明，下沿渐隐模糊，内容滚到下面时药丸会折射内容。
+   页面在顶部时模糊层只到顶栏下沿，不盖住内容卡片的上边缘；往下滚动后（.lg-header-scrolled）往下延伸 24px，
+   让滚上来的内容逐渐变模糊，而不是在顶栏下沿一刀切开 */
 .teacher-workspace.lg-skin .lg-header {
   display: flex; align-items: center; gap: 12px;
   padding: 0 12px; background: transparent; border-bottom: 0; line-height: normal;
 }
 .lg-header::before {
-  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none;
   background: linear-gradient(rgba(234, 243, 238, .86), rgba(234, 243, 238, .62) 75%, rgba(234, 243, 238, 0));
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-mask-image: linear-gradient(#000 80%, transparent);
   mask-image: linear-gradient(#000 80%, transparent);
+  transition: bottom .2s;
+}
+.lg-header-scrolled::before {
+  bottom: -24px;
+  -webkit-mask-image: linear-gradient(#000 62%, transparent);
+  mask-image: linear-gradient(#000 62%, transparent);
 }
 /* 模糊层 z-index 不能为负（Chrome 下负 z-index 的 backdrop-filter 不生效），所以把顶栏内容抬到它上面 */
 .lg-header > * { position: relative; z-index: 1; }
@@ -71,7 +79,7 @@
   .lg-title-pill, .lg-header-center { display: none; }
   .lg-skin .teacher-page-surface { padding: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .lg-sider-backdrop { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lg-sider-backdrop, .lg-header::before { transition: none; } }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .lg-sider-backdrop { background: rgba(255, 255, 255, .94); }
   .lg-header::before { background: rgba(234, 243, 238, .97); }

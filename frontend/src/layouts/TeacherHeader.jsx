@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Layout, Button, Space } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import ScheduleStatus from '../components/Schedule/ScheduleStatus';
@@ -9,11 +9,26 @@ import { isGlassSkin } from '../theme/skin';
 
 const { Header } = Layout;
 
+// 页面是否已往下滚动（液态玻璃顶栏滚动后把下沿的模糊延伸下来）
+const useScrolled = (enabled) => {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const update = () => setScrolled(window.scrollY > 4);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, [enabled]);
+  return enabled && scrolled;
+};
+
 // 教师工作台与管理员控制台共用的顶栏；管理员端不显示课表状态
 // 液态玻璃皮肤下品牌、标题和账号显示为漂浮的液态玻璃药丸；“界面皮肤”按钮让教师选择自己的皮肤
 const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSchedule = true, fallbackName = '教师', skin = 'default' }) => {
 
   const user = JSON.parse(localStorage.getItem('user'));
+  const glass = isGlassSkin(skin);
+  const scrolled = useScrolled(glass);
 
   const handleLogout = () => {
     localStorage.clear();
@@ -22,9 +37,9 @@ const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSched
 
   const account = <span className="teacher-account"><span className="teacher-avatar"><UserOutlined /></span> {user?.username || fallbackName}</span>;
 
-  if (isGlassSkin(skin)) {
+  if (glass) {
     return (
-      <Header className="header teacher-header lg-header">
+      <Header className={`header teacher-header lg-header${scrolled ? ' lg-header-scrolled' : ''}`}>
         <div className="lg-header-side">
           <LiquidGlassPill key={collapsed ? 'brand-collapsed' : 'brand'} padding={collapsed ? '0 7px' : '0 16px 0 8px'}>
             <span className="lg-brand">
