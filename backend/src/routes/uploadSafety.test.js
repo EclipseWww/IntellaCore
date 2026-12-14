@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const express = require('express');
 const multer = require('multer');
+const { uploadErrorResponse } = require('../middleware/uploadErrors');
 
 // multer 的回归测试：畸形上传请求不能让进程抛未捕获异常或让请求挂起，中文文件名解码方式不能变
 const BOUNDARY = '----uploadSafetyBoundary';
@@ -24,7 +25,8 @@ function buildApp(tmpDir) {
     });
   }
   app.use((err, req, res, next) => {
-    res.status(err.status || 400).json({ code: err.code, message: err.message });
+    const upload = uploadErrorResponse(err);
+    res.status(upload?.status || err.status || 400).json({ code: err.code, message: upload?.message || err.message });
   });
   return app;
 }
@@ -71,17 +73,22 @@ function send(port, route, body) {
 
 const cases = {
   '字段名为空': {
-    body: Buffer.concat([part('form-data; name=""; filename="a.txt"', 'x'), closing])
+    body: Buffer.concat([part('form-data; name=""; filename="a.txt"', 'x'), closing]),
+    status: 400,
+    message: '上传失败，请重试'
   },
   '文件段没有字段名': {
     body: Buffer.concat([part('form-data; filename="a.txt"', 'x'), closing])
   },
   '缺少结束 boundary': {
-    body: part('form-data; name="file"; filename="a.txt"', 'x')
+    body: part('form-data; name="file"; filename="a.txt"', 'x'),
+    status: 400,
+    message: '上传数据不完整，请重新上传'
   },
   '文件超过大小限制': {
     body: Buffer.concat([part('form-data; name="file"; filename="a.txt"', 'x'.repeat(2048)), closing]),
-    expect4xx: true
+    status: 413,
+    message: '文件太大'
   }
 };
 
@@ -103,11 +110,14 @@ test('上传组件：畸形请求与中文文件名', async t => {
   });
 
   for (const route of ['/memory', '/disk']) {
-    for (const [name, { body, expect4xx }] of Object.entries(cases)) {
+    for (const [name, { body, status, message }] of Object.entries(cases)) {
       await t.test(`${route} ${name}`, async sub => {
         const res = await send(port, route, body);
         sub.diagnostic(`status=${res.status} code=${res.body.code} message=${res.body.message}`);
-        if (expect4xx) assert.ok(res.status >= 400 && res.status < 500, `status=${res.status}`);
+        if (status) {
+          assert.equal(res.status, status);
+          assert.equal(res.body.message, message);
+        }
       });
     }
 

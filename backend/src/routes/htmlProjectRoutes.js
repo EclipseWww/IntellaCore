@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const auth = require('../middleware/auth');
 const roleCheck = require('../middleware/roleCheck');
+const { uploadErrorResponse } = require('../middleware/uploadErrors');
 const multer = require('multer');
 const htmlProjectController = require('../controllers/htmlProjectController');
 const htmlAssetController = require('../controllers/htmlAssetController');
@@ -12,7 +13,9 @@ const assetUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize
 function receiveAsset(req, res, next) {
     assetUpload.single('file')(req, res, (err) => {
         if (!err) return next();
-        const message = err.code === 'LIMIT_FILE_SIZE' ? `文件不能超过 ${MAX_UPLOAD_BYTES / 1024 / 1024}MB` : '上传失败';
+        const message = err.code === 'LIMIT_FILE_SIZE'
+            ? `文件不能超过 ${MAX_UPLOAD_BYTES / 1024 / 1024}MB`
+            : uploadErrorResponse(err)?.message || '上传失败';
         res.status(400).json({ success: false, message });
     });
 }
