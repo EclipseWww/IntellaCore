@@ -5,6 +5,7 @@ const extract = require('extract-zip');
 const mongoose = require('mongoose');
 const { ObjectId } = mongoose.Types;
 const { BACKUP_MODELS, BACKUP_INFO_FILE, buildBackupInfo } = require('../services/backupManifest');
+const { previewExtractedDir, resolvePreviewFile, cleanupStalePreviews, UPLOAD_TEMP_DIR } = require('../services/backupPreview');
 const logger = require('../utils/logger');
 
 // 临时目录用于存储备份文件
@@ -199,23 +200,32 @@ exports.exportBackup = async (req, res) => {
 // 导入备份
 exports.importBackup = async (req, res) => {
   try {
-    if (!req.file) {
+    let backupFilePath;
+    if (req.file) {
+      backupFilePath = req.file.path;
+      logger.info('备份文件信息', {
+        filename: req.file.filename,
+        originalname: req.file.originalname,
+        size: req.file.size,
+        path: req.file.path
+      });
+    } else if (req.body && req.body.previewId !== undefined) {
+      // 预览后凭 previewId 导入，复用已上传到 uploads/temp 的文件
+      backupFilePath = resolvePreviewFile(req.body.previewId);
+      if (!backupFilePath) {
+        logger.warn('无效的 previewId', { previewId: String(req.body.previewId).slice(0, 100) });
+        return res.status(400).json({ message: '预览已失效，请重新选择备份文件' });
+      }
+      logger.info('凭预览导入备份', { previewId: req.body.previewId });
+    } else {
       logger.warn('未提供备份文件');
       return res.status(400).json({ message: '未提供备份文件' });
     }
 
     logger.info('开始导入备份...');
-    logger.info('开始导入备份...');
-    logger.info('备份文件:', req.file);
-    logger.info('备份文件信息', {
-      filename: req.file.filename,
-      originalname: req.file.originalname,
-      size: req.file.size,
-      path: req.file.path
-    });
 
     // 获取用户选择的导入选项
-    const includeAssignments = req.body.includeAssignments === 'true';
+    const includeAssignments = req.body.includeAssignments === 'true' || req.body.includeAssignments === true;
 
     logger.info('导入选项:', {
       includeAssignments,
@@ -226,7 +236,6 @@ exports.importBackup = async (req, res) => {
       resourcesAlwaysIncluded: true
     });
 
-    const backupFilePath = req.file.path;
     const extractDir = path.join(BACKUP_DIR, `extract-${Date.now()}`);
 
     // 确保解压目录存在
@@ -480,6 +489,32 @@ exports.importBackup = async (req, res) => {
     logger.error('导入备份时出错:', error);
     logger.error('导入备份时出错', { error: error.message, stack: error.stack });
     res.status(500).json({ message: '导入备份时出错', error: error.message });
+  }
+};
+
+// 恢复前预览：解压上传的备份包，对比各集合条数；保留上传文件供凭 previewId 导入
+exports.previewBackup = async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ message: '未提供备份文件' });
+  }
+  try {
+    const removed = cleanupStalePreviews();
+    if (removed > 0) logger.info('已清理过期的备份上传文件', { removed });
+  } catch (e) {
+    logger.warn('清理过期备份上传文件失败', { error: e.message });
+  }
+  const extractDir = path.join(UPLOAD_TEMP_DIR, `preview-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  try {
+    fs.mkdirSync(extractDir, { recursive: true });
+    await extract(path.resolve(req.file.path), { dir: extractDir });
+    const preview = await previewExtractedDir(extractDir);
+    res.json({ previewId: path.basename(req.file.path), ...preview });
+  } catch (error) {
+    logger.error('预览备份时出错', { error: error.message });
+    try { fs.unlinkSync(req.file.path); } catch (e) { /* 已删除 */ }
+    res.status(400).json({ message: '无法读取备份文件', error: error.message });
+  } finally {
+    fs.rmSync(extractDir, { recursive: true, force: true });
   }
 };
 

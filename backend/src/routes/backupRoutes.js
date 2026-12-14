@@ -114,6 +114,9 @@ router.get('/export', backupController.exportBackup);
  */
 router.post('/import', upload.single('backupFile'), backupController.importBackup);
 
+// 恢复前预览：上传备份包，返回元信息、各集合备份/当前条数和 previewId（导入时传 previewId 不必重复上传）
+router.post('/preview', upload.single('backupFile'), backupController.previewBackup);
+
 /**
  * @swagger
  * /backup/list:
