@@ -17,13 +17,13 @@ const GY = 40;
 const PAD = 24;
 const TOP = 64;
 
-// 深色画布配色
-const INK = '#e2e8f0';
-const MUTED = '#64748b';
-const CANVAS = '#0b1426';
-const RAISE = '#fb7185';
-const HELP = '#38bdf8';
-const TEACHER = '#34d399';
+// 浅色画布配色
+const INK = '#0f172a';
+const MUTED = '#94a3b8';
+const CANVAS = '#ffffff'; // 文字描边、箭头描边用画布色
+const RAISE = '#f43f5e';
+const HELP = '#0ea5e9';
+const TEACHER = '#10b981';
 
 const COLOR = Object.fromEntries(OUTCOMES.map(o => [o.key, o.color]));
 const CURVE = { helped: 0.14, unsolved: 0.24, refused: 0.34 }; // 同一对座位的三种结果错开弯曲，不重叠
@@ -279,8 +279,11 @@ const HelpSeatMap = () => {
               >
                 <defs>
                   <pattern id="help-map-dots" width="20" height="20" patternUnits="userSpaceOnUse">
-                    <circle cx="1" cy="1" r="1" fill="rgba(148,163,184,0.13)" />
+                    <circle cx="1" cy="1" r="1" fill="rgba(100,116,139,0.16)" />
                   </pattern>
+                  <filter id="help-map-shadow" x="-10%" y="-10%" width="120%" height="140%">
+                    <feDropShadow dx="0" dy="1.5" stdDeviation="2" floodColor="#0f172a" floodOpacity="0.08" />
+                  </filter>
                   <linearGradient id="help-map-podium" x1="0" x2="1" y1="0" y2="0">
                     <stop offset="0" stopColor={HELP} stopOpacity="0" />
                     <stop offset="0.5" stopColor={HELP} stopOpacity="0.9" />
@@ -303,10 +306,10 @@ const HelpSeatMap = () => {
 
                 {/* 讲台 */}
                 <line x1={width / 2 - 120} y1={40} x2={width / 2 + 120} y2={40} stroke="url(#help-map-podium)" strokeWidth="2" />
-                <text x={width / 2} y={28} textAnchor="middle" fontSize="12" letterSpacing="6" fill="#7dd3fc">讲台</text>
+                <text x={width / 2} y={28} textAnchor="middle" fontSize="12" letterSpacing="6" fill="#0284c7">讲台</text>
 
                 {ring && (
-                  <rect className="help-map-ring" x={ring.x} y={ring.y} width={ring.w} height={ring.h} rx={14} fill="rgba(56,189,248,0.07)" stroke={HELP} strokeOpacity="0.7" strokeWidth="1.5" strokeDasharray="6 5" />
+                  <rect className="help-map-ring" x={ring.x} y={ring.y} width={ring.w} height={ring.h} rx={14} fill="rgba(14,165,233,0.06)" stroke={HELP} strokeOpacity="0.7" strokeWidth="1.5" strokeDasharray="6 5" />
                 )}
 
                 {/* 路径的鼠标感应区：放在桌子下面，只在桌子之间的空隙里响应，和桌子不抢 */}
@@ -344,14 +347,14 @@ const HelpSeatMap = () => {
                       onClick={e => { e.stopPropagation(); setSelected(isSel || !s ? '' : label); }}
                     >
                       {(help > 0 || isSel) && (
-                        <rect x={x - 3} y={y - 3} width={W + 6} height={H + 6} rx={13} fill="none" stroke={isSel ? '#e0f2fe' : HELP} strokeOpacity={isSel ? 0.35 : 0.12 + 0.2 * help} strokeWidth={isSel ? 6 : 4 + 4 * help} />
+                        <rect x={x - 3} y={y - 3} width={W + 6} height={H + 6} rx={13} fill="none" stroke={HELP} strokeOpacity={isSel ? 0.3 : 0.1 + 0.16 * help} strokeWidth={isSel ? 6 : 4 + 4 * help} />
                       )}
-                      <rect x={x} y={y} width={W} height={H} rx={10} fill={s ? '#111c31' : 'rgba(17,28,49,0.45)'} />
-                      {hot > 0 && <rect x={x} y={y} width={W} height={H} rx={10} fill={RAISE} fillOpacity={0.08 + 0.3 * hot} />}
+                      <rect x={x} y={y} width={W} height={H} rx={10} fill={s ? '#ffffff' : 'rgba(255,255,255,0.5)'} filter={s ? 'url(#help-map-shadow)' : undefined} />
+                      {hot > 0 && <rect x={x} y={y} width={W} height={H} rx={10} fill={RAISE} fillOpacity={0.05 + 0.2 * hot} />}
                       <rect
                         x={x + 0.5} y={y + 0.5} width={W - 1} height={H - 1} rx={9.5}
                         fill="none"
-                        stroke={isSel ? '#e0f2fe' : help > 0 ? HELP : hot > 0 ? RAISE : 'rgba(148,163,184,0.22)'}
+                        stroke={isSel ? HELP : help > 0 ? HELP : hot > 0 ? RAISE : '#e2e8f0'}
                         strokeOpacity={isSel ? 1 : help > 0 ? 0.6 + 0.4 * help : hot > 0 ? 0.25 + 0.5 * hot : 1}
                         strokeWidth={isSel ? 2 : help > 0 ? 1 + 1.5 * help : 1}
                         strokeDasharray={s ? undefined : '4 3'}
@@ -388,7 +391,7 @@ const HelpSeatMap = () => {
                 </g>
 
                 {/* 文字画在路径上面，路径穿过桌子时也看得清 */}
-                <g pointerEvents="none" stroke={CANVAS} strokeOpacity="0.8" strokeWidth="2.5" strokeLinejoin="round" paintOrder="stroke">
+                <g pointerEvents="none" stroke={CANVAS} strokeOpacity="0.9" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke">
                   {cells.map(({ label, row, col }) => {
                     const s = seats.get(label);
                     const x = cellX(col);
@@ -402,14 +405,14 @@ const HelpSeatMap = () => {
                             {(s.raised > 0 || s.helped > 0) && (
                               <text x={x + W / 2} y={y + 48} textAnchor="middle" fontSize="10.5">
                                 {s.raised > 0 && <tspan fill={RAISE}>举 {s.raised}</tspan>}
-                                {s.raised > 0 && s.helped > 0 && <tspan fill="#475569">{' · '}</tspan>}
+                                {s.raised > 0 && s.helped > 0 && <tspan fill="#cbd5e1">{' · '}</tspan>}
                                 {s.helped > 0 && <tspan fill={HELP}>帮 {s.helped}</tspan>}
                               </text>
                             )}
                             {s.byTeacher > 0 && (
                               <g stroke="none">
                                 <circle cx={x + W - 11} cy={y + 11} r={7} fill={TEACHER} />
-                                <text x={x + W - 11} y={y + 14.5} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#052e1f">{s.byTeacher}</text>
+                                <text x={x + W - 11} y={y + 14.5} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#ffffff">{s.byTeacher}</text>
                               </g>
                             )}
                           </>
