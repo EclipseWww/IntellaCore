@@ -5,14 +5,14 @@ import { inTz } from '../../utils/scheduleTime';
 import SeatingChart from './SeatingChart';
 import RandomPickModal from './RandomPickModal';
 import RandomGroupModal from './RandomGroupModal';
-import ClassTimerButton from './ClassTimerButton';
+import ClassroomTools from './ClassroomTools';
 import { useGroups, groupBySeatMap } from './randomGroups';
 import { usePickedIds, onlineStudents, studentKey } from './randomPick';
 import SubmissionStatusDrawer from './SubmissionStatusDrawer';
 import SessionSummary from '../Schedule/SessionSummary';
 import { HelpQueueDrawer, helpBySeat, useHelpQueue } from './HelpQueue';
 import { HandIcon } from '../Course/student/lesson/HelpButton';
-import { RocketOutlined, DesktopOutlined, EyeOutlined, EyeInvisibleOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined, LinkOutlined, AimOutlined, TeamOutlined } from '@ant-design/icons';
+import { RocketOutlined, EyeOutlined, EyeInvisibleOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined, LinkOutlined } from '@ant-design/icons';
 import { quizAPI } from '../../services/api';
 import { formatClassName } from '../../utils/className';
 import { isTrackedActivity } from '../../utils/activityTypes';
@@ -958,37 +958,13 @@ const ClassroomManagement = () => {
 
         {/* 操作按钮 */}
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <Button
-            type="default"
-            icon={<DesktopOutlined />}
-            onClick={openStudentSimulation}
-            size="middle"
-          >
-            模拟学生
-          </Button>
-          <Tooltip title={hasOnlineStudents ? '' : '没有在线学生'}>
-            <Button
-              type="default"
-              icon={<AimOutlined />}
-              onClick={openRandomPick}
-              disabled={!hasOnlineStudents}
-              size="middle"
-            >
-              抽问
-            </Button>
-          </Tooltip>
-          <Tooltip title={hasOnlineStudents ? '' : '没有在线学生'}>
-            <Button
-              type="default"
-              icon={<TeamOutlined />}
-              onClick={() => setRandomGroupOpen(true)}
-              disabled={!hasOnlineStudents}
-              size="middle"
-            >
-              分组
-            </Button>
-          </Tooltip>
-          <ClassTimerButton classId={selectedClass} />
+          <ClassroomTools
+            classId={selectedClass}
+            hasOnlineStudents={hasOnlineStudents}
+            onSimulate={openStudentSimulation}
+            onPick={openRandomPick}
+            onGroup={() => setRandomGroupOpen(true)}
+          />
           {(help.data?.settings?.enabled || help.data?.active?.length > 0) && (
             <Badge count={help.data?.active?.length || 0} offset={[-5, 5]}>
               <Button

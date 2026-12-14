@@ -10,10 +10,11 @@ const OVER_COLOR = '#cf1322';
 
 /**
  * 上课页工具栏的“计时”按钮和计时弹窗。
+ * compact 时空闲状态只显示图标；剩余时间和“时间到”照常显示文字。
  * 计时状态放在这里（不放进整个上课页），每次跳秒只重绘本组件。
  * 弹窗常挂着，关闭时计时照走、到时照响。
  */
-export default function ClassTimerButton({ classId }) {
+export default function ClassTimerButton({ classId, compact = false }) {
   const timer = useClassTimer(classId);
   const { state, remaining, running, finished } = timer;
   const [open, setOpen] = useState(false);
@@ -33,7 +34,7 @@ export default function ClassTimerButton({ classId }) {
   }, [open, finished, endAt]);
 
   const over = finished && !open && seenEndAt !== endAt;
-  let label = '计时';
+  let label = compact ? null : '计时';
   let color;
   if (running) {
     label = formatRemaining(remaining);
@@ -43,10 +44,14 @@ export default function ClassTimerButton({ classId }) {
     color = OVER_COLOR;
   }
 
+  let tip = compact ? '计时' : '';
+  if (!classId) tip = compact ? '计时（请先选择班级）' : '请先选择班级';
+
   return (
     <>
-      <Tooltip title={classId ? '' : '请先选择班级'}>
+      <Tooltip title={tip}>
         <Button
+          aria-label={compact ? ['计时', label].filter(Boolean).join(' ') : undefined}
           icon={<FieldTimeOutlined />}
           onClick={() => setOpen(true)}
           disabled={!classId}
