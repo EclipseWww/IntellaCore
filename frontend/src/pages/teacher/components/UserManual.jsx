@@ -146,6 +146,16 @@ const UserManual = () => {
                             <li>抽中后可点 <strong>+1</strong> 或 <strong>+2</strong> 加积分（每次抽中只能加一次），原因记为“课堂抽问”，计入课堂小结的积分。</li>
                         </ul>
 
+                        <Divider orientation="left">随机分组</Divider>
+                        <Paragraph>
+                            上课页工具栏点 <strong>分组</strong>，选按组数或按每组人数（2–20），方式选随机或按座位相邻，点“分组”。结果大字显示，可“重新分组”或“复制”。
+                        </Paragraph>
+                        <ul>
+                            <li>只分今天在线的学生，各组人数最多差 1。</li>
+                            <li>分组后座位图右上角显示组号；“清除分组”去掉。</li>
+                            <li>同一个班当天保留结果，刷新不丢，第二天自动清空。</li>
+                        </ul>
+
                         <Divider orientation="left">举手求助 (Help Queue)</Divider>
                         <Paragraph>
                             按班开启：在上课页工具栏打开 <strong>允许举手</strong>（默认关闭；关闭时还没结束的求助一起结束）。上课时，学生在课时页右下角点“举手”，选一个本活动的常见问题或写一句问题（最多 50 字），点“提交求助”。表格、演示文稿类活动（在线表格、提交 Excel/PPT 文件的练习、考试系统练习）要先选需要帮助的知识点（如“合并单元格”“动画”，可多选，最多 3 个），补充说明可不填；都不是时选“其他问题”再写清楚。选了知识点的求助用第一个知识点作标签。学生写的备注在求助列表里单独显示为“备注”，老师都能看到。工具栏的 <strong>举手</strong> 按钮显示人数，点开是求助列表；座位图上举手的座位按状态描边并标出顺序：
@@ -840,11 +850,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.21.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.22.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.22.0 (2026-12-14)</strong>
+                                    <ul>
+                                        <li>新增“课堂随机分组”：上课页工具栏点“分组”，把今天在线的学生按组数或每组人数分组（随机或按座位相邻，各组人数最多差 1），结果大字显示，可重新分组、复制；座位图上显示组号，可清除。同一个班当天保留结果，刷新不丢。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.21.0 (2026-12-14)</strong>
                                     <ul>
