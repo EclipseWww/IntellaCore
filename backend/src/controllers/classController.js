@@ -1207,6 +1207,7 @@ exports.updateClassSettings = async (req, res) => {
 
     // 与课表联动：手动上课 -> 绑定到对应课节（提前上课也算同一节）；手动下课 -> 结束课节；切换课时 -> 同步课节进度
     let responseClass = updatedClass;
+    let endedSessionId = null;
     try {
       const scheduleService = require('../services/scheduleService');
       if (currentLesson) {
@@ -1216,7 +1217,8 @@ exports.updateClassSettings = async (req, res) => {
       if (isInClass === true && !classObj.isInClass) {
         await scheduleService.onManualStart({ classId, teacherId: req.user._id });
       } else if (isInClass === false) {
-        await scheduleService.onManualStop({ classId });
+        const ended = await scheduleService.onManualStop({ classId });
+        if (ended && ended.length) endedSessionId = ended[ended.length - 1];
       }
       if (isInClass !== undefined) responseClass = await Class.findById(classId);
     } catch (e) {
@@ -1231,7 +1233,8 @@ exports.updateClassSettings = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: responseClass
+      data: responseClass,
+      ...(endedSessionId && { endedSessionId })
     });
   } catch (error) {
     logger.error('更新班级设置出错', { error: error.message });

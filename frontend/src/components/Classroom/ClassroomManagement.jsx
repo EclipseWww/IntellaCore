@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { message, Select, Space, Typography, Switch, Button, Cascader, Tag, Tooltip, Drawer, Badge, List, Empty } from 'antd';
+import { message, Select, Space, Typography, Switch, Button, Cascader, Tag, Tooltip, Drawer, Badge, List, Empty, Modal } from 'antd';
 import { classAPI, courseManagementAPI, lessonAPI, loginRequestAPI } from '../../services/api';
 import { inTz } from '../../utils/scheduleTime';
 import SeatingChart from './SeatingChart';
 import SubmissionStatusDrawer from './SubmissionStatusDrawer';
+import SessionSummary from '../Schedule/SessionSummary';
 import { HelpQueueDrawer, helpBySeat, useHelpQueue } from './HelpQueue';
 import { HandIcon } from '../Course/student/lesson/HelpButton';
 import { RocketOutlined, DesktopOutlined, EyeOutlined, EyeInvisibleOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined, LinkOutlined } from '@ant-design/icons';
@@ -34,6 +35,7 @@ const ClassroomManagement = () => {
     currentLesson: null,
     autoRedirectToLesson: false
   });
+  const [summarySessionId, setSummarySessionId] = useState(null); // 下课后“查看小结”
   const [options, setOptions] = useState([]); // 级联选择器的选项
   const [selectedKeys, setSelectedKeys] = useState([]); // 选中的课程、单元、课时
 
@@ -631,12 +633,31 @@ const ClassroomManagement = () => {
   // 更新班级设置
   const updateClassSettings = async (key, value) => {
     try {
-      await classAPI.updateClassSettings(selectedClass, { [key]: value });
+      const res = await classAPI.updateClassSettings(selectedClass, { [key]: value });
       setSettings(prev => ({ ...prev, [key]: value }));
+      return res;
     } catch (error) {
       console.error('更新班级设置失败:', error);
       message.error('更新班级设置失败');
+      return null;
     }
+  };
+
+  // 下课成功后提示，可直接打开本节课的小结
+  const notifyClassEnded = (sessionId) => {
+    const key = `class-ended-${sessionId}`;
+    message.success({
+      key,
+      duration: 8,
+      content: (
+        <span>
+          已下课
+          <Button type="link" size="small" onClick={() => { message.destroy(key); setSummarySessionId(sessionId); }}>
+            查看小结
+          </Button>
+        </span>
+      )
+    });
   };
 
   // 修改班级选择的处理函数
@@ -951,9 +972,10 @@ const ClassroomManagement = () => {
             type={settings.isInClass ? "danger" : "primary"}
             onClick={async () => {
               const newStatus = !settings.isInClass;
-              await updateClassSettings('isInClass', newStatus);
+              const res = await updateClassSettings('isInClass', newStatus);
               // 上课时课表可能自动切换了课时，刷新显示
               if (newStatus) fetchClassSettings();
+              else if (res?.endedSessionId) notifyClassEnded(res.endedSessionId);
             }}
           >
             {settings.isInClass ? '下课' : '上课'}
@@ -1108,6 +1130,11 @@ const ClassroomManagement = () => {
           </Tooltip>
         )}
       />
+
+      <Modal open={!!summarySessionId} title="课堂小结" width={720} footer={null}
+        onCancel={() => setSummarySessionId(null)} destroyOnClose>
+        {summarySessionId && <SessionSummary sessionId={summarySessionId} />}
+      </Modal>
 
       {/* 作业提交情况Drawer */}
       <SubmissionStatusDrawer

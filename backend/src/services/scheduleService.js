@@ -539,7 +539,12 @@ async function onManualStart({ classId, teacherId, now = new Date() }) {
 }
 
 async function onManualStop({ classId, now = new Date() }) {
-  for (const s of await LessonSession.find({ class: classId, status: 'in_progress' })) await completeSession(s, { now });
+  const ended = [];
+  for (const s of await LessonSession.find({ class: classId, status: 'in_progress' })) {
+    await completeSession(s, { now });
+    ended.push(s._id);
+  }
+  return ended;
 }
 
 /** 教师在上课中切换课时：记入切换轨迹，判定时取停留最久的课时 */
