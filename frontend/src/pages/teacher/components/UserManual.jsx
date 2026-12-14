@@ -125,6 +125,17 @@ const UserManual = () => {
                             <li>等待学生登录，处理右侧弹出的 <strong>登录请求</strong>。</li>
                         </ol>
 
+                        <Divider orientation="left">课堂小结</Divider>
+                        <Paragraph>
+                            点“下课”后提示里点 <strong>查看小结</strong>；以后在 <strong>课表</strong> 点这节课，切到“小结”标签页也能看。
+                        </Paragraph>
+                        <ul>
+                            <li><strong>出勤</strong>：出勤、迟到、缺勤、请假人数（没有考勤记录的学生按出勤算）。</li>
+                            <li><strong>活动完成</strong>：本节课时每个需要完成的活动“已完成 x/y”，点开看未完成名单。完成情况是<strong>截至现在</strong>的累计：课后补交的也算完成，所以过几天再看人数可能变多。没有指定课时时显示“未指定课时”。</li>
+                            <li><strong>举手</strong>：这节课上课时间内的举手次数、解决数和最常问的 3 个知识点。</li>
+                            <li><strong>积分</strong>：这节课时间内发放的积分和获得积分的人数，不含购物和众筹支出。</li>
+                        </ul>
+
                         <Divider orientation="left">举手求助 (Help Queue)</Divider>
                         <Paragraph>
                             按班开启：在上课页工具栏打开 <strong>允许举手</strong>（默认关闭；关闭时还没结束的求助一起结束）。上课时，学生在课时页右下角点“举手”，选一个本活动的常见问题或写一句问题（最多 50 字），点“提交求助”。表格、演示文稿类活动（在线表格、提交 Excel/PPT 文件的练习、考试系统练习）要先选需要帮助的知识点（如“合并单元格”“动画”，可多选，最多 3 个），补充说明可不填；都不是时选“其他问题”再写清楚。选了知识点的求助用第一个知识点作标签。学生写的备注在求助列表里单独显示为“备注”，老师都能看到。工具栏的 <strong>举手</strong> 按钮显示人数，点开是求助列表；座位图上举手的座位按状态描边并标出顺序：
@@ -819,11 +830,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.17.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.18.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.18.0 (2026-12-14)</strong>
+                                    <ul>
+                                        <li>新增“课堂小结”：课表里点一节已上的课，弹窗分为“考勤”“小结”两页；小结显示出勤、迟到、缺勤、请假人数，本节课时每个活动“已完成 x/y”和未完成名单（截至现在，课后补交的也算），这节课的举手次数、解决数和常问知识点，以及发放的积分和人数。上课页点“下课”后，提示里点“查看小结”可直接打开。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.17.0 (2026-12-14)</strong>
                                     <ul>
