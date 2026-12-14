@@ -28,6 +28,7 @@ router.post('/occurrences/record', c.recordOccurrence);
 
 router.get('/sessions', c.listSessions);
 router.get('/sessions/:id', c.getSession);
+router.get('/sessions/:id/summary', c.getSessionSummary);
 router.patch('/sessions/:id', c.updateSession);
 router.delete('/sessions/:id/skip', c.unskipOccurrence);
 router.put('/sessions/:id/judgement', c.setJudgement);

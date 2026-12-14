@@ -13,6 +13,7 @@ const L = require('../services/scheduleLogic');
 const svc = require('../services/scheduleService');
 const semesterUtils = require('../utils/semesterUtils');
 const roster = require('../services/classRoster');
+const { sessionSummary } = require('../services/sessionSummary');
 const { formatClassName } = require('../utils/className');
 
 const isId = (v) => mongoose.Types.ObjectId.isValid(v);
@@ -320,6 +321,14 @@ exports.getSession = guard(async (req, res) => {
       }))
     }
   });
+});
+
+/** 课堂小结：出勤、本课时活动完成情况（截至现在）、这节课时间内的举手和积分 */
+exports.getSessionSummary = guard(async (req, res) => {
+  const session = await ownSession(req, res);
+  if (!session) return;
+  if (session.status === 'skipped') return fail(res, 409, '这节课没有上');
+  res.json({ success: true, data: await sessionSummary(session) });
 });
 
 exports.saveAttendance = guard(async (req, res) => {
