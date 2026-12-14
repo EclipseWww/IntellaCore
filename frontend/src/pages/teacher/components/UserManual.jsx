@@ -136,6 +136,16 @@ const UserManual = () => {
                             <li><strong>积分</strong>：这节课时间内发放的积分和获得积分的人数，不含购物和众筹支出。</li>
                         </ul>
 
+                        <Divider orientation="left">随机抽问</Divider>
+                        <Paragraph>
+                            上课页工具栏点 <strong>抽问</strong>，点“抽一个”随机抽一名学生，大字显示姓名和座位号，座位图上同时描边标出。
+                        </Paragraph>
+                        <ul>
+                            <li>只抽今天在线的学生；没有在线学生时按钮不可用。</li>
+                            <li>同一个班当天抽过的不再抽，刷新页面也记得；都抽过后点“重新开始”，第二天自动重新开始。</li>
+                            <li>抽中后可点 <strong>+1</strong> 或 <strong>+2</strong> 加积分（每次抽中只能加一次），原因记为“课堂抽问”，计入课堂小结的积分。</li>
+                        </ul>
+
                         <Divider orientation="left">举手求助 (Help Queue)</Divider>
                         <Paragraph>
                             按班开启：在上课页工具栏打开 <strong>允许举手</strong>（默认关闭；关闭时还没结束的求助一起结束）。上课时，学生在课时页右下角点“举手”，选一个本活动的常见问题或写一句问题（最多 50 字），点“提交求助”。表格、演示文稿类活动（在线表格、提交 Excel/PPT 文件的练习、考试系统练习）要先选需要帮助的知识点（如“合并单元格”“动画”，可多选，最多 3 个），补充说明可不填；都不是时选“其他问题”再写清楚。选了知识点的求助用第一个知识点作标签。学生写的备注在求助列表里单独显示为“备注”，老师都能看到。工具栏的 <strong>举手</strong> 按钮显示人数，点开是求助列表；座位图上举手的座位按状态描边并标出顺序：
@@ -830,11 +840,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.21.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.21.0 (2026-12-14)</strong>
+                                    <ul>
+                                        <li>新增“课堂随机抽问”：上课页工具栏点“抽问”，从今天在线的学生里随机抽一人，大字显示姓名和座位号，座位图上描边标出；同一个班当天不重复抽（刷新不丢，可“重新开始”，第二天自动重新开始）。抽中后可加 1 或 2 积分，原因记为“课堂抽问”，计入课堂小结。加积分接口同时加强校验：老师只能给自己任教（含共同执教、教学班）班级的学生加积分。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.20.0 (2026-12-14)</strong>
                                     <ul>
