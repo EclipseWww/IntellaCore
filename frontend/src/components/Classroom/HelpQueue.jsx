@@ -171,7 +171,7 @@ export const HELP_TYPE_OPTIONS = [
   { value: 'examsys', label: '考试系统练习' }
 ];
 
-/** 举手参数（上课页齿轮和“举手设置”页共用） */
+/** 举手参数（上课页齿轮和“举手 → 设置”共用） */
 export const HELP_FIELDS = [
   { key: 'types', label: '可举手的活动', types: true, tip: '这些活动显示举手按钮；测验只给老师，不派给同学' },
   { key: 'peerEnabled', label: '派给同学', switch: true, tip: '先派给附近已完成本活动的同学，其次平日成绩 A+、A 的同学，最后是考试系统练习里掌握了所选知识点的同学；测验不派' },

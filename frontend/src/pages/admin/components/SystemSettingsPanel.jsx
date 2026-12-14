@@ -5,8 +5,9 @@ import { getSettings, updateSetting, testAISettings } from '../../../services/ap
 import ResourceFileTypesCard from './ResourceFileTypesCard';
 import SiteInfoCard from './SiteInfoCard';
 import SystemTimeCard from './SystemTimeCard';
+import ExamLinkCard from './ExamLinkCard';
 
-// 系统设置：网站信息、系统时间、AI 模型、教师可上传的学习资源类型、学生退出密码
+// 系统设置：网站信息、系统时间、AI 模型、教师可上传的学习资源类型、学生退出密码、考试系统联动
 const SystemSettingsPanel = ({ onSaved }) => {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiTesting, setAiTesting] = useState(false);
@@ -166,6 +167,8 @@ const SystemSettingsPanel = ({ onSaved }) => {
           <Button type="primary" loading={logoutSaving} onClick={saveLogoutPassword}>保存退出密码</Button>
         </Space>
       </Card>
+
+      <ExamLinkCard />
     </div>
   );
 };

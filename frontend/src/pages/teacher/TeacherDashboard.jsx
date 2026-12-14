@@ -1,6 +1,6 @@
 import { getSettings } from '../../services/api';
 import React, { useState, useEffect } from 'react';
-import { ConfigProvider, Layout, Menu } from 'antd';
+import { ConfigProvider, Layout, Menu, Tabs } from 'antd';
 import teacherTheme from '../../theme/teacherTheme';
 import './TeacherDashboard.css';
 import './LiquidGlassSkin.css';
@@ -8,14 +8,13 @@ import { isGlassSkin, useSkin } from '../../theme/skin';
 import TeacherHeader from '../../layouts/TeacherHeader';
 import PendingReviews from '../../components/Review/PendingReviews';
 import ReviewHistory from '../../components/Review/ReviewHistory';
-import ReviewStats from '../../components/Review/ReviewStats';
 import CourseList from './CourseList';
 import AssignmentReview from './AssignmentReview';
 import TeacherHtmlGallery from './TeacherHtmlGallery';
 import AiToolManagement from './AiToolManagement';
 import AiUsagePage from './AiUsagePage';
-import HelpSettings from '../../components/Classroom/HelpSettings';
-import HelpStats from '../../components/Classroom/HelpStats';
+import HelpPage from '../../components/Classroom/HelpPage';
+import { HandIcon } from '../../components/Course/student/lesson/HelpButton';
 import HelpMastery from '../../components/Classroom/HelpMastery';
 import DashboardWelcome from './components/DashboardWelcome';
 import UserManual from './components/UserManual';
@@ -43,7 +42,6 @@ import {
   BookOutlined,
   TeamOutlined,
   FormOutlined,
-  SettingOutlined,
   RobotOutlined,
   ShoppingOutlined,
   GlobalOutlined,
@@ -53,31 +51,104 @@ import { useNavigate } from 'react-router-dom';
 
 const { Content, Sider } = Layout;
 
-const ReviewManagement = () => {
-  const [activeTab, setActiveTab] = useState('pending');
+/** AI 对话审核：待审核、审核历史两个标签页 */
+const ReviewManagement = ({ tab = 'pending', onTabChange }) => (
+  <Tabs
+    activeKey={tab}
+    onChange={onTabChange}
+    destroyInactiveTabPane
+    items={[
+      { key: 'pending', label: '待审核', children: <PendingReviews /> },
+      { key: 'history', label: '审核历史', children: <ReviewHistory /> }
+    ]}
+  />
+);
 
-  return (
-    <div className="review-management">
-      <Menu
-        selectedKeys={[activeTab]}
-        mode="horizontal"
-        onClick={({ key }) => setActiveTab(key)}
-      >
-        <Menu.Item key="pending">待审核消息</Menu.Item>
-        <Menu.Item key="history">审核历史</Menu.Item>
-      </Menu>
-      <div className="review-content" style={{ padding: '24px 0' }}>
-        {activeTab === 'pending' && <PendingReviews />}
-        {activeTab === 'history' && <ReviewHistory />}
-      </div>
-    </div>
-  );
+// 菜单按使用频率分组：课堂（上课、举手、课表）在最上面，班级与机房等设置类在下面
+const MENU_ITEMS = [
+  { key: 'classroom', icon: <DesktopOutlined />, label: '上课' },
+  { key: 'help', icon: <span className="anticon"><HandIcon size={14} /></span>, label: '举手' },
+  { key: 'schedule', icon: <CalendarOutlined />, label: '课表' },
+  {
+    key: 'teaching', icon: <BookOutlined />, label: '教学',
+    children: [
+      { key: 'course', label: '课程管理' },
+      { key: 'assignment', label: '作业批阅' },
+      { key: 'stats', label: '学习统计' },
+      { key: 'help-mastery', label: '掌握情况' },
+    ],
+  },
+  {
+    key: 'quiz', icon: <FormOutlined />, label: '测验',
+    children: [
+      { key: 'question-bank', label: '题库管理' },
+      { key: 'question-analysis', label: '题目分析' },
+      { key: 'quiz-management', label: '试卷管理' },
+      { key: 'quiz-analysis', label: '试卷分析' },
+      { key: 'free-practice', label: '自由练习设置' },
+      { key: 'free-practice-records', label: '练习记录' },
+      { key: 'class-wrong-questions', label: '班级错题' },
+    ],
+  },
+  {
+    key: 'typing', icon: <EditOutlined />, label: '打字',
+    children: [
+      { key: 'typing-text', label: '文本管理' },
+      { key: 'typing-score', label: '打字记录' },
+    ],
+  },
+  {
+    key: 'works', icon: <GlobalOutlined />, label: '作品与交流',
+    children: [
+      { key: 'html-gallery', label: '网页作品' },
+      { key: 'email', label: '邮件系统' },
+    ],
+  },
+  {
+    key: 'ai', icon: <RobotOutlined />, label: 'AI',
+    children: [
+      { key: 'ai-tools', label: 'AI 工具' },
+      { key: 'ai-review', label: 'AI 对话审核' },
+      { key: 'ai-usage', label: 'AI 用量' },
+      // 知识库智能助教：系统设置里开启知识库后才显示
+      { key: 'ai-lesson', label: 'AI 备课', rag: true },
+      { key: 'ai-quiz', label: 'AI 出题', rag: true },
+      { key: 'ai-chat', label: 'AI 聊天', rag: true },
+    ],
+  },
+  {
+    key: 'rewards', icon: <ShoppingOutlined />, label: '积分与游戏',
+    children: [
+      { key: 'point-shop', label: '积分商店' },
+      { key: 'games', label: '游戏管理' },
+    ],
+  },
+  {
+    key: 'class-room', icon: <TeamOutlined />, label: '班级与机房',
+    children: [
+      { key: 'class', label: '班级管理' },
+      { key: 'classroom-layout', label: '机房管理' },
+    ],
+  },
+  { key: 'manual', icon: <QuestionCircleOutlined />, label: '平台手册' },
+];
+const PARENT_OF = Object.fromEntries(MENU_ITEMS.flatMap(item => (item.children || []).map(child => [child.key, item.key])));
+// 旧地址（?tab=help-settings 等）兼容到合并后的页面和标签页
+const LEGACY_TAB = {
+  'help-stats': ['help', 'stats'],
+  'help-settings': ['help', 'settings'],
+  'pending-reviews': ['ai-review', 'pending'],
+  'review-history': ['ai-review', 'history'],
+};
+const readUrl = () => {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab') || 'classroom';
+  const [key, sub] = LEGACY_TAB[tab] || [tab, params.get('sub')];
+  return { key, sub: sub || undefined };
 };
 
 const TeacherDashboard = () => {
-  const urlParams = new URLSearchParams(window.location.search);
-  const defaultSelectedKey = urlParams.get('tab') || 'classroom';
-  const [selectedKey, setSelectedKey] = useState(defaultSelectedKey);
+  const [{ key: selectedKey, sub }, setLocation] = useState(readUrl);
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
   const skin = useSkin();
@@ -90,96 +161,27 @@ const TeacherDashboard = () => {
     getSettings('rag.enabled').then(s => setRagEnabled(s?.value === true)).catch(() => setRagEnabled(false));
   }, []);
 
-  // 监听 URL 查询参数变化，确保在导航回来时能正确显示选项卡
+  // 前进、后退时按地址栏切换页面
   useEffect(() => {
-    const handleUrlChange = () => {
-      const params = new URLSearchParams(window.location.search);
-      const tabKey = params.get('tab');
-      if (tabKey && tabKey !== selectedKey) {
-        setSelectedKey(tabKey);
-      }
-    };
+    const onPopState = () => setLocation(readUrl());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
-    window.addEventListener('popstate', handleUrlChange);
-    return () => window.removeEventListener('popstate', handleUrlChange);
-  }, [selectedKey]);
+  const menuItems = MENU_ITEMS.map(item => (item.children
+    ? { ...item, children: item.children.filter(child => !child.rag || ragEnabled).map(({ rag, ...child }) => child) }
+    : item));
 
-  // 菜单按使用频率分组：上课相关在最上面，设置类在下面
-  const menuItems = [
-    { key: 'classroom', icon: <DesktopOutlined />, label: '上课' },
-    { key: 'schedule', icon: <CalendarOutlined />, label: '课表' },
-    {
-      key: 'teaching', icon: <BookOutlined />, label: '教学',
-      children: [
-        { key: 'course', label: '课程管理' },
-        { key: 'assignment', label: '作业批阅' },
-        { key: 'stats', label: '学习统计' },
-        { key: 'ai-tools', label: 'AI 工具' },
-        { key: 'ai-usage', label: 'AI 用量' },
-      ],
-    },
-    {
-      key: 'quiz', icon: <FormOutlined />, label: '测验',
-      children: [
-        { key: 'question-bank', label: '题库管理' },
-        { key: 'question-analysis', label: '题目分析' },
-        { key: 'quiz-management', label: '试卷管理' },
-        { key: 'quiz-analysis', label: '试卷分析' },
-        { key: 'free-practice', label: '自由练习设置' },
-        { key: 'free-practice-records', label: '练习记录' },
-        { key: 'class-wrong-questions', label: '班级错题' },
-      ],
-    },
-    {
-      key: 'typing', icon: <EditOutlined />, label: '打字',
-      children: [
-        { key: 'typing-text', label: '文本管理' },
-        { key: 'typing-score', label: '打字记录' },
-      ],
-    },
-    {
-      key: 'works', icon: <GlobalOutlined />, label: '作品与交流',
-      children: [
-        { key: 'html-gallery', label: '网页作品' },
-        { key: 'pending-reviews', label: 'AI 对话待审核' },
-        { key: 'review-history', label: 'AI 对话审核历史' },
-        { key: 'email', label: '邮件系统' },
-      ],
-    },
-    {
-      key: 'ai-teaching', icon: <RobotOutlined />, label: '知识库智能助教',
-      children: [
-        { key: 'ai-lesson', label: 'AI备课' },
-        { key: 'ai-quiz', label: 'AI出题' },
-        { key: 'ai-chat', label: 'AI聊天' },
-      ],
-    },
-    {
-      key: 'rewards', icon: <ShoppingOutlined />, label: '积分与游戏',
-      children: [
-        { key: 'point-shop', label: '积分商店' },
-        { key: 'games', label: '游戏管理' },
-      ],
-    },
-    {
-      key: 'class-room', icon: <TeamOutlined />, label: '班级与机房',
-      children: [
-        { key: 'class', label: '班级管理' },
-        { key: 'help-settings', label: '举手设置' },
-        { key: 'help-stats', label: '举手统计' },
-        { key: 'help-mastery', label: '掌握情况' },
-        { key: 'classroom-layout', label: '机房管理' },
-      ],
-    },
-    { key: 'manual', icon: <QuestionCircleOutlined />, label: '平台手册' },
-  ];
-
-  const handleMenuClick = (key) => {
-    setSelectedKey(key);
+  const go = (key, nextSub) => {
+    setLocation({ key, sub: nextSub });
     const newUrl = new URL(window.location);
     newUrl.searchParams.set('tab', key);
+    if (nextSub) newUrl.searchParams.set('sub', nextSub);
+    else newUrl.searchParams.delete('sub');
     window.history.pushState({}, '', newUrl);
   };
+  const handleMenuClick = key => go(key);
+  const handleSubChange = nextSub => go(selectedKey, nextSub);
 
   const handleResize = () => {
     setCollapsed(window.innerWidth < 768);
@@ -208,10 +210,8 @@ const TeacherDashboard = () => {
         return <ClassManagement />;
       case 'assignment':
         return <AssignmentReview />;
-      case 'pending-reviews':
-        return <PendingReviews />;
-      case 'review-history':
-        return <ReviewHistory />;
+      case 'ai-review':
+        return <ReviewManagement tab={sub} onTabChange={handleSubChange} />;
       case 'typing-text':
         return <TypingTextManagement />;
       case 'typing-score':
@@ -249,10 +249,8 @@ const TeacherDashboard = () => {
         return <AiToolManagement />;
       case 'ai-usage':
         return <AiUsagePage />;
-      case 'help-settings':
-        return <HelpSettings />;
-      case 'help-stats':
-        return <HelpStats />;
+      case 'help':
+        return <HelpPage tab={sub} onTabChange={handleSubChange} />;
       case 'help-mastery':
         return <HelpMastery />;
       case 'manual':
@@ -289,10 +287,11 @@ const TeacherDashboard = () => {
           <Menu
             mode="inline"
             selectedKeys={[selectedKey]}
+            defaultOpenKeys={PARENT_OF[selectedKey] ? [PARENT_OF[selectedKey]] : []}
             style={{
               borderRight: 0
             }}
-            items={menuItems.filter(item => item.key !== 'ai-teaching' || ragEnabled)}
+            items={menuItems}
             onClick={({ key }) => handleMenuClick(key)}
           />
         </Sider>

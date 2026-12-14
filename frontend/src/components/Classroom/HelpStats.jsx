@@ -48,7 +48,7 @@ function ChartCard({ title, data, x, y, height = 220 }) {
   );
 }
 
-/** 教师端“举手统计”：按班级和时间段查看举手、派单、积分情况，用来调整举手参数 */
+/** 教师端“举手 → 统计”：按班级和时间段查看举手、派单、积分情况，用来调整举手参数 */
 const HelpStats = () => {
   const [classes, setClasses] = useState([]);
   const [classId, setClassId] = useState(null);
@@ -99,7 +99,6 @@ const HelpStats = () => {
 
   return (
     <Card
-      title="举手统计"
       extra={(
         <Space wrap>
           <Select

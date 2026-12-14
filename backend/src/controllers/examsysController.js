@@ -7,7 +7,7 @@
  * 学生在考试系统里评分（评分预览或交卷）的成绩也随 /sync 发来，平台据此判断谁做完了（可以帮别人）、
  * 帮忙的积分是否发放（求助者举手后分数提高了才发）。
  *
- * 认证：请求头 X-Exam-Key（教师在平台“举手设置 → 考试系统联动”生成），只能操作这位教师任教、正在上课的班级。
+ * 认证：请求头 X-Exam-Key（管理员在“系统设置 → 考试系统联动”为每位教师生成），只能操作这位教师任教、正在上课的班级。
  *
  *   GET  /api/examsys/ping   检查密钥，返回教师姓名和正在上课的班级
  *   POST /api/examsys/sync   { session: { key, title, maxScore, previewOnly? }, clients: [...], scores: [...], actions: [...] }
@@ -43,47 +43,86 @@ const fail = (res, status, message) => res.status(status).json({ success: false,
 const cleanText = text => String(text || '').replace(/\s+/g, ' ').trim();
 const hashKey = key => crypto.createHash('sha256').update(String(key)).digest('hex');
 
-// ===== 密钥（教师在平台上管理） =====
+// ===== 密钥（管理员在后台为每位教师管理） =====
 const teacherOnly = (req, res) => {
   if (['teacher', 'admin'].includes(req.user.role)) return true;
   fail(res, 403, '只有教师可以操作');
   return false;
 };
 const teacherIdOf = req => str(req.user._id || req.user.id);
+const isAdmin = (req, res) => {
+  if (req.user?.role === 'admin') return true;
+  fail(res, 403, '需要管理员权限');
+  return false;
+};
 
-exports.keyInfo = async (req, res) => {
+/** 每位教师最近 30 秒内正在同步的考试（没有时不出现） */
+async function activeSessions(teacherIds) {
+  const recent = await ExamPractice.find({ teacher: { $in: teacherIds }, lastSyncAt: { $gte: new Date(Date.now() - 30e3) } })
+    .sort({ lastSyncAt: -1 }).populate('class', 'type grade name title').lean();
+  const map = new Map();
+  for (const p of recent) {
+    const tid = str(p.teacher);
+    if (map.has(tid)) continue;
+    map.set(tid, {
+      title: p.title,
+      className: p.class ? classLabel(p.class) : '',
+      lastSyncAt: p.lastSyncAt,
+      matchedCount: (p.links || []).filter(l => l.student).length,
+      totalCount: (p.links || []).length
+    });
+  }
+  return map;
+}
+
+/** 管理员：列出所有教师（含管理员）的密钥情况 */
+exports.adminKeys = async (req, res) => {
   try {
-    if (!teacherOnly(req, res)) return;
-    const tid = teacherIdOf(req);
-    const [link, recent] = await Promise.all([
-      ExamLink.findOne({ teacher: tid }).lean(),
-      ExamPractice.findOne({ teacher: tid, lastSyncAt: { $gte: new Date(Date.now() - 30e3) } })
-        .sort({ lastSyncAt: -1 }).populate('class', 'type grade name title').lean()
+    if (!isAdmin(req, res)) return;
+    const [users, links] = await Promise.all([
+      User.find({ role: { $in: ['teacher', 'admin'] } }).select('name username role isActive').sort({ role: -1, username: 1 }).lean(),
+      ExamLink.find({}).select('teacher keyTail lastUsedAt').lean()
     ]);
-    const activeSession = recent ? {
-      title: recent.title,
-      className: recent.class ? classLabel(recent.class) : '',
-      lastSyncAt: recent.lastSyncAt,
-      matchedCount: (recent.links || []).filter(l => l.student).length,
-      totalCount: (recent.links || []).length
-    } : null;
-    res.json({ success: true, exists: !!link, keyTail: link?.keyTail || '', lastUsedAt: link?.lastUsedAt || null, activeSession });
+    const linkOf = new Map(links.map(l => [str(l.teacher), l]));
+    const sessions = await activeSessions(links.map(l => l.teacher));
+    res.json({
+      success: true,
+      teachers: users.map(u => {
+        const link = linkOf.get(str(u._id));
+        return {
+          _id: str(u._id),
+          name: u.name,
+          username: u.username,
+          role: u.role,
+          isActive: u.isActive !== false,
+          exists: !!link,
+          keyTail: link?.keyTail || '',
+          lastUsedAt: link?.lastUsedAt || null,
+          activeSession: sessions.get(str(u._id)) || null
+        };
+      })
+    });
   } catch (error) {
     logger.error('获取考试系统密钥失败', { error: error.message });
     fail(res, 500, '获取失败');
   }
 };
 
-/** 生成（或重新生成）密钥：只在这一次返回明文，旧密钥立即失效 */
-exports.createKey = async (req, res) => {
+/** 管理员：为教师生成（或重新生成）密钥，只在这一次返回明文，旧密钥立即失效 */
+exports.adminCreateKey = async (req, res) => {
   try {
-    if (!teacherOnly(req, res)) return;
+    if (!isAdmin(req, res)) return;
+    const { teacherId } = req.params;
+    if (!mongoose.isValidObjectId(teacherId)) return fail(res, 400, '教师不存在');
+    const teacher = await User.findById(teacherId).select('role').lean();
+    if (!teacher || !['teacher', 'admin'].includes(teacher.role)) return fail(res, 404, '教师不存在');
     const key = `icx_${crypto.randomBytes(24).toString('base64url')}`;
     await ExamLink.findOneAndUpdate(
-      { teacher: teacherIdOf(req) },
+      { teacher: teacherId },
       { $set: { keyHash: hashKey(key), keyTail: key.slice(-4), lastUsedAt: null } },
       { upsert: true }
     );
+    logger.info('管理员生成考试系统密钥', { admin: teacherIdOf(req), teacher: teacherId });
     res.json({ success: true, key, keyTail: key.slice(-4) });
   } catch (error) {
     logger.error('生成考试系统密钥失败', { error: error.message });
@@ -91,10 +130,13 @@ exports.createKey = async (req, res) => {
   }
 };
 
-exports.deleteKey = async (req, res) => {
+exports.adminDeleteKey = async (req, res) => {
   try {
-    if (!teacherOnly(req, res)) return;
-    await ExamLink.deleteOne({ teacher: teacherIdOf(req) });
+    if (!isAdmin(req, res)) return;
+    const { teacherId } = req.params;
+    if (!mongoose.isValidObjectId(teacherId)) return fail(res, 400, '教师不存在');
+    await ExamLink.deleteOne({ teacher: teacherId });
+    logger.info('管理员删除考试系统密钥', { admin: teacherIdOf(req), teacher: teacherId });
     res.json({ success: true });
   } catch (error) {
     logger.error('删除考试系统密钥失败', { error: error.message });
@@ -109,7 +151,7 @@ exports.keyAuth = async (req, res, next) => {
     const key = String(req.get('x-exam-key') || '').trim();
     if (!key) return fail(res, 401, '缺少密钥');
     const link = await ExamLink.findOne({ keyHash: hashKey(key) }).lean();
-    if (!link) return fail(res, 401, '密钥无效，请在平台“举手设置”里重新生成');
+    if (!link) return fail(res, 401, '密钥无效，请管理员在平台“系统设置”里重新生成');
     const teacher = await User.findById(link.teacher).select('name role isActive').lean();
     if (!teacher || !['teacher', 'admin'].includes(teacher.role) || teacher.isActive === false) return fail(res, 401, '密钥对应的教师账号不可用');
     req.examTeacher = { _id: str(teacher._id), id: str(teacher._id), role: teacher.role, name: teacher.name };

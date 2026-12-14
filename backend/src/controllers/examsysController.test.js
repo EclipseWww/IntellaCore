@@ -53,3 +53,21 @@ test('matchStudent matches by manual binding, unique name, username, and IP fall
   assert.equal(miss.matchBy, null);
   ipCache.delete('c1');
 });
+
+test('考试系统密钥只有管理员可以查看、生成和删除', async () => {
+  const res = () => {
+    const r = { statusCode: 200, body: null };
+    r.status = code => { r.statusCode = code; return r; };
+    r.json = body => { r.body = body; return r; };
+    return r;
+  };
+  for (const handler of [examsys.adminKeys, examsys.adminCreateKey, examsys.adminDeleteKey]) {
+    const r = res();
+    await handler({ user: { _id: 't1', role: 'teacher' }, params: { teacherId: 't1' } }, r);
+    assert.equal(r.statusCode, 403);
+    assert.equal(r.body.success, false);
+  }
+  const bad = res();
+  await examsys.adminCreateKey({ user: { _id: 'a1', role: 'admin' }, params: { teacherId: 'not-an-id' } }, bad);
+  assert.equal(bad.statusCode, 400);
+});

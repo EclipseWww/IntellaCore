@@ -12,9 +12,6 @@ router.get('/tags', help.tags);
 router.get('/mastery/me', help.myMastery);
 router.post('/', help.create);
 
-router.get('/exam-key', examsys.keyInfo);
-router.post('/exam-key', examsys.createKey);
-router.delete('/exam-key', examsys.deleteKey);
 router.get('/exam-papers', examsys.teacherPapers);
 router.get('/exam-activity/:lessonId/:activityId', examsys.activityStatus);
 router.post('/exam-activity/:lessonId/:activityId/launch', examsys.launch);

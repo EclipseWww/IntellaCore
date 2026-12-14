@@ -300,9 +300,10 @@ export const helpAPI = {
   examActivity: async (lessonId, activityId) => (await api.get(`/help/exam-activity/${lessonId}/${activityId}`)).data,
   examLaunch: async (lessonId, activityId) => (await api.post(`/help/exam-activity/${lessonId}/${activityId}/launch`)).data,
   examReview: async (lessonId, activityId) => (await api.get(`/help/exam-activity/${lessonId}/${activityId}/review`)).data,
-  examKey: async () => (await api.get('/help/exam-key')).data,
-  createExamKey: async () => (await api.post('/help/exam-key')).data,
-  deleteExamKey: async () => (await api.delete('/help/exam-key')).data,
+  // 考试系统联动密钥（管理员为每位教师管理）
+  examKeys: async () => (await api.get('/admin/exam-keys')).data,
+  createExamKey: async (teacherId) => (await api.post(`/admin/exam-keys/${teacherId}`)).data,
+  deleteExamKey: async (teacherId) => (await api.delete(`/admin/exam-keys/${teacherId}`)).data,
   batchSettings: async (classIds, settings) => (await api.put('/help/settings', { classIds, settings })).data,
   batchDone: async (classId, ids) => (await api.post(`/help/class/${classId}/batch-done`, { ids })).data,
   take: async (id) => (await api.post(`/help/${id}/take`)).data,
