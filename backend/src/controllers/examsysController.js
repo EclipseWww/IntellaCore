@@ -166,13 +166,28 @@ exports.keyAuth = async (req, res, next) => {
 const LIVE = { isInClass: true, status: { $ne: 'archived' } };
 const LIVE_FIELDS = 'type grade name title teacher coTeachers selectedClassroomLayout';
 /**
- * 密钥可以联动的正在上课的班级：选了这个机房的班级；
- * 一个都没有时（班级没在座位表里选机房）返回全校正在上课的班级，fallback 为 true，要按姓名对上才用。
+ * 密钥可以联动的正在上课的班级，按顺序找：
+ *   room     在座位表里选了这个机房的班级
+ *   unbound  没有选机房的班级（只有一个时直接用，多个时按考生姓名对）
+ *   names    都没有时，选了其他机房的班级（考生姓名要对上一半以上才用，防止记到别的机房的班上）
  */
 async function liveClasses(link) {
-  const inRoom = await Class.find({ ...LIVE, selectedClassroomLayout: link.room }).select(LIVE_FIELDS).lean();
-  if (inRoom.length) return { classes: inRoom, fallback: false };
-  return { classes: await Class.find(LIVE).select(LIVE_FIELDS).lean(), fallback: true };
+  const all = await Class.find(LIVE).select(LIVE_FIELDS).lean();
+  const inRoom = all.filter(c => sameId(c.selectedClassroomLayout, link.room));
+  if (inRoom.length) return { classes: inRoom, mode: 'room' };
+  const unbound = all.filter(c => !c.selectedClassroomLayout);
+  if (unbound.length) return { classes: unbound, mode: 'unbound' };
+  return { classes: all, mode: 'names' };
+}
+
+/** 找不到班级时告诉考试系统原因 */
+async function noClassMessage(mode, classes) {
+  if (!classes.length) return '平台上没有正在上课的班级';
+  if (mode === 'unbound') return `没有正在上课的班级对上考生姓名（${classes.length} 个班在上课，考生登录后自动确定）`;
+  const rooms = await ClassroomLayout.find({ _id: { $in: classes.map(c => c.selectedClassroomLayout) } }).select('name').lean();
+  const roomName = new Map(rooms.map(r => [str(r._id), r.name]));
+  const list = classes.slice(0, 3).map(c => `${classLabel(c)}（${roomName.get(str(c.selectedClassroomLayout)) || '其他机房'}）`).join('、');
+  return `本机房没有正在上课的班级，正在上课的：${list}；请在座位表里选本机房`;
 }
 
 /** 密钥能否操作这个班（手动关联账号） */
@@ -186,13 +201,14 @@ const classLabel = c => (c.type === 'elective' || c.title ? (c.title || '教学�
 exports.ping = async (req, res) => {
   try {
     const link = req.examLink;
-    const { classes, fallback } = await liveClasses(link);
-    const shown = fallback ? [] : classes;
+    const { classes, mode } = await liveClasses(link);
+    const shown = mode === 'names' ? [] : classes;
     res.json({
       success: true,
       room: link.roomName,
       classes: shown.map(classLabel),
-      classDetails: shown.map(c => ({ id: str(c._id), name: classLabel(c) }))
+      classDetails: shown.map(c => ({ id: str(c._id), name: classLabel(c) })),
+      message: shown.length ? '' : await noClassMessage(mode, classes)
     });
   } catch (error) {
     logger.error('考试系统检查连接失败', { error: error.message });
@@ -282,14 +298,17 @@ async function matchStudent(identity, classId, students, bindings = new Map()) {
   return { uid: null, matchBy: null, identityKey };
 }
 
-/** 正在上课的班级里，选名单和考试系统学生姓名重合最多的一个（不是本机房的班级时，至少要对上一个人） */
+/**
+ * 选本场考试对应的班级：名单和考生姓名重合最多的一个。
+ * @returns {{ cls, message }} 找不到时 cls 为 null，message 是原因
+ */
 async function pickClass(link, clients) {
-  const { classes, fallback } = await liveClasses(link);
-  if (!classes.length) return null;
-  if (classes.length === 1 && !fallback) return classes[0];
+  const { classes, mode } = await liveClasses(link);
+  if (!classes.length) return { cls: null, message: await noClassMessage(mode, classes) };
+  if (classes.length === 1 && mode !== 'names') return { cls: classes[0], message: '' };
   const names = new Set(clients.map(c => normName(c.name)).filter(Boolean));
   let best = classes[0];
-  let bestCount = -1;
+  let bestCount = 0;
   for (const c of classes) {
     const students = await dispatch.rosterOf(c._id);
     const count = [...students.values()].filter(s => names.has(normName(s.name))).length;
@@ -298,7 +317,9 @@ async function pickClass(link, clients) {
       bestCount = count;
     }
   }
-  return fallback && bestCount <= 0 ? null : best;
+  const need = mode === 'room' ? 0 : mode === 'unbound' ? 1 : Math.max(1, Math.ceil(names.size / 2));
+  if (bestCount < need) return { cls: null, message: await noClassMessage(mode, classes) };
+  return { cls: best, message: '' };
 }
 
 // 每场练习对应的记录（减少写库：快照变化或超过 15 秒才写入）
@@ -527,15 +548,15 @@ exports.sync = async (req, res) => {
     const scores = previewOnly ? [] : (Array.isArray(body.scores) ? body.scores : []).slice(0, 200);
     const actions = previewOnly ? [] : (Array.isArray(body.actions) ? body.actions : []).slice(0, 200);
 
-    const target = await pickClass(req.examLink, [...clients, ...scores, ...actions]);
+    const { cls: target, message: noClass } = await pickClass(req.examLink, [...clients, ...scores, ...actions]);
     if (!target) {
       return res.json({
         success: true,
         classId: null,
-        message: '平台上没有正在上课的班级',
+        message: noClass,
         states: {},
         roster: [],
-        results: actions.map(a => ({ seq: a.seq, ok: false, message: '平台上没有正在上课的班级' }))
+        results: actions.map(a => ({ seq: a.seq, ok: false, message: noClass }))
       });
     }
     const classId = str(target._id);

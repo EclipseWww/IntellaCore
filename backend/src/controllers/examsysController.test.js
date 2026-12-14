@@ -101,35 +101,57 @@ test('机房密钥：认证得到机房，不需要教师', async () => {
   });
 });
 
-test('机房密钥：只用选了这个机房、正在上课的班级，哪位老师的都可以', async () => {
-  const { liveClasses, canUseClass } = examsys._test;
+test('机房密钥：先用选了这个机房、正在上课的班级，哪位老师的都可以', async () => {
+  const { liveClasses, pickClass, canUseClass } = examsys._test;
   const link = { _id: 'L1', room: ROOM };
-  let query;
-  await withStubs([[ClassModel, 'find', q => { query = q; return chain([{ _id: 'c1', teacher: 't9', selectedClassroomLayout: ROOM }]); }]], async () => {
-    const { classes, fallback } = await liveClasses(link);
-    assert.equal(fallback, false);
-    assert.equal(classes.length, 1);
-    assert.equal(query.selectedClassroomLayout, ROOM);
-    assert.equal(query.isInClass, true);
+  const live = [
+    { _id: 'c1', teacher: 't9', selectedClassroomLayout: ROOM },
+    { _id: 'c2', teacher: 't2', selectedClassroomLayout: OTHER_ROOM },
+    { _id: 'c3', teacher: 't3' }
+  ];
+  await withStubs([[ClassModel, 'find', () => chain(live)]], async () => {
+    const { classes, mode } = await liveClasses(link);
+    assert.equal(mode, 'room');
+    assert.deepEqual(classes.map(c => c._id), ['c1']);
+    // 还没有考生登录也能确定班级
+    assert.equal((await pickClass(link, [])).cls._id, 'c1');
   });
   assert.equal(canUseClass(link, { selectedClassroomLayout: ROOM, isInClass: false }), true);
   assert.equal(canUseClass(link, { selectedClassroomLayout: OTHER_ROOM, isInClass: false }), false);
 });
 
-test('机房密钥：本机房没有正在上课的班级时，在全校上课的班级里按姓名找，对不上就不联动', async () => {
+test('机房密钥：没有班级选这个机房时，用没选机房的班级（只有一个时直接用）', async () => {
   const { pickClass } = examsys._test;
   const link = { _id: 'L1', room: ROOM };
-  const others = [{ _id: 'c2', teacher: 't2' }, { _id: 'c3', teacher: 't3' }];
-  const rosters = { c2: new Map([['u1', { name: '张三' }]]), c3: new Map([['u2', { name: '李四' }]]) };
+  const live = [{ _id: 'c2', teacher: 't2', selectedClassroomLayout: OTHER_ROOM }, { _id: 'c3', teacher: 't3' }];
+  const rosters = { c3: new Map([['u2', { name: '李四' }]]), c4: new Map([['u3', { name: '王五' }]]) };
   await withStubs([
-    [ClassModel, 'find', q => chain(q.selectedClassroomLayout ? [] : others)],
+    [ClassModel, 'find', () => chain(live)],
+    [dispatchSvc, 'rosterOf', async id => rosters[id] || new Map()]
+  ], async () => {
+    assert.equal((await pickClass(link, [])).cls._id, 'c3');
+    // 两个没选机房的班在上课：按考生姓名对，对不上时说明原因
+    live.push({ _id: 'c4', teacher: 't4' });
+    assert.equal((await pickClass(link, [{ name: '王 五' }])).cls._id, 'c4');
+    const miss = await pickClass(link, []);
+    assert.equal(miss.cls, null);
+    assert.match(miss.message, /没有正在上课的班级对上考生姓名/);
+  });
+});
+
+test('机房密钥：上课的班级都选了其他机房时，考生姓名对上一半以上才用，否则提示改选机房', async () => {
+  const { pickClass } = examsys._test;
+  const link = { _id: 'L1', room: ROOM };
+  const live = [{ _id: 'c2', teacher: 't2', grade: 2024, name: 1, selectedClassroomLayout: OTHER_ROOM }];
+  const rosters = { c2: new Map([['u1', { name: '张三' }], ['u2', { name: '李四' }]]) };
+  await withStubs([
+    [ClassModel, 'find', () => chain(live)],
+    [RoomModel, 'find', () => chain([{ _id: OTHER_ROOM, name: '二号机房' }])],
     [dispatchSvc, 'rosterOf', async id => rosters[id]]
   ], async () => {
-    assert.equal((await pickClass(link, [{ name: '李 四' }]))._id, 'c3');
-    assert.equal(await pickClass(link, [{ name: '王五' }]), null);
-    // 全校只有一个班在上课也要对上姓名
-    rosters.c2 = new Map([['u1', { name: '张三' }]]);
-    others.splice(1);
-    assert.equal(await pickClass(link, [{ name: '王五' }]), null);
+    assert.equal((await pickClass(link, [{ name: '张三' }, { name: '李四' }, { name: '王五' }])).cls._id, 'c2');
+    const miss = await pickClass(link, [{ name: '张三' }, { name: '王五' }, { name: '赵六' }]);
+    assert.equal(miss.cls, null);
+    assert.match(miss.message, /本机房没有正在上课的班级.*2024级1班（二号机房）/);
   });
 });
