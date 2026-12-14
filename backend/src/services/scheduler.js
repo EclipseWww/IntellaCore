@@ -7,6 +7,7 @@ const archiver = require('archiver');
 const mongoose = require('mongoose');
 const { ObjectId } = mongoose.Types;
 const { getTimezone } = require('./scheduleLogic');
+const { BACKUP_MODELS } = require('./backupManifest');
 
 // 备份目录
 const BACKUP_DIR = path.join(__dirname, '../../backups');
@@ -163,52 +164,9 @@ async function createBackup() {
 
     // 添加数据库备份
     // 导出各个集合的数据
-    const User = require('../models/User');
-    const Course = require('../models/Course');
-    const CourseUnit = require('../models/CourseUnit');
-    const Lesson = require('../models/Lesson');
-    const Quiz = require('../models/Quiz');
-    const ClassModel = require('../models/Class');
-    const AssignmentSubmission = require('../models/AssignmentSubmission');
-    const Chat = require('../models/Chat');
-    const ClassroomLayout = require('../models/ClassroomLayout');
-    const Message = require('../models/Message');
-    const Question = require('../models/Question');
-    const QuizAnalytics = require('../models/QuizAnalytics');
-    const QuizSubmission = require('../models/QuizSubmission');
-    const Setting = require('../models/Setting');
-    const TypingRecord = require('../models/TypingRecord');
-    const TypingText = require('../models/TypingText');
-    const Achievement = require('../models/Achievement');
-    const Progress = require('../models/Progress');
-    const { PointShopItem, RedemptionRecord } = require('../models/PointShop');
-    const { Crowdfunding, CrowdfundingContribution } = require('../models/Crowdfunding');
 
     // 定义要备份的模型和文件名
-    const modelsToBackup = [
-      { model: User, fileName: 'users.json' },
-      { model: Course, fileName: 'courses.json' },
-      { model: CourseUnit, fileName: 'courseUnits.json' },
-      { model: Lesson, fileName: 'lessons.json' },
-      { model: Quiz, fileName: 'quizzes.json' },
-      { model: ClassModel, fileName: 'classes.json' },
-      { model: AssignmentSubmission, fileName: 'assignmentsubmissions.json' },
-      { model: Chat, fileName: 'chats.json' },
-      { model: ClassroomLayout, fileName: 'classroomLayouts.json' },
-      { model: Message, fileName: 'messages.json' },
-      { model: Question, fileName: 'questions.json' },
-      { model: QuizAnalytics, fileName: 'quizAnalytics.json' },
-      { model: QuizSubmission, fileName: 'quizSubmissions.json' },
-      { model: Setting, fileName: 'settings.json' },
-      { model: TypingRecord, fileName: 'typingRecords.json' },
-      { model: TypingText, fileName: 'typingTexts.json' },
-      { model: Achievement, fileName: 'achievements.json' },
-      { model: Progress, fileName: 'progress.json' },
-      { model: PointShopItem, fileName: 'pointShopItems.json' },
-      { model: RedemptionRecord, fileName: 'redemptionRecords.json' },
-      { model: Crowdfunding, fileName: 'crowdfunding.json' },
-      { model: CrowdfundingContribution, fileName: 'crowdfundingContributions.json' }
-    ];
+    const modelsToBackup = BACKUP_MODELS;
     
     // 获取并添加所有模型数据到归档
     for (const { model, fileName } of modelsToBackup) {
