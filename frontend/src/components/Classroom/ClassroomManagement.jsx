@@ -5,6 +5,7 @@ import { inTz } from '../../utils/scheduleTime';
 import SeatingChart from './SeatingChart';
 import RandomPickModal from './RandomPickModal';
 import RandomGroupModal from './RandomGroupModal';
+import ClassTimerButton from './ClassTimerButton';
 import { useGroups, groupBySeatMap } from './randomGroups';
 import { usePickedIds, onlineStudents, studentKey } from './randomPick';
 import SubmissionStatusDrawer from './SubmissionStatusDrawer';
@@ -987,6 +988,7 @@ const ClassroomManagement = () => {
               分组
             </Button>
           </Tooltip>
+          <ClassTimerButton classId={selectedClass} />
           {(help.data?.settings?.enabled || help.data?.active?.length > 0) && (
             <Badge count={help.data?.active?.length || 0} offset={[-5, 5]}>
               <Button
