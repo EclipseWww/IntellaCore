@@ -70,3 +70,62 @@ test('groupsToText 生成复制文本', () => {
     .toBe('第1组：张三、李四\n第2组：王五');
   expect(groupsToText([])).toBe('');
 });
+
+describe('分组结果存储', () => {
+  const React = require('react');
+  const { act } = React;
+  const { createRoot } = require('react-dom/client');
+  // 简易 renderHook：用 createRoot 挂一个只调用 hook 的组件
+  const renderHook = (hook, { initialProps } = {}) => {
+    const result = { current: null };
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const Probe = (props) => { result.current = hook(props); return null; };
+    const rerender = (props) => act(() => root.render(React.createElement(Probe, props)));
+    rerender(initialProps);
+    return { result, rerender, unmount: () => act(() => root.unmount()) };
+  };
+  beforeAll(() => { global.IS_REACT_ACT_ENVIRONMENT = true; });
+  const { loadGroupIds, saveGroupIds, groupsStorageKey, restoreGroups, useGroups } = require('./randomGroups');
+  const { todayKey } = require('./randomPick');
+  beforeEach(() => window.localStorage.clear());
+
+  test('按班级和日期保存，换班或换天为空', () => {
+    saveGroupIds('c1', [['a', 'b'], ['c']], '2026-12-14');
+    expect(loadGroupIds('c1', '2026-12-14')).toEqual([['a', 'b'], ['c']]);
+    expect(loadGroupIds('c2', '2026-12-14')).toEqual([]);
+    expect(loadGroupIds('c1', '2026-12-15')).toEqual([]);
+  });
+
+  test('写入当天记录时清掉往日记录；存储损坏返回空', () => {
+    saveGroupIds('c1', [['a']], '2026-12-13');
+    saveGroupIds('c1', [['b']], '2026-12-14');
+    expect(window.localStorage.getItem(groupsStorageKey('c1', '2026-12-13'))).toBeNull();
+    window.localStorage.setItem(groupsStorageKey('c1', '2026-12-14'), '{bad');
+    expect(loadGroupIds('c1', '2026-12-14')).toEqual([]);
+  });
+
+  test('还原时丢弃已不存在的学生和空组', () => {
+    const list = [mk('a', 'A1'), mk('b', 'B1')];
+    const groups = restoreGroups([['a', 'x'], ['y'], ['b']], list);
+    expect(groups.map(g => g.map(s => s._id))).toEqual([['a'], ['b']]);
+  });
+
+  test('useGroups 只存 id，刷新后按当前名单还原，换班为空', () => {
+    const list = [mk('a', 'A1'), mk('b', 'B1'), mk('c', 'C1')];
+    const { result, unmount } = renderHook(({ cls }) => useGroups(cls, list), { initialProps: { cls: 'c1' } });
+    act(() => result.current.setGroups([[list[0], list[1]], [list[2]]]));
+    expect(JSON.parse(window.localStorage.getItem(groupsStorageKey('c1', todayKey())))).toEqual([['a', 'b'], ['c']]);
+    unmount();
+
+    const fewer = [list[0], list[2]];
+    const again = renderHook(({ cls, students }) => useGroups(cls, students), { initialProps: { cls: 'c1', students: fewer } });
+    expect(again.result.current.groups.map(g => g.map(s => s._id))).toEqual([['a'], ['c']]);
+    again.rerender({ cls: 'c2', students: fewer });
+    expect(again.result.current.groups).toEqual([]);
+    again.rerender({ cls: 'c1', students: fewer });
+    act(() => again.result.current.clearGroups());
+    expect(again.result.current.groups).toEqual([]);
+    expect(window.localStorage.getItem(groupsStorageKey('c1', todayKey()))).toBeNull();
+  });
+});

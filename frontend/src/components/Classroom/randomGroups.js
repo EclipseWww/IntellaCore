@@ -1,4 +1,5 @@
-import { onlineStudents } from './randomPick';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onlineStudents, studentKey, todayKey } from './randomPick';
 
 // 课堂随机分组：把今天在线的学生分成若干组。
 
@@ -74,3 +75,82 @@ export const groupsToText = (groups) =>
   (Array.isArray(groups) ? groups : [])
     .map((g, i) => `第${i + 1}组：${(g || []).map(s => s?.name || '').join('、')}`)
     .join('\n');
+
+// ───── 分组结果：按“班级 + 当天日期”存 localStorage，只存学生 id ─────
+const STORAGE_PREFIX = 'random-groups:';
+
+export const groupsStorageKey = (classId, day = todayKey()) => `${STORAGE_PREFIX}${classId}:${day}`;
+
+// 学生对象分组 → id 分组
+export const groupsToIds = (groups) =>
+  (Array.isArray(groups) ? groups : [])
+    .map(g => (Array.isArray(g) ? g.map(studentKey).filter(Boolean) : []))
+    .filter(g => g.length > 0);
+
+// id 分组 → 按当前名单还原；已不存在的学生丢弃，空组去掉
+export function restoreGroups(idGroups, students) {
+  const byId = new Map((Array.isArray(students) ? students : []).map(s => [studentKey(s), s]));
+  return (Array.isArray(idGroups) ? idGroups : [])
+    .map(g => (Array.isArray(g) ? g.map(id => byId.get(String(id))).filter(Boolean) : []))
+    .filter(g => g.length > 0);
+}
+
+export function loadGroupIds(classId, day = todayKey()) {
+  if (!classId) return [];
+  try {
+    const raw = window.localStorage.getItem(groupsStorageKey(classId, day));
+    const data = raw ? JSON.parse(raw) : [];
+    return Array.isArray(data)
+      ? data.filter(Array.isArray).map(g => g.map(String)).filter(g => g.length > 0)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveGroupIds(classId, idGroups, day = todayKey()) {
+  if (!classId) return;
+  try {
+    const key = groupsStorageKey(classId, day);
+    const ls = window.localStorage;
+    // 顺带清掉往日的记录
+    for (let i = ls.length - 1; i >= 0; i -= 1) {
+      const k = ls.key(i);
+      if (k && k.startsWith(STORAGE_PREFIX) && !k.endsWith(`:${day}`)) ls.removeItem(k);
+    }
+    if (idGroups.length) ls.setItem(key, JSON.stringify(idGroups));
+    else ls.removeItem(key);
+  } catch {
+    // 存储不可用时只保留在内存里
+  }
+}
+
+// 当前班级今天的分组结果；读写失败时退回内存
+export function useGroups(classId, students) {
+  const [state, setState] = useState(() => ({ classId, day: todayKey(), ids: loadGroupIds(classId) }));
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  useEffect(() => {
+    const day = todayKey();
+    if (stateRef.current.classId !== classId || stateRef.current.day !== day) {
+      setState({ classId, day, ids: loadGroupIds(classId, day) });
+    }
+  }, [classId]);
+
+  const setGroups = useCallback((groups) => {
+    const day = todayKey();
+    const ids = groupsToIds(groups);
+    saveGroupIds(classId, ids, day);
+    const next = { classId, day, ids };
+    stateRef.current = next;
+    setState(next);
+  }, [classId]);
+
+  const clearGroups = useCallback(() => setGroups([]), [setGroups]);
+
+  // 过了零点仍停留在页面上：取用时按当天重新判断
+  const ids = state.classId === classId && state.day === todayKey() ? state.ids : [];
+  const groups = useMemo(() => restoreGroups(ids, students), [ids, students]);
+  return { groups, setGroups, clearGroups };
+}
