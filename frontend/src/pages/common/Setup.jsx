@@ -33,13 +33,13 @@ export default function Setup() {
     } finally { setSubmitting(false); }
   };
 
-  if (createdUsername) return <div style={frame}><Card style={{ width: '100%', maxWidth: 520, borderRadius: 16 }}>
+  if (createdUsername) return <div className="setup-page" style={frame}><Card className="setup-card" style={{ width: '100%', maxWidth: 520, borderRadius: 16 }}>
     <Result status="success" title="设置完成" subTitle={`管理员账号：${createdUsername}。现在可以登录，创建教师账号并导入学生。`}
       extra={<Button type="primary" size="large" onClick={() => navigate('/login', { replace: true })}>进入登录页面</Button>} />
   </Card></div>;
   if (!loading && status?.initialized) return <Navigate to="/login" replace />;
 
-  return <div style={frame}><Card style={{ width: '100%', maxWidth: 520, borderRadius: 16 }}>
+  return <div className="setup-page" style={frame}><Card className="setup-card" style={{ width: '100%', maxWidth: 520, borderRadius: 16 }}>
     <SafetyCertificateOutlined style={{ fontSize: 36, color: 'var(--lg-4158d0, #4158d0)' }} />
     <Title level={2} style={{ marginTop: 16 }}>欢迎使用 AI 辅助教育平台</Title>
     <Paragraph type="secondary">首次使用，请设置管理员账号。完成后，你可以在后台创建教师账号，由教师或管理员批量导入学生。</Paragraph>

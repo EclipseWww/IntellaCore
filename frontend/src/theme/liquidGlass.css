@@ -437,8 +437,62 @@
 [data-skin="liquid-glass"] .room-modal .ant-modal-header { background: transparent; }
 [data-skin="liquid-glass"] .room-modal .ant-modal-title { color: var(--lg-ink); font-weight: 600; }
 
-/* ===== 页面不可用（components/shared/PageUnavailable）；首次设置页（pages/common/Setup.jsx）的背景用 var(--lg-wallpaper, 原色) ===== */
+/* ===== 系统页面：首次打开（public/index.html 的启动画面）、页面加载中（components/shared/DeferredLoading）、
+   页面找不到或加载失败（components/shared/PageUnavailable）、首次设置（pages/common/Setup.jsx） =====
+   背景层是彩色背景；提示卡片和表单是内容层：不透明白色面板，不加模糊；只有主按钮用主色。 */
+/* 整站底色：页面自己没有铺背景时（如懒加载的 300ms 空白）也是彩色背景，不闪成灰白。
+   铺在 <html> 上（和 index.html 的启动画面一致），最外层的 Layout 透明 */
+html[data-skin="liquid-glass"] { background: var(--lg-wallpaper); background-attachment: fixed; }
+[data-skin="liquid-glass"] .layout.ant-layout { background: transparent; }
+
+[data-skin="liquid-glass"] .page-loading { background: var(--lg-wallpaper); background-attachment: fixed; }
+[data-skin="liquid-glass"] .page-loading-card {
+  background: #fff; border: 0; border-radius: 22px;
+  box-shadow: 0 0 0 1px rgba(47, 122, 98, .1), 0 18px 44px rgba(31, 66, 52, .12);
+}
+[data-skin="liquid-glass"] .page-loading-icon { background: #eef6f2; }
+[data-skin="liquid-glass"] .page-loading-title { color: var(--lg-ink); }
+
 [data-skin="liquid-glass"] .page-unavailable { background: var(--lg-wallpaper); background-attachment: fixed; }
+[data-skin="liquid-glass"] .page-unavailable-card {
+  box-sizing: border-box; padding: 40px 32px 32px; border-radius: 22px; background: #fff;
+  box-shadow: 0 0 0 1px rgba(47, 122, 98, .1), 0 18px 44px rgba(31, 66, 52, .12);
+}
+[data-skin="liquid-glass"] .page-unavailable-label,
+[data-skin="liquid-glass"] .page-unavailable-card p { color: var(--lg-muted); }
+/* 大号数字用主色实色，不用渐变（每屏只留一处亮点，规范第五条） */
+[data-skin="liquid-glass"] .page-unavailable-number {
+  margin-top: 20px; color: var(--lg-accent); background: none; -webkit-text-fill-color: var(--lg-accent);
+}
+[data-skin="liquid-glass"] .page-unavailable-card h1 { color: var(--lg-ink); }
+[data-skin="liquid-glass"] .page-unavailable-footer { margin-top: 40px; color: #8a9a91; }
+
+[data-skin="liquid-glass"] .setup-card.ant-card {
+  border: 0; border-radius: 22px !important; background: #fff;
+  box-shadow: 0 0 0 1px rgba(47, 122, 98, .1), 0 18px 44px rgba(31, 66, 52, .12);
+}
+[data-skin="liquid-glass"] .setup-card .ant-typography { color: var(--lg-ink); }
+[data-skin="liquid-glass"] .setup-card .ant-typography.ant-typography-secondary { color: var(--lg-muted); }
+
+/* ===== 全局浮层：提示消息、通知、气泡卡片、下拉菜单、选择框和日期的下拉面板 =====
+   都按内容层处理（不透明白色，不加模糊）；圆角、描边和阴影与弹窗一致，文字提示用深绿墨色底 */
+[data-skin="liquid-glass"] .ant-message .ant-message-notice-content {
+  border-radius: 14px; box-shadow: 0 0 0 1px rgba(47, 122, 98, .08), 0 10px 30px rgba(31, 66, 52, .16);
+}
+[data-skin="liquid-glass"] .ant-notification .ant-notification-notice {
+  border-radius: 16px; box-shadow: 0 0 0 1px rgba(47, 122, 98, .08), 0 16px 40px rgba(31, 66, 52, .18);
+}
+[data-skin="liquid-glass"] .ant-popover .ant-popover-inner,
+[data-skin="liquid-glass"] .ant-dropdown .ant-dropdown-menu,
+[data-skin="liquid-glass"] .ant-select-dropdown,
+[data-skin="liquid-glass"] .ant-picker-dropdown .ant-picker-panel-container {
+  border-radius: 14px; box-shadow: 0 0 0 1px rgba(47, 122, 98, .08), 0 12px 32px rgba(31, 66, 52, .16);
+}
+[data-skin="liquid-glass"] .ant-popover .ant-popover-title { color: var(--lg-ink); }
+[data-skin="liquid-glass"] .ant-dropdown .ant-dropdown-menu-item,
+[data-skin="liquid-glass"] .ant-select-dropdown .ant-select-item { border-radius: 8px; }
+[data-skin="liquid-glass"] .ant-tooltip { --antd-arrow-background-color: #20322b; }
+[data-skin="liquid-glass"] .ant-tooltip .ant-tooltip-inner { background: #20322b; border-radius: 10px; }
 
 /* ===== 学生测验（components/Quiz/student）：课时页里的测验、测验练习（自由练习、错题本、练习记录、未完成测验）
    都是内容层：不透明白色卡片、浅绿灰描边和阴影；颜色由上面的 --lg-<原色> 变量换成绿色 ===== */

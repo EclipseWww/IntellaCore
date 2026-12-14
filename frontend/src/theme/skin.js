@@ -87,6 +87,9 @@ export const saveMySkin = async (value) => {
   return data?.value;
 };
 
+/** 当前皮肤（组件外读取，如 antd 静态 message 的主题） */
+export const getSkin = () => current;
+
 export const useSkin = () => {
   const [skin, setLocal] = useState(current);
   useEffect(() => {

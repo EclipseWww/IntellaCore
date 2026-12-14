@@ -10,9 +10,54 @@
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>信息科技学习平台</title>
+    <script>
+      // 脚本下载完之前先按这台电脑上次的皮肤显示启动画面（与 src/theme/skin.js 一致：没有记录时为液态玻璃）
+      (function () {
+        var skin = 'liquid-glass';
+        try { skin = localStorage.getItem('uiSkin') === 'default' ? 'default' : 'liquid-glass'; } catch (e) {}
+        document.documentElement.setAttribute('data-skin', skin);
+      })();
+    </script>
+    <style>
+      /* 启动画面：页面脚本加载完成后 React 会替换掉 #root 里的内容。
+         液态玻璃下的背景与 src/theme/liquidGlass.css 的 --lg-wallpaper 相同；卡片是内容层，不透明白色、不加模糊 */
+      html[data-skin="liquid-glass"] {
+        background:
+          radial-gradient(42vw 42vw at 8% 12%, rgba(121, 196, 160, .34), transparent 70%),
+          radial-gradient(38vw 38vw at 92% 8%, rgba(122, 190, 214, .28), transparent 70%),
+          radial-gradient(46vw 46vw at 78% 88%, rgba(240, 203, 134, .26), transparent 70%),
+          radial-gradient(40vw 40vw at 20% 92%, rgba(170, 214, 150, .24), transparent 70%),
+          linear-gradient(135deg, #ebf3ee, #f1f5f6 50%, #f6f3ec);
+        background-attachment: fixed;
+      }
+      .app-boot {
+        min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        opacity: 0; animation: app-boot-in .3s ease .4s forwards;
+      }
+      .app-boot-card {
+        width: 220px; padding: 32px 24px; text-align: center; background: #fff; border-radius: 20px;
+        box-shadow: 0 0 0 1px #e6ebf2, 0 12px 40px rgba(45, 65, 120, .08);
+      }
+      .app-boot-spinner {
+        width: 32px; height: 32px; margin: 0 auto 16px; border-radius: 50%;
+        border: 3px solid #e6efff; border-top-color: #1677ff; animation: app-boot-spin .8s linear infinite;
+      }
+      .app-boot-text { color: #253554; font-size: 15px; }
+      html[data-skin="liquid-glass"] .app-boot-card { border-radius: 22px; box-shadow: 0 0 0 1px rgba(47, 122, 98, .1), 0 18px 44px rgba(31, 66, 52, .12); }
+      html[data-skin="liquid-glass"] .app-boot-spinner { border-color: #e2efe8; border-top-color: #2f7a62; }
+      html[data-skin="liquid-glass"] .app-boot-text { color: #20322b; }
+      @keyframes app-boot-in { to { opacity: 1; } }
+      @keyframes app-boot-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .app-boot { animation: none; opacity: 1; } .app-boot-spinner { animation-duration: 2s; } }
+    </style>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="root"></div>
+    <div id="root">
+      <div class="app-boot" role="status" aria-live="polite">
+        <div class="app-boot-card"><div class="app-boot-spinner"></div><div class="app-boot-text">正在加载</div></div>
+      </div>
+    </div>
   </body>
 </html> 
