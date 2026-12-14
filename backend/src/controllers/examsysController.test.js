@@ -135,15 +135,18 @@ test('机房密钥：没有班级选这个机房时，用没选机房的班级�
     assert.equal((await pickClass(link, [{ name: '王 五' }])).cls._id, 'c4');
     const miss = await pickClass(link, []);
     assert.equal(miss.cls, null);
-    assert.match(miss.message, /没有正在上课的班级对上考生姓名/);
+    assert.match(miss.message, /2 个班同时在上课，还不能确定/);
   });
 });
 
 test('机房密钥：上课的班级都选了其他机房时，考生姓名对上一半以上才用，否则提示改选机房', async () => {
   const { pickClass } = examsys._test;
   const link = { _id: 'L1', room: ROOM };
-  const live = [{ _id: 'c2', teacher: 't2', grade: 2024, name: 1, selectedClassroomLayout: OTHER_ROOM }];
-  const rosters = { c2: new Map([['u1', { name: '张三' }], ['u2', { name: '李四' }]]) };
+  const live = [
+    { _id: 'c2', teacher: 't2', grade: 2024, name: 1, selectedClassroomLayout: OTHER_ROOM },
+    { _id: 'c5', teacher: 't5', grade: 2024, name: 2, selectedClassroomLayout: OTHER_ROOM }
+  ];
+  const rosters = { c2: new Map([['u1', { name: '张三' }], ['u2', { name: '李四' }]]), c5: new Map() };
   await withStubs([
     [ClassModel, 'find', () => chain(live)],
     [RoomModel, 'find', () => chain([{ _id: OTHER_ROOM, name: '二号机房' }])],
@@ -152,6 +155,18 @@ test('机房密钥：上课的班级都选了其他机房时，考生姓名对�
     assert.equal((await pickClass(link, [{ name: '张三' }, { name: '李四' }, { name: '王五' }])).cls._id, 'c2');
     const miss = await pickClass(link, [{ name: '张三' }, { name: '王五' }, { name: '赵六' }]);
     assert.equal(miss.cls, null);
-    assert.match(miss.message, /本机房没有正在上课的班级.*2024级1班（二号机房）/);
+    assert.match(miss.message, /2 个班同时在上课，都不在本机房：2024级1班（二号机房）/);
+  });
+});
+
+test('全校只有一个班在上课时直接用它，不看选的机房', async () => {
+  const { pickClass } = examsys._test;
+  await withStubs([[ClassModel, 'find', () => chain([{ _id: 'c2', teacher: 't2', selectedClassroomLayout: OTHER_ROOM }])]], async () => {
+    assert.equal((await pickClass({ _id: 'L1', room: ROOM }, [])).cls._id, 'c2');
+  });
+  await withStubs([[ClassModel, 'find', () => chain([])]], async () => {
+    const none = await pickClass({ _id: 'L1', room: ROOM }, []);
+    assert.equal(none.cls, null);
+    assert.equal(none.message, '平台上没有正在上课的班级');
   });
 });

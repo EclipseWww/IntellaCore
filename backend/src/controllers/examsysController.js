@@ -166,13 +166,15 @@ exports.keyAuth = async (req, res, next) => {
 const LIVE = { isInClass: true, status: { $ne: 'archived' } };
 const LIVE_FIELDS = 'type grade name title teacher coTeachers selectedClassroomLayout';
 /**
- * 密钥可以联动的正在上课的班级，按顺序找：
+ * 密钥可以联动的正在上课的班级（老师在平台上点了“上课”的班级）。全校只有一个班在上课时直接用它；
+ * 多个班同时上课时，按顺序找这个机房的班：
  *   room     在座位表里选了这个机房的班级
  *   unbound  没有选机房的班级（只有一个时直接用，多个时按考生姓名对）
  *   names    都没有时，选了其他机房的班级（考生姓名要对上一半以上才用，防止记到别的机房的班上）
  */
 async function liveClasses(link) {
   const all = await Class.find(LIVE).select(LIVE_FIELDS).lean();
+  if (all.length <= 1) return { classes: all, mode: 'only' };
   const inRoom = all.filter(c => sameId(c.selectedClassroomLayout, link.room));
   if (inRoom.length) return { classes: inRoom, mode: 'room' };
   const unbound = all.filter(c => !c.selectedClassroomLayout);
@@ -183,11 +185,11 @@ async function liveClasses(link) {
 /** 找不到班级时告诉考试系统原因 */
 async function noClassMessage(mode, classes) {
   if (!classes.length) return '平台上没有正在上课的班级';
-  if (mode === 'unbound') return `没有正在上课的班级对上考生姓名（${classes.length} 个班在上课，考生登录后自动确定）`;
+  if (mode === 'unbound') return `${classes.length} 个班同时在上课，还不能确定是哪个班（考生登录后按姓名确定）`;
   const rooms = await ClassroomLayout.find({ _id: { $in: classes.map(c => c.selectedClassroomLayout) } }).select('name').lean();
   const roomName = new Map(rooms.map(r => [str(r._id), r.name]));
   const list = classes.slice(0, 3).map(c => `${classLabel(c)}（${roomName.get(str(c.selectedClassroomLayout)) || '其他机房'}）`).join('、');
-  return `本机房没有正在上课的班级，正在上课的：${list}；请在座位表里选本机房`;
+  return `${classes.length} 个班同时在上课，都不在本机房：${list}；请在座位表里选本机房`;
 }
 
 /** 密钥能否操作这个班（手动关联账号） */
