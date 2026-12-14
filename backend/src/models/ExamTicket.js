@@ -11,6 +11,7 @@ const examTicketSchema = new mongoose.Schema({
   student: { type: ObjectId, ref: 'User', required: true },
   class: { type: ObjectId, ref: 'Class', required: true },
   teacher: { type: ObjectId, ref: 'User', required: true },
+  link: { type: ObjectId, ref: 'ExamLink', default: null }, // 只能由这把密钥对应的考试系统换取
   lesson: { type: ObjectId, ref: 'Lesson', required: true },
   activityId: { type: String, required: true },
   paperKey: { type: String, default: '' },

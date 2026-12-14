@@ -7,7 +7,9 @@
  * 学生在考试系统里评分（评分预览或交卷）的成绩也随 /sync 发来，平台据此判断谁做完了（可以帮别人）、
  * 帮忙的积分是否发放（求助者举手后分数提高了才发）。
  *
- * 认证：请求头 X-Exam-Key（管理员在“系统设置 → 考试系统联动”为每位教师生成），只能操作这位教师任教、正在上课的班级。
+ * 认证：请求头 X-Exam-Key。密钥每个机房一把（管理员在“系统设置 → 考试系统联动”生成），
+ * 平台在选了这个机房、正在上课的班级里找本场考试的班级（没有时在全校正在上课的班级里按姓名找），哪位老师上课都能用。
+ * 旧版本的教师密钥继续有效，只能操作这位教师任教、正在上课的班级。
  *
  *   GET  /api/examsys/ping   检查密钥，返回教师姓名和正在上课的班级
  *   POST /api/examsys/sync   { session: { key, title, maxScore, previewOnly? }, clients: [...], scores: [...], actions: [...] }
@@ -28,6 +30,7 @@ const ExamResult = require('../models/ExamResult');
 const HelpRequest = require('../models/HelpRequest');
 const Class = require('../models/Class');
 const User = require('../models/User');
+const ClassroomLayout = require('../models/ClassroomLayout');
 const access = require('../services/teachingAccess');
 const queue = require('../services/helpQueue');
 const helpSkills = require('../services/helpSkills');
@@ -43,7 +46,7 @@ const fail = (res, status, message) => res.status(status).json({ success: false,
 const cleanText = text => String(text || '').replace(/\s+/g, ' ').trim();
 const hashKey = key => crypto.createHash('sha256').update(String(key)).digest('hex');
 
-// ===== 密钥（管理员在后台为每位教师管理） =====
+// ===== 密钥（管理员在后台为每个机房管理） =====
 const teacherOnly = (req, res) => {
   if (['teacher', 'admin'].includes(req.user.role)) return true;
   fail(res, 403, '只有教师可以操作');
@@ -56,17 +59,18 @@ const isAdmin = (req, res) => {
   return false;
 };
 
-/** 每位教师最近 30 秒内正在同步的考试（没有时不出现） */
-async function activeSessions(teacherIds) {
-  const recent = await ExamPractice.find({ teacher: { $in: teacherIds }, lastSyncAt: { $gte: new Date(Date.now() - 30e3) } })
-    .sort({ lastSyncAt: -1 }).populate('class', 'type grade name title').lean();
+/** 每把密钥最近 30 秒内正在同步的考试（没有时不出现） */
+async function activeSessions(linkIds) {
+  const recent = await ExamPractice.find({ link: { $in: linkIds }, lastSyncAt: { $gte: new Date(Date.now() - 30e3) } })
+    .sort({ lastSyncAt: -1 }).populate('class', 'type grade name title').populate('teacher', 'name').lean();
   const map = new Map();
   for (const p of recent) {
-    const tid = str(p.teacher);
-    if (map.has(tid)) continue;
-    map.set(tid, {
+    const lid = str(p.link);
+    if (map.has(lid)) continue;
+    map.set(lid, {
       title: p.title,
       className: p.class ? classLabel(p.class) : '',
+      teacherName: p.teacher?.name || '',
       lastSyncAt: p.lastSyncAt,
       matchedCount: (p.links || []).filter(l => l.student).length,
       totalCount: (p.links || []).length
@@ -75,32 +79,33 @@ async function activeSessions(teacherIds) {
   return map;
 }
 
-/** 管理员：列出所有教师（含管理员）的密钥情况 */
+const keyView = (link, sessions) => ({
+  linkId: link ? str(link._id) : null,
+  exists: !!link,
+  keyTail: link?.keyTail || '',
+  lastUsedAt: link?.lastUsedAt || null,
+  activeSession: link ? sessions.get(str(link._id)) || null : null
+});
+
+/** 管理员：列出每个机房的密钥，以及旧版本留下的教师密钥（只能删除） */
 exports.adminKeys = async (req, res) => {
   try {
     if (!isAdmin(req, res)) return;
-    const [users, links] = await Promise.all([
-      User.find({ role: { $in: ['teacher', 'admin'] } }).select('name username role isActive').sort({ role: -1, username: 1 }).lean(),
-      ExamLink.find({}).select('teacher keyTail lastUsedAt').lean()
+    const [rooms, links] = await Promise.all([
+      ClassroomLayout.find({}).select('name').sort({ name: 1 }).lean(),
+      ExamLink.find({}).select('room teacher keyTail lastUsedAt').populate('teacher', 'name username').lean()
     ]);
-    const linkOf = new Map(links.map(l => [str(l.teacher), l]));
-    const sessions = await activeSessions(links.map(l => l.teacher));
+    const sessions = await activeSessions(links.map(l => l._id));
+    const byRoom = new Map(links.filter(l => l.room).map(l => [str(l.room), l]));
     res.json({
       success: true,
-      teachers: users.map(u => {
-        const link = linkOf.get(str(u._id));
-        return {
-          _id: str(u._id),
-          name: u.name,
-          username: u.username,
-          role: u.role,
-          isActive: u.isActive !== false,
-          exists: !!link,
-          keyTail: link?.keyTail || '',
-          lastUsedAt: link?.lastUsedAt || null,
-          activeSession: sessions.get(str(u._id)) || null
-        };
-      })
+      rooms: rooms.map(r => ({ _id: str(r._id), name: r.name, ...keyView(byRoom.get(str(r._id)), sessions) })),
+      legacy: links.filter(l => !l.room && l.teacher).map(l => ({
+        _id: str(l._id),
+        name: l.teacher?.name || '',
+        username: l.teacher?.username || '',
+        ...keyView(l, sessions)
+      }))
     });
   } catch (error) {
     logger.error('获取考试系统密钥失败', { error: error.message });
@@ -108,21 +113,21 @@ exports.adminKeys = async (req, res) => {
   }
 };
 
-/** 管理员：为教师生成（或重新生成）密钥，只在这一次返回明文，旧密钥立即失效 */
+/** 管理员：为机房生成（或重新生成）密钥，只在这一次返回明文，旧密钥立即失效 */
 exports.adminCreateKey = async (req, res) => {
   try {
     if (!isAdmin(req, res)) return;
-    const { teacherId } = req.params;
-    if (!mongoose.isValidObjectId(teacherId)) return fail(res, 400, '教师不存在');
-    const teacher = await User.findById(teacherId).select('role').lean();
-    if (!teacher || !['teacher', 'admin'].includes(teacher.role)) return fail(res, 404, '教师不存在');
+    const { roomId } = req.params;
+    if (!mongoose.isValidObjectId(roomId)) return fail(res, 400, '机房不存在');
+    const room = await ClassroomLayout.findById(roomId).select('name').lean();
+    if (!room) return fail(res, 404, '机房不存在');
     const key = `icx_${crypto.randomBytes(24).toString('base64url')}`;
     await ExamLink.findOneAndUpdate(
-      { teacher: teacherId },
+      { room: roomId },
       { $set: { keyHash: hashKey(key), keyTail: key.slice(-4), lastUsedAt: null } },
       { upsert: true }
     );
-    logger.info('管理员生成考试系统密钥', { admin: teacherIdOf(req), teacher: teacherId });
+    logger.info('管理员生成考试系统密钥', { admin: teacherIdOf(req), room: room.name });
     res.json({ success: true, key, keyTail: key.slice(-4) });
   } catch (error) {
     logger.error('生成考试系统密钥失败', { error: error.message });
@@ -130,13 +135,14 @@ exports.adminCreateKey = async (req, res) => {
   }
 };
 
+/** 管理员：删除密钥（机房密钥或旧版本的教师密钥） */
 exports.adminDeleteKey = async (req, res) => {
   try {
     if (!isAdmin(req, res)) return;
-    const { teacherId } = req.params;
-    if (!mongoose.isValidObjectId(teacherId)) return fail(res, 400, '教师不存在');
-    await ExamLink.deleteOne({ teacher: teacherId });
-    logger.info('管理员删除考试系统密钥', { admin: teacherIdOf(req), teacher: teacherId });
+    const { linkId } = req.params;
+    if (!mongoose.isValidObjectId(linkId)) return fail(res, 400, '密钥不存在');
+    await ExamLink.deleteOne({ _id: linkId });
+    logger.info('管理员删除考试系统密钥', { admin: teacherIdOf(req), link: linkId });
     res.json({ success: true });
   } catch (error) {
     logger.error('删除考试系统密钥失败', { error: error.message });
@@ -145,16 +151,27 @@ exports.adminDeleteKey = async (req, res) => {
 };
 
 // ===== 考试系统调用的接口 =====
-/** 认证：X-Exam-Key → 教师 */
+/** 认证：X-Exam-Key → req.examLink（机房密钥：room；旧版本教师密钥：teacher） */
 exports.keyAuth = async (req, res, next) => {
   try {
     const key = String(req.get('x-exam-key') || '').trim();
     if (!key) return fail(res, 401, '缺少密钥');
     const link = await ExamLink.findOne({ keyHash: hashKey(key) }).lean();
-    if (!link) return fail(res, 401, '密钥无效，请管理员在平台“系统设置”里重新生成');
-    const teacher = await User.findById(link.teacher).select('name role isActive').lean();
-    if (!teacher || !['teacher', 'admin'].includes(teacher.role) || teacher.isActive === false) return fail(res, 401, '密钥对应的教师账号不可用');
-    req.examTeacher = { _id: str(teacher._id), id: str(teacher._id), role: teacher.role, name: teacher.name };
+    if (!link) return fail(res, 401, '密钥无效，请管理员在平台“系统设置 → 考试系统联动”重新生成');
+    if (link.room) {
+      const room = await ClassroomLayout.findById(link.room).select('name').lean();
+      if (!room) return fail(res, 401, '密钥对应的机房已删除');
+      req.examLink = { _id: str(link._id), room: str(link.room), roomName: room.name, teacher: null };
+    } else {
+      const teacher = link.teacher ? await User.findById(link.teacher).select('name role isActive').lean() : null;
+      if (!teacher || !['teacher', 'admin'].includes(teacher.role) || teacher.isActive === false) return fail(res, 401, '密钥对应的教师账号不可用');
+      req.examLink = {
+        _id: str(link._id),
+        room: null,
+        roomName: '',
+        teacher: { _id: str(teacher._id), id: str(teacher._id), role: teacher.role, name: teacher.name }
+      };
+    }
     if (!link.lastUsedAt || Date.now() - new Date(link.lastUsedAt).getTime() > 60e3) {
       ExamLink.updateOne({ _id: link._id }, { $set: { lastUsedAt: new Date() } }).catch(() => {});
     }
@@ -165,19 +182,42 @@ exports.keyAuth = async (req, res, next) => {
   }
 };
 
-const liveClasses = teacher => Class.find(access.withClassAccess(teacher, { isInClass: true, status: { $ne: 'archived' } }))
-  .select('type grade name title').lean();
+const LIVE = { isInClass: true, status: { $ne: 'archived' } };
+const LIVE_FIELDS = 'type grade name title teacher coTeachers selectedClassroomLayout';
+/**
+ * 密钥可以联动的正在上课的班级。
+ * 机房密钥：选了这个机房的班级；一个都没有时（班级没在座位表里选机房）返回全校正在上课的班级，fallback 为 true，要按姓名对上才用。
+ */
+async function liveClasses(link) {
+  if (link.teacher) {
+    return { classes: await Class.find(access.withClassAccess(link.teacher, LIVE)).select(LIVE_FIELDS).lean(), fallback: false };
+  }
+  const inRoom = await Class.find({ ...LIVE, selectedClassroomLayout: link.room }).select(LIVE_FIELDS).lean();
+  if (inRoom.length) return { classes: inRoom, fallback: false };
+  return { classes: await Class.find(LIVE).select(LIVE_FIELDS).lean(), fallback: true };
+}
+
+/** 密钥能否操作这个班（手动关联账号） */
+function canUseClass(link, cls) {
+  if (!cls) return false;
+  if (link.teacher) return access.canTeachClass(link.teacher, cls);
+  return sameId(cls.selectedClassroomLayout, link.room) || !!cls.isInClass;
+}
 
 const classLabel = c => (c.type === 'elective' || c.title ? (c.title || '教学班') : `${c.grade}级${c.name}班`);
 
 exports.ping = async (req, res) => {
   try {
-    const classes = await liveClasses(req.examTeacher);
+    const link = req.examLink;
+    const { classes, fallback } = await liveClasses(link);
+    const shown = fallback ? [] : classes;
     res.json({
       success: true,
-      teacher: req.examTeacher.name,
-      classes: classes.map(classLabel),
-      classDetails: classes.map(c => ({ id: str(c._id), name: classLabel(c) }))
+      room: link.roomName,
+      // 旧版本考试系统显示“教师：…”
+      teacher: link.teacher ? link.teacher.name : `机房 ${link.roomName}`,
+      classes: shown.map(classLabel),
+      classDetails: shown.map(c => ({ id: str(c._id), name: classLabel(c) }))
     });
   } catch (error) {
     logger.error('考试系统检查连接失败', { error: error.message });
@@ -267,11 +307,11 @@ async function matchStudent(identity, classId, students, bindings = new Map()) {
   return { uid: null, matchBy: null, identityKey };
 }
 
-/** 正在上课的班级里，选名单和考试系统学生姓名重合最多的一个 */
-async function pickClass(teacher, clients) {
-  const classes = await liveClasses(teacher);
+/** 正在上课的班级里，选名单和考试系统学生姓名重合最多的一个（不是本机房的班级时，至少要对上一个人） */
+async function pickClass(link, clients) {
+  const { classes, fallback } = await liveClasses(link);
   if (!classes.length) return null;
-  if (classes.length === 1) return classes[0];
+  if (classes.length === 1 && !fallback) return classes[0];
   const names = new Set(clients.map(c => normName(c.name)).filter(Boolean));
   let best = classes[0];
   let bestCount = -1;
@@ -283,18 +323,19 @@ async function pickClass(teacher, clients) {
       bestCount = count;
     }
   }
-  return best;
+  return fallback && bestCount <= 0 ? null : best;
 }
 
 // 每场练习对应的记录（减少写库：快照变化或超过 15 秒才写入）
-const practiceCache = new Map(); // `${teacher}:${sessionKey}:${classId}` -> { at, id, title, linksSig }
-async function practiceFor(teacher, classId, session) {
-  const key = `${teacher._id}:${session.key}:${str(classId)}`;
+const practiceCache = new Map(); // `${link}:${sessionKey}:${classId}` -> { at, id, title, linksSig }
+async function practiceFor(link, cls, session) {
+  const classId = str(cls._id);
+  const key = `${link._id}:${session.key}:${classId}`;
   const hit = practiceCache.get(key);
   if (hit && Date.now() - hit.at < 15e3 && hit.title === session.title) return hit;
   const doc = await ExamPractice.findOneAndUpdate(
-    { teacher: teacher._id, sessionKey: session.key, class: classId },
-    { $set: { title: session.title, paperKey: session.paperKey || '', maxScore: session.maxScore, lastSyncAt: new Date() } },
+    { teacher: str(cls.teacher) || link.teacher?._id, sessionKey: session.key, class: classId },
+    { $set: { link: link._id, title: session.title, paperKey: session.paperKey || '', maxScore: session.maxScore, lastSyncAt: new Date() } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   ).lean();
   const value = { at: Date.now(), id: str(doc._id), title: doc.title, paperKey: doc.paperKey || '', linksSig: hit?.linksSig || '' };
@@ -511,7 +552,7 @@ exports.sync = async (req, res) => {
     const scores = previewOnly ? [] : (Array.isArray(body.scores) ? body.scores : []).slice(0, 200);
     const actions = previewOnly ? [] : (Array.isArray(body.actions) ? body.actions : []).slice(0, 200);
 
-    const target = await pickClass(req.examTeacher, [...clients, ...scores, ...actions]);
+    const target = await pickClass(req.examLink, [...clients, ...scores, ...actions]);
     if (!target) {
       return res.json({
         success: true,
@@ -527,7 +568,7 @@ exports.sync = async (req, res) => {
       dispatch.classInfo(classId),
       dispatch.rosterOf(classId),
       bindingsFor(classId),
-      previewOnly ? Promise.resolve(null) : practiceFor(req.examTeacher, classId, session)
+      previewOnly ? Promise.resolve(null) : practiceFor(req.examLink, target, session)
     ]);
 
     // 对上平台学生（同一身份只查一次）
@@ -675,7 +716,7 @@ exports.sync = async (req, res) => {
       liveLobby.set(classId, { at: now, title: session.title, maxScore: session.maxScore, links });
     } else if (practice) {
       const sig = JSON.stringify(links.map(l => [l.identityKey, l.student, l.matchBy, l.examStatus, l.score, l.submitted]));
-      const cacheKey = `${req.examTeacher._id}:${session.key}:${classId}`;
+      const cacheKey = `${req.examLink._id}:${session.key}:${classId}`;
       const hit = practiceCache.get(cacheKey);
       if (!hit || hit.linksSig !== sig) {
         await ExamPractice.updateOne({ _id: practice.id }, { $set: { links, lastSyncAt: new Date(now) } });
@@ -711,8 +752,8 @@ exports.bind = async (req, res) => {
     const body = req.body || {};
     const classId = str(body.classId);
     if (!mongoose.isValidObjectId(classId)) return fail(res, 400, '班级不存在');
-    const cls = await Class.findById(classId).select('teacher coTeachers').lean();
-    if (!cls || !access.canTeachClass(req.examTeacher, cls)) return fail(res, 403, '无权操作该班级');
+    const cls = await Class.findById(classId).select('teacher coTeachers isInClass selectedClassroomLayout').lean();
+    if (!canUseClass(req.examLink, cls)) return fail(res, 403, '无权操作该班级');
     const out = await saveBinding({
       classId,
       identityKey: body.identityKey,
@@ -720,7 +761,7 @@ exports.bind = async (req, res) => {
       examNumber: body.examNumber,
       ip: body.ip,
       studentId: body.studentId || null,
-      actorId: req.examTeacher._id
+      actorId: req.examLink.teacher?._id || null
     });
     if (!out.ok) return fail(res, out.status || 400, out.message);
     res.json({ success: true });
@@ -749,7 +790,7 @@ const cleanPapers = list => {
 exports.papers = async (req, res) => {
   try {
     const papers = cleanPapers(req.body && req.body.papers);
-    await ExamLink.updateOne({ teacher: req.examTeacher._id }, { $set: { papers, papersAt: new Date() } });
+    await ExamLink.updateOne({ _id: req.examLink._id }, { $set: { papers, papersAt: new Date() } });
     res.json({ success: true, count: papers.length });
   } catch (error) {
     logger.error('同步考试系统试卷失败', { error: error.message });
@@ -757,12 +798,20 @@ exports.papers = async (req, res) => {
   }
 };
 
-/** 教师：考试系统里的试卷（课时编辑选择用） */
+/** 教师：考试系统里的试卷（课时编辑选择用）：各机房考试系统同步来的试卷合在一起，同一试卷只列一次 */
 exports.teacherPapers = async (req, res) => {
   try {
     if (!teacherOnly(req, res)) return;
-    const link = await ExamLink.findOne({ teacher: teacherIdOf(req) }).select('papers papersAt').lean();
-    res.json({ success: true, papers: link?.papers || [], papersAt: link?.papersAt || null });
+    const links = await ExamLink.find({ $or: [{ room: { $type: 'objectId' } }, { teacher: teacherIdOf(req) }] })
+      .select('papers papersAt').sort({ papersAt: -1 }).lean();
+    const seen = new Set();
+    const papers = [];
+    for (const p of links.flatMap(l => l.papers || [])) {
+      if (seen.has(p.key)) continue;
+      seen.add(p.key);
+      papers.push(p);
+    }
+    res.json({ success: true, papers, papersAt: links[0]?.papersAt || null });
   } catch (error) {
     logger.error('获取考试系统试卷失败', { error: error.message });
     fail(res, 500, '获取试卷失败');
@@ -794,7 +843,7 @@ async function examActivityContext(req, res) {
   const cls = classId ? await dispatch.classInfo(classId) : null;
   const practice = cls && cls.isInClass && paperKey
     ? await ExamPractice.findOne({ class: classId, paperKey, lastSyncAt: { $gte: new Date(Date.now() - RUNNING_MS) } })
-      .sort({ lastSyncAt: -1 }).select('teacher title').lean()
+      .sort({ lastSyncAt: -1 }).select('teacher link title').lean()
     : null;
   return { uid, lesson, activity, paperKey, classId, practice };
 }
@@ -844,6 +893,7 @@ exports.launch = async (req, res) => {
       student: ctx.uid,
       class: ctx.classId,
       teacher: ctx.practice.teacher,
+      link: ctx.practice.link || null,
       lesson: ctx.lesson._id,
       activityId: str(ctx.activity._id),
       paperKey: ctx.paperKey,
@@ -856,14 +906,14 @@ exports.launch = async (req, res) => {
   }
 };
 
-/** 考试系统教师端用学生交来的凭证换取学生身份（只能用一次，只能是这位教师的班级） */
+/** 考试系统教师端用学生交来的凭证换取学生身份（只能用一次，只能由同步这场考试的考试系统换取） */
 exports.redeem = async (req, res) => {
   try {
     const token = String((req.body && req.body.ticket) || '').trim();
     if (!token) return fail(res, 400, '缺少凭证');
     const now = new Date();
     const ticket = await ExamTicket.findOneAndUpdate(
-      { tokenHash: hashKey(token), teacher: req.examTeacher._id, usedAt: null, expiresAt: { $gt: now } },
+      { tokenHash: hashKey(token), link: req.examLink._id, usedAt: null, expiresAt: { $gt: now } },
       { $set: { usedAt: now } },
       { new: true }
     ).lean();
@@ -1031,4 +1081,4 @@ exports.activityReview = async (req, res) => {
 };
 
 exports._internal = { examSessionForClass, examLinkForStudent, saveBinding };
-exports._test = { matchStudent, normName, normIp, identityKeys, identityKeyOf, ipCache, practiceCache, bindingsCache, liveLobby };
+exports._test = { liveClasses, pickClass, canUseClass, matchStudent, normName, normIp, identityKeys, identityKeyOf, ipCache, practiceCache, bindingsCache, liveLobby };

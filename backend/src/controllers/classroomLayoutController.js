@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const ClassroomLayout = require('../models/ClassroomLayout');
 const Class = require('../models/Class');
+const ExamLink = require('../models/ExamLink');
 const roomSeats = require('../services/roomSeats');
 const logger = require('../utils/logger');
 
@@ -176,6 +177,7 @@ exports.deleteLayout = async (req, res) => {
     const layout = await ClassroomLayout.findByIdAndDelete(req.params.id);
     if (!layout) return res.status(404).json({ message: '机房不存在' });
     await Class.updateMany({ selectedClassroomLayout: layout._id }, { $unset: { selectedClassroomLayout: 1 } });
+    await ExamLink.deleteMany({ room: layout._id }); // 这个机房的考试系统密钥一起失效
     logger.info('删除机房成功', { layoutId: req.params.id, userId: req.user._id });
     res.json({ message: '机房已删除' });
   } catch (error) {

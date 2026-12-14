@@ -64,10 +64,9 @@ const ReviewManagement = ({ tab = 'pending', onTabChange }) => (
   />
 );
 
-// 菜单按使用频率分组：课堂（上课、举手、课表）在最上面，班级与机房等设置类在下面
+// 菜单按使用频率分组：上课、课表在最上面，举手跟在教学后面，班级与机房等设置类在下面
 const MENU_ITEMS = [
   { key: 'classroom', icon: <DesktopOutlined />, label: '上课' },
-  { key: 'help', icon: <span className="anticon"><HandIcon size={14} /></span>, label: '举手' },
   { key: 'schedule', icon: <CalendarOutlined />, label: '课表' },
   {
     key: 'teaching', icon: <BookOutlined />, label: '教学',
@@ -78,6 +77,7 @@ const MENU_ITEMS = [
       { key: 'help-mastery', label: '掌握情况' },
     ],
   },
+  { key: 'help', icon: <span className="anticon"><HandIcon size={14} /></span>, label: '举手' },
   {
     key: 'quiz', icon: <FormOutlined />, label: '测验',
     children: [

@@ -502,11 +502,11 @@ router.get('/scripts', scriptController.listScripts);
  */
 router.post('/scripts/run', scriptController.runScript);
 
-// 考试系统联动密钥：每位教师一把，由管理员生成和删除
+// 考试系统联动密钥：每个机房一把，由管理员生成和删除
 const examsys = require('../controllers/examsysController');
 router.get('/exam-keys', examsys.adminKeys);
-router.post('/exam-keys/:teacherId', examsys.adminCreateKey);
-router.delete('/exam-keys/:teacherId', examsys.adminDeleteKey);
+router.post('/exam-keys/room/:roomId', examsys.adminCreateKey);
+router.delete('/exam-keys/:linkId', examsys.adminDeleteKey);
 
 module.exports = router;
 

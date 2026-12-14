@@ -71,3 +71,65 @@ test('考试系统密钥只有管理员可以查看、生成和删除', async ()
   await examsys.adminCreateKey({ user: { _id: 'a1', role: 'admin' }, params: { teacherId: 'not-an-id' } }, bad);
   assert.equal(bad.statusCode, 400);
 });
+
+// ===== 机房密钥 =====
+const ExamLinkModel = require('../models/ExamLink');
+const ClassModel = require('../models/Class');
+const RoomModel = require('../models/ClassroomLayout');
+const dispatchSvc = require('../services/helpDispatch');
+
+const ROOM = '507f1f77bcf86cd7994391a1';
+const OTHER_ROOM = '507f1f77bcf86cd7994391a2';
+const chain = value => ({ select: () => chain(value), sort: () => chain(value), populate: () => chain(value), lean: async () => value });
+
+async function withStubs(stubs, fn) {
+  const saved = stubs.map(([obj, name]) => [obj, name, obj[name]]);
+  for (const [obj, name, impl] of stubs) obj[name] = impl;
+  try { return await fn(); } finally { for (const [obj, name, impl] of saved) obj[name] = impl; }
+}
+
+test('机房密钥：认证得到机房，不需要教师', async () => {
+  await withStubs([
+    [ExamLinkModel, 'findOne', () => chain({ _id: 'L1', room: ROOM, lastUsedAt: new Date() })],
+    [RoomModel, 'findById', () => chain({ _id: ROOM, name: '一号机房' })]
+  ], async () => {
+    const req = { get: () => 'icx_x' };
+    let called = false;
+    await examsys.keyAuth(req, { status: () => ({ json: () => {} }) }, () => { called = true; });
+    assert.equal(called, true);
+    assert.deepEqual(req.examLink, { _id: 'L1', room: ROOM, roomName: '一号机房', teacher: null });
+  });
+});
+
+test('机房密钥：只用选了这个机房、正在上课的班级，哪位老师的都可以', async () => {
+  const { liveClasses, canUseClass } = examsys._test;
+  const link = { _id: 'L1', room: ROOM, teacher: null };
+  let query;
+  await withStubs([[ClassModel, 'find', q => { query = q; return chain([{ _id: 'c1', teacher: 't9', selectedClassroomLayout: ROOM }]); }]], async () => {
+    const { classes, fallback } = await liveClasses(link);
+    assert.equal(fallback, false);
+    assert.equal(classes.length, 1);
+    assert.equal(query.selectedClassroomLayout, ROOM);
+    assert.equal(query.isInClass, true);
+  });
+  assert.equal(canUseClass(link, { selectedClassroomLayout: ROOM, isInClass: false }), true);
+  assert.equal(canUseClass(link, { selectedClassroomLayout: OTHER_ROOM, isInClass: false }), false);
+});
+
+test('机房密钥：本机房没有正在上课的班级时，在全校上课的班级里按姓名找，对不上就不联动', async () => {
+  const { pickClass } = examsys._test;
+  const link = { _id: 'L1', room: ROOM, teacher: null };
+  const others = [{ _id: 'c2', teacher: 't2' }, { _id: 'c3', teacher: 't3' }];
+  const rosters = { c2: new Map([['u1', { name: '张三' }]]), c3: new Map([['u2', { name: '李四' }]]) };
+  await withStubs([
+    [ClassModel, 'find', q => chain(q.selectedClassroomLayout ? [] : others)],
+    [dispatchSvc, 'rosterOf', async id => rosters[id]]
+  ], async () => {
+    assert.equal((await pickClass(link, [{ name: '李 四' }]))._id, 'c3');
+    assert.equal(await pickClass(link, [{ name: '王五' }]), null);
+    // 全校只有一个班在上课也要对上姓名
+    rosters.c2 = new Map([['u1', { name: '张三' }]]);
+    others.splice(1);
+    assert.equal(await pickClass(link, [{ name: '王五' }]), null);
+  });
+});

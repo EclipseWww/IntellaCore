@@ -25,7 +25,8 @@ const examLinkSnapshotSchema = new mongoose.Schema({
  * 学生在考试系统里举手、评分，平台按这里的成绩判断谁做完了（可以帮别人）、积分是否发放。
  */
 const examPracticeSchema = new mongoose.Schema({
-  teacher: { type: ObjectId, ref: 'User', required: true },
+  teacher: { type: ObjectId, ref: 'User', required: true }, // 班级的负责教师
+  link: { type: ObjectId, ref: 'ExamLink', default: null }, // 同步用的密钥（哪个机房的考试系统）
   class: { type: ObjectId, ref: 'Class', required: true },
   sessionKey: { type: String, required: true }, // 考试系统的场次（教师端的 session_id 等）
   title: { type: String, default: '' },
