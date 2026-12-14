@@ -144,7 +144,7 @@ const getStatusColor = (status) => {
   }
 };
 
-const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraActions, helpBySeat = {} }) => {
+const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraActions, helpBySeat = {}, highlightStudentId = null }) => {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [seatInput, setSeatInput] = useState('');
@@ -431,6 +431,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
     const isOnline = !!student?.isOnlineNow;
     const isTeacher = JSON.parse(localStorage.getItem('user') || '{}').role === 'teacher';
     const help = student ? helpBySeat[seatNumber] : null;
+    const picked = !!(student && highlightStudentId && String(student._id) === String(highlightStudentId));
 
     return (
       <Tooltip
@@ -443,6 +444,8 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
         placement="top"
       >
         <div
+          className={picked ? 'seat-pick-highlight' : undefined}
+          data-seat={seatNumber}
           style={{
             ...styles.seat,
             ...(student ? styles.occupiedSeat : {}),
@@ -457,7 +460,9 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
               'white',
             borderColor: isOnline ? 'var(--lg-91d5ff, #91d5ff)' : '#d9d9d9',  // 未在线学生和空座位都使用灰色边框
             // 举手：按状态描边（红=等老师，橙=派单中，蓝=同学帮忙，绿=老师辅导）
-            ...(help ? { borderColor: help.color, boxShadow: `0 0 0 2px ${help.color}` } : {})
+            ...(help ? { borderColor: help.color, boxShadow: `0 0 0 2px ${help.color}` } : {}),
+            // 随机抽问：外描边，不覆盖举手描边
+            ...(picked ? { outline: '3px solid var(--lg-accent, #1677ff)', outlineOffset: 3, zIndex: 1 } : {})
           }}
           onClick={() => student && handleStudentClick(student)}
         >
