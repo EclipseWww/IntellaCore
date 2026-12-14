@@ -805,7 +805,7 @@ const UserManual = () => {
                         />
                         <ul>
                             <li><strong>导出备份</strong>：生成包含所有数据库记录 (JSON) 及 <Text code>uploads/resources</Text> 资源的 ZIP 包，班级名单、举手记录、考试系统关联等全部数据都在内。可选包含学生作业文件 (Assignments)。</li>
-                            <li><strong>导入恢复</strong>：上传 ZIP 包还原数据。系统会自动处理数据库重置与文件恢复。</li>
+                            <li><strong>导入恢复</strong>：上传 ZIP 包还原数据。导入前先显示备份时间、版本和各项数据条数与当前的对比，确认后才覆盖；系统会自动处理数据库重置与文件恢复。</li>
                             <li><strong>后台执行</strong>：备份生成是在后台异步进行的，无需让页面一直加载等待。</li>
                         </ul>
 
@@ -830,11 +830,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.19.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.20.0 (2026-12-14)</strong>
+                                    <ul>
+                                        <li>恢复前预览：导入备份时先上传并显示备份时间、版本，以及各项数据在备份中与当前的条数对比（默认只列有差异的项，可显示全部；会减少现有数据的项标红），确认后才覆盖，无需重新上传；旧版备份包显示“旧版备份，无时间信息”，包里没有的数据导入后保留当前数据。导出备份和自动备份会记录备份时间、版本和各项条数。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.19.0 (2026-12-14)</strong>
                                     <ul>
