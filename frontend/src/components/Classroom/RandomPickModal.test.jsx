@@ -1,6 +1,10 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { message } from 'antd';
 import RandomPickModal from './RandomPickModal';
+import { addStudentPoints } from '../../services/achievementService';
+
+jest.mock('../../services/achievementService', () => ({ addStudentPoints: jest.fn() }));
 
 const students = [
   { _id: 'a', name: '张三', seatNumber: 'A1', isOnlineToday: true },
@@ -16,6 +20,7 @@ beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   window.getComputedStyle = (el, pseudo) => { try { return originalStyle(el, pseudo); } catch { return { getPropertyValue: () => '' }; } };
   window.matchMedia = jest.fn().mockImplementation(() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
+  jest.spyOn(message, 'error').mockImplementation(() => {});
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -26,6 +31,7 @@ afterEach(async () => {
   container.remove();
   jest.useRealTimers();
   jest.clearAllMocks();
+  jest.restoreAllMocks();
 });
 
 const findButton = (text) => Array.from(document.body.querySelectorAll('button'))
@@ -68,4 +74,30 @@ test('全部抽过时显示提示，“抽一个”不可用，可重新开始',
   expect(findButton('抽一个').disabled).toBe(true);
   await act(async () => { findButton('重新开始').click(); });
   expect(onReset).toHaveBeenCalledTimes(1);
+});
+
+test('抽中后可加一次积分，加完显示“已加 N 积分”', async () => {
+  window.matchMedia = jest.fn().mockImplementation(() => ({ matches: true, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
+  addStudentPoints.mockResolvedValue({ success: true, newBalance: 12 });
+  await act(async () => {
+    root.render(<RandomPickModal open students={students} pickedIds={['c']} onClose={() => {}} />);
+  });
+  await act(async () => { findButton('抽一个').click(); });
+  await act(async () => { findButton('+2').click(); });
+  expect(addStudentPoints).toHaveBeenCalledWith('a', 2, '课堂抽问');
+  expect(document.body.querySelector('[data-testid="random-pick-awarded"]').textContent).toBe('已加 2 积分');
+  expect(findButton('+1')).toBeUndefined();
+});
+
+test('加积分失败时提示并可重试', async () => {
+  window.matchMedia = jest.fn().mockImplementation(() => ({ matches: true, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
+  addStudentPoints.mockRejectedValue({ response: { data: { message: '只能给自己班级的学生加积分' } } });
+  await act(async () => {
+    root.render(<RandomPickModal open students={students} pickedIds={['c']} onClose={() => {}} />);
+  });
+  await act(async () => { findButton('抽一个').click(); });
+  await act(async () => { findButton('+1').click(); });
+  expect(message.error).toHaveBeenCalledWith('只能给自己班级的学生加积分');
+  expect(document.body.querySelector('[data-testid="random-pick-awarded"]')).toBeNull();
+  expect(findButton('+1').disabled).toBe(false);
 });

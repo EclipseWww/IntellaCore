@@ -1,6 +1,10 @@
 const { roundPoints } = require('../utils/pointPrecision');
 const Achievement = require('../models/Achievement');
 const User = require('../models/User');
+const Class = require('../models/Class');
+const mongoose = require('mongoose');
+const { classTeacherFilter } = require('../services/teachingAccess');
+const { classIdsOfStudent } = require('../services/classRoster');
 const logger = require('../utils/logger');
 
 // 子文档单独序列化时不会经过 Achievement 的 toJSON，这里显式保留两位小数
@@ -121,7 +125,17 @@ exports.getPointTransactions = async (req, res) => {
   }
 };
 
-// 添加积分（仅管理员可用）
+/** 教师能否给该学生加积分：学生在这位教师任教（负责或共同执教）的任一班级（行政班或教学班）；管理员不限 */
+async function canAwardStudent(user, studentId) {
+  if (user && user.role === 'admin') return true;
+  if (!user || user.role !== 'teacher') return false;
+  const classIds = await classIdsOfStudent(studentId);
+  if (!classIds.length) return false;
+  return !!await Class.exists({ $and: [{ _id: { $in: classIds } }, classTeacherFilter(user._id)] });
+}
+exports.canAwardStudent = canAwardStudent;
+
+// 添加积分（管理员不限；教师只能给自己任教班级的学生）
 exports.addPoints = async (req, res) => {
   try {
     const { studentId, amount, reason } = req.body;
@@ -132,8 +146,15 @@ exports.addPoints = async (req, res) => {
         message: '学生ID和积分数量为必填项'
       });
     }
+    if (!mongoose.isValidObjectId(String(studentId))) {
+      return res.status(400).json({ success: false, message: '学生ID无效' });
+    }
+    if (!await canAwardStudent(req.user, studentId)) {
+      logger.warn('无权给该学生加积分', { userId: req.user._id, studentId });
+      return res.status(403).json({ success: false, message: '只能给自己班级的学生加积分' });
+    }
     
-    logger.info('管理员添加积分', { adminId: req.user._id, studentId, amount, reason });
+    logger.info('添加积分', { adminId: req.user._id, studentId, amount, reason });
     
     // 使用静态方法添加积分交易记录
     const achievement = await Achievement.addPointTransaction(

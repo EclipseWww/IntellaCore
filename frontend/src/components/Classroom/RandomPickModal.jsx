@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Button, Space } from 'antd';
+import { Modal, Button, Space, message } from 'antd';
 import { ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { pickRandom, onlineStudents, studentKey } from './randomPick';
+import { addStudentPoints } from '../../services/achievementService';
 
 const ROLL_MS = 1000;
 const TICK_MS = 70;
@@ -29,12 +30,19 @@ const styles = {
   seat: { fontSize: 32, color: '#1677ff', marginTop: 8 },
   hint: { fontSize: 20, color: '#8c8c8c' },
   footer: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
-  count: { color: '#595959' }
+  count: { color: '#595959' },
+  award: { marginTop: 16, minHeight: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  awarded: { fontSize: 18, color: '#389e0d' }
 };
+
+const AWARD_POINTS = [1, 2];
+const AWARD_REASON = '课堂抽问';
 
 export default function RandomPickModal({ open, onClose, students, pickedIds = [], onPicked, onReset }) {
   const [rollingName, setRollingName] = useState(null);
   const [result, setResult] = useState(null);
+  // 每次抽中只能加一次：{ saving: 积分数 } 或 { done: 积分数 }
+  const [award, setAward] = useState(null);
   const timersRef = useRef({ interval: null, timeout: null });
 
   const online = useMemo(() => onlineStudents(students), [students]);
@@ -56,6 +64,7 @@ export default function RandomPickModal({ open, onClose, students, pickedIds = [
       clearTimers();
       setRollingName(null);
       setResult(null);
+      setAward(null);
     }
   }, [open, clearTimers]);
 
@@ -63,6 +72,7 @@ export default function RandomPickModal({ open, onClose, students, pickedIds = [
     clearTimers();
     setRollingName(null);
     setResult(student);
+    setAward(null);
     if (onPicked) onPicked(student);
   }, [clearTimers, onPicked]);
 
@@ -87,10 +97,24 @@ export default function RandomPickModal({ open, onClose, students, pickedIds = [
     timersRef.current.timeout = setTimeout(() => finish(student), ROLL_MS);
   };
 
+  const handleAward = async (points) => {
+    if (!result || award) return;
+    setAward({ saving: points });
+    try {
+      const res = await addStudentPoints(result._id, points, AWARD_REASON);
+      if (res && res.success === false) throw new Error(res.message);
+      setAward(prev => (prev && prev.saving === points ? { done: points } : prev));
+    } catch (error) {
+      setAward(null);
+      message.error(error?.response?.data?.message || error?.message || '加积分失败');
+    }
+  };
+
   const handleReset = () => {
     clearTimers();
     setRollingName(null);
     setResult(null);
+    setAward(null);
     if (onReset) onReset();
   };
 
@@ -102,6 +126,20 @@ export default function RandomPickModal({ open, onClose, students, pickedIds = [
       <>
         <div style={styles.name} data-testid="random-pick-name">{result.name}</div>
         {result.seatNumber && <div style={styles.seat}>{result.seatNumber}</div>}
+        <div style={styles.award}>
+          {award && award.done
+            ? <span style={styles.awarded} data-testid="random-pick-awarded">已加 {award.done} 积分</span>
+            : (
+              <Space>
+                {AWARD_POINTS.map(n => (
+                  <Button key={n} size="large" onClick={() => handleAward(n)}
+                    loading={!!award && award.saving === n} disabled={!!award && award.saving !== n}>
+                    +{n}
+                  </Button>
+                ))}
+              </Space>
+            )}
+        </div>
       </>
     );
   } else if (online.length === 0) {
