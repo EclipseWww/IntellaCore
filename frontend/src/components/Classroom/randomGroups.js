@@ -79,6 +79,18 @@ export const groupsToText = (groups) =>
 // ───── 分组结果：按“班级 + 当天日期”存 localStorage，只存学生 id ─────
 const STORAGE_PREFIX = 'random-groups:';
 
+// 学生 id → 组号（从 1 开始），座位表显示组号用
+export function groupBySeatMap(groups) {
+  const map = {};
+  (Array.isArray(groups) ? groups : []).forEach((g, i) => {
+    (g || []).forEach((s) => {
+      const id = studentKey(s);
+      if (id) map[id] = i + 1;
+    });
+  });
+  return map;
+}
+
 export const groupsStorageKey = (classId, day = todayKey()) => `${STORAGE_PREFIX}${classId}:${day}`;
 
 // 学生对象分组 → id 分组

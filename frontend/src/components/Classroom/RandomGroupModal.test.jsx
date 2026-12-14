@@ -111,3 +111,16 @@ test('剪贴板不可用时退回 execCommand', async () => {
   expect(message.success).toHaveBeenCalledWith('已复制');
   expect(document.body.querySelector('textarea')).toBeNull();
 });
+
+test('“清除分组”调用 onClear，没有结果时禁用', async () => {
+  const onClear = jest.fn();
+  await act(async () => {
+    root.render(<RandomGroupModal open students={students} groups={groups} onGroups={() => {}} onClear={onClear} onClose={() => {}} />);
+  });
+  await act(async () => { findButton('清除分组').click(); });
+  expect(onClear).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    root.render(<RandomGroupModal open students={students} groups={[]} onGroups={() => {}} onClear={onClear} onClose={() => {}} />);
+  });
+  expect(findButton('清除分组').disabled).toBe(true);
+});

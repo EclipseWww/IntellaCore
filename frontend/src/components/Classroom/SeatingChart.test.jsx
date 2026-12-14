@@ -44,3 +44,21 @@ test('不传 highlightStudentId 时没有高亮', async () => {
   await act(async () => root.render(<SeatingChart students={students} />));
   expect(container.querySelectorAll('.seat-pick-highlight')).toHaveLength(0);
 });
+
+test('传入 groupBySeat 时座位显示组号标签', async () => {
+  await act(async () => root.render(<SeatingChart students={students} groupBySeat={{ a: 1, b: 3 }} />));
+  expect(seat('A1').querySelector('[data-group-tag]').textContent).toBe('1组');
+  expect(seat('B1').querySelector('[data-group-tag]').textContent).toBe('3组');
+});
+
+test('不传 groupBySeat 时没有组号标签', async () => {
+  await act(async () => root.render(<SeatingChart students={students} />));
+  expect(container.querySelectorAll('[data-group-tag]')).toHaveLength(0);
+});
+
+test('组号标签与抽问高亮可同时存在', async () => {
+  await act(async () => root.render(<SeatingChart students={students} groupBySeat={{ b: 2 }} highlightStudentId="b" />));
+  expect(seat('B1').classList.contains('seat-pick-highlight')).toBe(true);
+  expect(seat('B1').querySelector('[data-group-tag]').textContent).toBe('2组');
+  expect(seat('A1').querySelector('[data-group-tag]')).toBeNull();
+});

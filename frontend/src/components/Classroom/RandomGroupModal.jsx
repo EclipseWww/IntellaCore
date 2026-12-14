@@ -52,7 +52,7 @@ export async function copyText(text) {
   return ok;
 }
 
-export default function RandomGroupModal({ open, onClose, students, groups = [], onGroups }) {
+export default function RandomGroupModal({ open, onClose, students, groups = [], onGroups, onClear }) {
   const [by, setBy] = useState('count');
   const [num, setNum] = useState(DEFAULT_NUM);
   const [mode, setMode] = useState('random');
@@ -109,6 +109,11 @@ export default function RandomGroupModal({ open, onClose, students, groups = [],
           <Button icon={<CopyOutlined />} onClick={handleCopy} disabled={!hasGroups}>
             复制
           </Button>
+          {onClear && (
+            <Button onClick={onClear} disabled={!hasGroups}>
+              清除分组
+            </Button>
+          )}
         </Space>
       </div>
       {hasGroups ? (

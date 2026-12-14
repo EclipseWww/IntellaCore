@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { message, Select, Space, Typography, Switch, Button, Cascader, Tag, Tooltip, Drawer, Badge, List, Empty, Modal } from 'antd';
 import { classAPI, courseManagementAPI, lessonAPI, loginRequestAPI } from '../../services/api';
 import { inTz } from '../../utils/scheduleTime';
 import SeatingChart from './SeatingChart';
 import RandomPickModal from './RandomPickModal';
 import RandomGroupModal from './RandomGroupModal';
-import { useGroups } from './randomGroups';
+import { useGroups, groupBySeatMap } from './randomGroups';
 import { usePickedIds, onlineStudents, studentKey } from './randomPick';
 import SubmissionStatusDrawer from './SubmissionStatusDrawer';
 import SessionSummary from '../Schedule/SessionSummary';
@@ -96,7 +96,8 @@ const ClassroomManagement = () => {
   const hasOnlineStudents = onlineStudents(students).length > 0;
 
   // 随机分组：结果按班级+当天保存（只存学生 id）
-  const { groups: randomGroups, setGroups: setRandomGroups } = useGroups(selectedClass, students);
+  const { groups: randomGroups, setGroups: setRandomGroups, clearGroups: clearRandomGroups } = useGroups(selectedClass, students);
+  const groupBySeat = useMemo(() => (randomGroups.length ? groupBySeatMap(randomGroups) : null), [randomGroups]);
   const [randomGroupOpen, setRandomGroupOpen] = useState(false);
 
   // ───── 与课表联动：上课前/开课时自动切到这节课的班级，并刷新课时 ─────
@@ -1182,6 +1183,7 @@ const ClassroomManagement = () => {
         classId={selectedClass}
         helpBySeat={helpBySeat(help.data)}
         highlightStudentId={pickHighlightId}
+        groupBySeat={groupBySeat}
         extraActions={(
           <Tooltip title={gameOpen
             ? `已提前开放，${inTz(settings.gameOpenUntil).format('HH:mm')} 自动关闭。点击立即关闭`
@@ -1209,6 +1211,7 @@ const ClassroomManagement = () => {
         students={students}
         groups={randomGroups}
         onGroups={setRandomGroups}
+        onClear={clearRandomGroups}
       />
 
       <Modal open={!!summarySessionId} title="课堂小结" width={720} footer={null}

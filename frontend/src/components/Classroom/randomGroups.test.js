@@ -1,4 +1,4 @@
-import { makeGroups, groupsToText, sortBySeat } from './randomGroups';
+import { makeGroups, groupsToText, sortBySeat, groupBySeatMap } from './randomGroups';
 
 const mk = (id, seat, online = true) => ({ _id: id, name: `学生${id}`, seatNumber: seat, isOnlineToday: online });
 
@@ -128,4 +128,10 @@ describe('分组结果存储', () => {
     expect(again.result.current.groups).toEqual([]);
     expect(window.localStorage.getItem(groupsStorageKey('c1', todayKey()))).toBeNull();
   });
+});
+
+test('groupBySeatMap 生成学生 id → 组号', () => {
+  expect(groupBySeatMap([[{ _id: 'a' }, { _id: 'b' }], [{ _id: 'c' }]])).toEqual({ a: 1, b: 1, c: 2 });
+  expect(groupBySeatMap([])).toEqual({});
+  expect(groupBySeatMap(null)).toEqual({});
 });
