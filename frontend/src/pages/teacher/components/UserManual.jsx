@@ -861,11 +861,19 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.23.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.24.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.24.0 (2026-12-15)</strong>
+                                    <ul>
+                                        <li>安全修复：升级上传组件，修复构造异常上传请求可导致服务中断的问题。</li>
+                                        <li>文件过大、数据不完整等上传错误改为中文提示。</li>
+                                        <li>修复邮件和群发邮件的中文附件名乱码。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.23.0 (2026-12-15)</strong>
                                     <ul>
