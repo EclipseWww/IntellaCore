@@ -4,7 +4,7 @@ const archiver = require('archiver');
 const extract = require('extract-zip');
 const mongoose = require('mongoose');
 const { ObjectId } = mongoose.Types;
-const { BACKUP_MODELS } = require('../services/backupManifest');
+const { BACKUP_MODELS, BACKUP_INFO_FILE, buildBackupInfo } = require('../services/backupManifest');
 const logger = require('../utils/logger');
 
 // 临时目录用于存储备份文件
@@ -121,16 +121,19 @@ exports.exportBackup = async (req, res) => {
     const modelsToBackup = BACKUP_MODELS;
 
     // 获取并添加所有模型数据到归档
+    const counts = {};
     for (const { model, fileName } of modelsToBackup) {
       try {
         const data = await model.find({}).lean();
         logger.info(`获取到 ${data.length} 个 ${model.modelName} 记录`);
         archive.append(JSON.stringify(data, null, 2), { name: fileName });
+        counts[fileName] = data.length;
       } catch (err) {
         logger.error(`获取 ${model.modelName} 数据时出错:`, err);
         // 继续处理其他模型
       }
     }
+    archive.append(JSON.stringify(buildBackupInfo({ counts }), null, 2), { name: BACKUP_INFO_FILE });
 
     logger.info('数据添加到归档完成');
 
@@ -643,16 +646,19 @@ exports.createBackup = async (req, res) => {
         const modelsToBackup = BACKUP_MODELS;
 
         // 获取并添加所有模型数据到归档
+        const counts = {};
         for (const { model, fileName } of modelsToBackup) {
           try {
             const data = await model.find({}).lean();
             logger.info(`获取到 ${data.length} 个 ${model.modelName} 记录`);
             archive.append(JSON.stringify(data, null, 2), { name: fileName });
+            counts[fileName] = data.length;
           } catch (err) {
             logger.error(`获取 ${model.modelName} 数据时出错:`, err);
             // 继续处理其他模型
           }
         }
+        archive.append(JSON.stringify(buildBackupInfo({ counts }), null, 2), { name: BACKUP_INFO_FILE });
 
         logger.info('数据添加到归档完成');
 

@@ -120,4 +120,18 @@ const EXCLUDED_MODELS = {
   BootstrapState: '本机“已初始化管理员”标记；有管理员账号时会自动重建，恢复时不应被备份包清掉（_id 为字符串）'
 };
 
-module.exports = { BACKUP_MODELS, EXCLUDED_MODELS };
+// 当前系统版本（写入备份包元信息；发版时与使用手册里的“当前版本”同步）
+const APP_VERSION = '1.20.0';
+const BACKUP_INFO_FILE = 'backup-info.json';
+
+// 备份包元信息（backup-info.json）。恢复只读取 BACKUP_MODELS 里的文件和 uploads/，会忽略此文件。
+function buildBackupInfo({ counts = {}, createdAt = new Date() } = {}) {
+  return {
+    format: 1,
+    createdAt: new Date(createdAt).toISOString(),
+    appVersion: APP_VERSION,
+    counts: { ...counts }
+  };
+}
+
+module.exports = { BACKUP_MODELS, EXCLUDED_MODELS, APP_VERSION, BACKUP_INFO_FILE, buildBackupInfo };
