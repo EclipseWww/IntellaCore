@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Card, Checkbox, Col, Empty, Row, Select, Slider, Space, Statistic, Tooltip, Typography, message } from 'antd';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { helpAPI } from '../../services/api';
 import { BASIS_OPTIONS, OUTCOMES, byDistance, mergePairs, parseSeat, radiusCheck } from '../../utils/helpPaths';
 import { ClassRangePicker, useHelpClasses } from './HelpStats';
+import './HelpSeatMap.css';
 
 const { Text } = Typography;
 
@@ -12,12 +14,21 @@ const W = 96;
 const H = 56;
 const GX = 44;
 const GY = 40;
-const PAD = 20;
-const TOP = 56;
+const PAD = 24;
+const TOP = 64;
+
+// 深色画布配色
+const INK = '#e2e8f0';
+const MUTED = '#64748b';
+const CANVAS = '#0b1426';
+const RAISE = '#fb7185';
+const HELP = '#38bdf8';
+const TEACHER = '#34d399';
 
 const COLOR = Object.fromEntries(OUTCOMES.map(o => [o.key, o.color]));
 const CURVE = { helped: 0.14, unsolved: 0.24, refused: 0.34 }; // 同一对座位的三种结果错开弯曲，不重叠
 const DRAW_ORDER = ['refused', 'unsolved', 'helped'];
+const MAX_FLOW = 80; // 路径太多时不画流光，旧电脑也不卡
 
 const cellX = col => PAD + col * (W + GX);
 const cellY = row => TOP + row * (H + GY);
@@ -34,12 +45,12 @@ const edgeDistance = (dx, dy) => {
   return Math.min(ux ? W / 2 / ux : Infinity, uy ? H / 2 / uy : Infinity) + 3;
 };
 
-const strokeWidth = n => Math.min(7, 1.4 + 1.3 * Math.sqrt(n));
+const strokeWidth = n => Math.min(6, 1.6 + 1.1 * Math.sqrt(n));
 const headSize = w => 8 + w * 1.5;
 
 /**
  * 两个座位之间的弧线：起点、终点停在桌子边缘，往右手方向弯（来回两条分在两边）
- * 返回 { d, head }：d 为线（终点让出箭头的长度），head 为箭头三角形
+ * 返回 { d, head, start, tip }：d 为线（终点让出箭头的长度），head 为箭头
  */
 export function arcPath(from, to, bend, width = 2) {
   const p = centerOf(from);
@@ -58,11 +69,11 @@ export function arcPath(from, to, bend, width = 2) {
   const u1 = unit(q, c); // 终点处指向控制点（箭头反方向）
   const d0 = edgeDistance(u0.x, u0.y);
   const d1 = edgeDistance(u1.x, u1.y);
-  const s = { x: p.x + u0.x * d0, y: p.y + u0.y * d0 };
+  const start = { x: p.x + u0.x * d0, y: p.y + u0.y * d0 };
   const tip = { x: q.x + u1.x * d1, y: q.y + u1.y * d1 };
   const hs = headSize(width);
   const base = { x: tip.x + u1.x * hs, y: tip.y + u1.y * hs };
-  const e = { x: tip.x + u1.x * hs * 0.6, y: tip.y + u1.y * hs * 0.6 }; // 线伸进箭头一点，接缝不露白
+  const e = { x: tip.x + u1.x * hs * 0.6, y: tip.y + u1.y * hs * 0.6 }; // 线伸进箭头一点，接缝不露缝
   const half = hs * 0.55;
   const f = n => Math.round(n * 10) / 10;
   const pt = v => `${f(v.x)},${f(v.y)}`;
@@ -70,20 +81,23 @@ export function arcPath(from, to, bend, width = 2) {
   const right = { x: base.x + u1.y * half, y: base.y - u1.x * half };
   const notch = { x: tip.x + u1.x * hs * 0.75, y: tip.y + u1.y * hs * 0.75 };
   return {
-    d: `M${pt(s)} Q${pt(c)} ${pt(e)}`,
-    head: `M${pt(tip)} L${pt(left)} L${pt(notch)} L${pt(right)} Z`
+    d: `M${pt(start)} Q${pt(c)} ${pt(e)}`,
+    head: `M${pt(tip)} L${pt(left)} L${pt(notch)} L${pt(right)} Z`,
+    start,
+    tip
   };
 }
 
-/** 举手越多底色越红（白 → 浅红） */
-const heat = t => {
-  if (!(t > 0)) return '#ffffff';
-  const k = 0.25 + 0.75 * Math.min(1, t);
-  const mix = (a, b) => Math.round(a + (b - a) * k);
-  return `rgb(${mix(255, 255)},${mix(255, 163)},${mix(255, 158)})`;
-};
-
 const seatName = (seat, name) => [name, seat].filter(Boolean).join(' ');
+const sameHover = (a, b) => (a && b ? a.kind === b.kind && a.key === b.key : a === b);
+
+/** 鼠标旁的提示：挂到 body 上，靠近窗口边缘时翻到另一侧，不会撑出滚动条 */
+function FloatTip({ tipRef, children }) {
+  return createPortal(
+    <div ref={tipRef} className="help-map-tip" style={{ display: children ? 'block' : 'none' }}>{children}</div>,
+    document.body
+  );
+}
 
 /** 教师端“举手 → 座位图”：全班的派单路径（谁帮了谁、派给谁没接），用来调整派单半径 */
 const HelpSeatMap = () => {
@@ -95,8 +109,11 @@ const HelpSeatMap = () => {
   const [shown, setShown] = useState(['helped', 'unsolved', 'refused']);
   const [radius, setRadius] = useState(null);
   const [selected, setSelected] = useState('');
-  const [hover, setHover] = useState(null); // { kind: 'seat' | 'edge', key, x, y }
-  const boxRef = useRef(null);
+  const [hover, setHoverState] = useState(null); // { kind: 'seat' | 'edge', key }
+  const tipRef = useRef(null);
+
+  // 只在指向的对象变了时更新，鼠标移动不重画座位图
+  const setHover = useCallback(next => setHoverState(prev => (sameHover(prev, next) ? prev : next)), []);
 
   const load = useCallback(async () => {
     if (!classId) return;
@@ -132,7 +149,11 @@ const HelpSeatMap = () => {
     for (const outcome of DRAW_ORDER) {
       if (!shown.includes(outcome)) continue;
       for (const p of pairs) {
-        if (p[outcome] > 0) list.push({ key: `${p.from}>${p.to}>${outcome}`, outcome, count: p[outcome], pair: p });
+        if (p[outcome] > 0) {
+          const width = strokeWidth(p[outcome]);
+          const arc = arcPath(p.from, p.to, CURVE[outcome], width);
+          if (arc) list.push({ key: `${p.from}>${p.to}>${outcome}`, id: list.length, outcome, count: p[outcome], pair: p, width, arc });
+        }
       }
     }
     return list;
@@ -144,8 +165,9 @@ const HelpSeatMap = () => {
     if (focus) return l.pair.from === focus || l.pair.to === focus;
     return true;
   };
-
-  const dimmed = label => !!focus && focus !== label && !lines.some(l => lineActive(l) && (l.pair.from === label || l.pair.to === label));
+  const touched = new Set();
+  lines.forEach(l => { if (lineActive(l)) { touched.add(l.pair.from); touched.add(l.pair.to); } });
+  const dimmed = label => (!!focus || hover?.kind === 'edge') && focus !== label && !touched.has(label);
 
   const desks = new Set(room.desks || []);
   const cells = [];
@@ -159,11 +181,20 @@ const HelpSeatMap = () => {
   const width = PAD * 2 + room.cols * W + Math.max(0, room.cols - 1) * GX;
   const height = TOP + room.rows * H + Math.max(0, room.rows - 1) * GY + PAD;
 
-  const point = e => {
-    const box = boxRef.current?.getBoundingClientRect();
-    return box ? { x: e.clientX - box.left, y: e.clientY - box.top } : { x: 0, y: 0 };
+  // 提示框跟着鼠标走：直接改位置，不触发重画
+  const moveTip = e => {
+    const el = tipRef.current;
+    if (!el) return;
+    const gap = 14;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    let x = e.clientX + gap;
+    let y = e.clientY + gap;
+    if (x + w > window.innerWidth - 8) x = e.clientX - gap - w;
+    if (y + h > window.innerHeight - 8) y = e.clientY - gap - h;
+    el.style.left = `${Math.max(8, x)}px`;
+    el.style.top = `${Math.max(8, y)}px`;
   };
-  const enter = (kind, key) => e => setHover({ kind, key, ...point(e) });
   const leave = () => setHover(null);
 
   const ring = (() => {
@@ -183,7 +214,7 @@ const HelpSeatMap = () => {
       if (!s) return null;
       return (
         <>
-          <div style={{ fontWeight: 600 }}>{seatName(s.seat, s.name)}</div>
+          <div className="help-map-tip-title">{seatName(s.seat, s.name)}</div>
           <div>举手 {s.raised}：同学解决 {s.byPeer}，老师辅导 {s.byTeacher}，没人帮 {s.unhelped}</div>
           <div>帮同学 {s.helped} 次{s.declined || s.timeout ? `，暂不接单 ${s.declined}，超时 ${s.timeout}` : ''}</div>
         </>
@@ -194,7 +225,7 @@ const HelpSeatMap = () => {
     const p = line.pair;
     return (
       <>
-        <div style={{ fontWeight: 600 }}>{seatName(p.from, seats.get(p.from)?.name)} → {seatName(p.to, seats.get(p.to)?.name)}</div>
+        <div className="help-map-tip-title">{seatName(p.from, seats.get(p.from)?.name)} → {seatName(p.to, seats.get(p.to)?.name)}</div>
         <div>{p.distance} 步 · 派单 {p.offered}，接单 {p.accepted}</div>
         <div>帮好了 {p.helped}，没帮好 {p.unsolved}，拒绝或超时 {p.refused}</div>
       </>
@@ -203,6 +234,7 @@ const HelpSeatMap = () => {
 
   const picker = <ClassRangePicker classes={classes} classId={classId} onClass={setClassId} days={days} onDays={setDays} />;
   const hasMap = room.rows > 0 && room.cols > 0;
+  const flow = lines.length <= MAX_FLOW;
 
   return (
     <Card extra={picker} loading={loading && !data}>
@@ -233,104 +265,151 @@ const HelpSeatMap = () => {
                 ))}
               </Checkbox.Group>
             </Space>
-            <div ref={boxRef} style={{ position: 'relative', overflowX: 'auto' }}>
+
+            <div className="help-map-canvas">
               <svg
                 viewBox={`0 0 ${width} ${height}`}
                 width="100%"
                 style={{ maxWidth: width * 1.15, display: 'block', margin: '0 auto', userSelect: 'none' }}
                 onClick={() => setSelected('')}
+                onMouseMove={moveTip}
+                onMouseLeave={leave}
                 role="img"
                 aria-label="举手座位图"
               >
                 <defs>
-                  <filter id="help-desk-shadow" x="-10%" y="-10%" width="120%" height="140%">
-                    <feDropShadow dx="0" dy="1" stdDeviation="1.2" floodColor="#000" floodOpacity="0.08" />
-                  </filter>
+                  <pattern id="help-map-dots" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <circle cx="1" cy="1" r="1" fill="rgba(148,163,184,0.13)" />
+                  </pattern>
+                  <linearGradient id="help-map-podium" x1="0" x2="1" y1="0" y2="0">
+                    <stop offset="0" stopColor={HELP} stopOpacity="0" />
+                    <stop offset="0.5" stopColor={HELP} stopOpacity="0.9" />
+                    <stop offset="1" stopColor={HELP} stopOpacity="0" />
+                  </linearGradient>
+                  {lines.map(l => (
+                    <linearGradient
+                      key={l.key}
+                      id={`help-map-g${l.id}`}
+                      gradientUnits="userSpaceOnUse"
+                      x1={l.arc.start.x} y1={l.arc.start.y} x2={l.arc.tip.x} y2={l.arc.tip.y}
+                    >
+                      <stop offset="0" stopColor={COLOR[l.outcome]} stopOpacity="0.2" />
+                      <stop offset="1" stopColor={COLOR[l.outcome]} stopOpacity="1" />
+                    </linearGradient>
+                  ))}
                 </defs>
 
-                <rect x={width / 2 - 70} y={12} width={140} height={26} rx={13} fill="#f5f5f5" />
-                <text x={width / 2} y={29} textAnchor="middle" fontSize="12" fill="#8c8c8c">讲台</text>
+                <rect width={width} height={height} fill="url(#help-map-dots)" />
+
+                {/* 讲台 */}
+                <line x1={width / 2 - 120} y1={40} x2={width / 2 + 120} y2={40} stroke="url(#help-map-podium)" strokeWidth="2" />
+                <text x={width / 2} y={28} textAnchor="middle" fontSize="12" letterSpacing="6" fill="#7dd3fc">讲台</text>
 
                 {ring && (
-                  <rect x={ring.x} y={ring.y} width={ring.w} height={ring.h} rx={14} fill="rgba(22,119,255,0.06)" stroke="#69b1ff" strokeWidth="1.5" strokeDasharray="6 5" />
+                  <rect className="help-map-ring" x={ring.x} y={ring.y} width={ring.w} height={ring.h} rx={14} fill="rgba(56,189,248,0.07)" stroke={HELP} strokeOpacity="0.7" strokeWidth="1.5" strokeDasharray="6 5" />
                 )}
 
+                {/* 路径的鼠标感应区：放在桌子下面，只在桌子之间的空隙里响应，和桌子不抢 */}
+                <g fill="none">
+                  {lines.map(l => (
+                    <path
+                      key={l.key}
+                      d={l.arc.d}
+                      stroke="transparent"
+                      strokeWidth={16}
+                      style={{ cursor: 'pointer', pointerEvents: 'stroke' }}
+                      onMouseEnter={() => setHover({ kind: 'edge', key: l.key })}
+                      onMouseLeave={leave}
+                      onClick={e => e.stopPropagation()}
+                    />
+                  ))}
+                </g>
+
+                {/* 桌子 */}
                 {cells.map(({ label, row, col }) => {
                   const s = seats.get(label);
                   const isSel = selected === label;
+                  const x = cellX(col);
+                  const y = cellY(row);
+                  const hot = s ? s.raised / maxRaised : 0;
+                  const help = s?.helped ? s.helped / maxHelped : 0;
                   return (
                     <g
                       key={label}
-                      opacity={dimmed(label) ? 0.45 : 1}
-                      style={{ cursor: s ? 'pointer' : 'default', transition: 'opacity .15s' }}
-                      onMouseEnter={s ? enter('seat', label) : undefined}
-                      onMouseMove={s ? enter('seat', label) : undefined}
+                      className="help-map-desk"
+                      opacity={dimmed(label) ? 0.35 : 1}
+                      style={{ cursor: s ? 'pointer' : 'default' }}
+                      onMouseEnter={s ? () => setHover({ kind: 'seat', key: label }) : undefined}
                       onMouseLeave={leave}
                       onClick={e => { e.stopPropagation(); setSelected(isSel || !s ? '' : label); }}
                     >
+                      {(help > 0 || isSel) && (
+                        <rect x={x - 3} y={y - 3} width={W + 6} height={H + 6} rx={13} fill="none" stroke={isSel ? '#e0f2fe' : HELP} strokeOpacity={isSel ? 0.35 : 0.12 + 0.2 * help} strokeWidth={isSel ? 6 : 4 + 4 * help} />
+                      )}
+                      <rect x={x} y={y} width={W} height={H} rx={10} fill={s ? '#111c31' : 'rgba(17,28,49,0.45)'} />
+                      {hot > 0 && <rect x={x} y={y} width={W} height={H} rx={10} fill={RAISE} fillOpacity={0.08 + 0.3 * hot} />}
                       <rect
-                        x={cellX(col)} y={cellY(row)} width={W} height={H} rx={10}
-                        fill={s ? heat(s.raised / maxRaised) : '#fafafa'}
-                        stroke={isSel ? '#1677ff' : s?.helped ? '#4096ff' : s ? '#d9d9d9' : '#f0f0f0'}
-                        strokeWidth={isSel ? 2.5 : s?.helped ? 1.2 + 2.3 * (s.helped / maxHelped) : 1}
+                        x={x + 0.5} y={y + 0.5} width={W - 1} height={H - 1} rx={9.5}
+                        fill="none"
+                        stroke={isSel ? '#e0f2fe' : help > 0 ? HELP : hot > 0 ? RAISE : 'rgba(148,163,184,0.22)'}
+                        strokeOpacity={isSel ? 1 : help > 0 ? 0.6 + 0.4 * help : hot > 0 ? 0.25 + 0.5 * hot : 1}
+                        strokeWidth={isSel ? 2 : help > 0 ? 1 + 1.5 * help : 1}
                         strokeDasharray={s ? undefined : '4 3'}
-                        filter={s ? 'url(#help-desk-shadow)' : undefined}
                       />
                     </g>
                   );
                 })}
 
-                <g fill="none" strokeLinecap="round">
+                {/* 路径（不接收鼠标，由下面的感应区和桌子响应） */}
+                <g fill="none" strokeLinecap="round" pointerEvents="none">
                   {lines.map(l => {
                     const active = lineActive(l);
                     const strong = hover?.kind === 'edge' && hover.key === l.key;
-                    const w = strokeWidth(l.count) + (strong ? 1 : 0);
-                    const arc = arcPath(l.pair.from, l.pair.to, CURVE[l.outcome], w);
-                    if (!arc) return null;
                     const color = COLOR[l.outcome];
+                    const w = l.width + (strong ? 0.8 : 0);
+                    const refused = l.outcome === 'refused';
                     return (
-                      <g key={l.key} opacity={active ? (strong ? 1 : 0.85) : 0.07} style={{ transition: 'opacity .15s' }}>
-                        <path d={arc.d} stroke="#fff" strokeWidth={w + 3} strokeOpacity="0.85" />
-                        <path d={arc.d} stroke={color} strokeWidth={w} strokeDasharray={l.outcome === 'refused' ? '6 6' : undefined} />
-                        <path d={arc.head} fill={color} stroke="#fff" strokeWidth="1" strokeLinejoin="round" />
+                      <g key={l.key} className="help-map-line" opacity={active ? 1 : 0.06} data-outcome={l.outcome}>
+                        <path d={l.arc.d} stroke={color} strokeOpacity={strong ? 0.32 : 0.16} strokeWidth={w + 7} />
                         <path
-                          d={arc.d}
-                          stroke="transparent"
-                          strokeWidth={14}
-                          style={{ cursor: 'pointer', pointerEvents: active ? 'stroke' : 'none' }}
-                          onMouseEnter={enter('edge', l.key)}
-                          onMouseMove={enter('edge', l.key)}
-                          onMouseLeave={leave}
-                          onClick={e => e.stopPropagation()}
+                          d={l.arc.d}
+                          stroke={refused ? color : `url(#help-map-g${l.id})`}
+                          strokeOpacity={refused ? 0.75 : 1}
+                          strokeWidth={w}
+                          strokeDasharray={refused ? '6 6' : undefined}
                         />
+                        {flow && !refused && active && (
+                          <path className="help-map-flow" d={l.arc.d} stroke="#fff" strokeOpacity="0.8" strokeWidth={Math.max(1.2, w * 0.45)} strokeDasharray="1 17" />
+                        )}
+                        <path d={l.arc.head} fill={color} fillOpacity={refused ? 0.8 : 1} stroke={CANVAS} strokeWidth="1" strokeLinejoin="round" />
                       </g>
                     );
                   })}
                 </g>
 
                 {/* 文字画在路径上面，路径穿过桌子时也看得清 */}
-                <g pointerEvents="none" stroke="#fff" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke">
+                <g pointerEvents="none" stroke={CANVAS} strokeOpacity="0.8" strokeWidth="2.5" strokeLinejoin="round" paintOrder="stroke">
                   {cells.map(({ label, row, col }) => {
                     const s = seats.get(label);
                     const x = cellX(col);
                     const y = cellY(row);
                     return (
-                      <g key={label} opacity={dimmed(label) ? 0.45 : 1}>
-                        <text x={x + 7} y={y + 13} fontSize="10" fill="#bfbfbf">{label}</text>
+                      <g key={label} className="help-map-desk" opacity={dimmed(label) ? 0.35 : 1}>
+                        <text x={x + 7} y={y + 13} fontSize="9.5" fill={MUTED} letterSpacing="0.5" stroke="none">{label}</text>
                         {s && (
                           <>
-                            <text x={x + W / 2} y={y + 31} textAnchor="middle" fontSize="14" fontWeight="600" fill="#262626">{s.name || ''}</text>
+                            <text x={x + W / 2} y={y + 31} textAnchor="middle" fontSize="14" fontWeight="600" fill={INK}>{s.name || ''}</text>
                             {(s.raised > 0 || s.helped > 0) && (
                               <text x={x + W / 2} y={y + 48} textAnchor="middle" fontSize="10.5">
-                                {s.raised > 0 && <tspan fill="#cf1322">举 {s.raised}</tspan>}
-                                {s.raised > 0 && s.helped > 0 && <tspan fill="#bfbfbf">{' · '}</tspan>}
-                                {s.helped > 0 && <tspan fill="#0958d9">帮 {s.helped}</tspan>}
+                                {s.raised > 0 && <tspan fill={RAISE}>举 {s.raised}</tspan>}
+                                {s.raised > 0 && s.helped > 0 && <tspan fill="#475569">{' · '}</tspan>}
+                                {s.helped > 0 && <tspan fill={HELP}>帮 {s.helped}</tspan>}
                               </text>
                             )}
                             {s.byTeacher > 0 && (
                               <g stroke="none">
-                                <circle cx={x + W - 11} cy={y + 11} r={7} fill="#52c41a" />
-                                <text x={x + W - 11} y={y + 14.5} textAnchor="middle" fontSize="9.5" fontWeight="600" fill="#fff">{s.byTeacher}</text>
+                                <circle cx={x + W - 11} cy={y + 11} r={7} fill={TEACHER} />
+                                <text x={x + W - 11} y={y + 14.5} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#052e1f">{s.byTeacher}</text>
                               </g>
                             )}
                           </>
@@ -340,17 +419,8 @@ const HelpSeatMap = () => {
                   })}
                 </g>
               </svg>
-              {tip && (
-                <div
-                  style={{
-                    position: 'absolute', left: hover.x + 14, top: hover.y + 14, pointerEvents: 'none', zIndex: 2,
-                    background: 'rgba(0,0,0,0.78)', color: '#fff', fontSize: 12, lineHeight: '20px', padding: '6px 10px', borderRadius: 6, whiteSpace: 'nowrap'
-                  }}
-                >
-                  {tip}
-                </div>
-              )}
             </div>
+            <FloatTip tipRef={tipRef}>{tip}</FloatTip>
             {data.skipped > 0 && <Text type="secondary" style={{ fontSize: 12 }}>另有 {data.skipped} 次派单没有座位</Text>}
           </Col>
 

@@ -1,0 +1,61 @@
+/* 举手座位图：深色画布（内容层，不透明，不加模糊） */
+.help-map-canvas {
+  border-radius: 14px;
+  padding: 8px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.14), transparent 60%),
+    linear-gradient(180deg, #0b1426 0%, #0e1b31 100%);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.14);
+}
+
+.help-map-desk,
+.help-map-line {
+  transition: opacity 0.18s ease;
+}
+
+/* 流光：沿箭头方向移动的亮点，表示帮助的方向 */
+.help-map-flow {
+  animation: help-map-flow 1.4s linear infinite;
+}
+@keyframes help-map-flow {
+  from { stroke-dashoffset: 18; }
+  to { stroke-dashoffset: 0; }
+}
+
+.help-map-ring {
+  animation: help-map-ring 2.4s ease-in-out infinite;
+}
+@keyframes help-map-ring {
+  0%, 100% { stroke-opacity: 0.45; }
+  50% { stroke-opacity: 0.9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-map-flow,
+  .help-map-ring { animation: none; }
+  .help-map-desk,
+  .help-map-line { transition: none; }
+}
+
+/* 鼠标旁的提示（挂在 body 上，固定定位，不撑出滚动条） */
+.help-map-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1100;
+  pointer-events: none;
+  max-width: 320px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #0f172a;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.4);
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 20px;
+}
+.help-map-tip-title {
+  color: #f1f5f9;
+  font-weight: 600;
+  margin-bottom: 2px;
+}

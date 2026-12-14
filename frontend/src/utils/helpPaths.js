@@ -12,9 +12,9 @@ export const BASIS_OPTIONS = [
 
 /** 路径的三种结果：帮好了、接单后没帮好、拒绝或超时 */
 export const OUTCOMES = [
-  { key: 'helped', label: '帮好了', color: '#1677ff' },
-  { key: 'unsolved', label: '没帮好', color: '#fa8c16' },
-  { key: 'refused', label: '拒绝或超时', color: '#8c8c8c' }
+  { key: 'helped', label: '帮好了', color: '#38bdf8' },
+  { key: 'unsolved', label: '没帮好', color: '#f59e0b' },
+  { key: 'refused', label: '拒绝或超时', color: '#94a3b8' }
 ];
 
 const SEAT_RE = /^([A-Z])([0-9]+)$/;

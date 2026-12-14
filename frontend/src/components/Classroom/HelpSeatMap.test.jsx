@@ -63,11 +63,19 @@ test('画出座位和派单路径，点座位显示半径范围', async () => {
   expect(svg.textContent).toContain('举 2');
   expect(svg.textContent).toContain('帮 1');
   // 两条路径：帮好了（实线）、拒绝（虚线）
-  expect(svg.querySelectorAll('path[stroke="#1677ff"]').length).toBe(1);
-  expect(svg.querySelectorAll('path[stroke-dasharray="6 6"]').length).toBe(1);
+  expect(svg.querySelectorAll('g[data-outcome="helped"]').length).toBe(1);
+  expect(svg.querySelectorAll('g[data-outcome="refused"] path[stroke-dasharray="6 6"]').length).toBe(1);
   expect(container.textContent).toContain('当前设置 2');
 
-  const desk = svg.querySelectorAll('rect[rx="10"]')[0]; // 第一张桌子 A1
+  const desk = svg.querySelectorAll('g.help-map-desk rect[rx="10"]')[0]; // 第一张桌子 A1
   await act(async () => { desk.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-  expect(svg.querySelector('rect[stroke-dasharray="6 5"]')).not.toBeNull();
+  expect(svg.querySelector('rect.help-map-ring')).not.toBeNull();
+
+  // 鼠标移到座位上：提示挂在 body 上；只更新一次，移动不重画
+  await act(async () => { desk.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+  const tip = document.body.querySelector('.help-map-tip');
+  expect(tip.parentElement).toBe(document.body);
+  expect(tip.textContent).toContain('举手 2');
+  await act(async () => { svg.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 50, clientY: 60 })); });
+  expect(tip.style.left).toBe('64px');
 });
