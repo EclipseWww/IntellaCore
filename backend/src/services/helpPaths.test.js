@@ -35,7 +35,7 @@ test('help paths: edges from helper seat to asker seat, per basis, with distance
   const edge = (from, to, basis) => out.edges.find(e => e.from === from && e.to === to && e.basis === basis);
   assert.deepEqual(edge('B1', 'A1', 'done'), { from: 'B1', to: 'A1', basis: 'done', distance: 1, offered: 1, accepted: 1, declined: 0, timeout: 0, unsolved: 0, helped: 1 });
   assert.equal(edge('C3', 'A1', 'done').declined, 1);
-  assert.equal(edge('C3', 'A1', 'done').distance, 2);
+  assert.equal(edge('C3', 'A1', 'done').distance, Math.hypot(2, 2));
   assert.equal(edge('C3', 'A1', 'grade').timeout, 1);
   assert.deepEqual([edge('A1', 'C3', 'point').accepted, edge('A1', 'C3', 'point').unsolved, edge('A1', 'C3', 'point').helped], [1, 1, 0]);
   assert.equal(out.edges.length, 4);

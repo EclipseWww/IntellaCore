@@ -94,12 +94,17 @@ test('表格、演示文稿类活动先选知识点（可多选，最多 3 个�
   expect(helpAPI.raise).toHaveBeenCalledWith({ lessonId: 'L1', activityId: 'A1', text: '', skills: ['合并单元格', '条件格式'] });
 });
 
-test('举手后显示派给了谁，同学帮忙时可以选“未解决”', async () => {
-  helpAPI.me.mockResolvedValue(state({ mine: { _id: 'R1', status: 'open', text: '拖不出序列', activityTitle: '填充序列', offer: { helperSeat: 'B2', helperName: '王同学' }, position: 1 } }));
+test('同学接单前不显示派给了谁，没派给同学时显示排队位次和等待教师协助，接单后显示同学，可以选“未解决”', async () => {
+  helpAPI.me.mockResolvedValue(state({ mine: { _id: 'R1', status: 'open', text: '拖不出序列', activityTitle: '填充序列', offer: { expiresAt: Date.now() + 10000 }, position: 1 } }));
   await render();
   await click(document.querySelector('.floating-help-btn'));
-  expect(document.querySelector('.help-panel').textContent).toContain('正在匹配 · B2 王同学');
+  expect(document.querySelector('.help-panel').textContent).toContain('正在找合适的同学帮助你');
   expect(document.querySelector('.floating-help-btn').className).toContain('raised');
+
+  helpAPI.me.mockResolvedValue(state({ mine: { _id: 'R1', status: 'open', text: '拖不出序列', activityTitle: '填充序列', offer: null, position: 2 } }));
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  await flush();
+  expect(document.querySelector('.help-panel').textContent).toContain('第 2 位 · 正在等待教师协助');
 
   helpAPI.me.mockResolvedValue(state({ mine: { _id: 'R1', status: 'helping', text: '拖不出序列', helperSeat: 'B2', helperName: '王同学' } }));
   helpAPI.resolve.mockResolvedValue({ success: true });

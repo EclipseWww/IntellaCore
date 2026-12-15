@@ -1,4 +1,4 @@
-import { byDistance, mergePairs, radiusCheck, seatDistance } from './helpPaths';
+import { byDistance, distanceText, mergePairs, radiusCheck, seatDistance } from './helpPaths';
 
 const edges = [
   { from: 'B1', to: 'A1', basis: 'done', distance: 1, offered: 2, accepted: 1, declined: 1, timeout: 0, unsolved: 0, helped: 1 },
@@ -7,8 +7,10 @@ const edges = [
   { from: 'C3', to: 'A1', basis: 'point', distance: 2, offered: 1, accepted: 1, declined: 0, timeout: 0, unsolved: 0, helped: 1 }
 ];
 
-test('seat distance counts diagonal steps as one', () => {
-  expect(seatDistance('A1', 'C2')).toBe(2);
+test('seat distance is the straight-line distance', () => {
+  expect(seatDistance('A1', 'C1')).toBe(2);
+  expect(seatDistance('A1', 'B2')).toBe(Math.SQRT2);
+  expect(distanceText(seatDistance('A1', 'C2'))).toBe('2.2');
   expect(seatDistance('A1', '')).toBe(Infinity);
 });
 

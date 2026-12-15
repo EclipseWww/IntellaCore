@@ -7,7 +7,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   enabled: false,       // 本班开启举手（上课页工具栏的开关，默认关闭）
   peerEnabled: true,    // 派给同学
   points: 50,           // 基础积分
-  radius: 2,            // 已完成的同学：座位距离上限（0 = 不限）
+  radius: 2,            // 已完成的同学：座位直线距离上限（0 = 不限）
   offerSeconds: 15,     // 每次派单等待接受的秒数
   maxMultiplier: 2,     // 动态积分最高倍数
   maxRequests: 3,       // 每节课每人最多举手几次（0 = 不限）
@@ -52,12 +52,12 @@ function parseSeat(label) {
   return m ? { col: m[1].charCodeAt(0) - 65, row: Number(m[2]) - 1 } : null;
 }
 
-/** 两个座位之间要走几步（横竖都算 1 步，斜对角也算 1 步）；没有座位时为 Infinity */
+/** 两个座位之间的直线距离（相邻 1，斜对角约 1.4，半径 2 包含斜对角但不含斜后方隔一个）；没有座位时为 Infinity */
 function seatDistance(a, b) {
   const p = parseSeat(a);
   const q = parseSeat(b);
   if (!p || !q) return Infinity;
-  return Math.max(Math.abs(p.row - q.row), Math.abs(p.col - q.col));
+  return Math.hypot(p.row - q.row, p.col - q.col);
 }
 
 const GOOD_GRADES = new Set(['A+', 'A']);

@@ -94,8 +94,9 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
     if (mine.status === 'helping' && mine.helperDone) return `${seatName(mine.helperSeat, mine.helperName)} 已完成协助，请确认`;
     if (mine.status === 'helping') return `${seatName(mine.helperSeat, mine.helperName)} 已确认，请等待`;
     if (mine.status === 'teacher') return '老师已确认，请等待';
-    if (mine.offer) return `正在匹配 · ${seatName(mine.offer.helperSeat, mine.offer.helperName)}`;
-    return `${mine.teacherOnly ? '等待老师' : '排队中'} · 第 ${mine.position || 1} 位`;
+    // 同学接单前不显示派给了谁；没有派给同学时在老师的列表里排队
+    if (mine.offer) return '正在找合适的同学帮助你';
+    return `第 ${mine.position || 1} 位 · 正在等待教师协助`;
   };
 
   return (

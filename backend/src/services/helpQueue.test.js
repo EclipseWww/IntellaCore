@@ -18,11 +18,13 @@ test('settings fall back to defaults and are clamped to safe ranges', () => {
   assert.equal(q.DEFAULT_SETTINGS.maxRequests, 3);
 });
 
-test('seat distance counts steps including diagonals; missing seats are infinitely far', () => {
+test('seat distance is the straight-line distance; missing seats are infinitely far', () => {
   assert.equal(q.seatDistance('A1', 'A1'), 0);
   assert.equal(q.seatDistance('A1', 'B1'), 1);
-  assert.equal(q.seatDistance('A1', 'B2'), 1);
-  assert.equal(q.seatDistance('A1', 'C2'), 2);
+  assert.equal(q.seatDistance('A1', 'B2'), Math.SQRT2);
+  assert.equal(q.seatDistance('A1', 'C1'), 2);
+  assert.ok(q.seatDistance('A1', 'C2') > 2, 'two back, one across: outside radius 2');
+  assert.ok(q.seatDistance('A1', 'C3') > 2);
   assert.equal(q.seatDistance('b3', 'B5'), 2);
   assert.equal(q.seatDistance('', 'B5'), Infinity);
   assert.equal(q.seatDistance('A1', null), Infinity);
@@ -36,8 +38,19 @@ test('helpers who finished the activity nearby come first, nearest first', () =>
     { id: 'near-a', seat: 'A1', done: false, grade: 'A' }
   ];
   const ranked = q.rankHelpers({ seat: 'B1', candidates, radius: 2 });
-  assert.deepEqual(ranked.map(c => c.id), ['next-done', 'near-done']);
+  assert.deepEqual(ranked.map(c => c.id), ['near-done', 'next-done'], 'B2 is next to B1, A2 is diagonal');
   assert.ok(ranked.every(c => c.basis === 'done'));
+});
+
+test('radius 2 covers the diagonal neighbour but not the seat two rows back and one across', () => {
+  const candidates = [
+    { id: 'diag', seat: 'B2', done: true },
+    { id: 'two-back', seat: 'C1', done: true },
+    { id: 'two-back-diag', seat: 'C2', done: true },
+    { id: 'far-diag', seat: 'C3', done: true }
+  ];
+  assert.deepEqual(q.rankHelpers({ seat: 'A1', candidates, radius: 2 }).map(c => c.id), ['diag', 'two-back']);
+  assert.deepEqual(q.rankHelpers({ seat: 'A1', candidates, radius: 1 }).map(c => c.id), []);
 });
 
 test('with nobody nearby finished, nearby A+ and A students are matched (finished first, then nearest)', () => {
@@ -234,7 +247,7 @@ test('rankHelpers tiers: done in this activity (nearby) > A+/A grade > mastered 
   const pick = cands => q.rankHelpers({ seat: 'A1', candidates: cands, radius: 2 }).map(c => [c.id, c.basis]);
   assert.deepEqual(pick([mastered, graded, doneNear]), [['d', 'done']]);
   assert.deepEqual(pick([mastered, graded]), [['g', 'grade']], 'A/A+ before students who only mastered it elsewhere');
-  assert.deepEqual(pick([{ id: 'm2', seat: 'C2', mastered: true }, mastered, { id: 'far', seat: 'H8', mastered: true, grade: 'A+' }, { id: 'x', seat: 'A2' }]), [['m', 'skill'], ['m2', 'skill']], 'last resort: within the radius, nearest first');
+  assert.deepEqual(pick([{ id: 'm2', seat: 'B2', mastered: true }, mastered, { id: 'far', seat: 'H8', mastered: true, grade: 'A+' }, { id: 'x', seat: 'A2' }]), [['m', 'skill'], ['m2', 'skill']], 'last resort: within the radius, nearest first');
   assert.deepEqual(pick([{ id: 'x', seat: 'A2' }]), []);
 });
 

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Card, Checkbox, Col, Empty, Row, Select, Slider, Space, Statistic, Tooltip, Typography, message } from 'antd';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { helpAPI } from '../../services/api';
-import { BASIS_OPTIONS, OUTCOMES, byDistance, mergePairs, parseSeat, radiusCheck } from '../../utils/helpPaths';
+import { BASIS_OPTIONS, OUTCOMES, byDistance, distanceText, mergePairs, parseSeat, radiusCheck, seatDistance } from '../../utils/helpPaths';
 import { ClassRangePicker, useHelpClasses } from './HelpStats';
 import './HelpSeatMap.css';
 
@@ -207,14 +207,17 @@ const HelpSeatMap = () => {
   };
   const leave = () => setHover(null);
 
+  // “距离”范围：直线距离在半径以内的座位（半径 2 含斜对角，不含斜后方隔一个）
   const ring = (() => {
-    const p = parseSeat(selected);
-    if (!p || !(trial > 0)) return null;
-    const c0 = Math.max(0, p.col - trial);
-    const c1 = Math.min(room.cols - 1, p.col + trial);
-    const r0 = Math.max(0, p.row - trial);
-    const r1 = Math.min(room.rows - 1, p.row + trial);
-    return { x: cellX(c0) - 7, y: cellY(r0) - 7, w: cellX(c1) + W - cellX(c0) + 14, h: cellY(r1) + H - cellY(r0) + 14 };
+    if (!parseSeat(selected) || !(trial > 0)) return null;
+    const cells = [];
+    for (let row = 0; row < room.rows; row += 1) {
+      for (let col = 0; col < room.cols; col += 1) {
+        const label = `${String.fromCharCode(65 + col)}${row + 1}`;
+        if (seatDistance(selected, label) <= trial) cells.push({ key: label, x: cellX(col) - 5, y: cellY(row) - 5 });
+      }
+    }
+    return cells;
   })();
 
   const tip = (() => {
@@ -236,7 +239,7 @@ const HelpSeatMap = () => {
     return (
       <>
         <div className="help-map-tip-title">{seatName(p.from, seats.get(p.from)?.name)} → {seatName(p.to, seats.get(p.to)?.name)}</div>
-        <div>{p.distance} 步 · 派单 {p.offered}，接单 {p.accepted}</div>
+        <div>距离 {distanceText(p.distance)} · 派单 {p.offered}，接单 {p.accepted}</div>
         <div>帮好了 {p.helped}，没帮好 {p.unsolved}，拒绝或超时 {p.refused}</div>
       </>
     );
@@ -303,7 +306,11 @@ const HelpSeatMap = () => {
                 </g>
 
                 {ring && (
-                  <rect className="help-map-ring" x={ring.x} y={ring.y} width={ring.w} height={ring.h} rx={8} fill="rgba(37,99,235,0.035)" stroke={HELP} strokeOpacity="0.45" strokeDasharray="4 4" />
+                  <g className="help-map-ring">
+                    {ring.map(c => (
+                      <rect key={c.key} x={c.x} y={c.y} width={W + 10} height={H + 10} rx={8} fill="rgba(37,99,235,0.05)" stroke={HELP} strokeOpacity="0.45" strokeDasharray="4 4" />
+                    ))}
+                  </g>
                 )}
 
                 {/* 路径的鼠标感应区：放在桌子下面，只在桌子之间的空隙里响应，和桌子不抢 */}
@@ -414,7 +421,7 @@ const HelpSeatMap = () => {
                 value={trial}
                 onChange={setRadius}
                 marks={{ 0: '不限', [settingRadius]: settingRadius === 0 ? '不限' : '当前' }}
-                tooltip={{ formatter: v => (v === 0 ? '不限' : `${v} 步`) }}
+                tooltip={{ formatter: v => (v === 0 ? '不限' : `距离 ${v}`) }}
               />
               <Row gutter={8} style={{ marginTop: 20 }}>
                 <Col span={8}><Statistic title={<Tooltip title="帮好了的路径里，在这个范围内的占比"><span>范围内帮好</span></Tooltip>} value={check.helpedIn ?? '-'} suffix={check.helpedIn == null ? null : '%'} valueStyle={{ fontSize: 20 }} /></Col>

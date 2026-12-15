@@ -69,11 +69,11 @@ test('画出座位和派单路径，点座位显示半径范围', async () => {
 
   const desk = svg.querySelectorAll('g.help-map-desk rect')[0]; // 第一张桌子 A1
   await act(async () => { desk.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-  expect(svg.querySelector('rect.help-map-ring')).not.toBeNull();
+  expect(svg.querySelector('g.help-map-ring')).not.toBeNull();
 
   // 取消选中后，鼠标移到座位上：只显示提示，其他座位和路径不变暗
   await act(async () => { desk.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-  expect(svg.querySelector('rect.help-map-ring')).toBeNull();
+  expect(svg.querySelector('g.help-map-ring')).toBeNull();
   await act(async () => { desk.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
   expect([...svg.querySelectorAll('g.help-map-desk')].every(g => g.getAttribute('opacity') === '1')).toBe(true);
   expect([...svg.querySelectorAll('g.help-map-line')].every(g => Number(g.getAttribute('opacity')) >= 0.3)).toBe(true);

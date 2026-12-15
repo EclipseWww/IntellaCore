@@ -143,7 +143,8 @@ function studentState({ uid, cls, active, now, recent = [], cancel = null }) {
       helperName: mine.helperName,
       helperSeat: mine.helperSeat,
       helperDone: !!mine.helperDoneAt,
-      offer: mine.offer ? { helperName: mine.offer.helperName, helperSeat: mine.offer.helperSeat, expiresAt: ms(mine.offer.expiresAt) } : null,
+      // 同学接单前不告诉求助者派给了谁
+      offer: mine.offer ? { expiresAt: ms(mine.offer.expiresAt) } : null,
       position,
       createdAt: ms(mine.createdAt)
     },
