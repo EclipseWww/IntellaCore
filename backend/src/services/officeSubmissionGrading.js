@@ -12,7 +12,9 @@ async function runOfficeAutoGrade(submission, activity, kind, actorId) {
   const studentPath = storedPath(submission.content?.file?.path);
   const referencePath = storedPath(settings.referenceFile?.path);
   const originalPath = storedPath(settings.originalFile?.path);
-  if (!studentPath || !referencePath || !fs.existsSync(studentPath) || !fs.existsSync(referencePath) || (originalPath && !fs.existsSync(originalPath))) throw new Error('自动评阅文件不存在');
+  if (!studentPath || !fs.existsSync(studentPath)) throw new Error('学生提交的文件不存在');
+  // Saved rules are self-contained; reference/original files are only needed to generate rules.
+  if (!settings.rules?.length && (!referencePath || !fs.existsSync(referencePath) || (originalPath && !fs.existsSync(originalPath)))) throw new Error('尚无得分点且参考答案文件不存在，请重新上传参考答案');
   const result = await (kind === 'ppt' ? gradePptSubmission : gradeExcelSubmission)({studentPath, referencePath, originalPath, rules: settings.rules || []});
   const autoKey = kind + 'AutoGrade';
   const requiresReview = result.results.some(item => item.needsReview);

@@ -51,3 +51,12 @@ test('a newer upload or manual grade blocks stale results and points',()=>fixtur
  AssignmentSubmission.findOneAndUpdate=async()=>null;
  await assert.rejects(runOfficeAutoGrade(submission,activity,'ppt'),/已更新/);assert.ok(points.every(args=>args[5]===true));
 }));
+test('saved rules grade without reference or original files; missing files only block when no rules',()=>fixture(async({submission,activity})=>{
+ for(const kind of ['ppt','excel']){
+  const settings={enabled:true,referenceFile:{path:'/missing/reference'},originalFile:{path:'/missing/original'},rules:[{id:'r',score:1}]};
+  const graded=await runOfficeAutoGrade(submission,{...activity,[kind+'GradingSettings']:settings},kind);
+  assert.equal(graded.submission.grade.source,kind+'_auto');
+  submission.grade=graded.submission.grade;
+  await assert.rejects(runOfficeAutoGrade(submission,{[kind+'GradingSettings']:{...settings,rules:[]}},kind),/参考答案文件不存在/);
+ }
+}));

@@ -695,13 +695,17 @@ exports.autoGradePptSubmission = async (req, res) => {
     const referencePath = resolveStoredPath(pptSettings.referenceFile?.path);
     const originalPath = pptSettings.originalFile?.path ? resolveStoredPath(pptSettings.originalFile.path) : null;
 
-    for (const [label, filePath] of [['学生PPT', studentPath], ['参考答案PPT', referencePath]]) {
-      if (!filePath || !fs.existsSync(filePath)) {
-        return res.status(404).json({ success: false, message: `${label}文件不存在` });
-      }
+    if (!studentPath || !fs.existsSync(studentPath)) {
+      return res.status(404).json({ success: false, message: '学生PPT文件不存在' });
     }
-    if (originalPath && !fs.existsSync(originalPath)) {
-      return res.status(404).json({ success: false, message: '原始PPT文件不存在' });
+    // 已保存得分点时只按得分点评分，不再需要参考答案与原始文件
+    if (!pptSettings.rules?.length) {
+      if (!referencePath || !fs.existsSync(referencePath)) {
+        return res.status(404).json({ success: false, message: '尚无得分点且参考答案PPT文件不存在，请重新上传' });
+      }
+      if (originalPath && !fs.existsSync(originalPath)) {
+        return res.status(404).json({ success: false, message: '尚无得分点且原始PPT文件不存在，请重新上传' });
+      }
     }
 
     const graded = await runOfficeAutoGrade(submission, activity, 'ppt', req.user._id);
@@ -1845,13 +1849,17 @@ exports.autoGradeExcelSubmission = async (req, res) => {
     const referencePath = resolveStoredPath(excelSettings.referenceFile?.path);
     const originalPath = excelSettings.originalFile?.path ? resolveStoredPath(excelSettings.originalFile.path) : null;
 
-    for (const [label, filePath] of [['学生Excel', studentPath], ['参考答案Excel', referencePath]]) {
-      if (!filePath || !fs.existsSync(filePath)) {
-        return res.status(404).json({ success: false, message: `${label}文件不存在` });
-      }
+    if (!studentPath || !fs.existsSync(studentPath)) {
+      return res.status(404).json({ success: false, message: '学生Excel文件不存在' });
     }
-    if (originalPath && !fs.existsSync(originalPath)) {
-      return res.status(404).json({ success: false, message: '原始Excel文件不存在' });
+    // 已保存得分点时只按得分点评分，不再需要参考答案与原始文件
+    if (!excelSettings.rules?.length) {
+      if (!referencePath || !fs.existsSync(referencePath)) {
+        return res.status(404).json({ success: false, message: '尚无得分点且参考答案Excel文件不存在，请重新上传' });
+      }
+      if (originalPath && !fs.existsSync(originalPath)) {
+        return res.status(404).json({ success: false, message: '尚无得分点且原始Excel文件不存在，请重新上传' });
+      }
     }
 
     const graded = await runOfficeAutoGrade(submission, activity, 'excel', req.user._id);
