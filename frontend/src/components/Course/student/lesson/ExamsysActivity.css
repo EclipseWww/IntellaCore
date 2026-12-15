@@ -91,3 +91,30 @@
   color: #262626;
   font-variant-numeric: tabular-nums;
 }
+
+.examsys-count.is-manual {
+  color: #1677ff;
+}
+
+.examsys-count.is-warning {
+  color: #cf1322;
+}
+
+.examsys-earned {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: #595959;
+}
+
+.examsys-earned b {
+  font-size: 18px;
+  color: #389e0d;
+  font-variant-numeric: tabular-nums;
+}
+
+.examsys-part small {
+  font-size: 11px;
+  font-weight: normal;
+  color: #8c8c8c;
+}

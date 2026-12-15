@@ -860,17 +860,23 @@ async function examActivityContext(req, res) {
 }
 
 /**
- * 还没交卷时，本班今天这张试卷最近一次评分预览的成绩（评分预览不计分，只给学生看“已评分，未交卷”）
- * @returns {{ score, maxScore, at } | null}
+ * 本班今天这张试卷最近一次评分（还没有成绩记到本活动时用）
+ *   kind = 'preview'：只评分没交卷（评分预览不计分）
+ *   kind = 'submit'：交了卷，但成绩没有记到本活动（没对应上，需要老师补登）；记到了别的课时活动时不显示
+ * @returns {{ kind, score, maxScore, at } | null}
  */
-async function latestPreview({ uid, classId, paperKey }) {
+async function latestAttempt({ uid, classId, paperKey }) {
   if (!classId || !paperKey) return null;
   const practices = await ExamPractice.find({ class: classId, paperKey, lastSyncAt: { $gte: startOfToday() } }).select('_id').lean();
   if (!practices.length) return null;
-  // 最近一次是交卷（成绩记到了别的课时活动）时不显示
   const last = await ExamAttempt.findOne({ practice: { $in: practices.map(p => p._id) }, student: uid })
     .sort({ at: -1 }).select('score maxScore at kind').lean();
-  return last && last.kind === 'preview' ? { score: last.score, maxScore: last.maxScore, at: last.at } : null;
+  if (!last) return null;
+  if (last.kind === 'submit') {
+    const elsewhere = await ExamResult.exists({ student: uid, paperKey, manual: { $ne: true }, submittedAt: { $gte: new Date(new Date(last.at).getTime() - 10 * 60e3) } });
+    if (elsewhere) return null;
+  }
+  return { kind: last.kind, score: last.score, maxScore: last.maxScore, at: last.at };
 }
 
 exports.activityStatus = async (req, res) => {
@@ -878,13 +884,35 @@ exports.activityStatus = async (req, res) => {
     const ctx = await examActivityContext(req, res);
     if (!ctx) return;
     const results = await ExamResult.find({ student: ctx.uid, lesson: ctx.lesson._id, activityId: str(ctx.activity._id) })
-      .select('score maxScore parts submittedAt').lean();
+      .select('score maxScore parts submittedAt manual').lean();
+    const summary = examResults.summaryOf(results);
+    let result = null;
+    if (summary) {
+      // 每个计分项取最好一次，折算平日成绩（满分 10）和积分（满分 100）
+      const items = Object.entries(examResults.bestPercents(results)).map(([id, it]) => ({
+        id, kind: it.kind, label: it.label, percent: Math.round(it.percent * 10) / 10,
+        daily: Math.round(Math.min(10, it.percent / 10) * 10) / 10, points: Math.round(it.percent)
+      }));
+      result = {
+        score: summary.score,
+        maxScore: summary.maxScore,
+        percent: summary.percent,
+        submitCount: results.filter(r => !r.manual).length,
+        manual: results.some(r => r.manual),
+        items,
+        daily: Math.round(items.reduce((a, it) => a + it.daily, 0) * 10) / 10,
+        points: items.reduce((a, it) => a + it.points, 0),
+        at: results.reduce((m, r) => (new Date(r.submittedAt) > m ? new Date(r.submittedAt) : m), new Date(0))
+      };
+    }
+    const attempt = results.length ? null : await latestAttempt(ctx);
     res.json({
       success: true,
       paperTitle: ctx.activity.examsysSettings?.paperTitle || '',
       running: !!ctx.practice,
-      result: examResults.summaryOf(results),
-      preview: results.length ? null : await latestPreview(ctx)
+      result,
+      preview: attempt && attempt.kind === 'preview' ? attempt : null,
+      unsynced: attempt && attempt.kind === 'submit' ? attempt : null
     });
   } catch (error) {
     logger.error('获取考试系统练习状态失败', { error: error.message });
