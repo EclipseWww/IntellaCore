@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { message } from 'antd';
-import { helpBySeat, HelpQueueDrawer, TagTidyModal } from './HelpQueue';
+import { frequentRaisers, groupClosed, helpBySeat, HelpQueueDrawer, TagTidyModal } from './HelpQueue';
 import { helpAPI } from '../../services/api';
 
 jest.mock('../../services/api', () => ({
@@ -25,6 +25,19 @@ test('座位图按求助状态着色、标出顺序和帮忙的同学', () => {
   expect(map.D3).toMatchObject({ kind: 'teacher', order: 4 });
   expect(Object.keys(map)).toHaveLength(4);
   expect(helpBySeat(null)).toEqual({});
+});
+
+test('今天的记录：同一人同样内容、同样结果、没人帮忙的合成一条，并列出举手最多的学生', () => {
+  const rec = (id, extra = {}) => ({ _id: id, student: 'u1', seat: 'H4', studentName: '马英钢', activityId: 'a', text: '筛选', status: 'resolved', closedBy: 'student', createdAt: 100 - Number(id), reward: { state: 'none' }, ...extra });
+  const closed = [
+    rec('1'), rec('2'), rec('3', { helperName: '张诗茵', reward: { state: 'pending', points: 50 } }), rec('4'),
+    rec('5', { status: 'cancelled' }), rec('6', { student: 'u2', seat: 'D4', studentName: '孙嘉轩' })
+  ];
+  const groups = groupClosed(closed);
+  expect(groups.map(g => [g._id, g.count])).toEqual([['1', 3], ['3', 1], ['5', 1], ['6', 1]]);
+  expect(groups[0].firstAt).toBe(96);
+  expect(frequentRaisers(closed)).toEqual([{ name: 'H4 马英钢', count: 5 }]);
+  expect(frequentRaisers(closed.slice(0, 4))).toEqual([]);
 });
 
 describe('整理标签', () => {

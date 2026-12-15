@@ -256,17 +256,25 @@ test('lessonReward: submit after raising; when there was a score before, the new
   assert.equal(q.lessonReward({ tracked: false, entry: after(9), createdAt, scoreAt: null, ended: false }).state, 'void');
 });
 
-test('cancelState: first cancel is free, then a reminder; from the second cancel on, 1 minute before raising again', () => {
+test('cancelState: first cancel is free, then a reminder; from the second cancel on the wait grows 1, 2, 5, 10 minutes', () => {
   const now = new Date('2026-12-11T09:10:00Z').getTime();
   const ago = s => new Date(now - s * 1000);
-  assert.deepEqual(q.cancelState({ count: 0, now }), { cancels: 0, cooldownMs: 0, notice: '', banned: false });
+  assert.deepEqual(q.cancelState({ count: 0, now }), { cancels: 0, cooldownMs: 0, notice: '', banned: false, nextMinutes: 0 });
   const once = q.cancelState({ count: 1, lastAt: ago(5), now });
   assert.equal(once.cooldownMs, 0, 'first cancel: may raise again right away');
-  assert.ok(once.notice.includes('1 分钟'), 'but is reminded');
+  assert.equal(once.nextMinutes, 1);
+  assert.ok(once.notice.includes('要等 1 分钟'), 'but is reminded');
   assert.equal(q.cancelState({ count: 2, lastAt: ago(20), now }).cooldownMs, 40000);
-  assert.equal(q.cancelState({ count: 3, lastAt: ago(61), now }).cooldownMs, 0, 'cooldown over');
+  const third = q.cancelState({ count: 3, lastAt: ago(61), now });
+  assert.deepEqual([third.cooldownMs, third.nextMinutes], [59000, 5], 'third cancel waits 2 minutes');
+  assert.ok(third.notice.includes('要等 5 分钟'));
+  assert.equal(q.cancelState({ count: 4, lastAt: ago(60), now }).cooldownMs, 240000);
+  assert.equal(q.cancelState({ count: 9, lastAt: ago(60), now }).cooldownMs, 540000, 'stays at 10 minutes');
+  assert.equal(q.cancelState({ count: 9, lastAt: ago(601), now }).cooldownMs, 0, 'cooldown over');
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(q.cooldownMinutes), [0, 1, 2, 5, 10, 10]);
   assert.equal(q.cooldownText(40000), '刚撤销过求助，先回顾一下题目、自己再试一试，40 秒后可以再举手');
   assert.equal(q.cooldownText(1), '刚撤销过求助，先回顾一下题目、自己再试一试，1 秒后可以再举手');
+  assert.equal(q.cooldownText(240000), '刚撤销过求助，先回顾一下题目、自己再试一试，4 分钟后可以再举手');
 });
 
 test('cancelState: teacher ban blocks raising until it ends, and says so', () => {
@@ -287,4 +295,8 @@ test('banMinutes: whole minutes from 1 to 45, anything else means no ban', () =>
   assert.equal(q.banMinutes(2.6), 3);
   assert.equal(q.banMinutes(999), 45);
   for (const v of [undefined, null, 0, -3, 'abc']) assert.equal(q.banMinutes(v), 0);
+});
+
+test('autoBanMinutes: from the third teacher cancel in a lesson, ban for 10 minutes', () => {
+  assert.deepEqual([1, 2, 3, 4].map(q.autoBanMinutes), [0, 0, 10, 10]);
 });

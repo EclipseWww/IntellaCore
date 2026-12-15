@@ -99,6 +99,42 @@ const waitColor = (kind, waited) => {
 const seatName = (seat, name) => [seat, name].filter(Boolean).join(' ');
 const clock = t => (t ? new Date(t).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 
+/**
+ * “今天”记录：同一位学生同一活动、同样内容、同样结果、没人帮忙也没积分的记录合成一条（反复举手刷屏时不淹没其他记录）
+ * @param {Array} closed 按结束时间从新到旧
+ * @returns {Array} 每项为最新的那条记录，另加 count（条数）和 firstAt（最早的举手时间）
+ */
+export function groupClosed(closed = []) {
+  const groups = new Map();
+  const out = [];
+  for (const r of closed) {
+    const plain = !r.helperName && (!r.reward || r.reward.state === 'none');
+    const key = plain ? [r.student, r.activityId, r.text, r.status, r.closedBy, r.banMinutes || 0].join('|') : null;
+    const hit = key && groups.get(key);
+    if (hit) {
+      hit.count += 1;
+      hit.firstAt = Math.min(hit.firstAt, r.createdAt);
+      continue;
+    }
+    const item = { ...r, count: 1, firstAt: r.createdAt };
+    if (key) groups.set(key, item);
+    out.push(item);
+  }
+  return out;
+}
+
+/** 今天举手最多的学生（5 次及以上，最多 3 位）：[{ name, count }] */
+export function frequentRaisers(requests = [], min = 5, limit = 3) {
+  const counts = new Map();
+  for (const r of requests) {
+    const key = String(r.student);
+    const cur = counts.get(key) || { name: seatName(r.seat, r.studentName), count: 0 };
+    cur.count += 1;
+    counts.set(key, cur);
+  }
+  return [...counts.values()].filter(c => c.count >= min).sort((a, b) => b.count - a.count).slice(0, limit);
+}
+
 const REWARD = {
   pending: { color: 'gold', text: '待发放' },
   awarded: { color: 'green', text: '已发放' },
@@ -109,7 +145,8 @@ const REWARD = {
 const call = async (fn, ok) => {
   try {
     const result = await fn();
-    if (ok) message.success(typeof ok === 'function' ? ok(result) : ok);
+    const text = typeof ok === 'function' ? ok(result) : ok;
+    if (text) message.success(text);
     return true;
   } catch (error) {
     message.error(error.response?.data?.message || '操作失败');
@@ -140,7 +177,7 @@ function CloseButton({ onClose }) {
   );
   return (
     <Popover trigger="click" open={open} onOpenChange={setOpen} content={content}>
-      <Tooltip title={open ? '' : '可同时禁用举手几分钟'}>
+      <Tooltip title={open ? '' : '可同时禁用举手几分钟；本节课第 3 次取消起自动禁用 10 分钟'}>
         <Button size="small" type="text" danger>取消</Button>
       </Tooltip>
     </Popover>
@@ -478,6 +515,7 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
 
   const active = data?.active || [];
   const closed = data?.closed || [];
+  const frequent = frequentRaisers([...active, ...closed]);
   const act = async (fn, ok) => {
     if (await call(fn, ok)) reload();
   };
@@ -524,7 +562,9 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
           <Tooltip title={kind === 'peer' ? '同学帮忙解决，进入积分结算' : ''}>
             <Button size="small" type="primary" onClick={() => act(() => helpAPI.done(r._id))}>完成</Button>
           </Tooltip>
-          <CloseButton onClose={banMinutes => act(() => helpAPI.close(r._id, banMinutes), banMinutes ? `已取消，${seatName(r.seat, r.studentName)} ${banMinutes} 分钟内不能举手` : undefined)} />
+          <CloseButton onClose={minutes => act(() => helpAPI.close(r._id, minutes), result => (result?.banMinutes
+            ? `已取消，${seatName(r.seat, r.studentName)} ${result.banMinutes} 分钟内不能举手${result.auto ? '（本节课第 3 次被取消，自动禁用）' : ''}`
+            : ''))} />
         </div>
       </div>
     );
@@ -543,7 +583,8 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
       <div key={r._id} style={{ padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Text>{seatName(r.seat, r.studentName)}</Text>
-          <Text type="secondary" style={{ fontSize: 12 }}>{clock(r.createdAt)}</Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>{r.count > 1 && clock(r.firstAt) !== clock(r.createdAt) ? `${clock(r.firstAt)}–${clock(r.createdAt)}` : clock(r.createdAt)}</Text>
+          {r.count > 1 && <Tag color="orange" style={{ marginInlineEnd: 0 }} data-testid="help-repeat">×{r.count}</Tag>}
           <span style={{ flex: 1 }} />
           <Text type="secondary" style={{ fontSize: 12 }}>{outcome(r)}</Text>
           {reward && (
@@ -605,7 +646,18 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
           {
             key: 'closed',
             label: `今天 ${closed.length}`,
-            children: closed.length ? closed.map(renderClosed) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有记录" />
+            children: closed.length ? (
+              <>
+                {frequent.length > 0 && (
+                  <Tooltip title="今天举手 5 次及以上">
+                    <div data-testid="help-frequent" style={{ fontSize: 12, color: '#d46b08', marginBottom: 4 }}>
+                      举手最多：{frequent.map(c => `${c.name} ${c.count}`).join(' · ')}
+                    </div>
+                  </Tooltip>
+                )}
+                {groupClosed(closed).map(renderClosed)}
+              </>
+            ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有记录" />
           },
           ...(data?.examSession ? [{
             key: 'exam',

@@ -127,6 +127,7 @@ function studentState({ uid, cls, active, now, recent = [], cancel = null }) {
     cooldownMs: cancel ? cancel.cooldownMs : 0,
     notice: cancel ? cancel.notice : '',
     banned: cancel ? !!cancel.banned : false,
+    nextMinutes: cancel ? cancel.nextMinutes : 0,
     mine: mine && {
       _id: mine._id,
       status: mine.status,
@@ -239,7 +240,7 @@ exports.create = async (req, res) => {
 
     const existing = await HelpRequest.findOne({ student: uid, status: { $in: ACTIVE } }).lean();
     if (existing) return fail(res, 409, '已有进行中的求助');
-    // 本节课撤销过两次以上：每次撤销后 1 分钟内不能再举手
+    // 本节课撤销过两次以上：撤销后要等一会儿（越撤越久）；或老师禁用了举手
     const cancel = await dispatch.cancelStateOf(ctx.classId, uid);
     if (cancel.cooldownMs > 0) return fail(res, 429, queue.blockedText(cancel));
 
@@ -650,16 +651,24 @@ exports.close = async (req, res) => {
   try {
     const r = await teacherRequest(req, res);
     if (!r) return;
-    // banMinutes：同时禁用这位学生举手几分钟（乱发求助）
-    const minutes = queue.banMinutes(req.body?.banMinutes);
+    if (!ACTIVE.includes(r.status)) return fail(res, 409, '求助已结束');
+    // banMinutes：同时禁用这位学生举手几分钟（乱发求助）；没选时，本节课被老师取消到第 3 次起自动禁用 10 分钟
+    let minutes = queue.banMinutes(req.body?.banMinutes);
+    let auto = false;
+    if (!minutes) {
+      const since = await dispatch.periodStart(r.class);
+      const before = await HelpRequest.countDocuments({ class: r.class, student: r.student, status: 'cancelled', closedBy: 'teacher', closedAt: { $gte: since } });
+      minutes = queue.autoBanMinutes(before + 1);
+      auto = minutes > 0;
+    }
     const now = new Date();
     const out = await HelpRequest.updateOne(
       { _id: r._id, status: { $in: ACTIVE } },
       { $set: { status: 'cancelled', offer: null, closedAt: now, closedBy: 'teacher', ...(minutes ? { banUntil: new Date(now.getTime() + minutes * 60e3) } : {}) } }
     );
-    if (minutes && !out.modifiedCount) return fail(res, 409, '求助已结束');
+    if (!out.modifiedCount) return fail(res, 409, '求助已结束');
     if (minutes) dispatch.invalidateCancels(r.class);
-    res.json({ success: true, banMinutes: minutes });
+    res.json({ success: true, banMinutes: minutes, auto });
   } catch (error) {
     logger.error('取消求助失败', { error: error.message });
     fail(res, 500, '操作失败');

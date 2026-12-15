@@ -503,7 +503,7 @@ async function raise({ uid, cls, classId, practice, students, action, usedMap })
   if (content.error) return { ok: false, message: content.error };
   const { text, skills, note } = content;
   if (await HelpRequest.exists({ student: uid, status: { $in: ACTIVE } })) return { ok: false, message: '已有进行中的求助' };
-  // 本节课撤销过两次以上：每次撤销后 1 分钟内不能再举手
+  // 本节课撤销过两次以上：撤销后要等一会儿（越撤越久）；或老师禁用了举手
   const cancel = await dispatch.cancelStateOf(classId, uid);
   if (cancel.cooldownMs > 0) return { ok: false, message: queue.blockedText(cancel) };
   // 超过每节课举手次数：照常举手，但只给老师（不告诉学生）

@@ -222,8 +222,23 @@ test('冷却中不能提交，显示倒计时', async () => {
   expect(button('提交求助').disabled).toBe(true);
 });
 
+test('撤销多次后冷却按分钟显示，再撤销要确认的时长随之变长', async () => {
+  helpAPI.me.mockResolvedValue(state({ cancels: 3, cooldownMs: 100000, nextMinutes: 5 }));
+  await render();
+  await click(document.querySelector('.floating-help-btn'));
+  expect(document.querySelector('[data-testid="help-cooldown"]').textContent).toContain('2 分钟后可以再举手');
+
+  helpAPI.me.mockResolvedValue(state({ cancels: 3, nextMinutes: 5, mine: { _id: 'R1', status: 'open', text: '拖不出', activityTitle: '填充序列', position: 1 } }));
+  await act(async () => { root.unmount(); });
+  root = createRoot(container);
+  await render();
+  await click(document.querySelector('.floating-help-btn'));
+  await click(button('撤销求助'));
+  expect(document.body.textContent).toContain('撤销后 5 分钟内不能再举手');
+});
+
 test('撤销过一次后，还没人来就点“已解决”也要确认（算作撤销）', async () => {
-  helpAPI.me.mockResolvedValue(state({ cancels: 1, mine: { _id: 'R1', status: 'open', text: '拖不出', activityTitle: '填充序列', position: 1 } }));
+  helpAPI.me.mockResolvedValue(state({ cancels: 1, nextMinutes: 1, mine: { _id: 'R1', status: 'open', text: '拖不出', activityTitle: '填充序列', position: 1 } }));
   helpAPI.resolve.mockResolvedValue({ success: true });
   await render();
   await click(document.querySelector('.floating-help-btn'));

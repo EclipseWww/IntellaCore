@@ -52,7 +52,7 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
   }, [open, lessonId, activityId, state?.mine]);
   useEffect(() => { setPicked([]); setText(''); }, [activityId]);
 
-  // 撤销冷却：本节课撤销过两次以上，每次撤销后 1 分钟内不能举手；或老师禁用了举手（服务器给剩余毫秒数，本地倒计时）
+  // 撤销冷却：本节课撤销过两次以上，撤销后要等一会儿（越撤越久）；或老师禁用了举手（服务器给剩余毫秒数，本地倒计时）
   const [cooldownUntil, setCooldownUntil] = useState(0);
   const [, setTick] = useState(0);
   const cooldownMs = state?.cooldownMs || 0;
@@ -122,7 +122,7 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
                       <Button onClick={() => act(() => helpAPI.resolve(mine._id, false))} disabled={busy}>未解决</Button>
                     ) : state.cancels >= 1 ? (
                       <Popconfirm
-                        title="撤销后 1 分钟内不能再举手"
+                        title={`撤销后 ${state.nextMinutes || 1} 分钟内不能再举手`}
                         okText="撤销"
                         cancelText="继续等待"
                         onConfirm={() => act(async () => { await helpAPI.cancel(mine._id); setOpen(false); })}
@@ -134,7 +134,7 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
                     )}
                     {mine.status === 'open' && state.cancels >= 1 ? (
                       <Popconfirm
-                        title="还没人来，算作撤销，1 分钟内不能再举手"
+                        title={`还没人来，算作撤销，${state.nextMinutes || 1} 分钟内不能再举手`}
                         okText="已解决"
                         cancelText="继续等待"
                         onConfirm={() => act(async () => { await helpAPI.resolve(mine._id, true); setOpen(false); })}
@@ -194,7 +194,7 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
                     <div className="help-notice" data-testid="help-cooldown">
                       {state.banned
                         ? `老师暂停了你的举手，${Math.ceil(waitSeconds / 60)} 分钟后可以再举手`
-                        : `刚撤销过求助，先回顾一下题目、自己再试一试，${waitSeconds} 秒后可以再举手`}
+                        : `刚撤销过求助，先回顾一下题目、自己再试一试，${waitSeconds >= 60 ? `${Math.ceil(waitSeconds / 60)} 分钟` : `${waitSeconds} 秒`}后可以再举手`}
                     </div>
                   ) : state.notice ? (
                     <div className="help-notice" data-testid="help-notice">{state.notice}</div>

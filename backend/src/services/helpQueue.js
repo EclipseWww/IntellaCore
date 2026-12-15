@@ -154,15 +154,20 @@ function lessonReward({ tracked, entry, createdAt, scoreAt = null, ended }) {
 }
 
 // ===== 撤销求助的冷却 =====
-// 本节课第一次撤销不受限（可能是点错、写错）；之后再举手时提醒，第二次起每次撤销后 1 分钟内不能举手
+// 本节课第一次撤销不受限（可能是点错、写错）；之后再举手时提醒；第二次起撤销后要等一会儿才能举手，越撤越久：1、2、5、10 分钟
 // 还没人来就自己点“已解决”也算撤销（否则举手后马上点“已解决”就能绕过冷却）
-// 老师取消时可以禁用举手几分钟（乱发求助）
+// 老师取消时可以禁用举手几分钟（乱发求助）；本节课被老师取消到第 3 次起自动禁用 10 分钟
 const FREE_CANCELS = 1;
-const CANCEL_COOLDOWN_MS = 60 * 1000;
+const COOLDOWN_MINUTES = [1, 2, 5, 10];
 const MAX_BAN_MINUTES = 45;
-const RAISE_NOTICE = '老师和同学会按顺序来帮你，请耐心等待；再撤销的话，要等 1 分钟才能再举手';
-const cooldownText = ms => `刚撤销过求助，先回顾一下题目、自己再试一试，${Math.ceil(ms / 1000)} 秒后可以再举手`;
-const banText = ms => `老师暂停了你的举手，${Math.ceil(ms / 60000)} 分钟后可以再举手`;
+const AUTO_BAN_AFTER = 3;
+const AUTO_BAN_MINUTES = 10;
+/** 本节课第 count 次撤销后要等几分钟（第一次不用等） */
+const cooldownMinutes = count => (count > FREE_CANCELS ? COOLDOWN_MINUTES[Math.min(count - FREE_CANCELS, COOLDOWN_MINUTES.length) - 1] : 0);
+const waitText = ms => (ms >= 60e3 ? `${Math.ceil(ms / 60e3)} 分钟` : `${Math.ceil(ms / 1000)} 秒`);
+const raiseNotice = minutes => `老师和同学会按顺序来帮你，请耐心等待；再撤销的话，要等 ${minutes} 分钟才能再举手`;
+const cooldownText = ms => `刚撤销过求助，先回顾一下题目、自己再试一试，${waitText(ms)}后可以再举手`;
+const banText = ms => `老师暂停了你的举手，${Math.ceil(ms / 60e3)} 分钟后可以再举手`;
 /** 不能举手时的提示：{ banned, cooldownMs } */
 const blockedText = state => (state.banned ? banText(state.cooldownMs) : cooldownText(state.cooldownMs));
 
@@ -172,18 +177,24 @@ function banMinutes(value) {
   return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_BAN_MINUTES) : 0;
 }
 
+/** 老师取消时自动禁用几分钟：本节课被老师取消（含这一次）到第 3 次起禁用 10 分钟 */
+const autoBanMinutes = teacherCancels => (teacherCancels >= AUTO_BAN_AFTER ? AUTO_BAN_MINUTES : 0);
+
 /**
  * 学生本节课撤销求助的情况
  * @param {number} count 本节课自己撤销了几次
  * @param {Date} lastAt 最近一次撤销的时间
  * @param {Date} bannedUntil 老师禁用举手到什么时候
- * @returns {{ cancels, cooldownMs, notice, banned }} cooldownMs>0 时不能举手；banned 为老师禁用；notice 为再举手时的提醒
+ * @returns {{ cancels, cooldownMs, notice, banned, nextMinutes }} cooldownMs>0 时不能举手；banned 为老师禁用；
+ *   notice 为再举手时的提醒；nextMinutes 为再撤销一次要等几分钟（0 = 不用等）
  */
 function cancelState({ count = 0, lastAt = null, bannedUntil = null, now = Date.now() } = {}) {
-  const cooldown = count > FREE_CANCELS && lastAt ? Math.max(0, new Date(lastAt).getTime() + CANCEL_COOLDOWN_MS - now) : 0;
+  const wait = cooldownMinutes(count);
+  const cooldown = wait && lastAt ? Math.max(0, new Date(lastAt).getTime() + wait * 60e3 - now) : 0;
   const ban = bannedUntil ? Math.max(0, new Date(bannedUntil).getTime() - now) : 0;
   const banned = ban > 0 && ban >= cooldown;
-  return { cancels: count, cooldownMs: Math.max(cooldown, ban), notice: count >= FREE_CANCELS ? RAISE_NOTICE : '', banned };
+  const nextMinutes = cooldownMinutes(count + 1);
+  return { cancels: count, cooldownMs: Math.max(cooldown, ban), notice: count >= FREE_CANCELS ? raiseNotice(nextMinutes) : '', banned, nextMinutes };
 }
 
 /** 帮忙的同学点“帮好了”后，求助者这么久没确认就按解决处理 */
@@ -419,8 +430,9 @@ module.exports = {
   cooldownText,
   blockedText,
   banMinutes,
+  autoBanMinutes,
+  cooldownMinutes,
   MAX_BAN_MINUTES,
-  CANCEL_COOLDOWN_MS,
   lessonReward,
   submittedAfter,
   AUTO_CONFIRM_MS,
