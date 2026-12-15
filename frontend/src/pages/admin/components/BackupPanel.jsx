@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Card, Table, Button, Space, Checkbox, Alert, Modal, message } from 'antd';
+import { Card, Table, Button, Space, Checkbox, Alert, Modal, Tag, message } from 'antd';
 import { CloudDownloadOutlined, CloudUploadOutlined, DeleteOutlined, ReloadOutlined, DatabaseOutlined } from '@ant-design/icons';
 import api, { backupAPI } from '../../../services/api';
 import BackupPreviewModal from './BackupPreviewModal';
@@ -189,7 +189,7 @@ const BackupPanel = ({ onImported }) => {
           pagination={false}
           scroll={{ y: 420 }}
           columns={[
-            { title: '文件名', dataIndex: 'name', key: 'name', ellipsis: true, width: '40%' },
+            { title: '文件名', dataIndex: 'name', key: 'name', ellipsis: true, width: '40%', render: (name) => (name.startsWith('auto-backup-full-') ? <>{name} <Tag color="green">含作业</Tag></> : name) },
             { title: '文件大小', dataIndex: 'sizeFormatted', key: 'size', width: '15%' },
             { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt', width: '25%', render: (date) => new Date(date).toLocaleString() },
             {

@@ -88,11 +88,12 @@ function startBackupScheduler() {
     logger.info(`创建备份目录: ${BACKUP_DIR}`);
   }
 
-  // 每天凌晨3点（学校所在时区，默认北京时间）执行自动备份
+  // 每天凌晨3点（学校所在时区，默认北京时间）执行自动备份；周日（或还没有完整备份时）带上学生作业文件
   cron.schedule('0 3 * * *', async () => {
     try {
-      logger.info('开始执行自动备份任务');
-      await createBackup();
+      const full = isFullBackupDay(new Date()) || !hasFullBackup();
+      logger.info('开始执行自动备份任务', { full });
+      await createBackup({ full });
       await cleanupOldBackups();
       logger.info('自动备份任务完成');
     } catch (error) {
@@ -101,15 +102,43 @@ function startBackupScheduler() {
   }, { timezone: getTimezone() });
 }
 
-// 创建备份文件
-async function createBackup() {
+const FULL_PREFIX = 'auto-backup-full-';
+
+/** 学校所在时区的星期日做完整备份 */
+function isFullBackupDay(date, tz = getTimezone()) {
+  return new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: tz }).format(date) === 'Sun';
+}
+
+function listAutoBackups() {
+  if (!fs.existsSync(BACKUP_DIR)) return [];
+  return fs.readdirSync(BACKUP_DIR)
+    .filter(file => file.startsWith('auto-backup-') && file.endsWith('.zip'))
+    .map(file => ({
+      name: file,
+      path: path.join(BACKUP_DIR, file),
+      full: file.startsWith(FULL_PREFIX),
+      createdAt: backupCreatedAt(file, fs.statSync(path.join(BACKUP_DIR, file)))
+    }));
+}
+
+const hasFullBackup = () => listAutoBackups().some(file => file.full);
+
+/** 要删除的自动备份：保留最近 max 份，另外始终保留最近一份完整备份 */
+function autoBackupsToDelete(files, max = MAX_BACKUP_FILES) {
+  const sorted = [...files].sort((a, b) => b.createdAt - a.createdAt);
+  const latestFull = sorted.find(file => file.full);
+  return sorted.slice(max).filter(file => file !== latestFull);
+}
+
+// 创建备份文件：平时不含学生作业文件和学生网页素材（每周的完整备份含），内容相同的文件只存一份
+async function createBackup({ full = true } = {}) {
   let output;
   let archive;
   let backupPath;
   try {
     logger.info('开始创建备份...');
     const timestamp = new Date().toISOString().replace(/:/g, '-');
-    const backupFileName = `auto-backup-${timestamp}.zip`;
+    const backupFileName = `${full ? FULL_PREFIX : 'auto-backup-'}${timestamp}.zip`;
     backupPath = path.join(BACKUP_DIR, backupFileName);
     
     // 创建输出流和归档
@@ -145,8 +174,8 @@ async function createBackup() {
     // 将输出流连接到归档
     archive.pipe(output);
 
-    // 添加上传文件：与手动备份勾选“包含作业文件”时相同（含学生作业和网页素材，不含 PDF 预览），内容相同的文件只存一份
-    const uploadsResult = await addUploadsToArchive(archive, path.join(__dirname, '../../uploads'), { includeAssignments: true });
+    // 添加上传文件：完整备份与手动备份勾选“包含作业文件”时相同
+    const uploadsResult = await addUploadsToArchive(archive, path.join(__dirname, '../../uploads'), { includeAssignments: full });
     logger.info('上传文件已加入自动备份', uploadsResult);
 
     // 添加数据库备份
@@ -190,22 +219,12 @@ async function cleanupOldBackups() {
   try {
     logger.info('开始清理旧备份文件...');
     
-    // 读取备份目录中所有文件
-    const files = fs.readdirSync(BACKUP_DIR)
-      .filter(file => file.startsWith('auto-backup-') && file.endsWith('.zip'))
-      .map(file => ({
-        name: file,
-        path: path.join(BACKUP_DIR, file),
-        createdAt: backupCreatedAt(file, fs.statSync(path.join(BACKUP_DIR, file)))
-      }))
-      // 按生成时间降序排序（文件名里的时间，不受复制文件改变修改时间影响）
-      .sort((a, b) => b.createdAt - a.createdAt);
-    
+    const files = listAutoBackups();
     logger.info(`找到 ${files.length} 个自动备份文件`);
-    
-    // 如果超过最大保留数量，删除最旧的文件
-    if (files.length > MAX_BACKUP_FILES) {
-      const filesToDelete = files.slice(MAX_BACKUP_FILES);
+
+    // 保留最近的几份，并始终保留最近一份完整备份
+    const filesToDelete = autoBackupsToDelete(files);
+    if (filesToDelete.length) {
       logger.info(`将删除 ${filesToDelete.length} 个旧备份文件`);
       
       for (const file of filesToDelete) {
@@ -239,5 +258,7 @@ module.exports = {
   startBackupScheduler,
   createBackup,
   cleanupOldBackups,
+  isFullBackupDay,
+  autoBackupsToDelete,
   initAllSchedulers
 };
