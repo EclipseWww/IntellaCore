@@ -39,7 +39,7 @@ test('老师没开始这张试卷时不能打开', async () => {
 
 const item = (id, kind, label, percent) => ({ id, kind, label, percent, daily: percent / 10, points: percent });
 
-test('正在进行时可以打开，显示最好成绩和每项折算的平日成绩、积分', async () => {
+test('正在进行时可以打开，显示最好成绩和每项折算的平日成绩', async () => {
   helpAPI.examActivity.mockResolvedValue({
     success: true, paperTitle: '图表练习', running: true,
     result: {
@@ -56,7 +56,7 @@ test('正在进行时可以打开，显示最好成绩和每项折算的平日�
   expect(container.querySelector('[data-testid="examsys-preview"]')).toBeNull();
   const earned = container.querySelector('[data-testid="examsys-earned"]');
   expect(earned.textContent).toContain('平日成绩 25 分');
-  expect(earned.textContent).toContain('积分 250');
+  expect(earned.textContent).not.toContain('积分');
   expect(container.textContent).toContain('操作题 第1题10/10');
   expect(container.textContent).toContain('选择判断题5/10');
   expect(openButton().disabled).toBe(false);

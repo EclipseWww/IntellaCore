@@ -888,10 +888,10 @@ exports.activityStatus = async (req, res) => {
     const summary = examResults.summaryOf(results);
     let result = null;
     if (summary) {
-      // 每个计分项取最好一次，折算平日成绩（满分 10）和积分（满分 100）
+      // 每个计分项取最好一次，折算平日成绩（满分 10）
       const items = Object.entries(examResults.bestPercents(results)).map(([id, it]) => ({
         id, kind: it.kind, label: it.label, percent: Math.round(it.percent * 10) / 10,
-        daily: Math.round(Math.min(10, it.percent / 10) * 10) / 10, points: Math.round(it.percent)
+        daily: Math.round(Math.min(10, it.percent / 10) * 10) / 10
       }));
       result = {
         score: summary.score,
@@ -901,7 +901,6 @@ exports.activityStatus = async (req, res) => {
         manual: results.some(r => r.manual),
         items,
         daily: Math.round(items.reduce((a, it) => a + it.daily, 0) * 10) / 10,
-        points: items.reduce((a, it) => a + it.points, 0),
         at: results.reduce((m, r) => (new Date(r.submittedAt) > m ? new Date(r.submittedAt) : m), new Date(0))
       };
     }

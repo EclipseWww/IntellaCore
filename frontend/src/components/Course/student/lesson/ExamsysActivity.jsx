@@ -9,7 +9,7 @@ const fmt = n => (Math.round(Number(n || 0) * 10) / 10).toString();
 
 /**
  * 课时中的考试系统练习：老师在考试系统中开始这张试卷后，学生点“打开考试系统”自动登录；
- * 交卷后这里显示最好成绩和每个计分项折算的平日成绩、积分（老师补登的标“老师补登”）；
+ * 交卷后这里显示最好成绩和每个计分项折算的平日成绩（老师补登的标“老师补登”）；
  * 只评分没交卷时标“未交卷”（评分不计分）；交了卷但成绩没同步到平台时提示告诉老师
  */
 const ExamsysActivity = ({ lessonId, activity, onResult }) => {
@@ -87,12 +87,11 @@ const ExamsysActivity = ({ lessonId, activity, onResult }) => {
           </div>
           <div className="examsys-earned" data-testid="examsys-earned">
             <span>平日成绩 <b>{fmt(result.daily)}</b> 分</span>
-            <span>积分 <b>{result.points}</b></span>
           </div>
           {result.items?.length > 0 && (
             <div className="examsys-parts">
               {result.items.map(it => (
-                <Tooltip key={it.id} title={`得分率 ${fmt(it.percent)}%，满分 10 分、100 积分`}>
+                <Tooltip key={it.id} title={`得分率 ${fmt(it.percent)}%，满分 10 分`}>
                   <div className="examsys-part">
                     <span>{it.label}</span>
                     <b>{fmt(it.daily)}<small>/10</small></b>
@@ -119,7 +118,7 @@ const ExamsysActivity = ({ lessonId, activity, onResult }) => {
         <div className="examsys-result" data-testid="examsys-preview">
           <div className="examsys-score">
             <b>{fmt(preview.score)}</b><span>/ {fmt(preview.maxScore)} 分</span>
-            <Tooltip title="交卷后计入成绩和积分">
+            <Tooltip title="交卷后计入成绩">
               <span className="examsys-count is-pending">已评分，未交卷</span>
             </Tooltip>
           </div>
