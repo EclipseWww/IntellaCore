@@ -39,7 +39,7 @@ async function addUploadsToArchive(archive, uploadsDir, options) {
     const result = { files: 0, linked: 0, savedBytes: 0 };
     if (!fs.existsSync(uploadsDir)) return result;
     const files = await listFiles(uploadsDir, { skipTop: new Set(), filter: relative => includeUpload(relative, options) });
-    const groups = await findDuplicateGroups(files, { minSize: MIN_DEDUPE_SIZE, sameDevice: false });
+    const groups = await findDuplicateGroups(files, { minSize: MIN_DEDUPE_SIZE, sameDevice: false, trustInode: false });
 
     const links = [];
     const skipped = new Set();

@@ -28,7 +28,6 @@ const StorageOptimizeModal = ({ open, onClose, onDone }) => {
     try {
       setRunning(true);
       const result = await storageAPI.optimize();
-      if (result.duplicates?.unsupported) message.warning('服务器磁盘不支持合并文件，只删除了旧批阅文件');
       message.success(`已释放 ${formatSize(result.totalBytes)}`);
       onDone?.();
       onClose();
@@ -40,7 +39,9 @@ const StorageOptimizeModal = ({ open, onClose, onDone }) => {
   };
 
   const rows = preview ? [
-    { label: '重复文件', count: preview.duplicates.files, bytes: preview.duplicates.bytes, tip: '内容相同的文件只保留一份，各处仍可正常使用' },
+    preview.duplicates.linkSupported
+      ? { label: '重复文件', count: preview.duplicates.files, bytes: preview.duplicates.bytes, tip: '内容相同的文件只保留一份，各处仍可正常使用' }
+      : { label: '重复文件', note: '磁盘不支持合并', tip: `服务器的上传目录不支持硬链接（如 Windows 上 Docker 挂载的目录），重复文件 ${preview.duplicates.files} 个（${formatSize(preview.duplicates.bytes)}）无法合并；备份包中仍只存一份` },
     { label: '旧批阅文件', count: preview.grading.files, bytes: preview.grading.bytes, tip: '重新上传参考答案或原始文件后留下的、没有课时再用的文件' }
   ] : [];
 
@@ -64,10 +65,12 @@ const StorageOptimizeModal = ({ open, onClose, onDone }) => {
           {rows.map(row => (
             <div key={row.label} className="admin-stats-row" title={row.tip}>
               <Text strong>{row.label}</Text>
-              <div style={{ textAlign: 'right' }}>
-                <div>{row.count} 个</div>
-                <div className="admin-muted" style={{ fontSize: 12 }}>{formatSize(row.bytes)}</div>
-              </div>
+              {row.note ? <Text type="secondary">{row.note}</Text> : (
+                <div style={{ textAlign: 'right' }}>
+                  <div>{row.count} 个</div>
+                  <div className="admin-muted" style={{ fontSize: 12 }}>{formatSize(row.bytes)}</div>
+                </div>
+              )}
             </div>
           ))}
           <div style={{ marginTop: 12 }}>

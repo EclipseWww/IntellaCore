@@ -67,7 +67,7 @@ function hashFile(file) {
  * 找出内容相同的文件。返回分组，每组是同一内容的多个“副本”，每个副本是共用同一份数据的路径列表
  * （已经是硬链接的路径算同一个副本）。先按大小分组，只对大小相同的文件计算哈希。
  */
-async function findDuplicateGroups(files, { minSize = MIN_DEDUPE_SIZE, sameDevice = true } = {}) {
+async function findDuplicateGroups(files, { minSize = MIN_DEDUPE_SIZE, sameDevice = true, trustInode = true } = {}) {
     const bySize = new Map();
     for (const file of files) {
         if (file.size < minSize) continue;
@@ -78,10 +78,11 @@ async function findDuplicateGroups(files, { minSize = MIN_DEDUPE_SIZE, sameDevic
     const groups = [];
     for (const sameSize of bySize.values()) {
         if (sameSize.length < 2) continue;
-        // 同一个 inode 的路径本来就是一份数据
+        // 同一个 inode 的路径本来就是一份数据。有些挂载方式（如 Windows 上 Docker 挂载的目录）inode 不可靠，
+        // 备份时不信任 inode，每个文件都按内容比对，避免把不同的文件当成同一个而漏备份
         const copies = new Map();
         for (const file of sameSize) {
-            const key = file.inode || file.path;
+            const key = (trustInode && file.inode) || file.path;
             if (!copies.has(key)) copies.set(key, []);
             copies.get(key).push(file);
         }
@@ -101,10 +102,18 @@ async function findDuplicateGroups(files, { minSize = MIN_DEDUPE_SIZE, sameDevic
     return groups;
 }
 
-/** 用硬链接替换 target：先在同目录建临时链接再改名覆盖，任何时候 target 都是完整文件 */
+/**
+ * 用硬链接替换 target：先在同目录建临时链接再改名覆盖，任何时候 target 都是完整文件。
+ * 建链接失败时 error.linkFailed 为 true；改名失败（如 Windows 上文件正被下载）只影响这一个文件。
+ */
 async function replaceWithLink(source, target) {
     const temporary = `${target}.${crypto.randomBytes(6).toString('hex')}.link`;
-    await fsp.link(source, temporary);
+    try {
+        await fsp.link(source, temporary);
+    } catch (error) {
+        error.linkFailed = true;
+        throw error;
+    }
     try {
         await fsp.rename(temporary, target);
     } catch (error) {
@@ -113,7 +122,26 @@ async function replaceWithLink(source, target) {
     }
 }
 
-const LINK_UNSUPPORTED = new Set(['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EMLINK']);
+const LINK_UNSUPPORTED = new Set(['EXDEV', 'EPERM', 'EACCES', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EINVAL']);
+
+/** 在 uploads 里实际建一次硬链接，看磁盘是否支持 */
+async function supportsHardLinks(root = UPLOADS_ROOT) {
+    const probe = path.join(root, `.link-probe-${crypto.randomBytes(6).toString('hex')}`);
+    try {
+        await fsp.mkdir(root, { recursive: true });
+        await fsp.writeFile(probe, 'probe');
+        await fsp.link(probe, `${probe}.2`);
+        const [a, b] = await Promise.all([fsp.stat(probe, { bigint: true }), fsp.stat(`${probe}.2`, { bigint: true })]);
+        await fsp.appendFile(probe, '!');
+        // 改一处另一处同时变化，才是真正的硬链接
+        return a.ino === b.ino && await fsp.readFile(`${probe}.2`, 'utf8') === 'probe!';
+    } catch {
+        return false;
+    } finally {
+        await fsp.unlink(probe).catch(() => {});
+        await fsp.unlink(`${probe}.2`).catch(() => {});
+    }
+}
 
 /** 把重复的文件改为硬链接，返回合并的文件数和节省的字节数 */
 async function linkDuplicates(groups, { now = Date.now() } = {}) {
@@ -135,7 +163,8 @@ async function linkDuplicates(groups, { now = Date.now() } = {}) {
                     await replaceWithLink(keep, file.path);
                     linked += 1;
                 } catch (error) {
-                    if (LINK_UNSUPPORTED.has(error.code)) result.unsupported = true;
+                    // 建不了链接说明磁盘不支持，停止；其他错误（文件正被使用等）跳过这一份
+                    if (error.linkFailed && LINK_UNSUPPORTED.has(error.code)) result.unsupported = true;
                     result.failed += 1;
                     break;
                 }
@@ -172,6 +201,9 @@ function gradingFields() {
     return fields;
 }
 
+// Windows 路径不区分大小写，比较时统一成小写
+const pathKey = (location, platform = process.platform) => (platform === 'win32' ? location.toLowerCase() : location);
+
 /** 数据库里存的路径（uploads/... 相对路径或绝对路径）对应的磁盘位置 */
 function resolveStoredPath(stored) {
     if (!stored || typeof stored !== 'string') return null;
@@ -181,7 +213,7 @@ function resolveStoredPath(stored) {
 /** 位置是否在批阅文件目录内（防止按数据库里的路径删到别处） */
 function isGradingFile(location) {
     if (!location) return false;
-    return GRADING_KINDS.some(kind => location.startsWith(path.join(UPLOADS_ROOT, `${kind}-grading`) + path.sep));
+    return GRADING_KINDS.some(kind => pathKey(location).startsWith(pathKey(path.join(UPLOADS_ROOT, `${kind}-grading`) + path.sep)));
 }
 
 /** 所有课时引用的批阅文件位置 */
@@ -194,7 +226,7 @@ async function referencedGradingFiles(Lesson) {
             for (const kind of GRADING_KINDS) {
                 for (const role of GRADING_ROLES) {
                     const location = resolveStoredPath(activity?.[`${kind}GradingSettings`]?.[role]?.path);
-                    if (location) referenced.add(location);
+                    if (location) referenced.add(pathKey(location));
                 }
             }
         }
@@ -210,7 +242,7 @@ async function findUnusedGradingFiles(Lesson, { now = Date.now() } = {}) {
         const files = await listFiles(path.join(UPLOADS_ROOT, `${kind}-grading`), { skipTop: new Set() });
         for (const file of files) {
             if (now - file.mtimeMs < MIN_FILE_AGE_MS) continue;
-            if (!referenced.has(path.resolve(file.path))) unused.push(file);
+            if (!referenced.has(pathKey(path.resolve(file.path)))) unused.push(file);
         }
     }
     return unused;
@@ -247,7 +279,8 @@ async function removeGradingFiles(files) {
 async function removeReplacedGradingFile(Lesson, previousPath, currentPath) {
     if (!previousPath || previousPath === currentPath) return false;
     const location = resolveStoredPath(previousPath);
-    if (!isGradingFile(location) || location === resolveStoredPath(currentPath)) return false;
+    const current = resolveStoredPath(currentPath);
+    if (!isGradingFile(location) || (current && pathKey(location) === pathKey(current))) return false;
     const inUse = await Lesson.exists({ $or: gradingFields().map(field => ({ [field]: previousPath })) });
     if (inUse) return false;
     try {
@@ -274,20 +307,22 @@ async function analyze(Lesson) {
     return { dedupeGroups, unusedGrading };
 }
 
-function summary({ dedupeGroups, unusedGrading }) {
-    const duplicates = duplicateSavings(dedupeGroups);
+function summary({ dedupeGroups, unusedGrading }, linkSupported) {
+    const duplicates = { ...duplicateSavings(dedupeGroups), linkSupported };
     const grading = { files: unusedGrading.length, bytes: unusedGrading.reduce((sum, file) => sum + file.size, 0) };
-    return { duplicates, grading, totalBytes: duplicates.bytes + grading.bytes };
+    return { duplicates, grading, totalBytes: (linkSupported ? duplicates.bytes : 0) + grading.bytes };
 }
 
 async function preview(Lesson) {
-    return summary(await analyze(Lesson));
+    return summary(await analyze(Lesson), await supportsHardLinks());
 }
 
 async function optimize(Lesson) {
     const analysis = await analyze(Lesson);
     const grading = await removeGradingFiles(analysis.unusedGrading);
-    const linked = await linkDuplicates(analysis.dedupeGroups);
+    const linked = await supportsHardLinks()
+        ? await linkDuplicates(analysis.dedupeGroups)
+        : { files: 0, bytes: 0, failed: 0, unsupported: true };
     return {
         duplicates: { files: linked.files, bytes: linked.bytes, failed: linked.failed, unsupported: linked.unsupported },
         grading,
@@ -304,6 +339,8 @@ module.exports = {
     findDuplicateGroups,
     linkDuplicates,
     duplicateSavings,
+    supportsHardLinks,
+    pathKey,
     resolveStoredPath,
     isGradingFile,
     findUnusedGradingFiles,

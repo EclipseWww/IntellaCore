@@ -118,3 +118,49 @@ test('批阅文件：找出没有课时引用的旧文件并删除，空目录�
   assert.deepEqual(await fs.readdir(root), ['a1']);
   assert.deepEqual(await fs.readdir(path.join(root, 'a1')), ['used.pptx']);
 });
+
+test('建不了硬链接时停止并标出不支持；改名失败（Windows 上文件正被使用）只跳过这一份', async t => {
+  const dir = await tempDir(t);
+  await put(dir, 'a/1.bin', big('z'));
+  await put(dir, 'b/1.bin', big('z'));
+  await put(dir, 'c/1.bin', big('z'));
+  const groups = await storage.findDuplicateGroups(await storage.listFiles(dir));
+  const fsp = require('node:fs').promises;
+
+  const { link, rename } = fsp;
+  t.after(() => { fsp.link = link; fsp.rename = rename; });
+  fsp.link = async () => { const e = new Error('no'); e.code = 'EPERM'; throw e; };
+  const noLink = await storage.linkDuplicates(groups, { now: later });
+  assert.equal(noLink.unsupported, true);
+  assert.equal(noLink.failed, 1, '第一次失败就停止');
+
+  fsp.link = link;
+  fsp.rename = async () => { const e = new Error('busy'); e.code = 'EPERM'; throw e; };
+  const busy = await storage.linkDuplicates(groups, { now: later });
+  assert.equal(busy.unsupported, false);
+  assert.equal(busy.failed, 2);
+  fsp.rename = rename;
+  for (const name of ['a', 'b', 'c']) assert.deepEqual(await fs.readdir(path.join(dir, name)), ['1.bin'], '不留临时文件');
+});
+
+test('Windows 路径比较不区分大小写；本机磁盘支持硬链接', async () => {
+  assert.equal(storage.pathKey('C:\\IntellaCore\\Uploads\\a.pptx', 'win32'), storage.pathKey('c:\\intellacore\\uploads\\A.pptx', 'win32'));
+  assert.notEqual(storage.pathKey('/app/Uploads/a', 'linux'), storage.pathKey('/app/uploads/a', 'linux'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'link-probe-'));
+  try {
+    assert.equal(await storage.supportsHardLinks(dir), true);
+    assert.deepEqual(await fs.readdir(dir), [], '探测文件已删除');
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test('备份去重不信任 inode：挂载目录报出相同 inode 时，内容不同的文件不会被当成同一个', async t => {
+  const dir = await tempDir(t);
+  await put(dir, 'a.bin', big('1'));
+  await put(dir, 'b.bin', big('2'));
+  await put(dir, 'c.bin', big('1'));
+  // 模拟不可靠的 inode：a、b 内容不同却报同一个 inode
+  const files = (await storage.listFiles(dir)).map(file => ({ ...file, inode: file.relative === 'c.bin' ? '1:2' : '1:1' }));
+  const names = groups => groups.flatMap(group => group.copies.flat().map(file => file.relative)).sort();
+  assert.deepEqual(names(await storage.findDuplicateGroups(files)), ['a.bin', 'b.bin', 'c.bin'], '信任 inode 时会把 b 误算进来');
+  assert.deepEqual(names(await storage.findDuplicateGroups(files, { trustInode: false })), ['a.bin', 'c.bin']);
+});
