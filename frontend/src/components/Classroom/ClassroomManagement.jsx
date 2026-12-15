@@ -1214,6 +1214,8 @@ const ClassroomManagement = () => {
         students={students}
         activities={activities}
         lessonProgress={lessonProgress}
+        lessonId={selectedKeys && selectedKeys.length === 3 ? selectedKeys[2] : null}
+        classId={selectedClass}
       />
 
       <HelpQueueDrawer

@@ -48,3 +48,28 @@ test('summaryOf picks the best total', () => {
   assert.equal(s.count, 2);
   assert.equal(summaryOf([]), null);
 });
+
+test('templateOf lists the latest submitted paper items, ignoring manual entries when possible', () => {
+  const { templateOf } = require('./examResults');
+  const older = { submittedAt: '2026-12-01', score: 0, maxScore: 0, parts: [op('q1', 30)] };
+  const latest = { submittedAt: '2026-12-10', score: 0, maxScore: 0, parts: [op('q1', 30), { kind: 'objective', key: '', label: '', score: 10, maxScore: 20 }, { kind: 'typing', key: 'q5', label: '打字题 第1题', score: 5, maxScore: 10 }] };
+  const manual = { manual: true, submittedAt: '2026-12-12', score: 0, maxScore: 0, parts: [op('m1', 10)] };
+  assert.deepEqual(templateOf([older, manual, latest]), [
+    { kind: 'operation', key: 'q1', label: '操作题 q1', maxScore: 30 },
+    { kind: 'objective', key: '', label: '选择判断题', maxScore: 20 },
+    { kind: 'typing', key: 'q5', label: '打字题 第1题', maxScore: 10 }
+  ]);
+  // 没有分项时整卷算一道操作题；没有记录时为空
+  assert.deepEqual(templateOf([{ score: 40, maxScore: 50, parts: [] }]), [{ kind: 'operation', key: '', label: '操作题', maxScore: 50 }]);
+  assert.deepEqual(templateOf([]), []);
+});
+
+test('manual entry and submissions combine per item, taking the better one', () => {
+  const results = [
+    { lesson: L, activityId: 'a', parts: [op('q1', 30), op('q2', 3)] },
+    { lesson: L, activityId: 'a', manual: true, parts: [op('q2', 24)] }
+  ];
+  const best = bestPercents(results);
+  assert.equal(best['operation:q1'].percent, 100);
+  assert.equal(best['operation:q2'].percent, 80);
+});

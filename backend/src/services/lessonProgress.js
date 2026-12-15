@@ -102,7 +102,13 @@ const SUMMARIZERS = {
     const percent = best.maxScore > 0 ? Math.round((best.score / best.maxScore) * 100) : 0;
     return {
       state: 'submitted', done: true, score: percent, text: `${percent}%`,
-      detail: `${best.score}/${best.maxScore} 分，交卷 ${records.length} 次，${time(best.submittedAt)}`,
+      detail: [
+        `${best.score}/${best.maxScore} 分`,
+        records.some(r => !r.manual) ? `交卷 ${records.filter(r => !r.manual).length} 次` : '',
+        records.some(r => r.manual) ? '含教师补登' : '',
+        time(best.submittedAt)
+      ].filter(Boolean).join('，'),
+      manual: records.some(r => r.manual),
       at: best.submittedAt
     };
   },
@@ -130,7 +136,7 @@ function queries() {
     flowchart: { model: require('../models/FlowchartSubmission'), student: 'userId', lesson: 'lessonId', activity: 'activityId', select: 'status grade.score submittedAt updatedAt', extra: {} },
     spreadsheet: { model: require('../models/SpreadsheetSubmission'), student: 'userId', lesson: 'lessonId', activity: 'activityId', select: 'status grade.score submittedAt updatedAt', extra: {} },
     fillblank: { model: require('../models/FillBlankSubmission'), student: 'studentId', lesson: 'lessonId', activity: 'activityId', select: 'status autoScore grade.bonusScore correctCount blanksWithAnswers submittedAt updatedAt', extra: {} },
-    examsys: { model: require('../models/ExamResult'), student: 'student', lesson: 'lesson', activity: 'activityId', select: 'score maxScore submittedAt', extra: {} },
+    examsys: { model: require('../models/ExamResult'), student: 'student', lesson: 'lesson', activity: 'activityId', select: 'score maxScore submittedAt manual', extra: {} },
     python: { model: require('../models/PythonSubmission'), student: 'studentId', lesson: 'lessonId', activity: 'activityId', select: 'status score gradedBy submittedAt updatedAt', extra: {} }
   };
 }

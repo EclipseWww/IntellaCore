@@ -975,7 +975,7 @@ exports.activityReview = async (req, res) => {
     const paperKey = activity.examsysSettings?.paperKey || '';
     const published = activity.isPublished !== false;
     const results = await ExamResult.find({ lesson: lesson._id, activityId: str(activity._id) })
-      .select('student class score maxScore parts submittedAt').lean();
+      .select('student class score maxScore parts submittedAt manual').lean();
 
     // 在考试系统里交过同一试卷的记录（评分记录保留 30 天）
     const classIds = req.user.role === 'admin'
@@ -1018,10 +1018,13 @@ exports.activityReview = async (req, res) => {
       const items = Object.entries(examResults.bestPercents(list)).map(([id, it]) => ({
         id, kind: it.kind, label: it.label, percent: Math.round(it.percent * 10) / 10, daily: Math.round(Math.min(10, it.percent / 10) * 10) / 10
       }));
+      const latest = list.reduce((a, b) => (new Date(b.submittedAt) > new Date(a.submittedAt) ? b : a));
       return {
         student: studentOf(uid),
+        classId: str(latest.class),
         best: { score: summary.score, maxScore: summary.maxScore, percent: summary.percent },
-        count: list.length,
+        count: list.filter(r => !r.manual).length,
+        manual: list.some(r => r.manual),
         lastAt: list.reduce((m, r) => (new Date(r.submittedAt) > m ? new Date(r.submittedAt) : m), new Date(0)),
         items,
         daily: Math.round(items.reduce((sum, it) => sum + it.daily, 0) * 10) / 10,
@@ -1052,6 +1055,7 @@ exports.activityReview = async (req, res) => {
       const best = pool.reduce((a, b) => (pct(b.score, b.maxScore) > pct(a.score, a.maxScore) ? b : a));
       const row = {
         student: studentOf(uid),
+        classId: str(pool[0].class),
         best: { score: best.score, maxScore: best.maxScore, percent: pct(best.score, best.maxScore) },
         count: pool.length,
         lastAt: pool.reduce((m, a) => (new Date(a.at) > m ? new Date(a.at) : m), new Date(0))
@@ -1088,6 +1092,132 @@ exports.activityReview = async (req, res) => {
   } catch (error) {
     logger.error('获取考试系统练习明细失败', { error: error.message });
     fail(res, 500, '获取明细失败');
+  }
+};
+
+// ===== 教师补登：联动失败（没关联上账号、没对应到活动等）时在平台上手动登记成绩 =====
+const deny = (res, status, message) => { fail(res, status, message); return null; };
+
+async function manualContext(req, res) {
+  if (!teacherOnly(req, res)) return null;
+  const { lessonId, activityId, studentId } = req.params;
+  if (!mongoose.isValidObjectId(lessonId) || !mongoose.isValidObjectId(studentId)) return deny(res, 404, '活动不存在');
+  const Lesson = require('../models/Lesson');
+  const roster = require('../services/classRoster');
+  const lesson = await Lesson.findById(lessonId).select('title course activities').lean();
+  const activity = (lesson?.activities || []).find(a => sameId(a._id, activityId));
+  if (!activity || activity.type !== 'examsys') return deny(res, 404, '活动不存在');
+  const student = await User.findById(studentId).select('name username seatNumber classId role').lean();
+  if (!student || student.role !== 'student') return deny(res, 404, '学生不存在');
+  const classId = str((req.body && req.body.classId) || req.query.classId || student.classId);
+  if (!mongoose.isValidObjectId(classId)) return deny(res, 400, '班级无效');
+  const cls = await Class.findById(classId).select('teacher coTeachers').lean();
+  if (!cls) return deny(res, 404, '班级不存在');
+  if (!access.canTeachClass(req.user, cls) && !(await access.canMaintainCourseId(req.user, lesson.course))) return deny(res, 403, '无权登记该班级的成绩');
+  if (!(await roster.rosterIdSet([classId])).has(str(studentId))) return deny(res, 400, '学生不在该班级');
+  return { lesson, activity, activityId: str(activity._id), student, classId, paperKey: activity.examsysSettings?.paperKey || '', paperTitle: activity.examsysSettings?.paperTitle || '' };
+}
+
+/** 补登表单：试卷的计分项、已计入的最好得分率、已有的补登、考试系统里的交卷记录（可一键带入） */
+async function manualForm(ctx) {
+  const Achievement = require('../models/Achievement');
+  const own = await ExamResult.find({ student: ctx.student._id, lesson: ctx.lesson._id, activityId: ctx.activityId })
+    .select('score maxScore parts manual enteredBy submittedAt updatedAt').lean();
+  const samples = ctx.paperKey
+    ? await ExamResult.find({ paperKey: ctx.paperKey, manual: { $ne: true } }).sort({ submittedAt: -1 }).limit(20).select('score maxScore parts submittedAt').lean()
+    : [];
+  const practices = ctx.paperKey ? await ExamPractice.find({ paperKey: ctx.paperKey }).select('_id').lean() : [];
+  const attempts = practices.length
+    ? await ExamAttempt.find({ practice: { $in: practices.map(p => p._id) }, kind: 'submit', 'parts.0': { $exists: true } }).sort({ at: -1 }).limit(5).select('score maxScore parts at').lean()
+    : [];
+  const auto = own.filter(r => !r.manual);
+  const manual = own.find(r => r.manual) || null;
+
+  // 计分项：试卷最近的分项 + 这个学生已有成绩里多出来的项
+  const items = [];
+  const seen = new Set();
+  const add = p => {
+    const id = examResults.itemIdOf(p);
+    if (seen.has(id)) return;
+    seen.add(id);
+    items.push({ id, kind: p.kind, key: p.key || '', label: p.label || examResults.PART_LABELS[p.kind], maxScore: p.maxScore });
+  };
+  examResults.templateOf([...samples, ...attempts, ...auto]).forEach(add);
+  for (const r of [...auto, ...(manual ? [manual] : [])]) {
+    (r.parts && r.parts.length ? r.parts : [{ kind: 'operation', key: '', score: r.score, maxScore: r.maxScore }])
+      .filter(p => examResults.PART_LABELS[p.kind] && p.maxScore > 0).forEach(add);
+  }
+
+  const autoBest = examResults.bestPercents(auto);
+  const mine = practices.length
+    ? await ExamAttempt.find({ practice: { $in: practices.map(p => p._id) }, student: ctx.student._id, kind: 'submit' }).select('score maxScore parts at').lean()
+    : [];
+  const suggestion = mine.length ? mine.reduce((a, b) => (pct(b.score, b.maxScore) > pct(a.score, a.maxScore) ? b : a)) : null;
+  const achievement = await Achievement.findOne({ studentId: ctx.student._id }).select('+examAwards').lean();
+  const awards = achievement?.examAwards instanceof Map ? Object.fromEntries(achievement.examAwards) : (achievement?.examAwards || {});
+  const prefix = `${str(ctx.lesson._id)}:${ctx.activityId}:`;
+  const enteredBy = manual?.enteredBy ? await User.findById(manual.enteredBy).select('name').lean() : null;
+  return {
+    success: true,
+    student: { id: str(ctx.student._id), name: ctx.student.name || '', seat: ctx.student.seatNumber || '' },
+    activity: { title: ctx.activity.title || '', paperTitle: ctx.paperTitle },
+    items: items.map(it => ({ ...it, auto: autoBest[it.id] ? Math.round(autoBest[it.id].percent * 10) / 10 : null })),
+    autoCount: auto.length,
+    manual: manual ? { parts: manual.parts || [], enteredBy: enteredBy?.name || '', updatedAt: manual.updatedAt } : null,
+    suggestion: suggestion ? { score: suggestion.score, maxScore: suggestion.maxScore, parts: suggestion.parts || [], at: suggestion.at } : null,
+    points: Object.entries(awards).filter(([k]) => k.startsWith(prefix)).reduce((sum, [, v]) => sum + (Number(v) || 0), 0)
+  };
+}
+
+exports.manualEntry = async (req, res) => {
+  try {
+    const ctx = await manualContext(req, res);
+    if (!ctx) return;
+    res.json(await manualForm(ctx));
+  } catch (error) {
+    logger.error('获取补登成绩失败', { error: error.message });
+    fail(res, 500, '获取失败');
+  }
+};
+
+/** 保存补登：每项填考试系统里的得分和满分，按得分率计分（每项最高 10 分平日成绩、100 积分），与交卷成绩取每项最好 */
+exports.saveManualEntry = async (req, res) => {
+  try {
+    const ctx = await manualContext(req, res);
+    if (!ctx) return;
+    const parts = (cleanParts(req.body && req.body.parts) || []).map(p => ({ ...p, score: Math.min(p.score, p.maxScore) }));
+    if (!parts.length) return fail(res, 400, '请至少填写一项成绩');
+    if (new Set(parts.map(examResults.itemIdOf)).size !== parts.length) return fail(res, 400, '计分项重复');
+    const sum = k => Math.round(parts.reduce((a, p) => a + p[k], 0) * 100) / 100;
+    await ExamResult.findOneAndUpdate(
+      { student: ctx.student._id, lesson: ctx.lesson._id, activityId: ctx.activityId, manual: true },
+      {
+        $set: { class: ctx.classId, paperKey: ctx.paperKey, paperTitle: ctx.paperTitle, score: sum('score'), maxScore: sum('maxScore'), parts, enteredBy: req.user._id || req.user.id },
+        $setOnInsert: { submittedAt: new Date(), practice: null }
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    await examResults.settlePoints(ctx.student._id, ctx.lesson._id, ctx.activityId, ctx.paperTitle, { allowDecrease: true });
+    logger.info('补登考试系统练习成绩', { teacher: teacherIdOf(req), student: str(ctx.student._id), lesson: str(ctx.lesson._id), activity: ctx.activityId });
+    res.json(await manualForm(ctx));
+  } catch (error) {
+    logger.error('补登考试系统练习成绩失败', { error: error.message });
+    fail(res, 500, '保存失败');
+  }
+};
+
+/** 撤销补登：只删教师补登的成绩，交卷成绩不动；多发的积分扣回 */
+exports.deleteManualEntry = async (req, res) => {
+  try {
+    const ctx = await manualContext(req, res);
+    if (!ctx) return;
+    await ExamResult.deleteMany({ student: ctx.student._id, lesson: ctx.lesson._id, activityId: ctx.activityId, manual: true });
+    await examResults.settlePoints(ctx.student._id, ctx.lesson._id, ctx.activityId, ctx.paperTitle, { allowDecrease: true });
+    logger.info('撤销补登考试系统练习成绩', { teacher: teacherIdOf(req), student: str(ctx.student._id), lesson: str(ctx.lesson._id), activity: ctx.activityId });
+    res.json(await manualForm(ctx));
+  } catch (error) {
+    logger.error('撤销补登失败', { error: error.message });
+    fail(res, 500, '撤销失败');
   }
 };
 

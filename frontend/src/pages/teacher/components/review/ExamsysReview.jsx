@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Card, Empty, Spin, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, Empty, Spin, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { helpAPI } from '../../../../services/api';
+import ExamScoreEntryModal from '../../../../components/Classroom/ExamScoreEntryModal';
 import { inSelectedClass } from './assignmentReviewUtils';
 
 const { Text } = Typography;
@@ -9,18 +10,20 @@ const fmtTime = t => (t ? new Date(t).toLocaleString('zh-CN', { hour12: false })
 const scoreText = b => (b ? `${Math.round(b.score * 10) / 10} / ${Math.round(b.maxScore * 10) / 10}（${b.percent}%）` : '-');
 
 /**
- * ExamsysReview - 考试系统练习的成绩明细（只读）
+ * ExamsysReview - 考试系统练习的成绩明细，可以为学生补登成绩
  * 已计入：每个计分项的最好得分率、平日成绩分、已发积分；
  * 未计入：在考试系统里交过同一试卷却没有记到本活动的学生及原因；只做过评分预览的学生
  */
 const ExamsysReview = ({ lessonId, activityId, selectedClass, onClassOptionsLoaded }) => {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [entry, setEntry] = useState(null); // { studentId, classId }
 
   useEffect(() => {
     if (!lessonId || !activityId) return undefined;
     let cancelled = false;
-    setLoading(true);
+    if (!reloadKey) setLoading(true);
     helpAPI.examReview(lessonId, activityId)
       .then(res => {
         if (cancelled) return;
@@ -34,7 +37,7 @@ const ExamsysReview = ({ lessonId, activityId, selectedClass, onClassOptionsLoad
       .catch(err => { if (!cancelled) message.error(err.response?.data?.message || err.message || '获取明细失败'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [lessonId, activityId]);
+  }, [lessonId, activityId, reloadKey]);
 
   if (loading) return <Spin style={{ display: 'block', margin: '40px auto' }} />;
   if (!data) return <Empty description="暂无数据" />;
@@ -51,6 +54,15 @@ const ExamsysReview = ({ lessonId, activityId, selectedClass, onClassOptionsLoad
     { title: '班级', dataIndex: ['student', 'classLabel'], width: 120 }
   ];
 
+  const entryCol = text => ({
+    key: 'entry',
+    width: 70,
+    fixed: 'right',
+    render: (_, r) => (
+      <Button size="small" type="link" onClick={() => setEntry({ studentId: r.student.id, classId: r.classId })}>{text}</Button>
+    )
+  });
+
   const recordedCols = [
     ...studentCols,
     { title: '最好成绩', key: 'best', width: 150, render: (_, r) => scoreText(r.best), sorter: (a, b) => a.best.percent - b.best.percent },
@@ -64,9 +76,10 @@ const ExamsysReview = ({ lessonId, activityId, selectedClass, onClassOptionsLoad
         </Tag>
       ))
     },
-    { title: '平日成绩', dataIndex: 'daily', width: 80, render: v => `${v} 分` },
+    { title: '平日成绩', dataIndex: 'daily', width: 80, render: (v, r) => <>{v} 分{r.manual && <Tag color="orange" style={{ marginLeft: 4 }}>补登</Tag>}</> },
     { title: '已发积分', dataIndex: 'points', width: 80 },
-    { title: '最近交卷', dataIndex: 'lastAt', width: 160, render: fmtTime }
+    { title: '最近交卷', dataIndex: 'lastAt', width: 160, render: fmtTime },
+    entryCol('修改')
   ];
 
   const missCols = [
@@ -74,7 +87,8 @@ const ExamsysReview = ({ lessonId, activityId, selectedClass, onClassOptionsLoad
     { title: '最好成绩', key: 'best', width: 150, render: (_, r) => scoreText(r.best) },
     { title: '次数', dataIndex: 'count', width: 60 },
     { title: '最近一次', dataIndex: 'lastAt', width: 160, render: fmtTime },
-    { title: '原因', dataIndex: 'reason', render: v => <Text type="warning">{v}</Text> }
+    { title: '原因', dataIndex: 'reason', render: v => <Text type="warning">{v}</Text> },
+    entryCol('补登')
   ];
 
   return (
@@ -103,6 +117,15 @@ const ExamsysReview = ({ lessonId, activityId, selectedClass, onClassOptionsLoad
         <Table rowKey={r => r.student.id} size="small" columns={missCols} dataSource={previewOnly} pagination={false}
           locale={{ emptyText: '没有' }} />
       </Card>
+      <ExamScoreEntryModal
+        open={!!entry}
+        onClose={() => setEntry(null)}
+        onSaved={() => setReloadKey(k => k + 1)}
+        lessonId={lessonId}
+        activityId={activityId}
+        studentId={entry?.studentId}
+        classId={entry?.classId}
+      />
     </div>
   );
 };

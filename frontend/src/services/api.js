@@ -301,6 +301,10 @@ export const helpAPI = {
   examActivity: async (lessonId, activityId) => (await api.get(`/help/exam-activity/${lessonId}/${activityId}`)).data,
   examLaunch: async (lessonId, activityId) => (await api.post(`/help/exam-activity/${lessonId}/${activityId}/launch`)).data,
   examReview: async (lessonId, activityId) => (await api.get(`/help/exam-activity/${lessonId}/${activityId}/review`)).data,
+  // 教师补登考试系统练习成绩
+  examManual: async (lessonId, activityId, studentId, classId) => (await api.get(`/help/exam-activity/${lessonId}/${activityId}/manual/${studentId}`, { params: classId ? { classId } : {} })).data,
+  saveExamManual: async (lessonId, activityId, studentId, data) => (await api.put(`/help/exam-activity/${lessonId}/${activityId}/manual/${studentId}`, data)).data,
+  deleteExamManual: async (lessonId, activityId, studentId, classId) => (await api.delete(`/help/exam-activity/${lessonId}/${activityId}/manual/${studentId}`, { params: classId ? { classId } : {} })).data,
   // 考试系统联动密钥（管理员为每个机房管理）
   examKeys: async () => (await api.get('/admin/exam-keys')).data,
   createExamKey: async (roomId) => (await api.post(`/admin/exam-keys/room/${roomId}`)).data,

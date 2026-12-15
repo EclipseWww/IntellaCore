@@ -107,10 +107,40 @@ async function activityFor({ student, classId, paperKey }) {
   return activity ? { lesson: lesson._id, activityId: str(activity._id) } : null;
 }
 
-/** 按最好成绩补发积分（成绩没提高就不发） */
-async function settlePoints(student, lesson, activityId, title = '') {
+/**
+ * 试卷的计分项（补登时列出要填的题）：取这张试卷最近一次带分项的成绩
+ * @returns {Array<{ kind, key, label, maxScore }>}
+ */
+function templateOf(records) {
+  const sorted = [...records].sort((a, b) => new Date(b.submittedAt || b.at || 0) - new Date(a.submittedAt || a.at || 0));
+  const withParts = sorted.find(r => !r.manual && Array.isArray(r.parts) && r.parts.length) || sorted.find(r => Array.isArray(r.parts) && r.parts.length);
+  if (withParts) {
+    return withParts.parts.filter(p => PART_LABELS[p.kind] && p.maxScore > 0)
+      .map(p => ({ kind: p.kind, key: p.key || '', label: p.label || PART_LABELS[p.kind], maxScore: p.maxScore }));
+  }
+  const whole = sorted.find(r => r.maxScore > 0);
+  return whole ? [{ kind: 'operation', key: '', label: PART_LABELS.operation, maxScore: whole.maxScore }] : [];
+}
+
+/**
+ * 按最好成绩结算积分：成绩提高了补发差额；allowDecrease 时（教师修改或撤销补登）成绩降低了扣回差额
+ */
+async function settlePoints(student, lesson, activityId, title = '', { allowDecrease = false } = {}) {
   const results = await ExamResult.find({ student, lesson, activityId }).select('score maxScore parts').lean();
   const best = bestPercents(results);
+  if (allowDecrease) {
+    // 已发过积分、但现在没有成绩的计分项（撤销补登后）按 0 结算
+    const achievement = await Achievement.findOne({ studentId: student }).select('+examAwards').lean();
+    const map = achievement?.examAwards instanceof Map ? Object.fromEntries(achievement.examAwards) : (achievement?.examAwards || {});
+    const prefix = `${str(lesson)}:${activityId}:`;
+    for (const k of Object.keys(map)) {
+      const id = k.slice(prefix.length);
+      if (k.startsWith(prefix) && !best[id]) {
+        const kind = id.split(':')[0];
+        best[id] = { kind, label: PART_LABELS[kind] || id, percent: 0 };
+      }
+    }
+  }
   if (!(await Achievement.exists({ studentId: student }))) {
     await Achievement.updateOne({ studentId: student }, { $setOnInsert: { studentId: student, totalPoints: 0, level: 1 } }, { upsert: true });
   }
@@ -122,12 +152,12 @@ async function settlePoints(student, lesson, activityId, title = '') {
       const achievement = await Achievement.findOne({ studentId: student }).select('+examAwards').lean();
       const tracked = achievement?.examAwards?.[awardKey];
       const delta = target - (tracked || 0);
-      if (delta <= 0) break;
+      if (delta === 0 || (delta < 0 && !allowDecrease)) break;
       const transaction = {
         _id: new mongoose.Types.ObjectId(),
         amount: delta,
-        type: 'exam_reward',
-        description: `考试系统练习${title ? `：${title}` : ''}（${item.label}）`,
+        type: delta < 0 ? 'exam_reward_revoked' : 'exam_reward',
+        description: `考试系统练习${title ? `：${title}` : ''}（${item.label}）${delta < 0 ? '补登成绩修改，扣回' : ''}`,
         relatedId: new mongoose.Types.ObjectId(str(lesson)),
         timestamp: new Date()
       };
@@ -173,4 +203,4 @@ async function recordSubmit({ student, classId, practice, paperKey, paperTitle, 
   return doc;
 }
 
-module.exports = { PART_LABELS, itemIdOf, dailyKeyBase, partPercents, bestPercents, dailyMaps, sumMap, summaryOf, activityFor, settlePoints, recordSubmit };
+module.exports = { PART_LABELS, itemIdOf, dailyKeyBase, partPercents, bestPercents, dailyMaps, sumMap, summaryOf, templateOf, activityFor, settlePoints, recordSubmit };

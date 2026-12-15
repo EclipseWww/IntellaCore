@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Drawer, Table, Tag, Tooltip, Space, Button, Typography } from 'antd';
 import { ReloadOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { isTrackedActivity, getActivityShortLabel } from '../../utils/activityTypes';
+import ExamScoreEntryModal from './ExamScoreEntryModal';
 
 const { Text } = Typography;
 
@@ -42,11 +43,12 @@ const legend = (
       {legendTag('error', '更低')}
     </div>
     <div style={{ color: '#8c8c8c', marginBottom: 6 }}>打字目标为活动设置的速度，未设置时 30 字/分</div>
-    <div style={{ ...legendRow, marginBottom: 0 }}>
+    <div style={{ ...legendRow, marginBottom: 6 }}>
       <span>未评分：</span>
       {legendTag('purple', '已提交')}
       {legendTag('default', '进行中 / 未完成')}
     </div>
+    <div style={{ color: '#8c8c8c' }}>考试系统练习：点格子补登成绩，“补”表示含教师补登</div>
   </div>
 );
 
@@ -60,12 +62,18 @@ const SubmissionStatusDrawer = ({
   currentLesson,
   students,
   activities,
-  lessonProgress = {}
+  lessonProgress = {},
+  lessonId,
+  classId
 }) => {
+  // 考试系统练习：点格子补登成绩
+  const [entry, setEntry] = useState(null); // { activityId, studentId }
+  const canEnter = activity => activity.type === 'examsys' && !!lessonId && !!classId;
   const trackedActivities = activities.filter(activity => activity.isPublished !== false && isTrackedActivity(activity));
 
   const dataSource = students.map(student => ({
     key: student._id || student.name,
+    studentId: student._id,
     studentName: student.name || '未知学生',
     progress: lessonProgress[student._id] || {}
   }));
@@ -90,11 +98,21 @@ const SubmissionStatusDrawer = ({
       width: 120,
       sorter: (a, b) => sortValue(a.progress[activity._id]) - sortValue(b.progress[activity._id]),
       render: (_, row) => {
-        const entry = row.progress[activity._id];
-        if (!entry) return <Tag color="default">未完成</Tag>;
+        const item = row.progress[activity._id];
+        if (canEnter(activity) && row.studentId) {
+          const open = () => setEntry({ activityId: activity._id, studentId: row.studentId });
+          return (
+            <Tooltip title={item ? <>{item.detail}<br />点击补登或修改</> : '点击补登'}>
+              <Tag color={item ? colorOf(item) : 'default'} style={{ cursor: 'pointer' }} onClick={open}>
+                {item ? `${item.text}${item.manual ? ' 补' : ''}` : '未完成'}
+              </Tag>
+            </Tooltip>
+          );
+        }
+        if (!item) return <Tag color="default">未完成</Tag>;
         return (
-          <Tooltip title={entry.detail}>
-            <Tag color={colorOf(entry)}>{entry.text}</Tag>
+          <Tooltip title={item.detail}>
+            <Tag color={colorOf(item)}>{item.text}</Tag>
           </Tooltip>
         );
       }
@@ -149,6 +167,15 @@ const SubmissionStatusDrawer = ({
         请先选择课时
       </div>
     )}
+    <ExamScoreEntryModal
+      open={!!entry}
+      onClose={() => setEntry(null)}
+      onSaved={onRefresh}
+      lessonId={lessonId}
+      activityId={entry?.activityId}
+      studentId={entry?.studentId}
+      classId={classId}
+    />
   </Drawer>
   );
 };

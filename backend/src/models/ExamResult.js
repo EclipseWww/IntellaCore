@@ -27,7 +27,10 @@ const examResultSchema = new mongoose.Schema({
     }],
     default: []
   },
-  submittedAt: { type: Date, default: Date.now }
+  submittedAt: { type: Date, default: Date.now },
+  // 教师补登（联动失败时在平台上手动登记）；每个学生每个活动最多一条，与交卷成绩一起按每项最好一次计分
+  manual: { type: Boolean, default: false },
+  enteredBy: { type: ObjectId, ref: 'User', default: null }
 }, { timestamps: true });
 
 examResultSchema.index({ student: 1, lesson: 1, activityId: 1 });

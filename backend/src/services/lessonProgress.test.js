@@ -84,3 +84,17 @@ test('打字带上活动的目标速度，没设置时按 30 字/分', () => {
   assert.equal(progress.s2.a2.targetSpeed, 50);
   assert.equal(progress.s2.a2.percent, null);
 });
+
+test('考试系统练习：含教师补登时标出“补登”，交卷次数不算补登', () => {
+  const rows = [
+    { student: 's1', activityId: 'a1', score: 30, maxScore: 50, submittedAt: '2026-12-01T01:00:00Z' },
+    { student: 's1', activityId: 'a1', score: 45, maxScore: 50, submittedAt: '2026-12-02T01:00:00Z', manual: true },
+    { student: 's2', activityId: 'a1', score: 20, maxScore: 20, submittedAt: '2026-12-02T01:00:00Z', manual: true }
+  ];
+  const progress = summarize([{ _id: 'a1', type: 'examsys' }], { examsys: q('student', 'activityId', rows) });
+  assert.equal(progress.s1.a1.percent, 90);
+  assert.equal(progress.s1.a1.manual, true);
+  assert.match(progress.s1.a1.detail, /交卷 1 次/);
+  assert.match(progress.s1.a1.detail, /含教师补登/);
+  assert.doesNotMatch(progress.s2.a1.detail, /交卷/);
+});
