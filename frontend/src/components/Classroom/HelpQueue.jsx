@@ -117,6 +117,36 @@ const call = async (fn, ok) => {
   }
 };
 
+/** 老师取消求助：可同时禁用这位学生举手几分钟（乱发求助） */
+function CloseButton({ onClose }) {
+  const [open, setOpen] = useState(false);
+  const [minutes, setMinutes] = useState(5);
+  const close = banMinutes => {
+    setOpen(false);
+    onClose(banMinutes);
+  };
+  const content = (
+    <div style={{ width: 220 }}>
+      <div style={{ marginBottom: 10 }}>取消这条求助？</div>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+        <InputNumber size="small" min={1} max={45} precision={0} value={minutes} onChange={v => setMinutes(v || 1)} addonAfter="分钟" style={{ width: 110 }} />
+        <Button size="small" danger onClick={() => close(minutes)} data-testid="help-ban">取消并禁用</Button>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <Button size="small" onClick={() => setOpen(false)}>不</Button>
+        <Button size="small" type="primary" danger onClick={() => close(0)}>取消求助</Button>
+      </div>
+    </div>
+  );
+  return (
+    <Popover trigger="click" open={open} onOpenChange={setOpen} content={content}>
+      <Tooltip title={open ? '' : '可同时禁用举手几分钟'}>
+        <Button size="small" type="text" danger>取消</Button>
+      </Tooltip>
+    </Popover>
+  );
+}
+
 function TagEditor({ request, onSaved }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(request.tag);
@@ -494,16 +524,14 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
           <Tooltip title={kind === 'peer' ? '同学帮忙解决，进入积分结算' : ''}>
             <Button size="small" type="primary" onClick={() => act(() => helpAPI.done(r._id))}>完成</Button>
           </Tooltip>
-          <Popconfirm title="取消这条求助？" okText="取消求助" cancelText="不" onConfirm={() => act(() => helpAPI.close(r._id))}>
-            <Button size="small" type="text" danger>取消</Button>
-          </Popconfirm>
+          <CloseButton onClose={banMinutes => act(() => helpAPI.close(r._id, banMinutes), banMinutes ? `已取消，${seatName(r.seat, r.studentName)} ${banMinutes} 分钟内不能举手` : undefined)} />
         </div>
       </div>
     );
   };
 
   const outcome = r => {
-    if (r.status === 'cancelled') return r.closedBy === 'teacher' ? '老师取消' : '自己取消';
+    if (r.status === 'cancelled') return r.closedBy === 'teacher' ? `老师取消${r.banMinutes ? ` · 禁用 ${r.banMinutes} 分钟` : ''}` : '自己取消';
     if (r.status === 'expired') return '下课关闭';
     if (r.helperName) return `${seatName(r.helperSeat, r.helperName)} 帮忙`;
     return r.closedBy === 'teacher' ? '老师解决' : '自己解决';

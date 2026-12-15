@@ -259,7 +259,7 @@ test('lessonReward: submit after raising; when there was a score before, the new
 test('cancelState: first cancel is free, then a reminder; from the second cancel on, 1 minute before raising again', () => {
   const now = new Date('2026-12-11T09:10:00Z').getTime();
   const ago = s => new Date(now - s * 1000);
-  assert.deepEqual(q.cancelState({ count: 0, now }), { cancels: 0, cooldownMs: 0, notice: '' });
+  assert.deepEqual(q.cancelState({ count: 0, now }), { cancels: 0, cooldownMs: 0, notice: '', banned: false });
   const once = q.cancelState({ count: 1, lastAt: ago(5), now });
   assert.equal(once.cooldownMs, 0, 'first cancel: may raise again right away');
   assert.ok(once.notice.includes('1 分钟'), 'but is reminded');
@@ -267,4 +267,24 @@ test('cancelState: first cancel is free, then a reminder; from the second cancel
   assert.equal(q.cancelState({ count: 3, lastAt: ago(61), now }).cooldownMs, 0, 'cooldown over');
   assert.equal(q.cooldownText(40000), '刚撤销过求助，先回顾一下题目、自己再试一试，40 秒后可以再举手');
   assert.equal(q.cooldownText(1), '刚撤销过求助，先回顾一下题目、自己再试一试，1 秒后可以再举手');
+});
+
+test('cancelState: teacher ban blocks raising until it ends, and says so', () => {
+  const now = new Date('2026-12-11T09:10:00Z').getTime();
+  const later = s => new Date(now + s * 1000);
+  const banned = q.cancelState({ count: 0, bannedUntil: later(150), now });
+  assert.deepEqual([banned.cooldownMs, banned.banned], [150000, true]);
+  assert.equal(q.blockedText(banned), '老师暂停了你的举手，3 分钟后可以再举手');
+  assert.equal(q.cancelState({ count: 0, bannedUntil: later(-1), now }).banned, false, 'ban over');
+  const both = q.cancelState({ count: 2, lastAt: new Date(now - 10000), bannedUntil: later(20), now });
+  assert.deepEqual([both.cooldownMs, both.banned], [50000, false], 'longer cancel cooldown wins');
+  assert.equal(q.blockedText(both), q.cooldownText(50000));
+});
+
+test('banMinutes: whole minutes from 1 to 45, anything else means no ban', () => {
+  assert.equal(q.banMinutes(5), 5);
+  assert.equal(q.banMinutes('10'), 10);
+  assert.equal(q.banMinutes(2.6), 3);
+  assert.equal(q.banMinutes(999), 45);
+  for (const v of [undefined, null, 0, -3, 'abc']) assert.equal(q.banMinutes(v), 0);
 });

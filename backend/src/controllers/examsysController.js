@@ -505,7 +505,7 @@ async function raise({ uid, cls, classId, practice, students, action, usedMap })
   if (await HelpRequest.exists({ student: uid, status: { $in: ACTIVE } })) return { ok: false, message: '已有进行中的求助' };
   // 本节课撤销过两次以上：每次撤销后 1 分钟内不能再举手
   const cancel = await dispatch.cancelStateOf(classId, uid);
-  if (cancel.cooldownMs > 0) return { ok: false, message: queue.cooldownText(cancel.cooldownMs) };
+  if (cancel.cooldownMs > 0) return { ok: false, message: queue.blockedText(cancel) };
   // 超过每节课举手次数：照常举手，但只给老师（不告诉学生）
   const max = cls.settings.maxRequests;
   const overLimit = max > 0 && (usedMap.get(uid) || 0) >= max;

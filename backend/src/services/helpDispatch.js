@@ -348,15 +348,27 @@ async function closeHelped(r, closedBy) {
 }
 
 // ===== 撤销求助的冷却 =====
-/** 本节课每位学生自己撤销求助的次数和最近一次时间：Map(studentId -> { count, lastAt }) */
+/** 本节课每位学生自己撤销求助的次数、最近一次时间和老师禁用到什么时候：Map(studentId -> { count, lastAt, bannedUntil }) */
 function cancelsMap(classId) {
   return cached('cancels', str(classId), async () => {
     const since = await periodStart(classId);
+    const own = { $and: [{ $eq: ['$closedBy', 'student'] }, { $or: [
+      { $eq: ['$status', 'cancelled'] },
+      { $and: [{ $eq: ['$status', 'resolved'] }, { $eq: [{ $ifNull: ['$helper', null] }, null] }, { $eq: [{ $ifNull: ['$takenAt', null] }, null] }] }
+    ] }] };
     const rows = await HelpRequest.aggregate([
-      { $match: { class: new mongoose.Types.ObjectId(str(classId)), status: 'cancelled', closedBy: 'student', closedAt: { $gte: since } } },
-      { $group: { _id: '$student', count: { $sum: 1 }, lastAt: { $max: '$closedAt' } } }
+      { $match: { class: new mongoose.Types.ObjectId(str(classId)), closedAt: { $gte: since }, $or: [
+        { closedBy: 'student', status: { $in: ['cancelled', 'resolved'] } },
+        { banUntil: { $gt: since } }
+      ] } },
+      { $group: {
+        _id: '$student',
+        count: { $sum: { $cond: [own, 1, 0] } },
+        lastAt: { $max: { $cond: [own, '$closedAt', null] } },
+        bannedUntil: { $max: '$banUntil' }
+      } }
     ]);
-    return new Map(rows.map(r => [str(r._id), { count: r.count, lastAt: r.lastAt }]));
+    return new Map(rows.map(r => [str(r._id), { count: r.count, lastAt: r.lastAt, bannedUntil: r.bannedUntil }]));
   });
 }
 

@@ -155,20 +155,35 @@ function lessonReward({ tracked, entry, createdAt, scoreAt = null, ended }) {
 
 // ===== 撤销求助的冷却 =====
 // 本节课第一次撤销不受限（可能是点错、写错）；之后再举手时提醒，第二次起每次撤销后 1 分钟内不能举手
+// 还没人来就自己点“已解决”也算撤销（否则举手后马上点“已解决”就能绕过冷却）
+// 老师取消时可以禁用举手几分钟（乱发求助）
 const FREE_CANCELS = 1;
 const CANCEL_COOLDOWN_MS = 60 * 1000;
+const MAX_BAN_MINUTES = 45;
 const RAISE_NOTICE = '老师和同学会按顺序来帮你，请耐心等待；再撤销的话，要等 1 分钟才能再举手';
 const cooldownText = ms => `刚撤销过求助，先回顾一下题目、自己再试一试，${Math.ceil(ms / 1000)} 秒后可以再举手`;
+const banText = ms => `老师暂停了你的举手，${Math.ceil(ms / 60000)} 分钟后可以再举手`;
+/** 不能举手时的提示：{ banned, cooldownMs } */
+const blockedText = state => (state.banned ? banText(state.cooldownMs) : cooldownText(state.cooldownMs));
+
+/** 老师禁用的分钟数：1-45 的整数，其他值为 0（不禁用） */
+function banMinutes(value) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_BAN_MINUTES) : 0;
+}
 
 /**
  * 学生本节课撤销求助的情况
  * @param {number} count 本节课自己撤销了几次
  * @param {Date} lastAt 最近一次撤销的时间
- * @returns {{ cancels, cooldownMs, notice }} cooldownMs>0 时不能举手；notice 为再举手时的提醒
+ * @param {Date} bannedUntil 老师禁用举手到什么时候
+ * @returns {{ cancels, cooldownMs, notice, banned }} cooldownMs>0 时不能举手；banned 为老师禁用；notice 为再举手时的提醒
  */
-function cancelState({ count = 0, lastAt = null, now = Date.now() } = {}) {
-  const cooldownMs = count > FREE_CANCELS && lastAt ? Math.max(0, new Date(lastAt).getTime() + CANCEL_COOLDOWN_MS - now) : 0;
-  return { cancels: count, cooldownMs, notice: count >= FREE_CANCELS ? RAISE_NOTICE : '' };
+function cancelState({ count = 0, lastAt = null, bannedUntil = null, now = Date.now() } = {}) {
+  const cooldown = count > FREE_CANCELS && lastAt ? Math.max(0, new Date(lastAt).getTime() + CANCEL_COOLDOWN_MS - now) : 0;
+  const ban = bannedUntil ? Math.max(0, new Date(bannedUntil).getTime() - now) : 0;
+  const banned = ban > 0 && ban >= cooldown;
+  return { cancels: count, cooldownMs: Math.max(cooldown, ban), notice: count >= FREE_CANCELS ? RAISE_NOTICE : '', banned };
 }
 
 /** 帮忙的同学点“帮好了”后，求助者这么久没确认就按解决处理 */
@@ -402,6 +417,9 @@ module.exports = {
   settleReward,
   cancelState,
   cooldownText,
+  blockedText,
+  banMinutes,
+  MAX_BAN_MINUTES,
   CANCEL_COOLDOWN_MS,
   lessonReward,
   submittedAfter,

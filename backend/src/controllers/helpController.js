@@ -14,7 +14,7 @@
  *   GET  /api/help/class/:classId      进行中的求助、今天的记录、共性问题、设置
  *   PUT  /api/help/class/:classId/settings
  *   POST /api/help/class/:classId/batch-done  { ids }
- *   POST /api/help/:id/take|done|close        我来 / 完成 / 取消
+ *   POST /api/help/:id/take|done|close        我来 / 完成 / 取消（close 可带 { banMinutes }：禁用举手几分钟）
  *   PUT  /api/help/:id/tag             { tag }：同一活动同样标签的进行中求助一起改
  *   GET  /api/help/class/:classId/tags          今天的标签分组
  *   POST /api/help/class/:classId/tags/suggest  AI 生成建议标签（老师点击时才调用）
@@ -75,6 +75,7 @@ function teacherView(r) {
     helperDoneAt: ms(r.helperDoneAt),
     closedAt: ms(r.closedAt),
     closedBy: r.closedBy,
+    banMinutes: r.banUntil && r.closedAt ? Math.round((ms(r.banUntil) - ms(r.closedAt)) / 60e3) : 0,
     reward: r.reward
   };
 }
@@ -125,6 +126,7 @@ function studentState({ uid, cls, active, now, recent = [], cancel = null }) {
     cancels: cancel ? cancel.cancels : 0,
     cooldownMs: cancel ? cancel.cooldownMs : 0,
     notice: cancel ? cancel.notice : '',
+    banned: cancel ? !!cancel.banned : false,
     mine: mine && {
       _id: mine._id,
       status: mine.status,
@@ -239,7 +241,7 @@ exports.create = async (req, res) => {
     if (existing) return fail(res, 409, '已有进行中的求助');
     // 本节课撤销过两次以上：每次撤销后 1 分钟内不能再举手
     const cancel = await dispatch.cancelStateOf(ctx.classId, uid);
-    if (cancel.cooldownMs > 0) return fail(res, 429, queue.cooldownText(cancel.cooldownMs));
+    if (cancel.cooldownMs > 0) return fail(res, 429, queue.blockedText(cancel));
 
     const lesson = await dispatch.lessonOf(lessonId);
     const activity = dispatch.activityOf(lesson, activityId);
@@ -349,6 +351,7 @@ exports.resolve = async (req, res) => {
       { _id: r._id, status: { $in: ACTIVE } },
       { $set: { status: solved ? 'resolved' : 'cancelled', offer: null, closedAt: new Date(), closedBy: 'student' } }
     );
+    dispatch.invalidateCancels(r.class);
     res.json({ success: true });
   } catch (error) {
     logger.error('结束举手失败', { error: error.message });
@@ -647,11 +650,16 @@ exports.close = async (req, res) => {
   try {
     const r = await teacherRequest(req, res);
     if (!r) return;
-    await HelpRequest.updateOne(
+    // banMinutes：同时禁用这位学生举手几分钟（乱发求助）
+    const minutes = queue.banMinutes(req.body?.banMinutes);
+    const now = new Date();
+    const out = await HelpRequest.updateOne(
       { _id: r._id, status: { $in: ACTIVE } },
-      { $set: { status: 'cancelled', offer: null, closedAt: new Date(), closedBy: 'teacher' } }
+      { $set: { status: 'cancelled', offer: null, closedAt: now, closedBy: 'teacher', ...(minutes ? { banUntil: new Date(now.getTime() + minutes * 60e3) } : {}) } }
     );
-    res.json({ success: true });
+    if (minutes && !out.modifiedCount) return fail(res, 409, '求助已结束');
+    if (minutes) dispatch.invalidateCancels(r.class);
+    res.json({ success: true, banMinutes: minutes });
   } catch (error) {
     logger.error('取消求助失败', { error: error.message });
     fail(res, 500, '操作失败');

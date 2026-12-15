@@ -221,3 +221,24 @@ test('冷却中不能提交，显示倒计时', async () => {
   });
   expect(button('提交求助').disabled).toBe(true);
 });
+
+test('撤销过一次后，还没人来就点“已解决”也要确认（算作撤销）', async () => {
+  helpAPI.me.mockResolvedValue(state({ cancels: 1, mine: { _id: 'R1', status: 'open', text: '拖不出', activityTitle: '填充序列', position: 1 } }));
+  helpAPI.resolve.mockResolvedValue({ success: true });
+  await render();
+  await click(document.querySelector('.floating-help-btn'));
+  await click(button('已解决'));
+  expect(helpAPI.resolve).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain('算作撤销');
+  const ok = [...document.querySelectorAll('.ant-popconfirm button')].find(b => b.textContent.replace(/\s/g, '') === '已解决');
+  await click(ok);
+  expect(helpAPI.resolve).toHaveBeenCalledWith('R1', true);
+});
+
+test('老师禁用举手时显示剩余分钟，不能提交', async () => {
+  helpAPI.me.mockResolvedValue(state({ cancels: 0, cooldownMs: 150000, banned: true }));
+  await render();
+  await click(document.querySelector('.floating-help-btn'));
+  expect(document.querySelector('[data-testid="help-cooldown"]').textContent).toBe('老师暂停了你的举手，3 分钟后可以再举手');
+  expect(button('提交求助').disabled).toBe(true);
+});

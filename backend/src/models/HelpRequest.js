@@ -69,6 +69,7 @@ const helpRequestSchema = new mongoose.Schema({
   points: { type: Number, default: 0 },          // 接单时锁定的积分
   closedAt: { type: Date, default: null },
   closedBy: { type: String, enum: ['student', 'teacher', 'system', null], default: null },
+  banUntil: { type: Date, default: null },       // 老师取消时禁用这位学生举手到什么时候（乱发求助）
   reward: {
     state: { type: String, enum: ['none', 'pending', 'awarded', 'void', 'revoked'], default: 'none' },
     points: { type: Number, default: 0 },

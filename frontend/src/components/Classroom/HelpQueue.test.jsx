@@ -6,7 +6,7 @@ import { helpAPI } from '../../services/api';
 
 jest.mock('../../services/api', () => ({
   __esModule: true,
-  helpAPI: { tagGroups: jest.fn(), suggestTags: jest.fn(), applyTags: jest.fn(), examBind: jest.fn() }
+  helpAPI: { tagGroups: jest.fn(), suggestTags: jest.fn(), applyTags: jest.fn(), examBind: jest.fn(), close: jest.fn() }
 }));
 
 test('座位图按求助状态着色、标出顺序和帮忙的同学', () => {
@@ -163,5 +163,29 @@ describe('考试系统账号关联标签页', () => {
     expect(document.body.textContent).toContain('Excel 练习');
     expect(document.body.textContent).toContain('实时同步中');
     expect(document.body.textContent).toContain('未关联');
+  });
+
+  test('取消求助时可以同时禁用这位学生举手几分钟', async () => {
+    helpAPI.close.mockResolvedValue({ success: true, banMinutes: 5 });
+    const reload = jest.fn();
+    const request = { _id: 'R1', seat: 'A1', studentName: '张三', status: 'open', offer: null, text: '乱写', activityTitle: '填充序列', createdAt: Date.now() };
+    await act(async () => {
+      root.render(
+        <HelpQueueDrawer
+          open
+          onClose={() => {}}
+          classId="C1"
+          data={{ inClass: true, settings: { enabled: true }, active: [request], closed: [{ ...request, _id: 'R0', status: 'cancelled', closedBy: 'teacher', banMinutes: 10, closedAt: Date.now() }], clusters: [] }}
+          reload={reload}
+          now={() => Date.now()}
+        />
+      );
+    });
+    const find = text => [...document.querySelectorAll('button')].find(b => b.textContent.replace(/\s/g, '') === text);
+    await act(async () => { find('取消').click(); });
+    await act(async () => { document.querySelector('[data-testid="help-ban"]').click(); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(helpAPI.close).toHaveBeenCalledWith('R1', 5);
+    expect(reload).toHaveBeenCalled();
   });
 });
