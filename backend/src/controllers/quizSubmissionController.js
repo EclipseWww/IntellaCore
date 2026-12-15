@@ -404,11 +404,13 @@ exports.submit = async (req, res) => {
       }
     });
   } catch (error) {
-    logger.error('提交测验失败', { error: error.message, stack: error.stack });
-    logger.error('提交测验失败:', error);
-    res.status(error.status || (error.code === 11000 || error.name === 'VersionError' ? 409 : 500)).json({
+    const status = error.status || (error.code === 11000 || error.name === 'VersionError' ? 409 : 500);
+    if (status >= 500) {
+      logger.error('提交测验失败', { error: error.message, stack: error.stack });
+    }
+    res.status(status).json({
       success: false,
-      message: '提交测验失败',
+      message: error.status ? error.message : '提交测验失败',
       error: error.message
     });
   }
@@ -1179,10 +1181,13 @@ exports.start = async (req, res) => {
       }
     });
   } catch (error) {
-    logger.error('开始答题失败', { error: error.message, stack: error.stack });
-    res.status(error.status || (error.code === 11000 || error.name === 'VersionError' ? 409 : 500)).json({
+    const status = error.status || (error.code === 11000 || error.name === 'VersionError' ? 409 : 500);
+    if (status >= 500) {
+      logger.error('开始答题失败', { error: error.message, stack: error.stack });
+    }
+    res.status(status).json({
       success: false,
-      message: '开始答题失败',
+      message: error.status ? error.message : '开始答题失败',
       error: error.message
     });
   }

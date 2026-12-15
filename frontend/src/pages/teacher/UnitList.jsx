@@ -20,7 +20,8 @@ import {
   Dropdown,
   Menu,
   Upload,
-  Progress
+  Progress,
+  Tooltip
 } from 'antd';
 import {
   PlusOutlined,
@@ -142,7 +143,7 @@ const SortableLesson = ({ lesson, onEdit, onDelete, courseId, unitId, onStatusCh
         return <StopOutlined style={{ color: '#faad14' }} />;
       case 'draft':
       default:
-        return <EditOutlined style={{ color: 'var(--lg-1890ff, #1890ff)' }} />;
+        return <EditOutlined style={{ color: '#fa8c16' }} />;
     }
   };
 
@@ -202,13 +203,26 @@ const SortableLesson = ({ lesson, onEdit, onDelete, courseId, unitId, onStatusCh
             }}
             trigger={['click']}
           >
-            <Button
-              type="text"
-              icon={getStatusIcon()}
-              style={{ display: 'flex', alignItems: 'center', height: '32px' }}
+            <Tooltip
+              title={lesson.status === 'published'
+                ? '已发布：学生可见并可参加测验（点击修改状态）'
+                : lesson.status === 'archived'
+                  ? '已归档：学生不可见且无法参加测验（点击可重新发布）'
+                  : '草稿：学生在课程目录中看不到本课时，也无法参加测验（点击发布）'}
             >
-              {getStatusText()}
-            </Button>
+              <Button
+                type="text"
+                icon={getStatusIcon()}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  height: '32px',
+                  color: lesson.status === 'published' ? undefined : '#d46b08'
+                }}
+              >
+                {getStatusText()}
+              </Button>
+            </Tooltip>
           </Dropdown>,
           <Button
             key="edit"

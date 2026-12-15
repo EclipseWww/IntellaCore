@@ -1333,8 +1333,8 @@ export const quizAPI = {
     },
 
     // 获取单个测验
-    getById: async (quizId) => {
-      const response = await api.get(`/quiz/quizzes/${quizId}`);
+    getById: async (quizId, params) => {
+      const response = await api.get(`/quiz/quizzes/${quizId}`, params ? { params } : undefined);
       return response.data;
     },
 

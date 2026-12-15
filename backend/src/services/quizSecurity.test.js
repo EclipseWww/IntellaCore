@@ -36,9 +36,36 @@ test('requires a real matching activity and a published course accessible to the
   await assert.rejects(f.quizContext(student, 'different', 'lesson', 'activity', true), { status: 400 });
   assert.equal((await f.quizContext(student, 'quiz', 'lesson', 'activity', true))._id, 'activity');
   f.course.accessibleClasses = ['other'];
-  await assert.rejects(f.quizContext(student, 'quiz', 'lesson', 'activity', true), { status: 403 });
+  await assert.rejects(f.quizContext(student, 'quiz', 'lesson', 'activity', true), { status: 403, message: '无权访问此测验：所在课程未对本班开放' });
   f.course.isPublic = true; f.lesson.status = 'draft';
-  await assert.rejects(f.quizContext(student, 'quiz', 'lesson', 'activity', true), { status: 403 });
+  await assert.rejects(f.quizContext(student, 'quiz', 'lesson', 'activity', true), { status: 403, message: '无权访问此测验：所在课时仍为草稿，请老师发布课时' });
+  f.lesson.status = 'archived';
+  await assert.rejects(f.quizContext(student, 'quiz', 'lesson', 'activity', true), { status: 403, message: '无权访问此测验：所在课时已归档' });
+});
+
+test('passes lessonId and activityId when reusing a quiz across lessons so an unpublished sibling does not block access', async () => {
+  const hidden = { _id: 'aHidden', type: 'quiz', isPublished: false, quizSettings: { quiz: 'quiz' } };
+  const live = { _id: 'aLive', type: 'quiz', isPublished: true, quizSettings: { quiz: 'quiz' } };
+  const makeList = list => { list.id = id => list.find(a => a._id === id) || null; return list; };
+  const lessonA = { _id: 'lessonA', course: 'course', status: 'published', activities: makeList([hidden]) };
+  const lessonB = { _id: 'lessonB', course: 'course', status: 'published', activities: makeList([live]) };
+  const lessons = { lessonA, lessonB };
+  const service = load(require.resolve('./quizSecurity'), {
+    '../models/Lesson': {
+      findById: async id => lessons[id] || null,
+      find: async () => [lessonA, lessonB],
+      exists: async () => true
+    },
+    '../models/Course': {
+      find: () => ({ select: async () => [{ _id: 'course' }] }),
+      findById: async () => ({ accessibleClasses: ['class'] })
+    },
+    '../models/User': { findById: () => ({ select: async () => ({ classId: 'class' }) }) }
+  });
+  const student = { role: 'student', _id: 'student' };
+  await assert.rejects(service.quizContext(student, 'quiz', 'lessonA', 'aHidden'), { status: 403, message: '此活动未发布' });
+  assert.equal((await service.quizContext(student, 'quiz', 'lessonB', 'aLive'))._id, 'aLive');
+  assert.equal((await service.quizContext(student, 'quiz'))._id, 'aLive');
 });
 
 test('resolves student quiz access before checking activity publication', async () => {

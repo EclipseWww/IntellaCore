@@ -84,14 +84,16 @@ exports.getQuiz = async (req, res) => {
 
     if (req.user.role === 'student') {
       if (quiz.status !== 'PUBLISHED') return res.status(403).json({ success: false, message: '测验未发布' });
-      await quizContext(req.user, quiz._id);
+      const { lessonId, activityId } = req.query || {};
+      await quizContext(req.user, quiz._id, lessonId, activityId);
     }
     res.status(200).json({ success: true, data: req.user.role === 'student' ? withoutAnswers(quiz) : quiz });
   } catch (error) {
-    logger.error('获取测验失败:', error);
-    res.status(error.status || 500).json({
+    const status = error.status || 500;
+    if (status >= 500) logger.error('获取测验失败:', error);
+    res.status(status).json({
       success: false,
-      message: '获取测验失败',
+      message: error.status ? error.message : '获取测验失败',
       error: error.message
     });
   }

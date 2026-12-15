@@ -23,12 +23,14 @@ import {
 } from 'antd';
 import {
   ArrowLeftOutlined,
+  CheckCircleOutlined,
   DeleteOutlined,
   PlusOutlined,
   DownloadOutlined,
   DownOutlined,
   VideoCameraOutlined,
   SaveOutlined,
+  StopOutlined,
   EditOutlined,
   PictureOutlined,
   MoreOutlined,
@@ -154,6 +156,7 @@ const LessonEdit = () => {
   const [quizDetails, setQuizDetails] = useState(null);
   const [loadingQuizDetails, setLoadingQuizDetails] = useState(false);
   const [regeneratingPptRules, setRegeneratingPptRules] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   // 图片调整（媒体库上传图片）
   const [imageResizeModalVisible, setImageResizeModalVisible] = useState(false);
@@ -923,6 +926,22 @@ const LessonEdit = () => {
     if (await saveAll()) setLessonInfoOpen(false);
   };
 
+  const handleLessonStatusChange = async (nextStatus) => {
+    if (!lesson || (lesson.status || 'draft') === nextStatus || updatingStatus) return;
+    setUpdatingStatus(true);
+    try {
+      await courseManagementAPI.updateLessonStatus(courseId, unitId, lessonId, nextStatus);
+      setLesson(prev => (prev ? { ...prev, status: nextStatus } : prev));
+      const label = nextStatus === 'published' ? '已发布' : nextStatus === 'archived' ? '已归档' : '已设为草稿';
+      message.success(`课时${label}`);
+    } catch (error) {
+      console.error('更新课时状态失败:', error);
+      message.error(error.response?.data?.message || '更新课时状态失败');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
   const cancelLessonInfo = () => {
     lessonForm.setFieldsValue({
       title: lesson?.title,
@@ -1137,6 +1156,31 @@ const LessonEdit = () => {
             </div>
           </div>
           <Space wrap>
+            {lesson && (
+              <Dropdown
+                menu={{
+                  items: [
+                    { key: 'published', label: '发布（学生可见）', icon: <CheckCircleOutlined />, disabled: lesson.status === 'published' },
+                    { key: 'draft', label: '草稿', icon: <EditOutlined />, disabled: (lesson.status || 'draft') === 'draft' },
+                    { key: 'archived', label: '归档', icon: <StopOutlined />, disabled: lesson.status === 'archived' }
+                  ],
+                  onClick: ({ key }) => handleLessonStatusChange(key)
+                }}
+                disabled={updatingStatus}
+                trigger={['click']}
+              >
+                <Button
+                  loading={updatingStatus}
+                  icon={lesson.status === 'published'
+                    ? <CheckCircleOutlined style={{ color: '#52c41a' }} />
+                    : lesson.status === 'archived'
+                      ? <StopOutlined style={{ color: '#faad14' }} />
+                      : <EditOutlined style={{ color: '#fa8c16' }} />}
+                >
+                  {lesson.status === 'published' ? '课时已发布' : lesson.status === 'archived' ? '课时已归档' : '课时：草稿'} <DownOutlined />
+                </Button>
+              </Dropdown>
+            )}
             <Button icon={<EditOutlined />} onClick={() => setLessonInfoOpen(true)}>课时信息</Button>
             <Button icon={<PictureOutlined />} onClick={() => setMediaOpen(true)}>媒体库</Button>
             <Dropdown
@@ -1150,6 +1194,27 @@ const LessonEdit = () => {
             </Dropdown>
           </Space>
         </header>
+
+        {lesson && lesson.status !== 'published' && (
+          <Alert
+            type="warning"
+            showIcon
+            className="le-missing-alert"
+            message={lesson.status === 'archived'
+              ? '本课时当前处于“已归档”状态，学生在课程目录中看不到本课时，也无法参加其中的测验。'
+              : '本课时当前仍为“草稿”状态，学生在课程目录中看不到本课时，也无法参加其中的测验。'}
+            action={
+              <Button
+                size="small"
+                type="primary"
+                loading={updatingStatus}
+                onClick={() => handleLessonStatusChange('published')}
+              >
+                发布课时
+              </Button>
+            }
+          />
+        )}
 
         {missingMedia.length > 0 && (
           <Alert

@@ -830,11 +830,18 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.1</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.2</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.20.2 (2026-12-15)</strong>
+                                    <ul>
+                                        <li>课时草稿状态提醒与发布优化：课时编辑页顶栏新增课时状态切换（草稿 / 发布 / 归档），课时仍为草稿或已归档时在顶部提醒并可一键“发布课时”；上课管理选择草稿或已归档的课时时，在课程框标出状态并在活动列表上方提醒、可一键“立即发布课时”；单元列表的草稿状态改为橙色并附说明，避免发布了测验却忘了发布课时。</li>
+                                        <li>测验访问权限提示与复用修复：学生端加载测验时附带当前所在的课时与活动（lessonId、activityId），避免同一份测验在多个课时或活动中复用、其中某一处未发布时误判无权访问；测验因所在课时仍为草稿、已归档、所在课程未对本班开放或活动未发布而返回 403 时，直接向学生端提示具体原因，不再只显示笼统的“获取测验失败 / 测验加载失败”。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.20.1 (2026-12-15)</strong>
                                     <ul>

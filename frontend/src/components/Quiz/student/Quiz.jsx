@@ -26,6 +26,7 @@ const Quiz = ({
   const [loading, setLoading] = useState(true);
   // 测验加载不了时的状态：unpublished 测验未发布（草稿等），error 其他错误
   const [unavailable, setUnavailable] = useState(null);
+  const [errorReason, setErrorReason] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [quiz, setQuiz] = useState(null);
   const [currentStep, setCurrentStep] = useState(0);
@@ -53,12 +54,16 @@ const Quiz = ({
       try {
         setLoading(true);
         setUnavailable(null);
+        setErrorReason('');
         let quizResponse;
         try {
-          quizResponse = await quizAPI.quizzes.getById(quizId);
+          const contextParams = lessonId && activityId ? { lessonId, activityId } : undefined;
+          quizResponse = contextParams
+            ? await quizAPI.quizzes.getById(quizId, contextParams)
+            : await quizAPI.quizzes.getById(quizId);
         } catch (error) {
           // 学生打开未发布（草稿、已结束等）的测验，后端返回 403“测验未发布”：显示“测验未开始”，不弹错误
-          if (error.response?.status === 403 && /未发布/.test(error.response?.data?.message || '')) {
+          if (error.response?.status === 403 && error.response?.data?.message === '测验未发布') {
             setQuiz(null);
             setUnavailable('unpublished');
             return;
@@ -144,9 +149,11 @@ const Quiz = ({
         // 设置尝试次数（只计算已完成的提交，不计算进行中的）
         setAttemptNumber(completedSubmissions.length);
       } catch (error) {
+        const reason = error.response?.data?.message || error.response?.data?.error || '测验加载失败';
         setQuiz(null);
+        setErrorReason(error.response?.status === 403 ? reason : '');
         setUnavailable('error');
-        message.error(error.response?.data?.message || '测验加载失败');
+        message.error(reason);
       } finally {
         setLoading(false);
       }
@@ -155,7 +162,7 @@ const Quiz = ({
     if (quizId) {
       loadData();
     }
-  }, [quizId, settings, reloadKey]);
+  }, [quizId, lessonId, activityId, settings, reloadKey]);
 
   // 处理倒计时
   useEffect(() => {
@@ -450,7 +457,7 @@ const Quiz = ({
         onComplete(submissionData);
       }
     } catch (error) {
-      message.error('提交测验失败: ' + (error.message || '未知错误'));
+      message.error(error.response?.data?.message || ('提交测验失败: ' + (error.message || '未知错误')));
     } finally {
       setSubmitting(false);
     }
@@ -597,7 +604,7 @@ const Quiz = ({
     return (
       <Card>
         <div style={statusLine}>
-          测验加载失败
+          {errorReason ? `测验加载失败（${errorReason}）` : '测验加载失败'}
           <Button type="link" onClick={() => setReloadKey(k => k + 1)}>重试</Button>
         </div>
       </Card>

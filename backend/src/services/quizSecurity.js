@@ -21,27 +21,49 @@ function submissionForStudent(submission, { showAnswers = false, showScore = tru
   return safe;
 }
 const fail = (message, status = 403) => { throw Object.assign(new Error(message), { status }); };
+function lessonStatusReason(status) {
+  if (status === 'draft') return '无权访问此测验：所在课时仍为草稿，请老师发布课时';
+  if (status === 'archived') return '无权访问此测验：所在课时已归档';
+  return '无权访问此测验：所在课时未发布';
+}
 async function quizContext(user, quizId, lessonId, activityId, requireActivity = false) {
   if (!!lessonId !== !!activityId) fail('课时和活动必须同时提供', 400);
   if (user.role === 'student' && requireActivity && !activityId) fail('请从课程活动中进入测验', 400);
   const student = user.role === 'student' ? await User.findById(user._id || user.id).select('classId') : null;
   // 学生的行政班和参加的教学班都可以访问其课程（只上社团/选修课的学生没有行政班）
   const classIds = student ? (await roster.classIdsOfStudent(student)).map(String) : [];
-  if (student && !classIds.length) fail('学生未分配班级');
+  if (student && !classIds.length) fail('无权访问此测验：学生未分配班级');
+  const matchesQuiz = a => a.type === 'quiz' && String(a.quizSettings?.quiz) === String(quizId);
   let lesson;
-  if (lessonId) lesson = await Lesson.findById(lessonId);
-  else if (student) {
+  if (lessonId) {
+    lesson = await Lesson.findById(lessonId);
+    if (!lesson && user.role === 'student') fail('无权访问此测验：课时不存在');
+  } else if (student) {
     const courses = await Course.find({ $or: [{ isPublic: true }, { accessibleClasses: { $in: classIds } }] }).select('_id');
-    lesson = await Lesson.findOne({ course: { $in: courses.map(c => c._id) }, status: 'published', 'activities.quizSettings.quiz': quizId });
+    const courseIds = courses.map(c => c._id);
+    const candidates = typeof Lesson.find === 'function'
+      ? await Lesson.find({ course: { $in: courseIds }, 'activities.quizSettings.quiz': quizId })
+      : [await Lesson.findOne({ course: { $in: courseIds }, status: 'published', 'activities.quizSettings.quiz': quizId })].filter(Boolean);
+    lesson = candidates.find(l => l.status === 'published' && (l.activities || []).some(a => matchesQuiz(a) && a.isPublished !== false))
+      || candidates.find(l => l.status === 'published')
+      || candidates[0];
+    if (!lesson) {
+      const existsAnywhere = typeof Lesson.exists === 'function' && await Lesson.exists({ 'activities.quizSettings.quiz': quizId });
+      fail(existsAnywhere ? '无权访问此测验：所在课程未对本班开放' : '无权访问此测验：测验未关联到课时活动');
+    }
   }
-  if (!lesson && user.role === 'student') fail('无权访问此测验');
   if (!lesson) return null;
-  const activity = activityId ? lesson.activities.id(activityId) : lesson.activities.find(a => String(a.quizSettings?.quiz) === String(quizId));
+  const activity = activityId
+    ? lesson.activities.id(activityId)
+    : (lesson.activities.find(a => matchesQuiz(a) && a.isPublished !== false) || lesson.activities.find(a => String(a.quizSettings?.quiz) === String(quizId)));
   if (!activity || activity.type !== 'quiz' || String(activity.quizSettings?.quiz) !== String(quizId)) fail('测验与课程活动不匹配', 400);
   if (student) {
-    if (activity.isPublished === false) fail('此活动未发布');
     const course = await Course.findById(lesson.course);
-    if (lesson.status !== 'published' || !course || (!course.isPublic && !course.accessibleClasses.some(id => classIds.includes(String(id))))) fail('无权访问此测验');
+    if (!course || (!course.isPublic && !course.accessibleClasses.some(id => classIds.includes(String(id))))) {
+      fail('无权访问此测验：所在课程未对本班开放');
+    }
+    if (lesson.status !== 'published') fail(lessonStatusReason(lesson.status));
+    if (activity.isPublished === false) fail('此活动未发布');
   }
   return activity;
 }

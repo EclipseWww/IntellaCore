@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { message, Select, Space, Typography, Switch, Button, Cascader, Tag, Tooltip, Drawer, Badge, List, Empty, Modal } from 'antd';
+import { Alert, message, Select, Space, Typography, Switch, Button, Cascader, Tag, Tooltip, Drawer, Badge, List, Empty, Modal } from 'antd';
 import { classAPI, courseManagementAPI, lessonAPI, loginRequestAPI } from '../../services/api';
 import { inTz } from '../../utils/scheduleTime';
 import SeatingChart from './SeatingChart';
@@ -40,6 +40,8 @@ const ClassroomManagement = () => {
   const [selectedKeys, setSelectedKeys] = useState([]); // 选中的课程、单元、课时
 
   const [activities, setActivities] = useState([]);
+  const [currentLessonStatus, setCurrentLessonStatus] = useState(null);
+  const [publishingLesson, setPublishingLesson] = useState(false);
 
   // 当前课时各活动的完成情况（所有活动类型统一）：{ studentId: { activityId: { state, done, score, text, detail } } }
   const [lessonProgress, setLessonProgress] = useState({});
@@ -386,6 +388,9 @@ const ClassroomManagement = () => {
                       {lesson.status === 'draft' && (
                         <Tag color="orange" style={{ marginLeft: 8 }}>草稿</Tag>
                       )}
+                      {lesson.status === 'archived' && (
+                        <Tag style={{ marginLeft: 8 }}>已归档</Tag>
+                      )}
                     </span>
                   ),
                   lesson: lesson // Store the full lesson object for later use
@@ -406,6 +411,7 @@ const ClassroomManagement = () => {
             if (unit) {
               const lessonItem = unit.children.find(l => l.value === lessonId);
               if (lessonItem && lessonItem.lesson) {
+                setCurrentLessonStatus(lessonItem.lesson.status || 'draft');
                 setActivities(lessonItem.lesson.activities.map(activity => ({
                   ...activity,
                   lessonId: lessonId
@@ -439,6 +445,9 @@ const ClassroomManagement = () => {
         const unit = course.children?.find(u => u.value === unitId);
         if (unit) {
           const lessonItem = unit.children?.find(l => l.value === lessonId);
+          if (lessonItem && lessonItem.lesson) {
+            setCurrentLessonStatus(lessonItem.lesson.status || 'draft');
+          }
           if (lessonItem && lessonItem.lesson && lessonItem.lesson.activities) {
             // Set only the activities for the selected lesson
             const newActivities = lessonItem.lesson.activities.map(activity => ({
@@ -464,18 +473,21 @@ const ClassroomManagement = () => {
       updateClassSettings('currentUnit', unitId);
       updateClassSettings('currentLesson', lessonId);
     } else if (value && value.length === 2) {
+      setCurrentLessonStatus(null);
       const [courseId, unitId] = value;
       // 只更新课程和单元
       updateClassSettings('currentCourse', courseId);
       updateClassSettings('currentUnit', unitId);
       updateClassSettings('currentLesson', null);
     } else if (value && value.length === 1) {
+      setCurrentLessonStatus(null);
       const [courseId] = value;
       // 只更新课程
       updateClassSettings('currentCourse', courseId);
       updateClassSettings('currentUnit', null);
       updateClassSettings('currentLesson', null);
     } else {
+      setCurrentLessonStatus(null);
       // 清空所有选择
       updateClassSettings('currentCourse', null);
       updateClassSettings('currentUnit', null);
@@ -582,6 +594,7 @@ const ClassroomManagement = () => {
         if (unit) {
           const lessonItem = unit.children?.find(l => l.value === lessonId);
           if (lessonItem && lessonItem.lesson && lessonItem.lesson.activities) {
+            setCurrentLessonStatus(lessonItem.lesson.status || 'draft');
             const newActivities = lessonItem.lesson.activities.map(activity => ({
               ...activity,
               lessonId: lessonId
@@ -604,6 +617,7 @@ const ClassroomManagement = () => {
       // 如果在 options 中找不到，则直接从 API 获取
       const lessonResponse = await courseManagementAPI.getLesson(courseId, unitId, lessonId);
       if (lessonResponse.success && lessonResponse.data) {
+        setCurrentLessonStatus(lessonResponse.data.status || 'draft');
         // 确保 activities 存在且是数组
         const newActivities = (lessonResponse.data.activities || []).map(activity => ({
           ...activity,
@@ -665,6 +679,7 @@ const ClassroomManagement = () => {
     // 清空所有与班级相关的状态，避免数据刷新问题
     setLessonProgress({});
     setActivities([]);
+    setCurrentLessonStatus(null);
     setSelectedKeys([]);
     setStudents([]);
 
@@ -754,6 +769,33 @@ const ClassroomManagement = () => {
   };
 
   // 处理活动发布状态变更
+  const handlePublishCurrentLesson = async () => {
+    if (!selectedKeys || selectedKeys.length !== 3 || publishingLesson) return;
+    const [courseId, unitId, lessonId] = selectedKeys;
+    setPublishingLesson(true);
+    try {
+      await courseManagementAPI.updateLessonStatus(courseId, unitId, lessonId, 'published');
+      setCurrentLessonStatus('published');
+      setOptions(prev => prev.map(course => (course.value !== courseId ? course : {
+        ...course,
+        children: (course.children || []).map(unit => (unit.value !== unitId ? unit : {
+          ...unit,
+          children: (unit.children || []).map(item => (item.value !== lessonId ? item : {
+            ...item,
+            label: <span>{item.lesson?.title}</span>,
+            lesson: item.lesson ? { ...item.lesson, status: 'published' } : item.lesson
+          }))
+        }))
+      })));
+      message.success('课时已发布');
+    } catch (error) {
+      console.error('发布课时失败:', error);
+      message.error(error.response?.data?.message || '发布课时失败');
+    } finally {
+      setPublishingLesson(false);
+    }
+  };
+
   const handleActivityPublishChange = async (activity, checked) => {
     try {
       await lessonAPI.updateActivityPublishStatus(activity.lessonId, activity._id, checked);
@@ -826,10 +868,13 @@ const ClassroomManagement = () => {
               if (names.length < 2) return names[0] || labels.join(' / ');
               // 课程/单元放在前面先省略，课时名不省略
               const last = names[names.length - 1];
+              const lessonStatus = selected[selected.length - 1]?.lesson?.status || (selected.length === 3 ? currentLessonStatus : null);
               return (
-                <span title={names.join(' / ')} style={{ display: 'flex', minWidth: 0 }}>
+                <span title={names.join(' / ')} style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
                   <span style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: '#8c8c8c' }}>{names.slice(0, -1).join(' / ')}</span>
                   <span style={{ flex: 'none', whiteSpace: 'pre' }}> / {last}</span>
+                  {lessonStatus === 'draft' && <Tag color="orange" style={{ flex: 'none', marginLeft: 6, marginInlineEnd: 0 }}>草稿</Tag>}
+                  {lessonStatus === 'archived' && <Tag style={{ flex: 'none', marginLeft: 6, marginInlineEnd: 0 }}>已归档</Tag>}
                 </span>
               );
             }}
@@ -989,6 +1034,27 @@ const ClassroomManagement = () => {
           </Button>
         </div>
       </div>
+
+      {selectedKeys?.length === 3 && currentLessonStatus && currentLessonStatus !== 'published' && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={currentLessonStatus === 'archived'
+            ? '当前所选课时处于“已归档”状态，学生在课程目录中看不到本课时，也无法参加本课时的测验。'
+            : '当前所选课时仍为“草稿”状态，学生在课程目录中看不到本课时，也无法参加本课时的测验。'}
+          action={
+            <Button
+              size="small"
+              type="primary"
+              loading={publishingLesson}
+              onClick={handlePublishCurrentLesson}
+            >
+              立即发布课时
+            </Button>
+          }
+        />
+      )}
 
       {/* 活动发布状态区域 */}
       {loadingActivities ? (
