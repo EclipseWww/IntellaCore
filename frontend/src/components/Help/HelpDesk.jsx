@@ -179,24 +179,19 @@ export function HelpProvider({ children }) {
         <div className="help-card help-helping">
           <div className="help-card-head">
             <span className="help-card-title">协助中 · {seatName(helping.seat, helping.studentName)}</span>
-            <Tooltip title="对方确认已解决（或你点“完成协助”后 2 分钟未回应），且举手后提交了这个活动，积分到账">
+            <Tooltip title="对方点“已解决”，且举手后提交了这个活动，积分到账">
               <span className="help-points">+{helping.points} 积分</span>
             </Tooltip>
           </div>
           {helping.text && <div className="help-card-text">{helping.text}</div>}
-          <div className="help-card-hint">请对方指出卡在哪一步，讲清思路，由对方自己操作</div>
-          <div className="help-card-actions">
-            <Tooltip title="交给其他同学或老师">
-              <Button size="small" onClick={() => act(() => helpAPI.abandon(helping._id))} disabled={busy}>转交他人</Button>
-            </Tooltip>
-            <Button size="small" type="primary" onClick={() => act(() => helpAPI.finish(helping._id), '已提交，等待对方确认')} loading={busy}>完成协助</Button>
-          </div>
+          {/* 帮忙时人不在座位上：这里不放按钮，免得被别人点；结束或换人由求助者在自己电脑上点 */}
+          <div className="help-card-hint">请对方指出卡在哪一步，讲清思路，由对方自己操作；帮完请对方点“已解决”</div>
         </div>
       )}
 
-      {mine?.status === 'helping' && mine.helperDone && (
+      {mine?.status === 'helping' && (
         <div className="help-card help-helping">
-          <div className="help-card-title">{seatName(mine.helperSeat, mine.helperName)} 已完成协助，请确认</div>
+          <div className="help-card-title">{seatName(mine.helperSeat, mine.helperName)} {mine.helperDone ? '已完成协助，请确认' : '已确认，请等待'}</div>
           <div className="help-card-text">{mine.text}</div>
           <div className="help-card-actions">
             <Button size="small" onClick={() => act(() => helpAPI.resolve(mine._id, false))} disabled={busy}>未解决</Button>

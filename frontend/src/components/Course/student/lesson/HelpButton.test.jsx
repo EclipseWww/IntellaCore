@@ -13,9 +13,7 @@ jest.mock('../../../../services/api', () => ({
     cancel: jest.fn(),
     resolve: jest.fn(),
     accept: jest.fn(),
-    decline: jest.fn(),
-    finish: jest.fn(),
-    abandon: jest.fn()
+    decline: jest.fn()
   }
 }));
 
@@ -145,20 +143,21 @@ test('已经举手时，换到不能举手的活动也能看到状态', async ()
   expect(document.querySelector('.floating-help')).not.toBeNull();
 });
 
-test('帮忙的同学点“完成协助”；求助者在任何页面弹出确认卡片', async () => {
+test('帮忙的同学电脑上不放按钮（离开座位时防止被别人点）；求助者在任何页面都能点“已解决”“未解决”', async () => {
   helpAPI.me.mockResolvedValue(state({ helping: { _id: 'R4', studentName: '张同学', seat: 'A2', activityTitle: '填充序列', text: '拖不出', points: 50 } }));
-  helpAPI.finish.mockResolvedValue({ success: true });
   await render();
-  await click(button('完成协助'));
-  expect(helpAPI.finish).toHaveBeenCalledWith('R4');
+  const card = document.querySelector('.help-helping');
+  expect(card.textContent).toContain('协助中 · A2 张同学');
+  expect(card.querySelector('button')).toBeNull();
 
   await act(async () => root.unmount());
   root = createRoot(container);
-  helpAPI.me.mockResolvedValue(state({ mine: { _id: 'R4', status: 'helping', helperDone: true, text: '拖不出', helperSeat: 'B2', helperName: '王同学' } }));
+  helpAPI.me.mockResolvedValue(state({ mine: { _id: 'R4', status: 'helping', text: '拖不出', helperSeat: 'B2', helperName: '王同学' } }));
   helpAPI.resolve.mockResolvedValue({ success: true });
   await act(async () => { root.render(<HelpProvider><div>游戏中心</div></HelpProvider>); });
   await flush();
-  expect(document.querySelector('.help-cards').textContent).toContain('B2 王同学 已完成协助，请确认');
+  expect(document.querySelector('.help-cards').textContent).toContain('B2 王同学 已确认，请等待');
+  expect(button('未解决')).toBeTruthy();
   await click(button('已解决'));
   expect(helpAPI.resolve).toHaveBeenCalledWith('R4', true);
 });

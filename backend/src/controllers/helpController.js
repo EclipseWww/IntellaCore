@@ -420,46 +420,13 @@ exports.decline = async (req, res) => {
   }
 };
 
-/** 帮忙的同学点“帮好了”：等求助者确认（2 分钟没确认按解决处理），这期间可以接下一单 */
-exports.finish = async (req, res) => {
-  try {
-    const uid = await ownRequest(req, res);
-    if (!uid) return;
-    const r = await HelpRequest.findOneAndUpdate(
-      { _id: req.params.id, status: 'helping', helper: uid, helperDoneAt: null },
-      { $set: { helperDoneAt: new Date() } },
-      { new: true }
-    ).lean();
-    if (!r) return fail(res, 409, '求助已结束');
-    await dispatch.advance(r.class, { force: true });
-    res.json({ success: true });
-  } catch (error) {
-    logger.error('帮好了操作失败', { error: error.message });
-    fail(res, 500, '操作失败');
-  }
-};
-
-exports.abandon = async (req, res) => {
-  try {
-    const uid = await ownRequest(req, res);
-    if (!uid) return;
-    const r = await HelpRequest.findOne({ _id: req.params.id, status: 'helping', helper: uid }).lean();
-    if (!r) return res.json({ success: true });
-    await HelpRequest.updateOne(
-      { _id: r._id, status: 'helping', helper: uid },
-      {
-        $set: { status: 'open', helper: null, helperName: '', helperSeat: '', helperBasis: '', acceptedAt: null, helperDoneAt: null, points: 0 },
-        $addToSet: { excluded: uid },
-        $push: { offers: { helper: uid, seat: r.helperSeat || '', basis: r.helperBasis, points: r.points, at: new Date(), result: 'abandoned' } }
-      }
-    );
-    await dispatch.advance(r.class, { force: true });
-    res.json({ success: true });
-  } catch (error) {
-    logger.error('交回求助失败', { error: error.message });
-    fail(res, 500, '操作失败');
-  }
-};
+/**
+ * 帮忙的同学离开座位去帮忙，自己电脑上的按钮可能被别人点：协助结束、换人都在求助者的电脑上点“已解决”“未解决”。
+ * 以前的“完成协助”“转交他人”（旧版考试系统还有）不再处理
+ */
+const helperActionGone = (req, res) => fail(res, 400, '请在求助同学的电脑上点“已解决”或“未解决”');
+exports.finish = helperActionGone;
+exports.abandon = helperActionGone;
 
 // ===== 教师 =====
 async function teacherClass(req, res, classId) {
