@@ -78,14 +78,14 @@ test('表格、演示文稿类活动先选知识点（可多选，最多 3 个�
   expect(button('提交求助').disabled).toBe(true);
   const tag = text => [...document.querySelectorAll('.help-tag')].find(t => t.textContent === text);
 
-  await click(tag('其他问题'));
+  await click(tag('其他问题（找老师）'));
   expect(button('提交求助').disabled).toBe(true);
   expect(tag('自动填充')).toBeTruthy();
 
   await click(tag('合并单元格')); // 选知识点时取消“其他问题”
   await click(tag('条件格式'));
   await click(tag('图表'));
-  expect(tag('其他问题').className).not.toContain('on');
+  expect(tag('其他问题（找老师）').className).not.toContain('on');
   expect(tag('筛选').disabled).toBe(true); // 已选 3 个
   await click(tag('图表')); // 再点取消
   expect(tag('筛选').disabled).toBe(false);

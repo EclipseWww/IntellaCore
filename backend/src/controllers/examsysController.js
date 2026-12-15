@@ -528,7 +528,8 @@ async function raise({ uid, cls, classId, practice, students, action, usedMap })
     tag: skills.length ? skills[0] : queue.tagFor(text, examples, lost[0] || ''),
     point: skills[0] || lost[0] || '',
     scoreAt: best.has(uid) ? best.get(uid).score : null,
-    overLimit
+    overLimit,
+    teacherOnly: !!content.other // 选了“其他问题”：只给老师
   });
   usedMap.set(uid, (usedMap.get(uid) || 0) + 1);
   await dispatch.advance(classId, { force: true });

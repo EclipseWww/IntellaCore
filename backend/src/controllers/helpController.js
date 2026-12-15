@@ -47,6 +47,8 @@ const startOfToday = () => {
 
 // ===== 给前端的数据 =====
 const ms = d => (d ? new Date(d).getTime() : null);
+/** 同学看到的求助内容：只有知识点（备注和自己写的问题只给老师看，免得借举手给同学传话） */
+const peerText = r => (r.skills && r.skills.length ? r.skills.join('、') : '');
 
 function teacherView(r) {
   return {
@@ -69,6 +71,7 @@ function teacherView(r) {
     helperBasis: r.helperBasis,
     points: r.points,
     overLimit: !!r.overLimit,
+    teacherOnly: !!r.teacherOnly,
     declined: (r.offers || []).filter(o => o.result === 'declined' || o.result === 'timeout').length,
     createdAt: ms(r.createdAt),
     acceptedAt: ms(r.acceptedAt),
@@ -132,6 +135,7 @@ function studentState({ uid, cls, active, now, recent = [], cancel = null }) {
       _id: mine._id,
       status: mine.status,
       text: mine.text,
+      teacherOnly: !!mine.teacherOnly,
       activityId: mine.activityId,
       activityTitle: mine.activityTitle,
       lesson: mine.lesson,
@@ -148,7 +152,7 @@ function studentState({ uid, cls, active, now, recent = [], cancel = null }) {
       studentName: offer.studentName,
       seat: offer.seat,
       activityTitle: offer.activityTitle,
-      text: offer.text,
+      text: peerText(offer),
       points: offer.offer.points,
       basis: offer.offer.basis,
       expiresAt: ms(offer.offer.expiresAt),
@@ -159,7 +163,7 @@ function studentState({ uid, cls, active, now, recent = [], cancel = null }) {
       studentName: helping.studentName,
       seat: helping.seat,
       activityTitle: helping.activityTitle,
-      text: helping.text,
+      text: peerText(helping),
       points: helping.points
     },
     rewards: recent.map(r => ({ _id: r._id, state: r.reward.state, points: r.reward.points, reason: r.reward.reason, studentName: r.studentName }))
@@ -253,6 +257,7 @@ exports.create = async (req, res) => {
     const content = helpSkills.composeRequest(skillGroups, req.body?.skills ?? req.body?.skill, req.body?.text);
     if (content.error) return fail(res, 400, content.error);
     const { text, skills, note } = content;
+    const teacherOnly = !!content.other; // 选了“其他问题”：只给老师
     // 举手时的得分：之后分数提高了才给帮忙的同学发积分
     let scoreAt = null;
     if (sourceOf(activity)) {
@@ -282,10 +287,11 @@ exports.create = async (req, res) => {
       tag: skills.length ? skills[0] : queue.tagFor(text, examples),
       point: skills[0] || '',
       scoreAt,
-      overLimit
+      overLimit,
+      teacherOnly
     });
     await dispatch.advance(ctx.classId, { force: true });
-    res.json({ success: true, id: doc._id, peer: !overLimit && cls.settings.peerEnabled && dispatch.peerAllowed(activity), notice: cancel.notice });
+    res.json({ success: true, id: doc._id, peer: !overLimit && !teacherOnly && cls.settings.peerEnabled && dispatch.peerAllowed(activity), notice: cancel.notice });
   } catch (error) {
     logger.error('举手失败', { error: error.message });
     fail(res, 500, '举手失败');
@@ -792,7 +798,7 @@ exports.revoke = async (req, res) => {
 };
 
 // 考试系统联动（examsysController）共用
-exports._internal = { studentState, recentRewards, canRaise, teacherView };
+exports._internal = { peerText, studentState, recentRewards, canRaise, teacherView };
 
 /** 举手统计：GET /api/help/class/:classId/stats?days=1|7|30|120 */
 exports.stats = async (req, res) => {

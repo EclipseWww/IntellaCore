@@ -95,7 +95,7 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
     if (mine.status === 'helping') return `${seatName(mine.helperSeat, mine.helperName)} 已确认，请等待`;
     if (mine.status === 'teacher') return '老师已确认，请等待';
     if (mine.offer) return `正在匹配 · ${seatName(mine.offer.helperSeat, mine.offer.helperName)}`;
-    return `排队中 · 第 ${mine.position || 1} 位`;
+    return `${mine.teacherOnly ? '等待老师' : '排队中'} · 第 ${mine.position || 1} 位`;
   };
 
   return (
@@ -165,7 +165,7 @@ const HelpButton = ({ lessonId, activity, canRaise = true, available = true, sta
                         </div>
                       ))}
                       <div className="help-tags">
-                        <button type="button" className={`help-tag${isOther ? ' on' : ''}`} onClick={() => toggle(other)}>{other}</button>
+                        <button type="button" className={`help-tag${isOther ? ' on' : ''}`} onClick={() => toggle(other)}>{other}（找老师）</button>
                       </div>
                     </div>
                   )}

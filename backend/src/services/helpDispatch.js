@@ -268,7 +268,7 @@ async function runAdvance(classId) {
     const excluded = new Set((r.excluded || []).map(str));
     const available = present.filter(id => !busy.has(id) && !excluded.has(id));
     if (!available.length) continue;
-    if (r.overLimit) continue; // 超过每节课举手次数的只给老师
+    if (r.overLimit || r.teacherOnly) continue; // 超过每节课举手次数的、选了“其他问题”的只给老师
     const task = await taskOf(r, classId, settings);
     if (!task.peer) continue;
     const candidates = available.map(id => ({

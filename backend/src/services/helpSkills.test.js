@@ -36,7 +36,7 @@ test('composeRequest: up to 3 skills, note optional and kept separately; other n
   assert.equal(composeRequest(groups, ['输入数据', '边框', '筛选', '图表'], '').error, '最多选 3 个知识点');
   assert.equal(composeRequest(groups, [OTHER], '').error, '请写清楚遇到的问题');
   assert.equal(composeRequest(groups, [OTHER, '图表'], 'x').error, '“其他问题”不能和知识点同时选');
-  assert.deepEqual(composeRequest(groups, [OTHER], '文件打不开'), { skills: [], note: '文件打不开', text: '文件打不开' });
+  assert.deepEqual(composeRequest(groups, [OTHER], '文件打不开'), { skills: [], note: '文件打不开', text: '文件打不开', other: true }, 'other goes to the teacher only');
   assert.deepEqual(composeRequest([], undefined, '语法错误'), { skills: [], note: '语法错误', text: '语法错误' });
   assert.equal(composeRequest([], undefined, '').error, '请输入问题描述');
   assert.equal(composeRequest(groups, ['图表'], 'x'.repeat(51)).error, '最多 50 个字');

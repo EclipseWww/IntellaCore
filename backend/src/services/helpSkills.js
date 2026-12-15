@@ -59,7 +59,7 @@ function composeRequest(groups, skills, note) {
   if (!picked.length || picked.some(s => !validSkill(groups, s))) return { error: '请选择需要帮助的知识点' };
   if (picked.includes(OTHER)) {
     if (picked.length > 1) return { error: '“其他问题”不能和知识点同时选' };
-    return n ? { skills: [], note: n, text: n } : { error: '请写清楚遇到的问题' };
+    return n ? { skills: [], note: n, text: n, other: true } : { error: '请写清楚遇到的问题' };
   }
   if (picked.length > MAX_SKILLS) return { error: `最多选 ${MAX_SKILLS} 个知识点` };
   return { skills: picked, note: n, text: `${picked.join('、')}${n ? `：${n}` : ''}` };

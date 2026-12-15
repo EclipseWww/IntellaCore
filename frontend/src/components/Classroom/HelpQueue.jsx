@@ -541,6 +541,11 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
             const text = <Text type={color ? undefined : 'secondary'} strong={!!color} style={{ fontSize: 12, color }}>{duration(waited)}</Text>;
             return color ? <Tooltip title="等待较久，优先处理">{text}</Tooltip> : text;
           })()}
+          {r.teacherOnly && (
+            <Tooltip title="选了“其他问题”，只给老师">
+              <Tag color="default" style={{ marginInlineEnd: 0 }}>找老师</Tag>
+            </Tooltip>
+          )}
           {r.overLimit && (
             <Tooltip title="本节课举手次数已满，只派给老师">
               <Tag color="default" style={{ marginInlineEnd: 0 }}>超次数</Tag>

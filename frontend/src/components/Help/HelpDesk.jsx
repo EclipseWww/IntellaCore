@@ -166,7 +166,7 @@ export function HelpProvider({ children }) {
             <span className="help-points">+{offer.points} 积分</span>
           </div>
           <div className="help-card-sub">{offer.activityTitle}</div>
-          <div className="help-card-text">{offer.text}</div>
+          {offer.text && <div className="help-card-text">{offer.text}</div>}
           <Progress percent={Math.round((remaining / total) * 100)} showInfo={false} size="small" strokeColor="#fa8c16" />
           <div className="help-card-actions">
             <Button onClick={() => act(() => helpAPI.decline(offer._id))} disabled={busy}>暂不接单</Button>
@@ -183,7 +183,7 @@ export function HelpProvider({ children }) {
               <span className="help-points">+{helping.points} 积分</span>
             </Tooltip>
           </div>
-          <div className="help-card-text">{helping.text}</div>
+          {helping.text && <div className="help-card-text">{helping.text}</div>}
           <div className="help-card-hint">请对方指出卡在哪一步，讲清思路，由对方自己操作</div>
           <div className="help-card-actions">
             <Tooltip title="交给其他同学或老师">
