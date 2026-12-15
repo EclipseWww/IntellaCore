@@ -8,6 +8,7 @@ const { BACKUP_MODELS, BACKUP_INFO_FILE, buildBackupInfo } = require('../service
 const { appendCollection, readCollection, countCollection } = require('../services/backupJson');
 const { previewExtractedDir, resolvePreviewFile, cleanupStalePreviews, UPLOAD_TEMP_DIR } = require('../services/backupPreview');
 const { addUploadsToArchive, restoreUploads } = require('../services/backupUploads');
+const { backupCreatedAt } = require('../utils/fileTime');
 const logger = require('../utils/logger');
 
 // 临时目录用于存储备份文件
@@ -412,7 +413,7 @@ exports.getBackupList = async (req, res) => {
           name: file,
           size: stats.size,
           sizeFormatted: formatBytes(stats.size),
-          createdAt: stats.birthtime,
+          createdAt: backupCreatedAt(file, stats),
           modifiedAt: stats.mtime
         });
       }

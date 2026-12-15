@@ -1,4 +1,5 @@
 const fs = require('fs').promises;
+const { fileCreatedAt } = require('../utils/fileTime');
 const path = require('path');
 const logger = require('../utils/logger');
 
@@ -16,7 +17,7 @@ const logController = {
         return {
           name: file,
           size: stats.size,
-          createdAt: stats.birthtime,
+          createdAt: fileCreatedAt(stats),
           updatedAt: stats.mtime
         };
       });

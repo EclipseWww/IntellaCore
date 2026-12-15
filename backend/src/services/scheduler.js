@@ -9,6 +9,8 @@ const { ObjectId } = mongoose.Types;
 const { getTimezone } = require('./scheduleLogic');
 const { BACKUP_MODELS, BACKUP_INFO_FILE, buildBackupInfo } = require('./backupManifest');
 const { appendCollection } = require('./backupJson');
+const { addUploadsToArchive } = require('./backupUploads');
+const { backupCreatedAt } = require('../utils/fileTime');
 
 // 备份目录
 const BACKUP_DIR = path.join(__dirname, '../../backups');
@@ -143,29 +145,9 @@ async function createBackup() {
     // 将输出流连接到归档
     archive.pipe(output);
 
-    // 添加上传的资源文件
-    const uploadsDir = path.join(__dirname, '../../uploads');
-    if (fs.existsSync(uploadsDir)) {
-      logger.info(`添加上传目录: ${uploadsDir}`);
-      
-      // 遍历uploads目录，添加所有文件和目录（排除temp目录）
-      const entries = fs.readdirSync(uploadsDir, { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.name !== 'temp') {
-          if (entry.isDirectory()) {
-            const dirPath = path.join(uploadsDir, entry.name);
-            logger.info(`添加目录: ${dirPath}`);
-            archive.directory(dirPath, `uploads/${entry.name}`);
-          } else if (entry.isFile()) {
-            const filePath = path.join(uploadsDir, entry.name);
-            logger.info(`添加文件: ${filePath}`);
-            archive.file(filePath, { name: `uploads/${entry.name}` });
-          }
-        }
-      }
-    } else {
-      logger.warn(`上传目录不存在: ${uploadsDir}`);
-    }
+    // 添加上传文件：与手动备份勾选“包含作业文件”时相同（含学生作业和网页素材，不含 PDF 预览），内容相同的文件只存一份
+    const uploadsResult = await addUploadsToArchive(archive, path.join(__dirname, '../../uploads'), { includeAssignments: true });
+    logger.info('上传文件已加入自动备份', uploadsResult);
 
     // 添加数据库备份
     // 导出各个集合的数据
@@ -214,10 +196,10 @@ async function cleanupOldBackups() {
       .map(file => ({
         name: file,
         path: path.join(BACKUP_DIR, file),
-        mtime: fs.statSync(path.join(BACKUP_DIR, file)).mtime
+        createdAt: backupCreatedAt(file, fs.statSync(path.join(BACKUP_DIR, file)))
       }))
-      // 按修改时间降序排序
-      .sort((a, b) => b.mtime - a.mtime);
+      // 按生成时间降序排序（文件名里的时间，不受复制文件改变修改时间影响）
+      .sort((a, b) => b.createdAt - a.createdAt);
     
     logger.info(`找到 ${files.length} 个自动备份文件`);
     

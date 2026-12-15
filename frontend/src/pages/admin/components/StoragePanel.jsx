@@ -1,11 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Card, Row, Col, Button, Space, Alert, Spin, Typography, message } from 'antd';
-import { ReloadOutlined, DeleteOutlined, BookOutlined, TeamOutlined, CompressOutlined } from '@ant-design/icons';
+import { ReloadOutlined, DeleteOutlined, BookOutlined, TeamOutlined, CompressOutlined, FolderOutlined } from '@ant-design/icons';
 import api, { getSystemStats } from '../../../services/api';
 import FileCleanupModal from './FileCleanupModal';
 import StorageOptimizeModal from './StorageOptimizeModal';
 
 const { Text } = Typography;
+
+const FOLDER_LABELS = {
+  assignments: '学生作业文件',
+  'html-assets': '网页素材',
+  public: '微课视频与题目媒体',
+  resources: '课时资源',
+  'ppt-grading': 'PPT 批阅文件',
+  'excel-grading': 'Excel 批阅文件',
+  pdf_previews: 'PDF 预览（旧版）',
+  'email-attachments': '邮件附件',
+  temp: '临时文件'
+};
 
 const StatsList = ({ loading, entries, emptyText, renderSub }) => {
   if (loading) {
@@ -105,6 +117,15 @@ const StoragePanel = ({ onCleaned }) => {
           message="文件清理可按课程、班级和提交时间删除旧的作业文件和网页素材，删除后不可恢复。"
           type="warning"
           showIcon
+        />
+      </Card>
+
+      <Card size="small" title={<><FolderOutlined /> 按目录统计</>}>
+        <StatsList
+          loading={loading}
+          entries={Object.entries(uploads?.folders || {}).sort((a, b) => b[1].size - a[1].size)}
+          emptyText="暂无文件"
+          renderSub={(s) => FOLDER_LABELS[s.name] || s.name}
         />
       </Card>
 
