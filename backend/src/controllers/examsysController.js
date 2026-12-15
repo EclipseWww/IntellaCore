@@ -34,6 +34,7 @@ const access = require('../services/teachingAccess');
 const queue = require('../services/helpQueue');
 const helpSkills = require('../services/helpSkills');
 const dispatch = require('../services/helpDispatch');
+const { ev } = require('../services/helpTimeline');
 const help = require('./helpController');
 const logger = require('../utils/logger');
 
@@ -529,7 +530,8 @@ async function raise({ uid, cls, classId, practice, students, action, usedMap })
     point: skills[0] || lost[0] || '',
     scoreAt: best.has(uid) ? best.get(uid).score : null,
     overLimit,
-    teacherOnly: !!content.other // 选了“其他问题”：只给老师
+    teacherOnly: !!content.other, // 选了“其他问题”：只给老师
+    events: [ev('raised', { role: 'student', by: uid, name: me.name, seat: me.seat, reason: content.other ? '找老师（考试系统）' : overLimit ? '超次数，只给老师（考试系统）' : '考试系统' })]
   });
   usedMap.set(uid, (usedMap.get(uid) || 0) + 1);
   await dispatch.advance(classId, { force: true });

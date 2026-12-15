@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Drawer, Empty, Input, InputNumber, Modal, Popconfirm, Popover, Select, Space, Switch, Tabs, Tag, Tooltip, Typography, message } from 'antd';
 import { SettingOutlined } from '@ant-design/icons';
 import { helpAPI } from '../../services/api';
+import { HelpTimelineModal } from './HelpTimeline';
 
 const { Text } = Typography;
 
@@ -501,6 +502,8 @@ function ExamLinksTab({ classId, examSession, students, onSaved }) {
 
 /** 举手列表（上课页右侧抽屉） */
 export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, students = [], initialTab = 'active' }) {
+  const [timelineId, setTimelineId] = useState(null);
+  const closeTimeline = useCallback(() => setTimelineId(null), []);
   const [tab, setTab] = useState(initialTab);
   const [tidyOpen, setTidyOpen] = useState(false);
   const [, setTick] = useState(0);
@@ -562,6 +565,7 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <TagEditor request={r} onSaved={reload} />
+          <Button size="small" type="link" style={{ padding: 0 }} onClick={() => setTimelineId(r._id)}>流转</Button>
           <span style={{ flex: 1 }} />
           {kind !== 'teacher' && <Button size="small" onClick={() => act(() => helpAPI.take(r._id))}>我来</Button>}
           <Tooltip title={kind === 'peer' ? '同学帮忙解决，进入积分结算' : ''}>
@@ -602,6 +606,7 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
               <Button size="small" type="link" style={{ padding: 0 }}>撤销</Button>
             </Popconfirm>
           )}
+          <Button size="small" type="link" style={{ padding: 0 }} onClick={() => setTimelineId(r._id)}>流转</Button>
         </div>
         <div style={{ fontSize: 12, color: '#8c8c8c', wordBreak: 'break-all' }}>{r.activityTitle} · {r.skills?.length ? r.skills.join('、') : r.text}{r.skills?.length > 0 && r.note ? ` · 备注：${r.note}` : ''}{r.tag ? ` · ${r.tag}` : ''}</div>
       </div>
@@ -672,6 +677,7 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
         ]}
       />
       <TagTidyModal open={tidyOpen} onClose={() => setTidyOpen(false)} classId={classId} onSaved={reload} />
+      <HelpTimelineModal requestId={timelineId} onClose={closeTimeline} />
     </Drawer>
   );
 }

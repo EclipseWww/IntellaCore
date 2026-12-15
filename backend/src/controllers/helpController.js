@@ -20,6 +20,8 @@
  *   POST /api/help/class/:classId/tags/suggest  AI 生成建议标签（老师点击时才调用）
  *   POST /api/help/class/:classId/tags/apply    { items: [{ activityId, from, to }] }
  *   POST /api/help/:id/revoke          撤销积分
+ *   GET  /api/help/:id/timeline        流转记录：从举手到积分发放的每一步
+ *   GET  /api/help/class/:classId/records?days=&student=  一段时间的求助记录（按学生筛选：他举手的和他帮忙的）
  */
 const mongoose = require('mongoose');
 const HelpRequest = require('../models/HelpRequest');
@@ -29,6 +31,7 @@ const queue = require('../services/helpQueue');
 const helpSkills = require('../services/helpSkills');
 const { lessonProgress, sourceOf } = require('../services/lessonProgress');
 const dispatch = require('../services/helpDispatch');
+const { ev, timelineOf } = require('../services/helpTimeline');
 const logger = require('../utils/logger');
 
 const { ACTIVE } = dispatch;
@@ -44,6 +47,14 @@ const startOfToday = () => {
   d.setHours(0, 0, 0, 0);
   return d;
 };
+
+/** 老师操作时记下是谁 */
+async function teacherActor(req) {
+  const User = require('../models/User');
+  const id = userIdOf(req);
+  const u = validId(id) ? await User.findById(id).select('name').lean() : null;
+  return { by: id || undefined, name: u?.name || '老师' };
+}
 
 // ===== 给前端的数据 =====
 const ms = d => (d ? new Date(d).getTime() : null);
@@ -289,7 +300,8 @@ exports.create = async (req, res) => {
       point: skills[0] || '',
       scoreAt,
       overLimit,
-      teacherOnly
+      teacherOnly,
+      events: [ev('raised', { role: 'student', by: uid, name: me.name || ctx.name, seat: me.seat, reason: teacherOnly ? '找老师' : overLimit ? '超次数，只给老师' : '' })]
     });
     await dispatch.advance(ctx.classId, { force: true });
     res.json({ success: true, id: doc._id, peer: !overLimit && !teacherOnly && cls.settings.peerEnabled && dispatch.peerAllowed(activity), notice: cancel.notice });
@@ -320,6 +332,7 @@ exports.cancel = async (req, res) => {
       { $set: { status: 'cancelled', offer: null, closedAt: new Date(), closedBy: 'student' } }
     );
     if (!r) return fail(res, 404, '求助已结束');
+    await HelpRequest.updateOne({ _id: r._id }, { $push: { events: ev('cancelled', { role: 'student', by: uid, name: r.studentName, seat: r.seat, helper: r.helper || undefined, helperName: r.helperName }) } });
     dispatch.invalidateCancels(r.class);
     res.json({ success: true });
   } catch (error) {
@@ -347,7 +360,10 @@ exports.resolve = async (req, res) => {
         {
           $set: { status: 'open', helper: null, helperName: '', helperSeat: '', helperBasis: '', acceptedAt: null, helperDoneAt: null, points: 0 },
           $addToSet: { excluded: r.helper },
-          $push: { offers: { helper: r.helper, seat: r.helperSeat || '', basis: r.helperBasis, points: r.points, at: new Date(), result: 'unsolved' } }
+          $push: {
+            offers: { helper: r.helper, seat: r.helperSeat || '', basis: r.helperBasis, points: r.points, at: new Date(), result: 'unsolved' },
+            events: ev('unsolved', { role: 'student', by: uid, name: r.studentName, seat: r.seat, helper: r.helper, helperName: r.helperName })
+          }
         }
       );
       if (!back.modifiedCount) return fail(res, 409, '状态已变化，请重试');
@@ -357,7 +373,10 @@ exports.resolve = async (req, res) => {
     // 还没人帮或老师在辅导：自己解决了
     await HelpRequest.updateOne(
       { _id: r._id, status: { $in: ACTIVE } },
-      { $set: { status: solved ? 'resolved' : 'cancelled', offer: null, closedAt: new Date(), closedBy: 'student' } }
+      {
+        $set: { status: solved ? 'resolved' : 'cancelled', offer: null, closedAt: new Date(), closedBy: 'student' },
+        $push: { events: ev(solved ? 'resolved' : 'cancelled', { role: 'student', by: uid, name: r.studentName, seat: r.seat, reason: solved ? (r.status === 'teacher' ? '老师辅导后点“已解决”' : '还没人来，自己解决了') : '' }) }
+      }
     );
     dispatch.invalidateCancels(r.class);
     res.json({ success: true });
@@ -387,7 +406,10 @@ exports.accept = async (req, res) => {
           acceptedAt: now,
           points: r.offer.points
         },
-        $push: { offers: { helper: uid, seat: r.offer.helperSeat || '', basis: r.offer.basis, points: r.offer.points, at: now, result: 'accepted' } }
+        $push: {
+          offers: { helper: uid, seat: r.offer.helperSeat || '', basis: r.offer.basis, points: r.offer.points, at: now, result: 'accepted' },
+          events: ev('accepted', { at: now, role: 'helper', by: uid, name: r.offer.helperName, seat: r.offer.helperSeat, points: r.offer.points })
+        }
       }
     );
     if (!updated.modifiedCount) return fail(res, 409, '请求已超时');
@@ -409,7 +431,10 @@ exports.decline = async (req, res) => {
       {
         $set: { offer: null },
         $addToSet: { excluded: uid },
-        $push: { offers: { helper: uid, seat: r.offer.helperSeat || '', basis: r.offer.basis, points: r.offer.points, at: new Date(), result: 'declined' } }
+        $push: {
+          offers: { helper: uid, seat: r.offer.helperSeat || '', basis: r.offer.basis, points: r.offer.points, at: new Date(), result: 'declined' },
+          events: ev('declined', { role: 'helper', by: uid, name: r.offer.helperName, seat: r.offer.helperSeat })
+        }
       }
     );
     await dispatch.advance(r.class, { force: true });
@@ -430,7 +455,7 @@ exports.finish = async (req, res) => {
     if (!uid) return;
     const r = await HelpRequest.findOneAndUpdate(
       { _id: req.params.id, status: 'helping', helper: uid, helperDoneAt: null },
-      { $set: { helperDoneAt: new Date() } },
+      { $set: { helperDoneAt: new Date() }, $push: { events: ev('finished', { role: 'helper', by: uid }) } },
       { new: true }
     ).lean();
     if (!r) return fail(res, 409, '求助已结束');
@@ -551,14 +576,14 @@ exports.settingsList = async (req, res) => {
 };
 
 /** 保存一个班的设置；关闭举手时结束还没结束的求助 */
-async function saveSettings(cls, patch) {
+async function saveSettings(cls, patch, actor = {}) {
   const settings = queue.normalizeSettings({ ...queue.normalizeSettings(cls.helpSettings), ...(patch || {}) });
   await Class.updateOne({ _id: cls._id }, { $set: { helpSettings: settings } });
   dispatch.invalidateClass(cls._id);
   if (!settings.enabled) {
     await HelpRequest.updateMany(
       { class: cls._id, status: { $in: ACTIVE } },
-      { $set: { status: 'expired', offer: null, closedAt: new Date(), closedBy: 'teacher' } }
+      { $set: { status: 'expired', offer: null, closedAt: new Date(), closedBy: 'teacher' }, $push: { events: ev('expired', { role: 'teacher', ...actor, reason: '老师关闭了举手' }) } }
     );
   }
   return settings;
@@ -586,7 +611,7 @@ exports.updateSettings = async (req, res) => {
   try {
     const cls = await teacherClass(req, res, req.params.classId);
     if (!cls) return;
-    const settings = await saveSettings(cls, req.body);
+    const settings = await saveSettings(cls, req.body, await teacherActor(req));
     res.json({ success: true, settings });
   } catch (error) {
     logger.error('保存举手设置失败', { error: error.message });
@@ -602,11 +627,13 @@ exports.take = async (req, res) => {
     const log = r.status === 'helping'
       ? { helper: r.helper, seat: r.helperSeat || '', basis: r.helperBasis, points: r.points, at: new Date(), result: 'withdrawn' }
       : r.offer && { helper: r.offer.helper, seat: r.offer.helperSeat || '', basis: r.offer.basis, points: r.offer.points, at: new Date(), result: 'withdrawn' };
+    const back = r.status === 'helping' ? { helper: r.helper, helperName: r.helperName } : r.offer ? { helper: r.offer.helper, helperName: r.offer.helperName } : {};
+    const event = ev('taken', { role: 'teacher', ...await teacherActor(req), ...back });
     await HelpRequest.updateOne(
       { _id: r._id, status: r.status },
       {
         $set: { status: 'teacher', offer: null, helper: null, helperName: '', helperSeat: '', helperBasis: '', acceptedAt: null, helperDoneAt: null, points: 0, takenAt: new Date() },
-        ...(log ? { $push: { offers: log } } : {})
+        $push: { events: event, ...(log ? { offers: log } : {}) }
       }
     );
     res.json({ success: true });
@@ -617,11 +644,11 @@ exports.take = async (req, res) => {
 };
 
 /** 老师点“完成”：同学正在帮的，按同学帮忙解决结算积分 */
-async function teacherDone(r) {
-  if (r.status === 'helping') return !!await dispatch.closeHelped(r, 'teacher');
+async function teacherDone(r, actor = {}) {
+  if (r.status === 'helping') return !!await dispatch.closeHelped(r, 'teacher', { actor, reason: '老师点“完成”' });
   const res = await HelpRequest.updateOne(
     { _id: r._id, status: { $in: ['open', 'teacher'] } },
-    { $set: { status: 'resolved', offer: null, closedAt: new Date(), closedBy: 'teacher' } }
+    { $set: { status: 'resolved', offer: null, closedAt: new Date(), closedBy: 'teacher' }, $push: { events: ev('resolved', { role: 'teacher', ...actor, reason: '老师点“完成”' }) } }
   );
   return res.modifiedCount > 0;
 }
@@ -631,7 +658,7 @@ exports.done = async (req, res) => {
     const r = await teacherRequest(req, res);
     if (!r) return;
     if (!ACTIVE.includes(r.status)) return fail(res, 409, '求助已结束');
-    await teacherDone(r);
+    await teacherDone(r, await teacherActor(req));
     res.json({ success: true });
   } catch (error) {
     logger.error('完成求助失败', { error: error.message });
@@ -656,7 +683,10 @@ exports.close = async (req, res) => {
     const now = new Date();
     const out = await HelpRequest.updateOne(
       { _id: r._id, status: { $in: ACTIVE } },
-      { $set: { status: 'cancelled', offer: null, closedAt: now, closedBy: 'teacher', ...(minutes ? { banUntil: new Date(now.getTime() + minutes * 60e3) } : {}) } }
+      {
+        $set: { status: 'cancelled', offer: null, closedAt: now, closedBy: 'teacher', ...(minutes ? { banUntil: new Date(now.getTime() + minutes * 60e3) } : {}) },
+        $push: { events: ev('cancelled', { at: now, role: 'teacher', ...await teacherActor(req), minutes, reason: auto ? '本节课第 3 次被取消，自动禁用' : '' }) }
+      }
     );
     if (!out.modifiedCount) return fail(res, 409, '求助已结束');
     if (minutes) dispatch.invalidateCancels(r.class);
@@ -674,8 +704,9 @@ exports.batchDone = async (req, res) => {
     const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).filter(validId).slice(0, 100);
     const list = await HelpRequest.find({ _id: { $in: ids }, class: cls._id, status: { $in: ACTIVE } }).lean();
     let count = 0;
+    const actor = await teacherActor(req);
     for (const r of list) {
-      if (await teacherDone(r)) count++;
+      if (await teacherDone(r, actor)) count++;
     }
     res.json({ success: true, count });
   } catch (error) {
@@ -775,11 +806,46 @@ exports.revoke = async (req, res) => {
   try {
     const r = await teacherRequest(req, res);
     if (!r) return;
-    if (!await dispatch.revoke(r)) return fail(res, 409, '没有可撤销的积分');
+    if (!await dispatch.revoke(r, await teacherActor(req))) return fail(res, 409, '没有可撤销的积分');
     res.json({ success: true });
   } catch (error) {
     logger.error('撤销互助积分失败', { error: error.message });
     fail(res, 500, '操作失败');
+  }
+};
+
+/** 流转记录：GET /api/help/:id/timeline */
+exports.timeline = async (req, res) => {
+  try {
+    const r = await teacherRequest(req, res);
+    if (!r) return;
+    const roster = await dispatch.rosterOf(r.class);
+    res.json({ success: true, request: teacherView(r), timeline: timelineOf(r, roster) });
+  } catch (error) {
+    logger.error('获取求助流转记录失败', { error: error.message });
+    fail(res, 500, '获取流转记录失败');
+  }
+};
+
+/** 一段时间的求助记录：GET /api/help/class/:classId/records?days=1|7|30|120&student=（他举手的和他帮忙的，最多 300 条） */
+exports.records = async (req, res) => {
+  try {
+    const cls = await teacherClass(req, res, req.params.classId);
+    if (!cls) return;
+    const days = [1, 7, 30, 120].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
+    const since = startOfToday();
+    since.setDate(since.getDate() - (days - 1));
+    const filter = { class: cls._id, createdAt: { $gte: since } };
+    const student = req.query.student;
+    if (student) {
+      if (!validId(student)) return fail(res, 400, '学生不存在');
+      filter.$or = [{ student }, { helper: student }, { 'offers.helper': student }];
+    }
+    const list = await HelpRequest.find(filter).sort({ createdAt: -1 }).limit(300).lean();
+    res.json({ success: true, records: list.map(teacherView) });
+  } catch (error) {
+    logger.error('获取求助记录失败', { error: error.message });
+    fail(res, 500, '获取求助记录失败');
   }
 };
 

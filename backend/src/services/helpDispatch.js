@@ -16,6 +16,7 @@ const Achievement = require('../models/Achievement');
 const roster = require('./classRoster');
 const { lessonProgress, sourceOf } = require('./lessonProgress');
 const queue = require('./helpQueue');
+const { ev } = require('./helpTimeline');
 const logger = require('../utils/logger');
 
 const ACTIVE = ['open', 'helping', 'teacher'];
@@ -226,7 +227,11 @@ async function runAdvance(classId) {
     if (r.status !== 'open' || !r.offer || new Date(r.offer.expiresAt).getTime() > now) continue;
     const res = await HelpRequest.updateOne(
       { _id: r._id, status: 'open', 'offer.helper': r.offer.helper, 'offer.expiresAt': r.offer.expiresAt },
-      { $set: { offer: null }, $push: { offers: offerLog(r.offer, 'timeout') }, $addToSet: { excluded: r.offer.helper } }
+      {
+        $set: { offer: null },
+        $push: { offers: offerLog(r.offer, 'timeout'), events: ev('timeout', { role: 'helper', by: r.offer.helper, name: r.offer.helperName, seat: r.offer.helperSeat }) },
+        $addToSet: { excluded: r.offer.helper }
+      }
     );
     if (res.modifiedCount) {
       cooldown.set(str(r.offer.helper), now + TIMEOUT_COOLDOWN_MS);
@@ -239,7 +244,7 @@ async function runAdvance(classId) {
   // 帮忙的同学点了“帮好了”，求助者 2 分钟没确认：按解决处理
   for (const r of active) {
     if (r.status !== 'helping' || !r.helperDoneAt || now - new Date(r.helperDoneAt).getTime() < queue.AUTO_CONFIRM_MS) continue;
-    if (await closeHelped(r, 'system')) r.status = 'resolved';
+    if (await closeHelped(r, 'system', { reason: '完成协助后 2 分钟未确认，自动按已解决处理' })) r.status = 'resolved';
   }
 
   if (!cls || !cls.isInClass || !cls.settings.enabled || !cls.settings.peerEnabled) return;
@@ -305,7 +310,10 @@ async function runAdvance(classId) {
       at: new Date(now),
       expiresAt: new Date(now + settings.offerSeconds * 1000)
     };
-    const res = await HelpRequest.updateOne({ _id: r._id, status: 'open', offer: null }, { $set: { offer } });
+    const res = await HelpRequest.updateOne(
+      { _id: r._id, status: 'open', offer: null },
+      { $set: { offer }, $push: { events: ev('offered', { at: offer.at, by: pick.id, name: pick.name, seat: pick.seat, basis: pick.basis, points }) } }
+    );
     if (res.modifiedCount) busy.add(pick.id);
   }
 }
@@ -331,10 +339,23 @@ function advance(classId, { force = false } = {}) {
  * 同学帮完后结束（求助者点“解决了”、老师点“完成”、或“帮好了”后 2 分钟没确认）：进入积分结算
  * @returns 结束后的记录；状态已变化时为 null
  */
-async function closeHelped(r, closedBy) {
+async function closeHelped(r, closedBy, { actor = {}, reason = '' } = {}) {
+  const now = new Date();
+  const role = closedBy === 'student' ? 'student' : closedBy === 'teacher' ? 'teacher' : 'system';
+  const who = role === 'student' ? { by: r.student, name: r.studentName, seat: r.seat } : actor;
   const done = await HelpRequest.findOneAndUpdate(
     { _id: r._id, status: 'helping', helper: r.helper },
-    { $set: { status: 'resolved', closedAt: new Date(), closedBy, reward: { state: 'pending', points: r.points || 0, reason: '', at: null } } },
+    {
+      $set: { status: 'resolved', closedAt: now, closedBy, reward: { state: 'pending', points: r.points || 0, reason: '', at: null } },
+      $push: {
+        events: {
+          $each: [
+            ev('resolved', { at: now, role, ...who, helper: r.helper, helperName: r.helperName, reason }),
+            ev('reward_pending', { at: now, helper: r.helper, helperName: r.helperName, points: r.points || 0, reason: '等对方提交这个活动' })
+          ]
+        }
+      }
+    },
     { new: true }
   ).lean();
   if (done) {
@@ -460,7 +481,13 @@ async function settle(r, { ended = false } = {}) {
   if (decision.state === 'pending') return 'pending';
 
   if (decision.state === 'void') {
-    await HelpRequest.updateOne({ _id: r._id, 'reward.state': 'pending' }, { $set: { 'reward.state': 'void', 'reward.reason': decision.reason, 'reward.at': new Date() } });
+    await HelpRequest.updateOne(
+      { _id: r._id, 'reward.state': 'pending' },
+      {
+        $set: { 'reward.state': 'void', 'reward.reason': decision.reason, 'reward.at': new Date() },
+        $push: { events: ev('reward_void', { helper: r.helper, helperName: r.helperName, points: r.reward.points, reason: decision.reason }) }
+      }
+    );
     return 'void';
   }
   const claimed = await HelpRequest.findOneAndUpdate(
@@ -478,19 +505,27 @@ async function settle(r, { ended = false } = {}) {
     logger.error('发放互助积分失败', { requestId: str(r._id), error: error.message });
     return 'pending';
   }
+  await HelpRequest.updateOne(
+    { _id: r._id },
+    { $push: { events: ev('reward_awarded', { at: claimed.reward.at, helper: claimed.helper, helperName: claimed.helperName, points: claimed.reward.points, reason: r.practice ? '对方举手后分数提高了' : '对方举手后提交了这个活动' }) } }
+  );
   return 'awarded';
 }
 
 /** 撤销积分：已发放的扣回，待发放的作废 */
-async function revoke(r) {
+async function revoke(r, actor = {}) {
+  const event = () => ev('reward_revoked', { role: 'teacher', ...actor, helper: r.helper, helperName: r.helperName, points: r.reward?.points, reason: r.reward?.state === 'awarded' ? '已发放的积分扣回' : '待发放的积分作废' });
   if (r.reward?.state === 'pending') {
-    const res = await HelpRequest.updateOne({ _id: r._id, 'reward.state': 'pending' }, { $set: { 'reward.state': 'revoked', 'reward.reason': '老师撤销', 'reward.at': new Date() } });
+    const res = await HelpRequest.updateOne(
+      { _id: r._id, 'reward.state': 'pending' },
+      { $set: { 'reward.state': 'revoked', 'reward.reason': '老师撤销', 'reward.at': new Date() }, $push: { events: event() } }
+    );
     return res.modifiedCount > 0;
   }
   if (r.reward?.state !== 'awarded') return false;
   const claimed = await HelpRequest.findOneAndUpdate(
     { _id: r._id, 'reward.state': 'awarded' },
-    { $set: { 'reward.state': 'revoked', 'reward.reason': '老师撤销', 'reward.at': new Date() } },
+    { $set: { 'reward.state': 'revoked', 'reward.reason': '老师撤销', 'reward.at': new Date() }, $push: { events: event() } },
     { new: true }
   ).lean();
   if (!claimed) return false;
@@ -502,7 +537,7 @@ async function revoke(r) {
 
 /** 每分钟：关闭已下课班级的求助，结算待发放的积分 */
 async function sweep(now = new Date()) {
-  let active = await HelpRequest.find({ status: { $in: ACTIVE } }).select('class createdAt status helper helperDoneAt points').lean();
+  let active = await HelpRequest.find({ status: { $in: ACTIVE } }).select('class createdAt status helper helperName helperDoneAt points').lean();
   if (!active.length && !(await HelpRequest.exists({ 'reward.state': 'pending' }))) return;
 
   const activeClassIds = [...new Set(active.map(r => str(r.class)))];
@@ -513,7 +548,8 @@ async function sweep(now = new Date()) {
   for (const r of active) {
     if (r.status !== 'helping' || !r.helperDoneAt) continue;
     const timedOut = now - new Date(r.helperDoneAt) >= queue.AUTO_CONFIRM_MS;
-    if ((timedOut || !inClassActive.has(str(r.class))) && await closeHelped(r, 'system')) confirmed.add(str(r._id));
+    const reason = timedOut ? '完成协助后 2 分钟未确认，自动按已解决处理' : '下课，自动按已解决处理';
+    if ((timedOut || !inClassActive.has(str(r.class))) && await closeHelped(r, 'system', { reason })) confirmed.add(str(r._id));
   }
   active = active.filter(r => !confirmed.has(str(r._id)));
 
@@ -521,11 +557,13 @@ async function sweep(now = new Date()) {
   const classIds = [...new Set([...activeClassIds, ...pending.map(r => str(r.class))])];
   const inClass = new Set((await Class.find({ _id: { $in: classIds }, isInClass: true }).select('_id').lean()).map(c => str(c._id)));
 
-  const expire = active.filter(r => !inClass.has(str(r.class)) || now - new Date(r.createdAt) > MAX_OPEN_MS).map(r => r._id);
-  if (expire.length) {
+  const ended = active.filter(r => !inClass.has(str(r.class))).map(r => r._id);
+  const tooLong = active.filter(r => inClass.has(str(r.class)) && now - new Date(r.createdAt) > MAX_OPEN_MS).map(r => r._id);
+  for (const [ids, reason] of [[ended, '下课自动关闭'], [tooLong, '等待过久，系统关闭']]) {
+    if (!ids.length) continue;
     await HelpRequest.updateMany(
-      { _id: { $in: expire }, status: { $in: ACTIVE } },
-      { $set: { status: 'expired', offer: null, closedAt: now, closedBy: 'system' } }
+      { _id: { $in: ids }, status: { $in: ACTIVE } },
+      { $set: { status: 'expired', offer: null, closedAt: now, closedBy: 'system' }, $push: { events: ev('expired', { at: now, reason }) } }
     );
   }
 

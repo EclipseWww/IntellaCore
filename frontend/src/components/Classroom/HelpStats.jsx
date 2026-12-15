@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Card, Col, Empty, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Button, Card, Col, Empty, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { helpAPI } from '../../services/api';
 import { compareClasses, formatClassName } from '../../utils/className';
+import { HelpRecordsDrawer } from './HelpTimeline';
 
 const { Text } = Typography;
 
@@ -87,6 +88,7 @@ const HelpStats = () => {
   const [days, setDays] = useState(7);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [records, setRecords] = useState(null); // 打开的求助记录：{ student }（student 为空时全班）
 
   const load = useCallback(async () => {
     if (!classId) return;
@@ -115,7 +117,11 @@ const HelpStats = () => {
     { title: '帮助同学', dataIndex: 'helped', width: 100, sorter: (a, b) => a.helped - b.helped },
     { title: '获得积分', dataIndex: 'points', width: 100, sorter: (a, b) => a.points - b.points, defaultSortOrder: 'descend' },
     { title: '暂不接单', dataIndex: 'declined', width: 100, sorter: (a, b) => a.declined - b.declined },
-    { title: '超时未接', dataIndex: 'timeout', width: 100, sorter: (a, b) => a.timeout - b.timeout }
+    { title: '超时未接', dataIndex: 'timeout', width: 100, sorter: (a, b) => a.timeout - b.timeout },
+    {
+      title: '记录', key: 'records', width: 70,
+      render: (_, s) => <Button size="small" type="link" style={{ padding: 0 }} onClick={() => setRecords({ student: s })}>查看</Button>
+    }
   ];
 
   return (
@@ -160,6 +166,9 @@ const HelpStats = () => {
             </Row>
           )}
 
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button size="small" onClick={() => setRecords({ student: null })}>全部求助记录</Button>
+          </div>
           <Table
             rowKey="id"
             size="small"
@@ -170,6 +179,7 @@ const HelpStats = () => {
           />
         </Space>
       )}
+      <HelpRecordsDrawer classId={classId} days={days} student={records?.student || null} open={!!records} onClose={() => setRecords(null)} />
     </Card>
   );
 };

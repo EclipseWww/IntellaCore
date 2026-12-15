@@ -33,6 +33,22 @@ const offerLogSchema = new mongoose.Schema({
   result: { type: String, enum: ['accepted', 'declined', 'timeout', 'withdrawn', 'abandoned', 'unsolved'], required: true }
 }, { _id: false });
 
+// 流转记录：从举手到积分发放的每一步（见 services/helpTimeline.js）
+const eventSchema = new mongoose.Schema({
+  at: { type: Date, default: Date.now },
+  type: { type: String, required: true },
+  role: { type: String, enum: ['student', 'helper', 'teacher', 'system'], default: 'system' },
+  by: { type: ObjectId, ref: 'User', default: undefined },
+  name: { type: String },
+  seat: { type: String },
+  helper: { type: ObjectId, ref: 'User', default: undefined },
+  helperName: { type: String },
+  basis: { type: String },
+  points: { type: Number },
+  minutes: { type: Number },
+  reason: { type: String }
+}, { _id: false });
+
 const helpRequestSchema = new mongoose.Schema({
   class: { type: ObjectId, ref: 'Class', required: true },
   // 课时活动（lesson + activityId），或考试系统练习（practice；activityId 为练习的 id）
@@ -59,6 +75,7 @@ const helpRequestSchema = new mongoose.Schema({
   },
   offer: { type: offerSchema, default: null },
   offers: { type: [offerLogSchema], default: [] },
+  events: { type: [eventSchema], default: [] },
   excluded: { type: [{ type: ObjectId, ref: 'User' }], default: [] }, // 不再派给这些同学
   helper: { type: ObjectId, ref: 'User', default: null },
   helperName: { type: String, default: '' },

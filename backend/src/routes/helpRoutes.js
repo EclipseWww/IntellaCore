@@ -25,6 +25,7 @@ router.get('/class/:classId', help.classList);
 router.get('/class/:classId/stats', help.stats);
 router.get('/class/:classId/paths', help.paths);
 router.get('/class/:classId/mastery', help.mastery);
+router.get('/class/:classId/records', help.records);
 router.post('/class/:classId/exam-bind', help.examBind);
 router.put('/class/:classId/settings', help.updateSettings);
 router.post('/class/:classId/batch-done', help.batchDone);
@@ -43,5 +44,6 @@ router.post('/:id/done', help.done);
 router.post('/:id/close', help.close);
 router.put('/:id/tag', help.setTag);
 router.post('/:id/revoke', help.revoke);
+router.get('/:id/timeline', help.timeline);
 
 module.exports = router;
