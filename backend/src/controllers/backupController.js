@@ -5,6 +5,7 @@ const extract = require('extract-zip');
 const mongoose = require('mongoose');
 const { ObjectId } = mongoose.Types;
 const { BACKUP_MODELS, BACKUP_INFO_FILE, buildBackupInfo } = require('../services/backupManifest');
+const { appendCollection, readCollection, countCollection } = require('../services/backupJson');
 const { previewExtractedDir, resolvePreviewFile, cleanupStalePreviews, UPLOAD_TEMP_DIR } = require('../services/backupPreview');
 const logger = require('../utils/logger');
 
@@ -28,12 +29,16 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 
 // 导出备份
 exports.exportBackup = async (req, res) => {
+  let output;
+  let archive;
+  let backupPath;
+  let failed = false; // 写出数据失败时不再把不完整的包发给浏览器
   try {
     logger.info('开始导出备份...');
     logger.info('开始导出备份...');
     const timestamp = new Date().toISOString().replace(/:/g, '-');
     const backupFileName = `backup-${timestamp}.zip`;
-    const backupPath = path.join(BACKUP_DIR, backupFileName);
+    backupPath = path.join(BACKUP_DIR, backupFileName);
     logger.info(`备份文件路径: ${backupPath}`);
     logger.info(`备份文件路径: ${backupPath}`);
 
@@ -55,13 +60,14 @@ exports.exportBackup = async (req, res) => {
       logger.info(`创建备份目录: ${BACKUP_DIR}`);
     }
 
-    const output = fs.createWriteStream(backupPath);
-    const archive = archiver('zip', {
+    output = fs.createWriteStream(backupPath);
+    archive = archiver('zip', {
       zlib: { level: 9 } // 最高压缩级别
     });
 
     // 监听关闭事件
     output.on('close', () => {
+      if (failed) return;
       logger.info(`备份完成: ${archive.pointer()} 总字节`);
       logger.info(`准备下载文件: ${backupFileName}`);
       logger.info(`备份完成: ${archive.pointer()} 总字节`);
@@ -104,7 +110,7 @@ exports.exportBackup = async (req, res) => {
     // 监听错误事件
     archive.on('error', (err) => {
       logger.error('创建备份时出错:', err);
-      res.status(500).json({ message: '创建备份时出错', error: err.message });
+      if (!res.headersSent) res.status(500).json({ message: '创建备份时出错', error: err.message });
     });
 
     // 监听警告事件
@@ -125,13 +131,12 @@ exports.exportBackup = async (req, res) => {
     const counts = {};
     for (const { model, fileName } of modelsToBackup) {
       try {
-        const data = await model.find({}).lean();
-        logger.info(`获取到 ${data.length} 个 ${model.modelName} 记录`);
-        archive.append(JSON.stringify(data, null, 2), { name: fileName });
-        counts[fileName] = data.length;
+        counts[fileName] = await appendCollection(archive, model, fileName);
+        logger.info(`获取到 ${counts[fileName]} 个 ${model.modelName} 记录`);
       } catch (err) {
+        // 流式写出中途失败时归档已不完整，整个备份失败，不再生成缺表的备份包
         logger.error(`获取 ${model.modelName} 数据时出错:`, err);
-        // 继续处理其他模型
+        throw err;
       }
     }
     archive.append(JSON.stringify(buildBackupInfo({ counts }), null, 2), { name: BACKUP_INFO_FILE });
@@ -193,7 +198,13 @@ exports.exportBackup = async (req, res) => {
   } catch (error) {
     logger.error('导出备份时出错:', error);
     logger.error('导出备份时出错', { error: error.message, stack: error.stack });
-    res.status(500).json({ message: '导出备份时出错', error: error.message });
+    if (output) {
+      failed = true;
+      try { archive.abort(); } catch (e) { /* 忽略 */ }
+      output.destroy();
+      fs.unlink(backupPath, () => {});
+    }
+    if (!res.headersSent) res.status(500).json({ message: '导出备份时出错', error: error.message });
   }
 };
 
@@ -259,78 +270,74 @@ exports.importBackup = async (req, res) => {
         logger.info(`导入数据文件: ${fileName}`);
         logger.info(`导入数据文件: ${fileName}`);
         try {
-          const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+          // 先完整读一遍校验格式，文件损坏时不清空现有数据（大表逐行读取，不受字符串长度上限影响）
+          const total = await countCollection(filePath);
 
           // 清空现有集合
           await Model.deleteMany({});
 
-          // 导入新数据
-          if (data.length > 0) {
-            // 确保_id是ObjectId类型，并处理可能缺失的必填字段
-            const processedData = data.map(item => {
-              // 转换_id为ObjectId
-              if (item._id && typeof item._id === 'string') {
-                item._id = new ObjectId(item._id);
-              }
+          // 确保_id是ObjectId类型，并处理可能缺失的必填字段
+          const processItem = (item) => {
+            // 转换_id为ObjectId
+            if (item._id && typeof item._id === 'string') {
+              item._id = new ObjectId(item._id);
+            }
 
-              // 针对User模型特殊处理
-              if (Model.modelName === 'User' && !item.name) {
-                // 如果缺少name字段，使用username或其他可用字段
-                item.name = item.username || item.email || `User_${item._id}`;
-              }
+            // 针对User模型特殊处理
+            if (Model.modelName === 'User' && !item.name) {
+              // 如果缺少name字段，使用username或其他可用字段
+              item.name = item.username || item.email || `User_${item._id}`;
+            }
 
-              // 针对Achievement模型特殊处理
-              if (Model.modelName === 'Achievement' && item.pointTransactions && Array.isArray(item.pointTransactions)) {
-                // 确保pointTransactions中的type字段有效
-                const validTypes = ['task_completion', 'quiz_reward', 'course_completion', 'shop_purchase', 'system_reward', 'crowdfunding', 'task_completion_revoked', 'quiz_reward_revoked', 'free_practice', 'peer_help', 'peer_help_revoked', 'exam_reward', 'exam_reward_revoked', 'other'];
+            // 针对Achievement模型特殊处理
+            if (Model.modelName === 'Achievement' && item.pointTransactions && Array.isArray(item.pointTransactions)) {
+              // 确保pointTransactions中的type字段有效
+              const validTypes = ['task_completion', 'quiz_reward', 'course_completion', 'shop_purchase', 'system_reward', 'crowdfunding', 'task_completion_revoked', 'quiz_reward_revoked', 'free_practice', 'peer_help', 'peer_help_revoked', 'exam_reward', 'exam_reward_revoked', 'other'];
 
-                item.pointTransactions = item.pointTransactions.map(transaction => {
-                  // 如果发现不支持的类型，进行修正
-                  if (!validTypes.includes(transaction.type)) {
-                    logger.info(`修正transaction类型 ${transaction.type} -> other`);
-                    logger.warn(`修正积分交易类型`, { original: transaction.type, corrected: 'other' });
-                    transaction.type = 'other';
-                  }
-                  return transaction;
-                });
-              }
+              item.pointTransactions = item.pointTransactions.map(transaction => {
+                // 如果发现不支持的类型，进行修正
+                if (!validTypes.includes(transaction.type)) {
+                  logger.info(`修正transaction类型 ${transaction.type} -> other`);
+                  logger.warn(`修正积分交易类型`, { original: transaction.type, corrected: 'other' });
+                  transaction.type = 'other';
+                }
+                return transaction;
+              });
+            }
 
-              return item;
-            });
+            return item;
+          };
 
-            // 使用选项跳过验证和中间件
-            const options = {
-              validateBeforeSave: false,
-              timestamps: false
-            };
+          // 使用选项跳过验证和中间件
+          const options = {
+            validateBeforeSave: false,
+            timestamps: false
+          };
 
+          let imported = 0;
+          await readCollection(filePath, async (items) => {
+            const processedData = items.map(processItem);
             try {
               // 尝试批量插入
               await Model.insertMany(processedData, options);
-              logger.info(`已导入 ${processedData.length} 条 ${fileName} 数据`);
-              logger.info(`已导入 ${processedData.length} 条 ${fileName} 数据`);
+              imported += processedData.length;
             } catch (bulkError) {
-              logger.error(`批量导入 ${fileName} 失败，尝试逐条导入:`, bulkError.message);
               logger.error(`批量导入 ${fileName} 失败，尝试逐条导入`, { error: bulkError.message });
-
               // 如果批量导入失败，尝试逐条导入
-              let successCount = 0;
               for (const item of processedData) {
                 try {
                   // 使用save方法而不是create，以便我们可以跳过验证
                   const doc = new Model(item);
                   doc.$__.skipValidation = true; // 内部标记，跳过验证
                   await doc.save({ validateBeforeSave: false });
-                  successCount++;
+                  imported++;
                 } catch (singleError) {
-                  logger.error(`导入单条记录失败 (${fileName}):`, singleError.message);
                   logger.error(`导入单条记录失败 (${fileName})`, { error: singleError.message });
                 }
               }
-              logger.info(`已逐条导入 ${successCount}/${processedData.length} 条 ${fileName} 数据`);
-              logger.info(`已逐条导入 ${successCount}/${processedData.length} 条 ${fileName} 数据`);
             }
-          }
+          });
+          logger.info(`已导入 ${imported}/${total} 条 ${fileName} 数据`);
         } catch (parseError) {
           logger.error(`解析 ${fileName} 文件失败:`, parseError.message);
           logger.error(`解析 ${fileName} 文件失败`, { error: parseError.message, stack: parseError.stack });
@@ -647,9 +654,11 @@ exports.createBackup = async (req, res) => {
 
     // 在后台异步执行备份生成
     setImmediate(async () => {
+      let output;
+      let archive;
       try {
-        const output = fs.createWriteStream(tempBackupPath);
-        const archive = archiver('zip', {
+        output = fs.createWriteStream(tempBackupPath);
+        archive = archiver('zip', {
           zlib: { level: 9 } // 最高压缩级别
         });
 
@@ -670,6 +679,7 @@ exports.createBackup = async (req, res) => {
             logger.warn('备份警告:', err);
           });
         });
+        archivePromise.catch(() => {}); // 出错时由下面的 catch 统一处理，避免未处理的 Promise 拒绝
 
         // 将输出流连接到归档
         archive.pipe(output);
@@ -684,13 +694,12 @@ exports.createBackup = async (req, res) => {
         const counts = {};
         for (const { model, fileName } of modelsToBackup) {
           try {
-            const data = await model.find({}).lean();
-            logger.info(`获取到 ${data.length} 个 ${model.modelName} 记录`);
-            archive.append(JSON.stringify(data, null, 2), { name: fileName });
-            counts[fileName] = data.length;
+            counts[fileName] = await appendCollection(archive, model, fileName);
+            logger.info(`获取到 ${counts[fileName]} 个 ${model.modelName} 记录`);
           } catch (err) {
+            // 流式写出中途失败时归档已不完整，整个备份失败，不再生成缺表的备份包
             logger.error(`获取 ${model.modelName} 数据时出错:`, err);
-            // 继续处理其他模型
+            throw err;
           }
         }
         archive.append(JSON.stringify(buildBackupInfo({ counts }), null, 2), { name: BACKUP_INFO_FILE });
@@ -763,6 +772,8 @@ exports.createBackup = async (req, res) => {
         logger.error('后台创建备份时出错:', bgError);
         logger.error('后台创建备份时出错', { error: bgError.message, stack: bgError.stack });
         // 如果备份失败，删除可能生成的不完整临时文件
+        try { if (archive) archive.abort(); } catch (e) { /* 忽略 */ }
+        if (output) output.destroy();
         if (fs.existsSync(tempBackupPath)) {
           try {
             fs.unlinkSync(tempBackupPath);
