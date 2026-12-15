@@ -136,7 +136,7 @@ const HelpStats = () => {
             <Col xs={12} md={6} xl={3}><Tile title="同学解决" value={pct(s.byPeer, s.total)} suffix="%" tip={`${s.byPeer} 次`} /></Col>
             <Col xs={12} md={6} xl={3}><Tile title="老师辅导" value={pct(s.byTeacher, s.total)} suffix="%" tip={`${s.byTeacher} 次`} /></Col>
             <Col xs={12} md={6} xl={3}><Tile title="派单接受率" value={pct(s.accepted, s.offers)} suffix="%" tip={`派单 ${s.offers} 次：接单 ${s.accepted}，暂不接单 ${s.declined}，超时 ${s.timeout}`} /></Col>
-            <Col xs={12} md={6} xl={3}><Tile title="等待中位数" value={secText(s.waitMedianSec)} tip="从举手到同学接单或老师点“我来”" /></Col>
+            <Col xs={12} md={6} xl={3}><Tile title="等待中位数" value={secText(s.waitMedianSec)} tip="从举手到同学接单或老师点“接手辅导”" /></Col>
             <Col xs={12} md={6} xl={3}><Tile title="协助中位数" value={secText(s.helpMedianSec)} tip="从同学接单到结束" /></Col>
             <Col xs={12} md={6} xl={3}><Tile title="发放积分" value={s.awarded} tip={`发放 ${s.awardedCount} 次，作废 ${s.voidCount} 次，撤销 ${s.revokedCount} 次，待发放 ${s.pendingCount} 次`} /></Col>
             <Col xs={12} md={6} xl={3}><Tile title="超次数" value={s.overLimit} suffix="次" tip={`当前每节课 ${data.settings?.maxRequests || '不限'} 次`} /></Col>

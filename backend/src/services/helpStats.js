@@ -68,7 +68,7 @@ function helpStats(requests = [], roster = new Map()) {
     voidCount: 0,
     revokedCount: 0,
     pendingCount: 0,
-    waitMedianSec: null,  // 举手到有人接（同学接单或老师“我来”）
+    waitMedianSec: null,  // 举手到有人接（同学接单或老师“接手辅导”）
     helpMedianSec: null   // 接单到结束
   };
   const waits = [];

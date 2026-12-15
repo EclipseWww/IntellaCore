@@ -14,7 +14,7 @@
  *   GET  /api/help/class/:classId      进行中的求助、今天的记录、共性问题、设置
  *   PUT  /api/help/class/:classId/settings
  *   POST /api/help/class/:classId/batch-done  { ids }
- *   POST /api/help/:id/take|done|close        我来 / 完成 / 取消（close 可带 { banMinutes }：禁用举手几分钟）
+ *   POST /api/help/:id/take|done|close        接手辅导 / 完成 / 取消（close 可带 { banMinutes }：禁用举手几分钟）
  *   PUT  /api/help/:id/tag             { tag }：同一活动同样标签的进行中求助一起改
  *   GET  /api/help/class/:classId/tags          今天的标签分组
  *   POST /api/help/class/:classId/tags/suggest  AI 生成建议标签（老师点击时才调用）

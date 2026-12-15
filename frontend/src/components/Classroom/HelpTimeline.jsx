@@ -38,7 +38,7 @@ export function eventText(e) {
     case 'cancelled':
       if (e.role === 'teacher') return `取消求助${e.minutes ? `，禁用举手 ${e.minutes} 分钟` : ''}${paren(e.reason)}`;
       return '撤销求助';
-    case 'taken': return `点了“我来”${e.helperName ? `，收回 ${e.helperName} 的单` : ''}`;
+    case 'taken': return `接手辅导${e.helperName ? `，收回 ${e.helperName} 的单` : ''}`;
     case 'expired': return e.reason || '系统关闭';
     case 'reward_pending': return `${helper} 的 ${e.points ?? 0} 积分待发放${paren(e.reason)}`;
     case 'reward_awarded': return `发放 ${helper} ${e.points ?? 0} 积分${paren(e.reason)}`;

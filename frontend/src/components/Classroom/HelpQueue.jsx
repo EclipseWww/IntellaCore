@@ -567,7 +567,11 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
           <TagEditor request={r} onSaved={reload} />
           <Button size="small" type="link" style={{ padding: 0 }} onClick={() => setTimelineId(r._id)}>流转</Button>
           <span style={{ flex: 1 }} />
-          {kind !== 'teacher' && <Button size="small" onClick={() => act(() => helpAPI.take(r._id))}>我来</Button>}
+          {kind !== 'teacher' && (
+            <Tooltip title={kind === 'peer' ? `收回 ${seatName(r.helperSeat, r.helperName)} 的单，由你去辅导` : kind === 'offer' ? `收回派给 ${seatName(r.offer.helperSeat, r.offer.helperName)} 的单，由你去辅导` : '由你去辅导，不再派给同学'}>
+              <Button size="small" onClick={() => act(() => helpAPI.take(r._id))}>接手辅导</Button>
+            </Tooltip>
+          )}
           <Tooltip title={kind === 'peer' ? '同学帮忙解决，进入积分结算' : ''}>
             <Button size="small" type="primary" onClick={() => act(() => helpAPI.done(r._id))}>完成</Button>
           </Tooltip>

@@ -83,7 +83,7 @@ const helpRequestSchema = new mongoose.Schema({
   helperBasis: { type: String, default: '' },
   acceptedAt: { type: Date, default: null },
   helperDoneAt: { type: Date, default: null },   // 帮忙的同学点了“帮好了”，等求助者确认（2 分钟没确认按解决处理）
-  takenAt: { type: Date, default: null },        // 老师点了“我来”
+  takenAt: { type: Date, default: null },        // 老师点了“接手辅导”
   points: { type: Number, default: 0 },          // 接单时锁定的积分
   closedAt: { type: Date, default: null },
   closedBy: { type: String, enum: ['student', 'teacher', 'system', null], default: null },

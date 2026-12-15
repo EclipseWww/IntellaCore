@@ -12,7 +12,7 @@
  *     abandoned  帮忙的同学点“转交他人”（以前的版本）
  *     resolved   结束：已解决（role 为求助者、老师，或系统自动确认；helperName 为帮忙的同学）
  *     cancelled  撤销（求助者）/ 取消（老师，minutes 为禁用举手的分钟数）
- *     taken      老师点“我来”（helperName：被收回的同学）
+ *     taken      老师点“接手辅导”（helperName：被收回的同学）
  *     expired    系统关闭（reason）
  *     reward_pending / reward_awarded / reward_void / reward_revoked  积分待发放 / 发放 / 作废（reason）/ 老师撤销
  *
