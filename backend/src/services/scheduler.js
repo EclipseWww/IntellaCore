@@ -8,6 +8,7 @@ const mongoose = require('mongoose');
 const { ObjectId } = mongoose.Types;
 const { getTimezone } = require('./scheduleLogic');
 const { BACKUP_MODELS, BACKUP_INFO_FILE, buildBackupInfo } = require('./backupManifest');
+const { appendCollection } = require('./backupJson');
 
 // 备份目录
 const BACKUP_DIR = path.join(__dirname, '../../backups');
@@ -100,15 +101,18 @@ function startBackupScheduler() {
 
 // 创建备份文件
 async function createBackup() {
+  let output;
+  let archive;
+  let backupPath;
   try {
     logger.info('开始创建备份...');
     const timestamp = new Date().toISOString().replace(/:/g, '-');
     const backupFileName = `auto-backup-${timestamp}.zip`;
-    const backupPath = path.join(BACKUP_DIR, backupFileName);
+    backupPath = path.join(BACKUP_DIR, backupFileName);
     
     // 创建输出流和归档
-    const output = fs.createWriteStream(backupPath);
-    const archive = archiver('zip', {
+    output = fs.createWriteStream(backupPath);
+    archive = archiver('zip', {
       zlib: { level: 9 } // 最高压缩级别
     });
 
@@ -134,6 +138,7 @@ async function createBackup() {
         logger.warn('备份警告', { warning: err.message });
       });
     });
+    archivePromise.catch(() => {}); // 出错时由下面的 catch 统一处理
 
     // 将输出流连接到归档
     archive.pipe(output);
@@ -172,13 +177,12 @@ async function createBackup() {
     const counts = {};
     for (const { model, fileName } of modelsToBackup) {
       try {
-        const data = await model.find({}).lean();
-        logger.info(`获取到 ${data.length} 个 ${model.modelName} 记录`);
-        archive.append(JSON.stringify(data, null, 2), { name: fileName });
-        counts[fileName] = data.length;
+        counts[fileName] = await appendCollection(archive, model, fileName);
+        logger.info(`获取到 ${counts[fileName]} 个 ${model.modelName} 记录`);
       } catch (err) {
+        // 流式写出中途失败时归档已不完整，本次自动备份失败，不再生成缺表的备份包
         logger.error(`获取 ${model.modelName} 数据时出错:`, { error: err.message });
-        // 继续处理其他模型
+        throw err;
       }
     }
     archive.append(JSON.stringify(buildBackupInfo({ counts }), null, 2), { name: BACKUP_INFO_FILE });
@@ -191,6 +195,10 @@ async function createBackup() {
     return backupPath;
   } catch (error) {
     logger.error('创建备份文件失败', { error: error.message, stack: error.stack });
+    // 删除不完整的备份包，避免留下缺表的备份
+    try { if (archive) archive.abort(); } catch (e) { /* 忽略 */ }
+    if (output) output.destroy();
+    if (backupPath) fs.unlink(backupPath, () => {});
     throw error;
   }
 }

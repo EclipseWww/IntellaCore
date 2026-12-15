@@ -830,11 +830,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.1</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.20.1 (2026-12-15)</strong>
+                                    <ul>
+                                        <li>修复数据量大时备份不完整：作业提交等记录很多（导出后超过约 500 MB）时，这类数据会因“Invalid string length”被跳过，备份包里缺少全部作业提交（更早的版本也有此问题）。现在导出、自动备份按条写出，导入和恢复前预览按条读取，不再受大小限制；写出中途出错时整个备份失败并删除不完整的文件，不再生成缺数据的备份包；导入前先校验文件，文件损坏时不清空现有数据。新版本导出的备份包旧版本仍能读取（数据量不大时）。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.20.0 (2026-12-14)</strong>
                                     <ul>

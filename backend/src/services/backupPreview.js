@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { BACKUP_MODELS, BACKUP_INFO_FILE } = require('./backupManifest');
+const { countCollection } = require('./backupJson');
 
 // 备份上传临时目录（与 backupRoutes 的 multer 目录相同）
 const UPLOAD_TEMP_DIR = path.join(__dirname, '../../uploads/temp');
@@ -29,9 +30,7 @@ async function previewExtractedDir(dir, { models = BACKUP_MODELS } = {}) {
       row.missing = true;
     } else {
       try {
-        const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-        if (Array.isArray(data)) row.backupCount = data.length;
-        else row.error = '格式不正确';
+        row.backupCount = await countCollection(filePath);
       } catch (e) {
         row.error = '无法解析';
       }
