@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Card, Row, Col, Button, Space, Alert, Spin, Typography, message } from 'antd';
-import { ReloadOutlined, DeleteOutlined, BookOutlined, TeamOutlined } from '@ant-design/icons';
+import { ReloadOutlined, DeleteOutlined, BookOutlined, TeamOutlined, CompressOutlined } from '@ant-design/icons';
 import api, { getSystemStats } from '../../../services/api';
 import FileCleanupModal from './FileCleanupModal';
+import StorageOptimizeModal from './StorageOptimizeModal';
 
 const { Text } = Typography;
 
@@ -35,6 +36,7 @@ const StoragePanel = ({ onCleaned }) => {
   const [systemStats, setSystemStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [optimizeOpen, setOptimizeOpen] = useState(false);
   const [courses, setCourses] = useState([]);
   const [classes, setClasses] = useState([]);
 
@@ -85,6 +87,7 @@ const StoragePanel = ({ onCleaned }) => {
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={fetchSystemStats} loading={loading} size="small">刷新统计</Button>
+            <Button icon={<CompressOutlined />} onClick={() => setOptimizeOpen(true)} disabled={loading} size="small">整理存储</Button>
             <Button danger icon={<DeleteOutlined />} onClick={openCleanupModal} disabled={loading} size="small">文件清理</Button>
           </Space>
         }
@@ -127,6 +130,15 @@ const StoragePanel = ({ onCleaned }) => {
           </Card>
         </Col>
       </Row>
+
+      <StorageOptimizeModal
+        open={optimizeOpen}
+        onClose={() => setOptimizeOpen(false)}
+        onDone={() => {
+          fetchSystemStats();
+          onCleaned?.();
+        }}
+      />
 
       <FileCleanupModal
         open={cleanupOpen}

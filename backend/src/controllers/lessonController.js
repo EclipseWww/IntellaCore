@@ -1,5 +1,6 @@
 const portableMedia = require('../services/portableMedia');
 const gradingFiles = require('../services/lessonGradingFiles');
+const uploadStorage = require('../services/uploadStorage');
 const access = require('../services/teachingAccess');
 const { normalizeOfficeRuleScores } = require('../services/officeRuleScores');
 const Lesson = require('../models/Lesson');
@@ -237,6 +238,7 @@ exports.uploadPptGradingFile = async (req, res) => {
 
     activity.pptGradingSettings = activity.pptGradingSettings || {};
     await gradingFiles.dropMissingFiles(activity.pptGradingSettings);
+    const replacedPath = activity.pptGradingSettings[`${fileRole}File`]?.path;
     if (fileRole === 'original') {
       activity.pptGradingSettings.originalFile = fileInfo;
     } else {
@@ -251,6 +253,9 @@ exports.uploadPptGradingFile = async (req, res) => {
 
     lesson.markModified('activities');
     await lesson.save();
+    // 被替换的旧文件没有其他课时在用时删除
+    await uploadStorage.removeReplacedGradingFile(Lesson, replacedPath, relativePath)
+      .catch(error => logger.warn('删除旧的PPT批阅文件失败', { error: error.message }));
 
     res.json({
       success: true,
@@ -1911,6 +1916,7 @@ exports.uploadExcelGradingFile = async (req, res) => {
 
     activity.excelGradingSettings = activity.excelGradingSettings || {};
     await gradingFiles.dropMissingFiles(activity.excelGradingSettings);
+    const replacedPath = activity.excelGradingSettings[`${fileRole}File`]?.path;
     if (fileRole === 'original') {
       activity.excelGradingSettings.originalFile = fileInfo;
     } else {
@@ -1925,6 +1931,9 @@ exports.uploadExcelGradingFile = async (req, res) => {
 
     lesson.markModified('activities');
     await lesson.save();
+    // 被替换的旧文件没有其他课时在用时删除
+    await uploadStorage.removeReplacedGradingFile(Lesson, replacedPath, relativePath)
+      .catch(error => logger.warn('删除旧的Excel批阅文件失败', { error: error.message }));
 
     res.json({
       success: true,

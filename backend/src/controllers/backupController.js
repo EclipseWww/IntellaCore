@@ -7,6 +7,7 @@ const { ObjectId } = mongoose.Types;
 const { BACKUP_MODELS, BACKUP_INFO_FILE, buildBackupInfo } = require('../services/backupManifest');
 const { appendCollection, readCollection, countCollection } = require('../services/backupJson');
 const { previewExtractedDir, resolvePreviewFile, cleanupStalePreviews, UPLOAD_TEMP_DIR } = require('../services/backupPreview');
+const { addUploadsToArchive, restoreUploads } = require('../services/backupUploads');
 const logger = require('../utils/logger');
 
 // 临时目录用于存储备份文件
@@ -143,53 +144,9 @@ exports.exportBackup = async (req, res) => {
 
     logger.info('数据添加到归档完成');
 
-    // 添加上传的资源文件，根据用户选择有选择地添加
-    const uploadsDir = path.join(__dirname, '../../uploads');
-    if (fs.existsSync(uploadsDir)) {
-      logger.info(`处理上传目录: ${uploadsDir}`);
-
-      // 始终备份resources目录
-      const resourcesDir = path.join(uploadsDir, 'resources');
-      if (fs.existsSync(resourcesDir)) {
-        logger.info(`添加resources目录: ${resourcesDir}`);
-        archive.directory(resourcesDir, 'uploads/resources');
-      } else {
-        logger.info(`resources目录不存在: ${resourcesDir}`);
-      }
-
-      // 根据用户选择备份 assignments 目录
-      if (includeAssignments) {
-        const assignmentsDir = path.join(uploadsDir, 'assignments');
-        if (fs.existsSync(assignmentsDir)) {
-          logger.info(`添加assignments目录: ${assignmentsDir}`);
-          archive.directory(assignmentsDir, 'uploads/assignments');
-        } else {
-          logger.info(`assignments目录不存在: ${assignmentsDir}`);
-        }
-      } else {
-        logger.info('用户选择不备份assignments目录');
-      }
-
-      // 备份其他可能存在的目录（非resources、pdf_previews、assignments）
-      const entries = fs.readdirSync(uploadsDir, { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.isDirectory()) {
-          const dirName = entry.name;
-          if (dirName !== 'resources' && dirName !== 'pdf_previews' && dirName !== 'assignments' && dirName !== 'temp') {
-            const otherDir = path.join(uploadsDir, dirName);
-            logger.info(`添加其他目录: ${otherDir}`);
-            archive.directory(otherDir, `uploads/${dirName}`);
-          }
-        } else if (entry.isFile()) {
-          // 备份uploads目录下的文件
-          const filePath = path.join(uploadsDir, entry.name);
-          logger.info(`添加文件: ${filePath}`);
-          archive.file(filePath, { name: `uploads/${entry.name}` });
-        }
-      }
-    } else {
-      logger.info(`上传目录不存在: ${uploadsDir}`);
-    }
+    // 添加上传文件：学生作业文件和学生网页素材按选项决定，内容相同的文件只存一份
+    const uploadsResult = await addUploadsToArchive(archive, UPLOADS_DIR, { includeAssignments });
+    logger.info('上传文件已加入备份', uploadsResult);
 
     // 完成归档
     logger.info('完成归档...');
@@ -366,102 +323,9 @@ exports.importBackup = async (req, res) => {
       logger.error('导入数据时出错', { error: importError.message, stack: importError.stack });
     }
 
-    // 复制上传的资源文件
-    const backupUploadsDir = path.join(extractDir, 'uploads');
-    const targetUploadsDir = path.join(__dirname, '../../uploads');
-
-    if (fs.existsSync(backupUploadsDir)) {
-      // 确保目标目录存在
-      if (!fs.existsSync(targetUploadsDir)) {
-        fs.mkdirSync(targetUploadsDir, { recursive: true });
-        logger.info(`创建上传目录: ${targetUploadsDir}`);
-      }
-
-      // 递归复制函数
-      const copyDir = (src, dest) => {
-        const entries = fs.readdirSync(src, { withFileTypes: true });
-
-        entries.forEach(entry => {
-          const srcPath = path.join(src, entry.name);
-          const destPath = path.join(dest, entry.name);
-
-          if (entry.isDirectory()) {
-            if (!fs.existsSync(destPath)) {
-              fs.mkdirSync(destPath, { recursive: true });
-            }
-            copyDir(srcPath, destPath);
-          } else {
-            fs.copyFileSync(srcPath, destPath);
-          }
-        });
-      };
-
-      // 选择性地复制目录
-      const dirsToCopy = [];
-
-      // 始终复制resources目录
-      const resourcesSrcDir = path.join(backupUploadsDir, 'resources');
-      const resourcesDestDir = path.join(targetUploadsDir, 'resources');
-      if (fs.existsSync(resourcesSrcDir)) {
-        dirsToCopy.push({ src: resourcesSrcDir, dest: resourcesDestDir, name: 'resources' });
-      } else {
-        logger.info(`备份中不包含resources目录: ${resourcesSrcDir}`);
-      }
-
-      // 根据用户选择复制 assignments 目录
-      if (includeAssignments) {
-        const assignmentsSrcDir = path.join(backupUploadsDir, 'assignments');
-        const assignmentsDestDir = path.join(targetUploadsDir, 'assignments');
-        if (fs.existsSync(assignmentsSrcDir)) {
-          dirsToCopy.push({ src: assignmentsSrcDir, dest: assignmentsDestDir, name: 'assignments' });
-        } else {
-          logger.info(`备份中不包含assignments目录: ${assignmentsSrcDir}`);
-        }
-      } else {
-        logger.info('用户选择不导入assignments目录');
-      }
-
-      // 复制其他可能存在的目录（非resources、pdf_previews、assignments）
-      const entries = fs.readdirSync(backupUploadsDir, { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.isDirectory()) {
-          const dirName = entry.name;
-          if (dirName !== 'resources' && dirName !== 'pdf_previews' && dirName !== 'assignments') {
-            const otherSrcDir = path.join(backupUploadsDir, dirName);
-            const otherDestDir = path.join(targetUploadsDir, dirName);
-            dirsToCopy.push({ src: otherSrcDir, dest: otherDestDir, name: dirName });
-          }
-        } else if (entry.isFile()) {
-          // 复制uploads目录下的文件
-          const srcFilePath = path.join(backupUploadsDir, entry.name);
-          const destFilePath = path.join(targetUploadsDir, entry.name);
-          try {
-            fs.copyFileSync(srcFilePath, destFilePath);
-            logger.info(`复制文件: ${srcFilePath} -> ${destFilePath}`);
-          } catch (copyError) {
-            logger.error(`复制文件失败: ${entry.name}`, copyError);
-          }
-        }
-      }
-
-      // 执行目录复制
-      for (const { src, dest, name } of dirsToCopy) {
-        try {
-          if (!fs.existsSync(dest)) {
-            fs.mkdirSync(dest, { recursive: true });
-          }
-          logger.info(`复制目录: ${src} -> ${dest}`);
-          copyDir(src, dest);
-          logger.info(`${name}目录复制完成`);
-        } catch (copyError) {
-          logger.error(`复制${name}目录失败:`, copyError);
-        }
-      }
-
-      logger.info('文件复制完成');
-    } else {
-      logger.info(`备份中不包含上传目录: ${backupUploadsDir}`);
-    }
+    // 放回上传文件：学生作业文件和学生网页素材按选项决定，并还原备份时去重的文件
+    const uploadsResult = await restoreUploads(extractDir, UPLOADS_DIR, { includeAssignments }, logger);
+    logger.info('上传文件导入完成', uploadsResult);
 
     // 清理临时文件
     try {
@@ -706,53 +570,9 @@ exports.createBackup = async (req, res) => {
 
         logger.info('数据添加到归档完成');
 
-        // 添加上传的资源文件，根据用户选择有选择地添加
-        const uploadsDir = path.join(__dirname, '../../uploads');
-        if (fs.existsSync(uploadsDir)) {
-          logger.info(`处理上传目录: ${uploadsDir}`);
-
-          // 始终备份resources目录
-          const resourcesDir = path.join(uploadsDir, 'resources');
-          if (fs.existsSync(resourcesDir)) {
-            logger.info(`添加resources目录: ${resourcesDir}`);
-            archive.directory(resourcesDir, 'uploads/resources');
-          } else {
-            logger.info(`resources目录不存在: ${resourcesDir}`);
-          }
-
-          // 根据用户选择备份 assignments 目录
-          if (includeAssignments) {
-            const assignmentsDir = path.join(uploadsDir, 'assignments');
-            if (fs.existsSync(assignmentsDir)) {
-              logger.info(`添加assignments目录: ${assignmentsDir}`);
-              archive.directory(assignmentsDir, 'uploads/assignments');
-            } else {
-              logger.info(`assignments目录不存在: ${assignmentsDir}`);
-            }
-          } else {
-            logger.info('用户选择不备份assignments目录');
-          }
-
-          // 备份其他可能存在的目录（非resources、pdf_previews、assignments）
-          const entries = fs.readdirSync(uploadsDir, { withFileTypes: true });
-          for (const entry of entries) {
-            if (entry.isDirectory()) {
-              const dirName = entry.name;
-              if (dirName !== 'resources' && dirName !== 'pdf_previews' && dirName !== 'assignments' && dirName !== 'temp') {
-                const otherDir = path.join(uploadsDir, dirName);
-                logger.info(`添加其他目录: ${otherDir}`);
-                archive.directory(otherDir, `uploads/${dirName}`);
-              }
-            } else if (entry.isFile()) {
-              // 备份uploads目录下的文件
-              const filePath = path.join(uploadsDir, entry.name);
-              logger.info(`添加文件: ${filePath}`);
-              archive.file(filePath, { name: `uploads/${entry.name}` });
-            }
-          }
-        } else {
-          logger.info(`上传目录不存在: ${uploadsDir}`);
-        }
+        // 添加上传文件：学生作业文件和学生网页素材按选项决定，内容相同的文件只存一份
+        const uploadsResult = await addUploadsToArchive(archive, UPLOADS_DIR, { includeAssignments });
+        logger.info('上传文件已加入备份', uploadsResult);
 
         // 完成归档
         logger.info('完成归档...');

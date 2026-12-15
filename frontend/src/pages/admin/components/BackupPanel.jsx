@@ -154,7 +154,7 @@ const BackupPanel = ({ onImported }) => {
           包含作业文件
         </Checkbox>
         <div className="admin-muted" style={{ margin: '4px 0 16px 24px', fontSize: 12 }}>
-          数据库数据和资源文件始终包含在备份中；此选项同样作用于导入。
+          含学生提交的文件和网页素材；同样作用于导入。
         </div>
         <Space wrap>
           <Button type="primary" icon={<CloudDownloadOutlined />} onClick={handleCreateBackup} loading={backupLoading}>

@@ -25,7 +25,8 @@ const isAdminOnlyKey = key => typeof key === 'string' && key.startsWith('ai.');
 
 
 // A single, bounded traversal counts files and bytes, without following symlinks.
-async function scanDirectory(root) {
+// Hard-linked copies (merged by storage optimization) share one inode and are counted once.
+async function scanDirectory(root, seen = new Set()) {
   let size = 0, fileCount = 0;
   const pending = [root];
   while (pending.length) {
@@ -37,7 +38,14 @@ async function scanDirectory(root) {
       const location = path.join(directory, entry.name);
       if (entry.isDirectory()) pending.push(location);
       else if (entry.isFile()) {
-        try { size += (await stat(location)).size; fileCount++; }
+        try {
+          const info = await stat(location, { bigint: true });
+          fileCount++;
+          const key = info.ino ? `${info.dev}:${info.ino}` : null;
+          if (key && seen.has(key)) continue;
+          if (key) seen.add(key);
+          size += Number(info.size);
+        }
         catch (error) { if (error.code !== 'ENOENT') throw error; }
       }
     }
@@ -296,13 +304,14 @@ const settingController = {
         const folders = await readdir(uploadsPath);
         
         // 统计每个子文件夹的信息
+        const seen = new Set();
         for (const folder of folders) {
           const folderPath = path.join(uploadsPath, folder);
           const folderStat = await fs.promises.lstat(folderPath);
           
           // 只统计目录
           if (folderStat.isDirectory()) {
-            const { size, fileCount } = await scanDirectory(folderPath);
+            const { size, fileCount } = await scanDirectory(folderPath, seen);
             
             uploadsFolders[folder] = {
               name: folder,

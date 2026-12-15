@@ -508,5 +508,11 @@ router.get('/exam-keys', examsys.adminKeys);
 router.post('/exam-keys/room/:roomId', examsys.adminCreateKey);
 router.delete('/exam-keys/room/:roomId', examsys.adminDeleteKey);
 
+// 存储整理：合并内容相同的文件、删除没有课时再用的批阅文件；后台运行，进度用 /assignment/maintenance-tasks/:taskId 查询
+const maintenance = require('../services/maintenanceTasks');
+const storageController = require('../controllers/storageController');
+router.post('/storage/optimize-preview', maintenance.taskHandler('storage-preview', storageController.previewOptimize));
+router.post('/storage/optimize', maintenance.taskHandler('storage-optimize', storageController.optimize));
+
 module.exports = router;
 

@@ -342,6 +342,12 @@ const waitMaintenance = async (response) => {
   }
 };
 
+// 存储整理：合并内容相同的文件、删除没有课时再用的批阅文件（后台任务）
+export const storageAPI = {
+  previewOptimize: async () => waitMaintenance(await api.post('/admin/storage/optimize-preview')),
+  optimize: async () => waitMaintenance(await api.post('/admin/storage/optimize'))
+};
+
 // 获取系统统计信息
 export const getSystemStats = async () => {
   try {
