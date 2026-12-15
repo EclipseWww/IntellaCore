@@ -830,11 +830,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.2</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.3</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.20.3 (2026-12-15)</strong>
+                                    <ul>
+                                        <li>修复导入课时后操作题自动批阅不可用：课时导出时没有打包操作题（PPT / Excel）的原始文件与参考答案，导入后仍指向原课时的文件，导致参考答案无法下载、重新上传报错、评分提示文件不存在。现在导出会一并打包这些文件，导入后自动归到新课时下；旧课时包导入后会清空失效的文件记录，重新上传即可；已导入的课时直接重新上传参考答案（和原始文件）即可恢复，已同步的得分点保留。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.20.2 (2026-12-15)</strong>
                                     <ul>

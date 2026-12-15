@@ -1,4 +1,5 @@
 const portableMedia = require('../services/portableMedia');
+const gradingFiles = require('../services/lessonGradingFiles');
 const access = require('../services/teachingAccess');
 const { normalizeOfficeRuleScores } = require('../services/officeRuleScores');
 const Lesson = require('../models/Lesson');
@@ -235,6 +236,7 @@ exports.uploadPptGradingFile = async (req, res) => {
     };
 
     activity.pptGradingSettings = activity.pptGradingSettings || {};
+    await gradingFiles.dropMissingFiles(activity.pptGradingSettings);
     if (fileRole === 'original') {
       activity.pptGradingSettings.originalFile = fileInfo;
     } else {
@@ -314,6 +316,7 @@ exports.regeneratePptGradingRules = async (req, res) => {
       return res.status(404).json({ success: false, message: '活动不存在' });
     }
 
+    await gradingFiles.dropMissingFiles(activity.pptGradingSettings);
     if (!activity.pptGradingSettings?.referenceFile?.path) {
       return res.status(400).json({ success: false, message: '请先上传参考答案PPT' });
     }
@@ -361,7 +364,8 @@ exports.downloadPptGradingFile = async (req, res) => {
     }
 
     const absolutePath = resolveStoredPath(fileInfo.path);
-    await fs.access(absolutePath);
+    try { await fs.access(absolutePath); }
+    catch { return res.status(404).json({ success: false, message: '文件不存在，请重新上传' }); }
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(fileInfo.originalName || fileInfo.filename || 'ppt-grading.pptx')}`);
@@ -1006,6 +1010,7 @@ exports.exportLesson = async (req, res) => {
 
     const manifest = await portableMedia.collect(exportData, tempDir, mode !== 'content');
     await fs.writeFile(path.join(tempDir, 'media_manifest.json'), JSON.stringify({ ...manifest, mediaOnly: mode === 'media' }));
+    if (mode !== 'media') exportData.gradingFiles = await gradingFiles.collect(exportData.lesson, tempDir);
 
     for (const resourcePath of (mode === 'media' ? [] : resourcePaths)) {
       try {
@@ -1552,6 +1557,7 @@ exports.importLesson = async (req, res) => {
       }
 
       const newLesson = new Lesson(lessonInfo);
+      await gradingFiles.restore(newLesson, extractDir, lessonData.gradingFiles);
       await newLesson.save();
 
       // 创建新的资源目录路径
@@ -1904,6 +1910,7 @@ exports.uploadExcelGradingFile = async (req, res) => {
     };
 
     activity.excelGradingSettings = activity.excelGradingSettings || {};
+    await gradingFiles.dropMissingFiles(activity.excelGradingSettings);
     if (fileRole === 'original') {
       activity.excelGradingSettings.originalFile = fileInfo;
     } else {
@@ -1983,6 +1990,7 @@ exports.regenerateExcelGradingRules = async (req, res) => {
       return res.status(404).json({ success: false, message: '活动不存在' });
     }
 
+    await gradingFiles.dropMissingFiles(activity.excelGradingSettings);
     if (!activity.excelGradingSettings?.referenceFile?.path) {
       return res.status(400).json({ success: false, message: '请先上传参考答案Excel' });
     }
@@ -2030,7 +2038,8 @@ exports.downloadExcelGradingFile = async (req, res) => {
     }
 
     const absolutePath = resolveStoredPath(fileInfo.path);
-    await fs.access(absolutePath);
+    try { await fs.access(absolutePath); }
+    catch { return res.status(404).json({ success: false, message: '文件不存在，请重新上传' }); }
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(fileInfo.originalName || fileInfo.filename || 'excel-grading.xlsx')}`);

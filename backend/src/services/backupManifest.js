@@ -121,7 +121,7 @@ const EXCLUDED_MODELS = {
 };
 
 // 当前系统版本（写入备份包元信息；发版时与使用手册里的“当前版本”同步）
-const APP_VERSION = '1.20.2';
+const APP_VERSION = '1.20.3';
 const BACKUP_INFO_FILE = 'backup-info.json';
 
 // 备份包元信息（backup-info.json）。恢复只读取 BACKUP_MODELS 里的文件和 uploads/，会忽略此文件。
