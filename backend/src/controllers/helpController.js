@@ -421,12 +421,30 @@ exports.decline = async (req, res) => {
 };
 
 /**
- * 帮忙的同学离开座位去帮忙，自己电脑上的按钮可能被别人点：协助结束、换人都在求助者的电脑上点“已解决”“未解决”。
- * 以前的“完成协助”“转交他人”（旧版考试系统还有）不再处理
+ * 帮忙的同学点“完成协助”：只让自己可以接下一单，求助是否解决由求助者在自己电脑上点“已解决”“未解决”（2 分钟没确认按解决处理）。
+ * 帮忙时人不在座位上，这个按钮被别人点了也不影响结果：求助者还在被帮时可以晚点确认，没帮好点“未解决”
  */
-const helperActionGone = (req, res) => fail(res, 400, '请在求助同学的电脑上点“已解决”或“未解决”');
-exports.finish = helperActionGone;
-exports.abandon = helperActionGone;
+exports.finish = async (req, res) => {
+  try {
+    const uid = await ownRequest(req, res);
+    if (!uid) return;
+    const r = await HelpRequest.findOneAndUpdate(
+      { _id: req.params.id, status: 'helping', helper: uid, helperDoneAt: null },
+      { $set: { helperDoneAt: new Date() } },
+      { new: true }
+    ).lean();
+    if (!r) return fail(res, 409, '求助已结束');
+    await dispatch.advance(r.class, { force: true });
+    res.json({ success: true });
+  } catch (error) {
+    logger.error('帮好了操作失败', { error: error.message });
+    fail(res, 500, '操作失败');
+  }
+};
+
+
+/** “转交他人”不再处理（旧版考试系统还有这个按钮）：帮忙时人不在座位上，被别人点了会把正在帮的单丢掉；没帮好由求助者点“未解决”换人 */
+exports.abandon = (req, res) => fail(res, 400, '请让求助的同学点“未解决”');
 
 // ===== 教师 =====
 async function teacherClass(req, res, classId) {

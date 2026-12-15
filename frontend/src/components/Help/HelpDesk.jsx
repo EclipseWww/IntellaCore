@@ -179,13 +179,16 @@ export function HelpProvider({ children }) {
         <div className="help-card help-helping">
           <div className="help-card-head">
             <span className="help-card-title">协助中 · {seatName(helping.seat, helping.studentName)}</span>
-            <Tooltip title="对方点“已解决”，且举手后提交了这个活动，积分到账">
+            <Tooltip title="对方确认已解决（或你点“完成协助”后 2 分钟未回应），且举手后提交了这个活动，积分到账">
               <span className="help-points">+{helping.points} 积分</span>
             </Tooltip>
           </div>
           {helping.text && <div className="help-card-text">{helping.text}</div>}
-          {/* 帮忙时人不在座位上：这里不放按钮，免得被别人点；结束或换人由求助者在自己电脑上点 */}
-          <div className="help-card-hint">请对方指出卡在哪一步，讲清思路，由对方自己操作；帮完请对方点“已解决”</div>
+          <div className="help-card-hint">请对方指出卡在哪一步，讲清思路，由对方自己操作</div>
+          {/* 只有“完成协助”：只让自己可以接下一单，解决没有由求助者确认。帮忙时人不在座位上，被别人点了也不影响结果；不放“转交他人” */}
+          <div className="help-card-actions">
+            <Button size="small" type="primary" onClick={() => act(() => helpAPI.finish(helping._id), '已完成，等待对方确认')} loading={busy}>完成协助</Button>
+          </div>
         </div>
       )}
 

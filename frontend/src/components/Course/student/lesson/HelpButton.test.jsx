@@ -13,7 +13,8 @@ jest.mock('../../../../services/api', () => ({
     cancel: jest.fn(),
     resolve: jest.fn(),
     accept: jest.fn(),
-    decline: jest.fn()
+    decline: jest.fn(),
+    finish: jest.fn()
   }
 }));
 
@@ -143,12 +144,15 @@ test('已经举手时，换到不能举手的活动也能看到状态', async ()
   expect(document.querySelector('.floating-help')).not.toBeNull();
 });
 
-test('帮忙的同学电脑上不放按钮（离开座位时防止被别人点）；求助者在任何页面都能点“已解决”“未解决”', async () => {
+test('帮忙的同学只有“完成协助”（没有“转交他人”）；求助者在任何页面都能点“已解决”“未解决”', async () => {
   helpAPI.me.mockResolvedValue(state({ helping: { _id: 'R4', studentName: '张同学', seat: 'A2', activityTitle: '填充序列', text: '拖不出', points: 50 } }));
+  helpAPI.finish.mockResolvedValue({ success: true });
   await render();
   const card = document.querySelector('.help-helping');
   expect(card.textContent).toContain('协助中 · A2 张同学');
-  expect(card.querySelector('button')).toBeNull();
+  expect([...card.querySelectorAll('button')].map(b => b.textContent.replace(/\s/g, ''))).toEqual(['完成协助']);
+  await click(button('完成协助'));
+  expect(helpAPI.finish).toHaveBeenCalledWith('R4');
 
   await act(async () => root.unmount());
   root = createRoot(container);

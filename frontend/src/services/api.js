@@ -286,6 +286,7 @@ export const helpAPI = {
   cancel: async (id) => (await api.post(`/help/${id}/cancel`)).data,
   resolve: async (id, solved) => (await api.post(`/help/${id}/resolve`, { solved })).data,
   accept: async (id) => (await api.post(`/help/${id}/accept`)).data,
+  finish: async (id) => (await api.post(`/help/${id}/finish`)).data,
   decline: async (id) => (await api.post(`/help/${id}/decline`)).data,
   classList: async (classId) => (await api.get(`/help/class/${classId}`)).data,
   examBind: async (classId, data) => (await api.post(`/help/class/${classId}/exam-bind`, data)).data,
