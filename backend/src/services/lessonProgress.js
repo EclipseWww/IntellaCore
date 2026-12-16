@@ -96,12 +96,11 @@ const SUMMARIZERS = {
     if (r.status === 'graded') return { ...gradedEntry(score, r.submittedAt), detail };
     return { state: 'submitted', done: true, score, text: score != null ? `已提交: ${score}分` : '已提交', detail, at: r.submittedAt };
   },
-  // 考试系统练习：交卷的最好一次得分率
+  // 考试系统练习：每题取最好一次，按整张卷算得分率
   examsys(records) {
-    const best = records.reduce((a, b) => (b.score / (b.maxScore || 1) > a.score / (a.maxScore || 1) ? b : a));
-    const percent = best.maxScore > 0 ? Math.round((best.score / best.maxScore) * 100) : 0;
+    const best = require('./examResults').summaryOf(records);
     return {
-      state: 'submitted', done: true, score: percent, text: `${percent}%`,
+      state: 'submitted', done: true, score: best.percent, text: `${best.percent}%`,
       detail: [
         `${best.score}/${best.maxScore} 分`,
         records.some(r => !r.manual) ? `交卷 ${records.filter(r => !r.manual).length} 次` : '',
@@ -136,7 +135,7 @@ function queries() {
     flowchart: { model: require('../models/FlowchartSubmission'), student: 'userId', lesson: 'lessonId', activity: 'activityId', select: 'status grade.score submittedAt updatedAt', extra: {} },
     spreadsheet: { model: require('../models/SpreadsheetSubmission'), student: 'userId', lesson: 'lessonId', activity: 'activityId', select: 'status grade.score submittedAt updatedAt', extra: {} },
     fillblank: { model: require('../models/FillBlankSubmission'), student: 'studentId', lesson: 'lessonId', activity: 'activityId', select: 'status autoScore grade.bonusScore correctCount blanksWithAnswers submittedAt updatedAt', extra: {} },
-    examsys: { model: require('../models/ExamResult'), student: 'student', lesson: 'lesson', activity: 'activityId', select: 'score maxScore submittedAt manual', extra: {} },
+    examsys: { model: require('../models/ExamResult'), student: 'student', lesson: 'lesson', activity: 'activityId', select: 'score maxScore parts submittedAt manual', extra: {} },
     python: { model: require('../models/PythonSubmission'), student: 'studentId', lesson: 'lessonId', activity: 'activityId', select: 'status score gradedBy submittedAt updatedAt', extra: {} }
   };
 }

@@ -49,6 +49,19 @@ test('summaryOf picks the best total', () => {
   assert.equal(summaryOf([]), null);
 });
 
+test('summaryOf: partial manual entry counts the whole paper, items combine their best attempts', () => {
+  const q = (key, score) => ({ kind: 'operation', key, score, maxScore: 50 });
+  const partial = summaryOf([{ score: 43, maxScore: 100, parts: [q('q1', 43)], manual: true, submittedAt: new Date('2026-12-15') }]);
+  assert.equal(partial.percent, 43);
+  assert.equal(partial.maxScore, 100);
+  const mixed = summaryOf([
+    { score: 60, maxScore: 100, parts: [q('q1', 20), q('q2', 40)], submittedAt: new Date('2026-12-01') },
+    { score: 43, maxScore: 100, parts: [q('q1', 43)], manual: true, submittedAt: new Date('2026-12-02') }
+  ]);
+  assert.equal(mixed.score, 83);
+  assert.equal(mixed.percent, 83);
+});
+
 test('templateOf lists the latest submitted paper items, ignoring manual entries when possible', () => {
   const { templateOf } = require('./examResults');
   const older = { submittedAt: '2026-12-01', score: 0, maxScore: 0, parts: [op('q1', 30)] };

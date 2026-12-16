@@ -1147,11 +1147,8 @@ async function manualContext(req, res) {
   return { lesson, activity, activityId: str(activity._id), student, classId, paperKey: activity.examsysSettings?.paperKey || '', paperTitle: activity.examsysSettings?.paperTitle || '' };
 }
 
-/** 补登表单：试卷的计分项、已计入的最好得分率、已有的补登、考试系统里的交卷记录（可一键带入） */
-async function manualForm(ctx) {
-  const Achievement = require('../models/Achievement');
-  const own = await ExamResult.find({ student: ctx.student._id, lesson: ctx.lesson._id, activityId: ctx.activityId })
-    .select('score maxScore parts manual enteredBy submittedAt updatedAt').lean();
+/** 试卷的计分项：试卷最近的分项 + 这个学生已有成绩里多出来的项 */
+async function paperItems(ctx, own) {
   const samples = ctx.paperKey
     ? await ExamResult.find({ paperKey: ctx.paperKey, manual: { $ne: true } }).sort({ submittedAt: -1 }).limit(20).select('score maxScore parts submittedAt').lean()
     : [];
@@ -1161,8 +1158,6 @@ async function manualForm(ctx) {
     : [];
   const auto = own.filter(r => !r.manual);
   const manual = own.find(r => r.manual) || null;
-
-  // 计分项：试卷最近的分项 + 这个学生已有成绩里多出来的项
   const items = [];
   const seen = new Set();
   const add = p => {
@@ -1176,6 +1171,19 @@ async function manualForm(ctx) {
     (r.parts && r.parts.length ? r.parts : [{ kind: 'operation', key: '', score: r.score, maxScore: r.maxScore }])
       .filter(p => examResults.PART_LABELS[p.kind] && p.maxScore > 0).forEach(add);
   }
+
+  return items;
+}
+
+/** 补登表单：试卷的计分项、已计入的最好得分率、已有的补登、考试系统里的交卷记录（可一键带入） */
+async function manualForm(ctx) {
+  const Achievement = require('../models/Achievement');
+  const own = await ExamResult.find({ student: ctx.student._id, lesson: ctx.lesson._id, activityId: ctx.activityId })
+    .select('score maxScore parts manual enteredBy submittedAt updatedAt').lean();
+  const practices = ctx.paperKey ? await ExamPractice.find({ paperKey: ctx.paperKey }).select('_id').lean() : [];
+  const auto = own.filter(r => !r.manual);
+  const manual = own.find(r => r.manual) || null;
+  const items = await paperItems(ctx, own);
 
   const autoBest = examResults.bestPercents(auto);
   const mine = practices.length
@@ -1218,10 +1226,13 @@ exports.saveManualEntry = async (req, res) => {
     if (!parts.length) return fail(res, 400, '请至少填写一项成绩');
     if (new Set(parts.map(examResults.itemIdOf)).size !== parts.length) return fail(res, 400, '计分项重复');
     const sum = k => Math.round(parts.reduce((a, p) => a + p[k], 0) * 100) / 100;
+    // 满分记整张卷的（没填的题算 0 分），得分率才不会只按填了的题算
+    const own = await ExamResult.find({ student: ctx.student._id, lesson: ctx.lesson._id, activityId: ctx.activityId }).select('score maxScore parts manual submittedAt').lean();
+    const paperMax = Math.round((await paperItems(ctx, own)).reduce((a, it) => a + it.maxScore, 0) * 100) / 100;
     await ExamResult.findOneAndUpdate(
       { student: ctx.student._id, lesson: ctx.lesson._id, activityId: ctx.activityId, manual: true },
       {
-        $set: { class: ctx.classId, paperKey: ctx.paperKey, paperTitle: ctx.paperTitle, score: sum('score'), maxScore: sum('maxScore'), parts, enteredBy: req.user._id || req.user.id },
+        $set: { class: ctx.classId, paperKey: ctx.paperKey, paperTitle: ctx.paperTitle, score: sum('score'), maxScore: Math.max(sum('maxScore'), paperMax), parts, enteredBy: req.user._id || req.user.id },
         $setOnInsert: { submittedAt: new Date(), practice: null }
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }

@@ -72,16 +72,33 @@ function dailyMaps(results) {
 
 const sumMap = map => Object.values(map).reduce((a, b) => a + b, 0);
 
-/** 课时活动用的汇总：最好一次的总分率 */
+/**
+ * 课时活动用的汇总：每个计分项取最好一次，合起来算整张卷的得分率
+ * 补登只填了部分题时，记录的满分仍是整张卷（没填的题算 0 分）
+ */
 function summaryOf(results) {
   if (!results.length) return null;
-  const best = results.reduce((a, b) => (b.score / (b.maxScore || 1) > a.score / (a.maxScore || 1) ? b : a));
+  const items = {};
+  let paperMax = 0;
+  for (const r of results) {
+    const parts = r.parts && r.parts.length ? r.parts : [{ kind: 'operation', score: r.score, maxScore: r.maxScore }];
+    if (r.parts && r.parts.length) paperMax = Math.max(paperMax, r.maxScore || 0);
+    for (const p of parts) {
+      if (!(p.maxScore > 0) || !PART_LABELS[p.kind]) continue;
+      const id = itemIdOf(p);
+      const score = Math.max(0, Math.min(p.score, p.maxScore));
+      if (!items[id] || score / p.maxScore > items[id].score / items[id].maxScore) items[id] = { score, maxScore: p.maxScore };
+    }
+  }
+  const list = Object.values(items);
+  const score = Math.round(list.reduce((a, it) => a + it.score, 0) * 100) / 100;
+  const maxScore = Math.max(paperMax, Math.round(list.reduce((a, it) => a + it.maxScore, 0) * 100) / 100);
+  const latest = results.reduce((a, b) => (new Date(b.submittedAt) > new Date(a.submittedAt) ? b : a));
   return {
-    score: best.score,
-    maxScore: best.maxScore,
-    percent: best.maxScore > 0 ? Math.round((best.score / best.maxScore) * 100) : 0,
-    parts: best.parts || [],
-    submittedAt: best.submittedAt,
+    score,
+    maxScore,
+    percent: maxScore > 0 ? Math.round((score / maxScore) * 100) : 0,
+    submittedAt: latest.submittedAt,
     count: results.length
   };
 }
