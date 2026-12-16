@@ -428,7 +428,7 @@
 
 .lesson-resource-card:hover,
 .lesson-resource-card:focus-visible {
-  border-color: #91caff;
+  border-color: var(--c-primary-border, #91caff);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   outline: none;
 }

@@ -1,13 +1,13 @@
-/* Markdown 里的视频链接显示成“播放”按钮，不和普通超链接混在一起 */
+/* Markdown 里的视频链接显示成“播放”按钮，不和普通超链接混在一起；颜色跟着配色（原色时为蓝色） */
 .md-video-link {
-  --md-video-accent: #1677ff;
-  --md-video-accent-2: #4096ff;
+  --md-video-accent: var(--c-primary, #1677ff);
+  --md-video-accent-2: var(--c-primary-hover, #4096ff);
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin: 0 2px 0 4px;
   padding: 2px 12px 2px 3px;
-  border: 1px solid #d9e4f5;
+  border: 1px solid var(--c-primary-border, #d9e4f5);
   border-radius: 999px;
   background: #fff;
   color: #1f2d3d !important;
@@ -41,9 +41,8 @@
 }
 
 [data-skin="liquid-glass"] .md-video-link {
-  --md-video-accent: var(--lg-accent);
-  --md-video-accent-2: var(--lg-accent-2);
-  border-color: var(--lg-card-border, #d5e3dc);
-  color: var(--lg-ink) !important;
+  border-color: var(--c-card-border);
+  color: var(--c-ink) !important;
 }
-[data-skin="liquid-glass"] .md-video-link-icon { background: var(--lg-accent); }
+/* 玻璃皮肤：图标从辅助色渐变到主色，与学生顶栏的图标一致 */
+[data-skin="liquid-glass"] .md-video-link-icon { background: linear-gradient(135deg, var(--c-secondary), var(--c-primary)); }

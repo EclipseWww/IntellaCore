@@ -19,7 +19,7 @@ const styles = {
   },
   card: { border: '1px solid #e8e8e8', borderRadius: 8, padding: '12px 16px', background: '#fff' },
   cardHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8 },
-  groupName: { fontSize: 28, fontWeight: 700, color: '#1677ff', lineHeight: 1.2 },
+  groupName: { fontSize: 28, fontWeight: 700, color: 'var(--c-primary, #1677ff)', lineHeight: 1.2 },
   groupCount: { fontSize: 16, color: '#8c8c8c' },
   member: { fontSize: 20, lineHeight: 1.6, color: '#1f1f1f', wordBreak: 'break-all' },
   hint: { fontSize: 20, color: '#8c8c8c', textAlign: 'center', padding: '40px 0' }

@@ -73,7 +73,7 @@ const formatTime = (time) => {
 /** 读取当前皮肤主色，图表 SVG 属性里不能直接用 CSS 变量 */
 const readAccent = () => {
   try {
-    const v = window.getComputedStyle(document.documentElement).getPropertyValue('--lg-accent').trim();
+    const v = window.getComputedStyle(document.documentElement).getPropertyValue('--c-primary').trim();
     return v || '#1677ff';
   } catch (e) {
     return '#1677ff';

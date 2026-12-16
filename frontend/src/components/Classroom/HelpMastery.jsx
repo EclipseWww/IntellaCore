@@ -100,7 +100,7 @@ const HelpMastery = () => {
                     <Text ellipsis style={{ maxWidth: '75%' }}>{p.point}</Text>
                     <Text type="secondary">{p.passed}/{p.tried}</Text>
                   </div>
-                  <Progress percent={p.rate} size="small" strokeColor={p.rate < 60 ? '#fa8c16' : '#1677ff'} />
+                  <Progress percent={p.rate} size="small" strokeColor={p.rate < 60 ? '#fa8c16' : undefined} />
                 </div>
               ))}
             </Card>

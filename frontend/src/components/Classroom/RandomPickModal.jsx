@@ -27,7 +27,7 @@ const styles = {
   },
   name: { fontSize: 64, fontWeight: 700, lineHeight: 1.2, color: '#1f1f1f', wordBreak: 'break-all' },
   rolling: { color: '#8c8c8c' },
-  seat: { fontSize: 32, color: '#1677ff', marginTop: 8 },
+  seat: { fontSize: 32, color: 'var(--c-primary, #1677ff)', marginTop: 8 },
   hint: { fontSize: 20, color: '#8c8c8c' },
   footer: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   count: { color: '#595959' },

@@ -68,7 +68,7 @@
   padding: 4px 8px;
   border-radius: 4px;
   background: #f0f5ff;
-  color: #1d39c4;
+  color: var(--c-primary-active, #1d39c4);
   font-size: 12px;
 }
 
@@ -159,7 +159,7 @@
 }
 
 .help-card.help-helping {
-  border-color: #91caff;
+  border-color: var(--c-primary-border, #91caff);
 }
 
 .help-card-head {

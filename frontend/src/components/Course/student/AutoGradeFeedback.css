@@ -3,7 +3,7 @@
 .student-grade-feedback__overview { min-width: 0; }
 .student-grade-feedback__eyebrow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; color: #64748b; font-size: 13px; }
 .student-grade-feedback__number { display: flex; gap: 10px; align-items: baseline; margin-top: 8px; }
-.student-grade-feedback__number strong { font-size: 40px; font-weight: 700; line-height: 1.25; color: #184d87; font-variant-numeric: tabular-nums; }
+.student-grade-feedback__number strong { font-size: 40px; font-weight: 700; line-height: 1.25; color: var(--c-primary-text, #184d87); font-variant-numeric: tabular-nums; }
 .student-grade-feedback__number > span { color: #64748b; font-size: 14px; }
 .student-grade-feedback__overview p { margin: 8px 0 0; font-size: 13px; color: #64748b; }
 .student-grade-feedback__completion { flex: 0 1 240px; min-width: 180px; }

@@ -77,7 +77,7 @@ const StudentHeader = () => {
     <Header
       className="header student-header"
       style={{
-        background: 'linear-gradient(135deg, #0052D4 0%, #4364F7 50%, #6FB1FC 100%)', // Deep blue to bright blue gradient
+        background: 'linear-gradient(135deg, var(--c-primary-active, #0052D4) 0%, var(--c-primary, #4364F7) 50%, var(--c-primary-light, #6FB1FC) 100%)', // 蓝色渐变，选了配色时跟着配色
         padding: '0 32px',
         display: 'flex',
         justifyContent: 'space-between',
@@ -166,7 +166,7 @@ const StudentHeader = () => {
               icon={<UserOutlined />}
               style={{
                 backgroundColor: '#ffffff',
-                color: '#4364F7',
+                color: 'var(--c-primary, #4364F7)',
                 marginRight: 10,
                 border: '2px solid rgba(255,255,255,0.8)',
                 boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
@@ -229,7 +229,7 @@ const StudentHeader = () => {
               transition: 'all 0.3s',
               letterSpacing: '4px'
             }}
-            onFocus={(e) => e.target.style.borderColor = '#4364F7'}
+            onFocus={(e) => e.target.style.borderColor = 'var(--c-primary, #4364F7)'}
             onBlur={(e) => e.target.style.borderColor = '#e6e6e6'}
             autoFocus
           />

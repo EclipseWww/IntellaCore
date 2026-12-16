@@ -179,8 +179,8 @@
 .quick-tag-btn {
     padding: 2px 6px;
     background: #f5f7ff;
-    color: #4058c8;
-    border: 1px solid #dfe4fb;
+    color: var(--c-primary, #4058c8);
+    border: 1px solid var(--c-primary-border, #dfe4fb);
     border-radius: 3px;
     font-size: 11px;
     cursor: pointer;
@@ -418,7 +418,7 @@
 }
 
 .template-item:hover {
-    background: #e8f4ff;
+    background: var(--c-primary-bg, #e8f4ff);
     border-color: var(--c-primary, #667eea);
     transform: translateY(-2px);
 }
@@ -795,8 +795,8 @@
 
 .history-btn:hover:not(:disabled) {
     background: #f5f7ff;
-    border-color: #dfe4fb;
-    color: #4058c8;
+    border-color: var(--c-primary-border, #dfe4fb);
+    color: var(--c-primary, #4058c8);
 }
 
 .history-btn:disabled {

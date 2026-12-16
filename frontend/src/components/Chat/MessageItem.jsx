@@ -66,7 +66,7 @@ style.textContent = `
     border-radius: 4px;
     background: #f0f5ff;
     color: var(--c-primary, #1890ff);
-    border: 1px solid #d6e4ff;
+    border: 1px solid var(--c-primary-border, #d6e4ff);
   }
   .course-badge {
     background: var(--c-primary, #1890ff);

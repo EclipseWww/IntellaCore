@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTool
 import { helpAPI } from '../../services/api';
 import { compareClasses, formatClassName } from '../../utils/className';
 import { HelpRecordsDrawer } from './HelpTimeline';
+import { skinColor, useSkinState } from '../../theme/skin';
 
 const { Text } = Typography;
 
@@ -14,7 +15,6 @@ export const RANGES = [
   { label: '本学期', value: 120 }
 ];
 
-const BAR = '#1677ff';
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null);
 const secText = s => {
   if (s == null) return '-';
@@ -32,6 +32,7 @@ function Tile({ title, value, suffix, tip }) {
 }
 
 function ChartCard({ title, data, x, y, height = 220 }) {
+  const bar = skinColor(useSkinState(), '--c-primary', '#1677ff'); // 柱子用配色的主色（SVG 属性里不能用 CSS 变量）
   return (
     <Card size="small" title={title}>
       {data.length ? (
@@ -41,7 +42,7 @@ function ChartCard({ title, data, x, y, height = 220 }) {
             <XAxis dataKey={x} tickLine={false} axisLine={{ stroke: '#d9d9d9' }} tick={{ fontSize: 12, fill: '#595959' }} />
             <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: '#8c8c8c' }} />
             <ChartTooltip cursor={{ fill: 'rgba(0,0,0,0.04)' }} formatter={value => [value, y.label]} />
-            <Bar dataKey={y.key} fill={BAR} radius={[4, 4, 0, 0]} maxBarSize={36} />
+            <Bar dataKey={y.key} fill={bar} radius={[4, 4, 0, 0]} maxBarSize={36} />
           </BarChart>
         </ResponsiveContainer>
       ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />}

@@ -383,7 +383,7 @@ export function TagTidyModal({ open, onClose, classId, onSaved }) {
                     maxLength={20}
                     value={names[g.key] ?? ''}
                     onChange={e => setNames(prev => ({ ...prev, [g.key]: e.target.value }))}
-                    style={{ flex: 1, ...(edited ? { borderColor: '#1677ff' } : {}) }}
+                    style={{ flex: 1, ...(edited ? { borderColor: 'var(--c-primary, #1677ff)' } : {}) }}
                   />
                 </div>
               </React.Fragment>
@@ -473,7 +473,7 @@ function ExamLinksTab({ classId, examSession, students, onSaved }) {
                 <span style={{ flex: 1 }} />
                 {l.score != null && (
                   <Tooltip title={l.submitted ? '交卷的最好成绩' : '评分不计分，交卷后计分'}>
-                    <Text style={{ fontSize: 12, color: l.submitted ? '#1677ff' : '#d46b08', fontWeight: 500 }}>
+                    <Text style={{ fontSize: 12, color: l.submitted ? 'var(--c-primary, #1677ff)' : '#d46b08', fontWeight: 500 }}>
                       {l.submitted ? '已交卷' : '已评分，未交卷'} {l.score}{l.maxScore ? `/${l.maxScore}` : '分'}
                     </Text>
                   </Tooltip>

@@ -419,7 +419,7 @@ const CrowdfundingDetailView = ({ crowdfundingId, onBack }) => {
                         <div style={{ flex: 1 }}>
                           <div style={{ fontWeight: 'bold', fontSize: '16px' }}>{item.name}</div>
                           <div style={{ display: 'flex', alignItems: 'center', marginTop: '4px' }}>
-                            <Tag color="#108ee9">总贡献: {formatPoints(item.totalPoints)} 积分</Tag>
+                            <Tag color="var(--c-primary, #108ee9)">总贡献: {formatPoints(item.totalPoints)} 积分</Tag>
                             <Tag color="#87d068">参与 {item.contributionCount} 次</Tag>
                           </div>
                         </div>

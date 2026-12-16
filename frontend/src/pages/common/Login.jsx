@@ -889,9 +889,9 @@ const Login = () => {
                   fontSize: '16px',
                   fontWeight: '600',
                   borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #4158D0 0%, #C850C0 100%)',
+                  background: 'linear-gradient(135deg, var(--c-primary, #4158D0) 0%, var(--c-secondary, #C850C0) 100%)',
                   border: 'none',
-                  boxShadow: '0 4px 14px rgba(65, 88, 208, 0.25)'
+                  boxShadow: '0 4px 14px rgba(var(--c-primary-rgb, 65, 88, 208), 0.25)'
                 }}
               >
                 登录
@@ -1015,8 +1015,8 @@ const Login = () => {
 
           {requestPending && (
             <div className="login-request-pending" style={{
-              background: '#eff6ff',
-              border: '1px solid #93c5fd',
+              background: 'var(--c-primary-bg, #eff6ff)',
+              border: '1px solid var(--c-primary-border, #93c5fd)',
               borderRadius: '10px',
               padding: '16px',
               marginBottom: '16px',
@@ -1025,8 +1025,8 @@ const Login = () => {
               justifyContent: 'center',
               gap: '12px'
             }}>
-              <LoadingOutlined style={{ fontSize: 20, color: '#3b82f6' }} spin />
-              <span style={{ color: '#1e40af', fontSize: '14px' }}>
+              <LoadingOutlined style={{ fontSize: 20, color: 'var(--c-primary, #3b82f6)' }} spin />
+              <span style={{ color: 'var(--c-primary-text, #1e40af)', fontSize: '14px' }}>
                 等待教师审批中...
               </span>
             </div>
@@ -1047,7 +1047,7 @@ const Login = () => {
                 fontWeight: '600',
                 background: (requestPending || cooldownSeconds > 0)
                   ? '#d9d9d9'
-                  : 'linear-gradient(135deg, #4158D0 0%, #C850C0 100%)',
+                  : 'linear-gradient(135deg, var(--c-primary, #4158D0) 0%, var(--c-secondary, #C850C0) 100%)',
                 border: 'none'
               }}
             >
@@ -1137,17 +1137,17 @@ const Login = () => {
         .ant-input-affix-wrapper:hover,
         .ant-input-affix-wrapper:focus,
         .ant-input-affix-wrapper-focused {
-          border-color: #4158D0 !important;
-          box-shadow: 0 0 0 2px rgba(65, 88, 208, 0.1) !important;
+          border-color: var(--c-primary, #4158D0) !important;
+          box-shadow: 0 0 0 2px rgba(var(--c-primary-rgb, 65, 88, 208), 0.1) !important;
         }
         .ant-select:hover .ant-select-selector,
         .ant-select-focused .ant-select-selector {
-          border-color: #4158D0 !important;
-          box-shadow: 0 0 0 2px rgba(65, 88, 208, 0.1) !important;
+          border-color: var(--c-primary, #4158D0) !important;
+          box-shadow: 0 0 0 2px rgba(var(--c-primary-rgb, 65, 88, 208), 0.1) !important;
         }
         .ant-btn-default:hover {
-          border-color: #4158D0 !important;
-          color: #4158D0 !important;
+          border-color: var(--c-primary, #4158D0) !important;
+          color: var(--c-primary, #4158D0) !important;
         }
         .ant-form-item-label > label {
           height: auto !important;

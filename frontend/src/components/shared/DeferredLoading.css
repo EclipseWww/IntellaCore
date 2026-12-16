@@ -3,7 +3,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: radial-gradient(ellipse at 30% 20%, #e9edff 0, transparent 55%), #f5f7fb;
+  background: radial-gradient(ellipse at 30% 20%, var(--c-primary-bg, #e9edff) 0, transparent 55%), #f5f7fb;
 }
 
 .page-loading-card {
@@ -23,7 +23,7 @@
   height: 72px;
   margin: 0 auto 24px;
   border-radius: 22px;
-  background: #eef2ff;
+  background: var(--c-primary-bg, #eef2ff);
 }
 
 .page-loading-title { color: #253554; font-size: 18px; font-weight: 600; }

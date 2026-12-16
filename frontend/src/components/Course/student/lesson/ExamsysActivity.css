@@ -93,7 +93,7 @@
 }
 
 .examsys-count.is-manual {
-  color: #1677ff;
+  color: var(--c-primary, #1677ff);
 }
 
 .examsys-count.is-warning {

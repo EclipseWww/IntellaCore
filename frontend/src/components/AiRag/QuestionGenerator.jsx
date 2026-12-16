@@ -636,7 +636,7 @@ const QuestionGenerator = () => {
                   background: 'var(--c-primary-bg-2, #f0f7ff)',
                   padding: '8px 12px',
                   borderRadius: '6px',
-                  border: '1px solid #e6f0ff'
+                  border: '1px solid var(--c-primary-bg, #e6f0ff)'
                 }}>
                   {question.knowledgePoints.map((point, i) => (
                     <Tag
