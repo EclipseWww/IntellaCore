@@ -19,7 +19,7 @@
 | 极简 | 无（页面原色） | 原来的白色外观 | 无 |
 | Material | M3 基准紫 | 带主色色调的表面、28px 大圆角内容区、胶囊按钮和胶囊导航指示 | `theme/skins/material.css` |
 | Fluent | Windows 蓝 | 浅灰云母底、导航放在底上、内容是左上角圆角的白色层、选中项左侧主色竖条，不用毛玻璃 | `theme/skins/fluent.css` |
-| 像素 | 草绿 + 泥土棕 | 原创方块风格：棋盘格背景、顶栏下沿辅助色边、全部直角、3px 描边、硬投影、按钮按下下沉 | `theme/skins/pixel.css` |
+| 像素 | 草绿 + 泥土棕（固定，不能换配色） | 原创方块风格：棋盘格背景、顶栏下沿辅助色边、全部直角、3px 描边、硬投影、按钮按下下沉 | `theme/skins/pixel.css` |
 
 像素外观不使用任何具体游戏的名字、贴图、字体或标志。
 
@@ -92,6 +92,7 @@
      features: { floatingLayout: false, glassHeader: false, pageFrame: true },
      defaultPalette: { primary: '#8a5a2b', secondary: '#b98b4e' }, // 自带配色，用户选“默认”时用；null 表示页面原色
      antd: palette => ({ token: { borderRadius: 2 }, components: { Button: { primaryShadow: 'none' } } }), // 可选
+     fixedPalette: false,         // 可选：true 时只用自带配色，选择框不显示配色（像素外观就是这样）
      tintNeutrals: true,         // 中性色带主色色相
      vars: palette => ({ '--paper-bg': '...' }), // 外观专用变量，可选
    };

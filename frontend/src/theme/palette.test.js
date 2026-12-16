@@ -63,6 +63,10 @@ test('one saved palette works for every skin; default and unknown values use the
   expect(swatchColors('default', glass).primary).toBe('#2f7a62');
   expect(swatchColors('default', minimal).primary).toBe('#1677ff');
   expect(PALETTES[0].value).toBe('default');
+  // 像素外观固定用自带配色，不管保存的是什么
+  const pixel = findSkin('pixel');
+  expect(resolvePalette(pixel, 'rose')).toMatchObject({ value: 'default' });
+  expect(resolvePalette(pixel, '#123456').palette.primary).toBe(resolvePalette(pixel, 'default').palette.primary);
 });
 
 test('antd tokens follow the palette', () => {

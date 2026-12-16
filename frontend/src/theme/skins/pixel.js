@@ -8,6 +8,8 @@ const pixel = {
   label: '像素',
   features: { floatingLayout: false, glassHeader: false, pageFrame: false },
   defaultPalette: { primary: '#4a8a2c', secondary: '#8a5a32' },
+  // 草绿 + 泥土棕是这个外观的一部分，不能换配色（选择框里不显示配色）
+  fixedPalette: true,
   tintNeutrals: true,
   antd: palette => ({
     token: {

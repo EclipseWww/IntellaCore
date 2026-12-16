@@ -89,9 +89,11 @@ export const buildPalette = ({ primary, secondary }) => {
 
 /**
  * 把保存的配色值（预设名或 #rrggbb）在某个外观下解析成配色；不认识的值按“默认”。
+ * 外观设置了 fixedPalette 时总是用它自带的配色（保存的配色不变，换回别的外观时照常使用）。
  * 返回 { value, palette }，palette 为 null 表示原色（外观没有自带配色）。
  */
 export const resolvePalette = (skin, saved) => {
+  if (skin.fixedPalette) return { value: DEFAULT_PALETTE, palette: buildPalette(skin.defaultPalette) };
   if (isHex(saved)) return { value: saved.toLowerCase(), palette: buildPalette({ primary: saved }) };
   const preset = findPalette(saved);
   if (preset?.primary) return { value: preset.value, palette: buildPalette(preset) };

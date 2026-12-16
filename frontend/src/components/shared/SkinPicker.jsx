@@ -19,6 +19,7 @@ const errorText = e => e?.response?.data?.message || '保存失败，请稍后�
  * 外观免费，选完立即保存；配色可选预设或自定义主色（拖动时实时预览）。
  * 学生换到没买过的配色要花积分：先预览，点“确认”才扣积分并保存，取消或关掉弹出框恢复原来的配色；
  * 默认配色和买过的配色免费，点了直接保存。教师、管理员都免费。
+ * 外观设置了 fixedPalette（如像素）时不显示配色。
  * variant：teacher 教师顶栏（极简皮肤下的文字按钮，液态玻璃下的圆形按钮）；student 学生顶栏的圆形按钮。
  */
 const SkinPicker = ({ variant = 'teacher', glass = false }) => {
@@ -116,6 +117,7 @@ const SkinPicker = ({ variant = 'teacher', glass = false }) => {
           </button>
         );
       })}
+      {!def.fixedPalette && <>
       <div className="skin-picker-caption">配色</div>
       <div className="skin-palettes" role="radiogroup" aria-label="配色">
         {PALETTES.filter(p => !sameAsDefault(p, def)).map(p => swatch(p.value, p.label, swatchColors(p.value, def)))}
@@ -145,6 +147,7 @@ const SkinPicker = ({ variant = 'teacher', glass = false }) => {
           <Button size="small" type="primary" onClick={confirm} loading={saving}>{`${price} 积分`}</Button>
         </div>
       )}
+      </>}
     </div>
   );
 
