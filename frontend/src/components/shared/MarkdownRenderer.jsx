@@ -61,7 +61,7 @@ const CodeBlock = ({ language, value, hideCopyButton }) => {
   };
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div className="md-code-block" style={{ position: 'relative' }}>
       {!hideCopyButton && (
         <div 
           style={{ 
@@ -261,43 +261,9 @@ const MarkdownRenderer = ({ content, hideCopyButton = false, onVideoLinkClick, c
         );
       },
       // 标题
-      h1: ({node, ...props}) => (
-        <h1 
-          style={{
-            fontSize: '1.8em', 
-            marginBottom: '16px',
-            borderBottom: '1px solid #eaecef',
-            paddingBottom: '12px',
-            color: '#273849',
-            fontWeight: '600'
-          }} 
-          {...props} 
-        />
-      ),
-      h2: ({node, ...props}) => (
-        <h2 
-          style={{
-            fontSize: '1.5em', 
-            marginBottom: '14px',
-            borderBottom: '1px solid #eaecef',
-            paddingBottom: '8px',
-            color: '#273849',
-            fontWeight: '600'
-          }} 
-          {...props} 
-        />
-      ),
-      h3: ({node, ...props}) => (
-        <h3 
-          style={{
-            fontSize: '1.3em', 
-            marginBottom: '10px',
-            color: '#273849',
-            fontWeight: '600'
-          }} 
-          {...props} 
-        />
-      ),
+      h1: ({node, ...props}) => <h1 className="md-h1" {...props} />,
+      h2: ({node, ...props}) => <h2 className="md-h2" {...props} />,
+      h3: ({node, ...props}) => <h3 className="md-h3" {...props} />,
       // 列表
       ul: ({node, ...props}) => (
         <ul 
@@ -340,57 +306,15 @@ const MarkdownRenderer = ({ content, hideCopyButton = false, onVideoLinkClick, c
       //   />
       // ),
       // 引用
-      blockquote: ({node, ...props}) => (
-        <blockquote
-          style={{
-            borderLeft: '4px solid #42b983',
-            paddingLeft: '16px',
-            marginLeft: '0',
-            marginBottom: '16px',
-            color: '#4e6e8e',
-            backgroundColor: '#f8f8f8',
-            borderRadius: '0 6px 6px 0',
-            padding: '12px 16px 12px 20px',
-            fontStyle: 'italic'
-          }}
-          {...props}
-        />
-      ),
+      blockquote: ({node, ...props}) => <blockquote className="md-quote" {...props} />,
       // 表格
       table: ({node, ...props}) => (
-        <div style={{ overflowX: 'auto', marginBottom: '16px' }}>
-          <table
-            style={{
-              borderCollapse: 'collapse',
-              width: '100%',
-              fontSize: '14px'
-            }}
-            {...props}
-          />
+        <div className="md-table-wrap">
+          <table className="md-table" {...props} />
         </div>
       ),
-      th: ({node, ...props}) => (
-        <th
-          style={{
-            border: '1px solid #ddd',
-            padding: '12px 8px',
-            backgroundColor: '#f5f7fa',
-            fontWeight: '600',
-            textAlign: 'left'
-          }}
-          {...props}
-        />
-      ),
-      td: ({node, ...props}) => (
-        <td
-          style={{
-            border: '1px solid #ddd',
-            padding: '12px 8px',
-            lineHeight: '1.5'
-          }}
-          {...props}
-        />
-      ),
+      th: ({node, ...props}) => <th className="md-th" {...props} />,
+      td: ({node, ...props}) => <td className="md-td" {...props} />,
       // 强调
       strong: ({node, ...props}) => (
         <strong 

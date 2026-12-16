@@ -377,30 +377,6 @@
   overflow-x: auto;
 }
 
-.activity-content table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 1em 0;
-}
-
-.activity-content th,
-.activity-content td {
-  border: 1px solid #ddd;
-  padding: 8px;
-}
-
-.activity-content th {
-  background-color: #f5f5f5;
-  text-align: left;
-}
-
-.activity-content blockquote {
-  margin: 1em 0;
-  padding-left: 16px;
-  border-left: 4px solid #ddd;
-  color: #666;
-}
-
 /* 学习资源 */
 .lesson-resources {
   margin-bottom: 20px;

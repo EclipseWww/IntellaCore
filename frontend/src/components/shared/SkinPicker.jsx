@@ -122,24 +122,26 @@ const SkinPicker = ({ variant = 'teacher', glass = false }) => {
       <div className="skin-palettes" role="radiogroup" aria-label="配色">
         {PALETTES.filter(p => !sameAsDefault(p, def)).map(p => swatch(p.value, p.label, swatchColors(p.value, def)))}
         {customs.map(hex => swatch(hex, '自定义', swatchColors(hex, def)))}
-        <ColorPicker
-          value={custom || (isHex(shown) ? shown : swatchColors(shown, def).primary)}
-          disabledAlpha
-          format="hex"
-          onChange={c => previewPalette(c.toHexString())}
-          onChangeComplete={c => choosePalette(c.toHexString().toLowerCase())}
-          onOpenChange={(isOpen) => { if (!isOpen && !pendingRef.current) previewPalette(null); }}
-        >
-          <button
-            type="button"
-            aria-label="自定义"
-            title={price ? `自定义 · ${price} 积分` : '自定义'}
-            className={`skin-palette skin-palette-custom${custom ? ' active' : ''}`}
-            style={custom ? { background: custom } : undefined}
-            disabled={saving}
-          />
-        </ColorPicker>
       </div>
+      <ColorPicker
+        value={custom || (isHex(shown) ? shown : swatchColors(shown, def).primary)}
+        disabledAlpha
+        placement="leftBottom"
+        format="hex"
+        onChange={c => previewPalette(c.toHexString())}
+        onChangeComplete={c => choosePalette(c.toHexString().toLowerCase())}
+        onOpenChange={(isOpen) => { if (!isOpen && !pendingRef.current) previewPalette(null); }}
+      >
+        <button
+          type="button"
+          title={price ? `自定义颜色 · ${price} 积分` : '自定义颜色'}
+          className={`skin-custom${custom ? ' active' : ''}`}
+          disabled={saving}
+        >
+          <i className="skin-custom-dot" style={custom ? { background: custom } : undefined} aria-hidden="true" />
+          自定义颜色
+        </button>
+      </ColorPicker>
       {pending && (
         <div className="skin-confirm">
           <span className="skin-confirm-label">{paletteLabel(pending)}</span>

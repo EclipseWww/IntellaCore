@@ -17,8 +17,8 @@
 | --- | --- | --- | --- |
 | Liquid Glass | 青竹 | 彩色背景、玻璃导航、白色内容面板 | `theme/liquidGlass.css`、`pages/teacher/LiquidGlassSkin.css`，规范见 LIQUID_GLASS_GUIDELINES.md |
 | 极简 | 无（页面原色） | 原来的白色外观 | 无 |
-| Material | M3 基准紫 | 带主色色调的表面、28px 大圆角内容区、胶囊按钮和胶囊导航指示 | `theme/skins/material.css` |
-| Fluent | Windows 蓝 | 浅灰云母底、导航放在底上、内容是左上角圆角的白色层、选中项左侧主色竖条，不用毛玻璃 | `theme/skins/fluent.css` |
+| Material | M3 基准紫 | 按主色生成的色调分层（外层 `--md-container`、内容区 `--md-surface`、白色浮起卡片）、28px 大圆角、胶囊导航指示、色调按钮 | `theme/skins/material.css` |
+| Fluent | Windows 蓝 | 按配色生成的 Bloom 背景（`--fl-bloom`）、导航放在背景上、内容是左上角圆角的半透明白色层、输入框底边、选中项左侧主色竖条，不用毛玻璃 | `theme/skins/fluent.css` |
 | 像素 | 草绿 + 泥土棕（固定，不能换配色） | 原创方块风格：棋盘格背景、顶栏下沿辅助色边、全部直角、3px 描边、硬投影、按钮按下下沉 | `theme/skins/pixel.css` |
 
 像素外观不使用任何具体游戏的名字、贴图、字体或标志。
@@ -63,7 +63,7 @@
 
 ## 三、写样式的规则
 
-0. 整页背景用 `var(--page-bg, 原色)`：每个外观都定义了它（液态玻璃是彩色背景，Material 是色调表面，Fluent 是云母底，像素是棋盘格）。新外观也要定义
+0. 整页背景用 `var(--page-bg, 原色)`：每个外观都定义了它（液态玻璃是彩色背景，Material 是色调表面，Fluent 是 Bloom 背景，像素是棋盘格）。新外观也要定义
 
 1. **颜色只用变量**。所有外观都要生效的页面样式写成带原色兜底的形式：`color: var(--c-primary, #1677ff)`、`rgba(var(--c-primary-rgb, 22, 119, 255), .2)`。没有配色时（极简皮肤选“默认”）显示原色，选了配色就跟着变
 2. 只在某个外观下的样式（`[data-skin="liquid-glass"] ...`）里可以直接写 `var(--c-primary)`，不用兜底，因为这个外观一定有配色
@@ -72,6 +72,7 @@
    const s = useSkinState();
    const color = skinColor(s, '--c-secondary', '#1677ff');
    ```
+- 课时内容（Markdown）的标题、引用、表格、代码块有类名 `md-h1/md-h2/md-h3`、`md-quote`、`md-table`（外层 `md-table-wrap`）、`md-th/md-td`、`md-code-block`，视频按钮是 `md-video-link`，默认样式在 `MarkdownRenderer.css`，外观可以在自己的 CSS 里改
 4. 组件按能力分支，不判断皮肤名：
    ```js
    const { floatingLayout } = useSkinFeatures();

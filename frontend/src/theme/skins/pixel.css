@@ -129,6 +129,28 @@ html[data-skin="pixel"] { background: var(--px-canvas); }
 [data-skin="pixel"] .lesson-menu.ant-menu > .ant-menu-item-selected { background: var(--c-primary-bg); box-shadow: inset 4px 0 0 var(--c-primary); }
 [data-skin="pixel"] .lesson-sider .ant-layout-sider-trigger { background: var(--c-fill-3); color: var(--c-ink); border-top: 2px solid var(--px-edge); }
 [data-skin="pixel"] .lesson-content.ant-layout-content { margin: 12px; border: var(--px-panel-border); box-shadow: var(--px-shadow-lg); }
+[data-skin="pixel"] .lesson-header-compact { background: var(--c-fill-2); border-bottom: 2px solid var(--px-edge); }
+[data-skin="pixel"] .activity-header { border-bottom: 2px dashed var(--c-border); }
+[data-skin="pixel"] .activity-header-icon { background: var(--c-primary-bg); border: 2px solid var(--px-edge); box-shadow: 3px 3px 0 rgba(var(--c-shade-rgb), .28); }
+
+/* 课时内容（Markdown）：标题前加方块、表格粗描边、引用块像告示牌、代码块像石板 */
+[data-skin="pixel"] .md-h1,
+[data-skin="pixel"] .md-h2 { border-bottom: 3px solid var(--c-primary); padding-bottom: 6px; color: var(--c-ink); }
+[data-skin="pixel"] .md-h2::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 10px; vertical-align: middle; background: var(--c-secondary); box-shadow: 3px 3px 0 var(--c-primary); }
+[data-skin="pixel"] .md-quote {
+  border: 3px solid var(--px-edge); padding: 12px 16px;
+  background: var(--c-secondary-bg, #f7efe6); color: var(--c-ink); font-style: normal; box-shadow: var(--px-shadow);
+}
+[data-skin="pixel"] .md-table { border: 3px solid var(--px-edge); box-shadow: var(--px-shadow); background: #fff; }
+[data-skin="pixel"] .md-table-wrap { padding: 0 8px 8px 0; }
+[data-skin="pixel"] .md-th,
+[data-skin="pixel"] .md-td { border: 2px solid var(--c-border); }
+[data-skin="pixel"] .md-th { background: var(--c-primary); color: #fff; border-color: var(--px-edge); }
+[data-skin="pixel"] .md-code-block pre { background: #f3f1ec !important; border: 3px solid var(--px-edge) !important; box-shadow: var(--px-shadow) !important; }
+[data-skin="pixel"] .md-code-block pre code { background: transparent !important; }
+[data-skin="pixel"] .md-video-link { padding: 3px 14px 3px 3px; border: 2px solid var(--px-edge); background: #fff; box-shadow: 3px 3px 0 rgba(var(--c-shade-rgb), .28); }
+[data-skin="pixel"] .md-video-link:hover { border-color: var(--px-edge); box-shadow: 3px 3px 0 rgba(var(--c-shade-rgb), .28); transform: translate(-1px, -1px); }
+[data-skin="pixel"] .md-video-link-icon { background: var(--c-primary); }
 
 /* ===== 登录页 ===== */
 [data-skin="pixel"] .login-page { background: var(--px-canvas) !important; }

@@ -44,6 +44,7 @@ let state = readCache();
 let current = null;
 const listeners = new Set();
 let appliedVars = [];
+let previewTimer = null;
 
 /** 页面上要用的全部信息：外观、配色、买过的配色（owned）、换配色的价格（price，教师为 0） */
 const describe = () => ({ ...resolve(state), owned: state.owned, price: state.price });
@@ -59,6 +60,7 @@ const paint = (next) => {
 const notify = () => listeners.forEach(fn => fn(current));
 
 const apply = (next) => {
+  clearTimeout(previewTimer);
   state = {
     skin: normalize(next.skin),
     palette: next.palette || DEFAULT_PALETTE,
@@ -136,7 +138,15 @@ export const savePalette = async (palette) => {
 
 /** 调色时实时预览（不保存）；value 为 null 时恢复已保存的配色 */
 export const previewPalette = (value) => {
-  paint(value == null ? current : resolve({ skin: state.skin, palette: value }));
+  const next = value == null ? null : resolve({ skin: state.skin, palette: value });
+  paint(next || current);
+  // antd 组件（按钮、开关等）稍后再跟上，拖动取色时不用每一帧都重新生成主题
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => {
+    const { preview, ...rest } = current;
+    current = next ? { ...rest, preview: next.palette } : rest;
+    notify();
+  }, 120);
 };
 
 /** 组件外订阅皮肤和配色的变化（如浏览器标签页图标），返回取消订阅的函数 */
@@ -185,7 +195,8 @@ const mergeThemes = layers => layers.reduce((out, layer) => {
  * 都没有时原样返回 base。
  */
 export const antdThemeFor = (s, base) => {
-  const layers = [base, s.palette ? antdTokens(s.palette) : null, s.def.antd ? s.def.antd(s.palette) : null].filter(Boolean);
+  const palette = 'preview' in s ? s.preview : s.palette; // 正在预览的配色（previewPalette）优先
+  const layers = [base, palette ? antdTokens(palette) : null, s.def.antd ? s.def.antd(palette) : null].filter(Boolean);
   if (layers.length <= 1) return base;
   return mergeThemes(layers);
 };
