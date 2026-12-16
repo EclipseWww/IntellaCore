@@ -3,7 +3,7 @@ import { Tooltip } from 'antd';
 import { EyeOutlined, EyeInvisibleOutlined, CheckOutlined } from '@ant-design/icons';
 import './ClassroomControls.css';
 
-/** 上课页的开关药丸：开为浅主色底，关为灰色；说明放在提示里 */
+/** 上课页的权限方块：图标和名称在左，开启 / 关闭在右；开为浅主色实心，关为虚线；说明放在提示里 */
 export function TogglePill({ on, icon, label, tip, onChange, disabled = false }) {
   return (
     <Tooltip title={tip}>
@@ -15,8 +15,8 @@ export function TogglePill({ on, icon, label, tip, onChange, disabled = false })
           disabled={disabled}
           onClick={() => onChange(!on)}
         >
-          {icon}
-          <span>{label}</span>
+          <span className="cc-pill-name">{icon}<span>{label}</span></span>
+          <span className="cc-pill-state">{on ? '开启' : '关闭'}</span>
         </button>
       </span>
     </Tooltip>
@@ -79,20 +79,22 @@ export function ActivityStrip({
         活动
         {hasLesson && activities.length > 0 && <span className="cc-count">{publishedCount}/{activities.length}</span>}
       </span>
-      {lessonHidden && (
-        <Tooltip title="学生看不到这个课时，也不能参加其中的测验">
-          <button type="button" className="cc-lesson-warn" disabled={publishingLesson} onClick={onPublishLesson}>
-            课时{lessonStatus === 'archived' ? '已归档' : '是草稿'}
-            <span className="cc-lesson-warn-action">{publishingLesson ? '发布中…' : '发布课时'}</span>
+      <div className="cc-act-list">
+        {lessonHidden && (
+          <Tooltip title="学生看不到这个课时，也不能参加其中的测验">
+            <button type="button" className="cc-lesson-warn" disabled={publishingLesson} onClick={onPublishLesson}>
+              课时{lessonStatus === 'archived' ? '已归档' : '是草稿'}
+              <span className="cc-lesson-warn-action">{publishingLesson ? '发布中…' : '发布课时'}</span>
+            </button>
+          </Tooltip>
+        )}
+        {body}
+        {!loading && hasLesson && publishedCount < activities.length && (
+          <button type="button" className="cc-link" disabled={publishingAll} onClick={onPublishAll}>
+            {publishingAll ? '发布中…' : '全部发布'}
           </button>
-        </Tooltip>
-      )}
-      <div className="cc-act-list">{body}</div>
-      {!loading && hasLesson && publishedCount < activities.length && (
-        <button type="button" className="cc-link" disabled={publishingAll} onClick={onPublishAll}>
-          {publishingAll ? '发布中…' : '全部发布'}
-        </button>
-      )}
+        )}
+      </div>
     </div>
   );
 }

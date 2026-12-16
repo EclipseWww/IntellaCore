@@ -950,7 +950,8 @@ const ClassroomManagement = () => {
   return (
     <div style={{ margin: '16px 0' }}>
       <div className="cc-panel">
-        {/* 第一行：班级、课时；右侧是待处理事项、作业提交和上课 / 下课 */}
+        <div className="cc-main">
+        {/* 第一行：班级、课时（拉伸填满），后面跟待处理事项 */}
         <div className="cc-row cc-head">
           <Select
             style={{ width: 150 }}
@@ -981,7 +982,7 @@ const ClassroomManagement = () => {
           </Select>
           {/* 基准宽 260、最多 460：右侧按钮多时先收窄选择框 */}
           <Cascader
-            style={{ flex: '1 1 260px', maxWidth: 460, minWidth: 200 }}
+            style={{ flex: '1 1 260px', minWidth: 200 }}
             displayRender={renderLessonPath}
             options={options}
             value={selectedKeys}
@@ -1004,8 +1005,7 @@ const ClassroomManagement = () => {
             }
           `}</style>
 
-          <div className="cc-spacer" />
-
+          {(help.data?.settings?.enabled || help.data?.active?.length > 0 || examLinks || loginRequests.length > 0) && (
           <div className="cc-group">
             {(help.data?.settings?.enabled || help.data?.active?.length > 0) && (
               <Badge count={help.data?.active?.length || 0} offset={[-5, 5]}>
@@ -1033,32 +1033,14 @@ const ClassroomManagement = () => {
                 </Button>
               </Badge>
             )}
-            <Button
-              icon={<FileDoneOutlined />}
-              type={showAssignmentWindow ? 'primary' : 'default'}
-              ghost={showAssignmentWindow}
-              onClick={handleToggleAssignmentWindow}
-              disabled={!selectedClass}
-            >
-              提交情况
-            </Button>
-            {settings.isInClass && <span className="cc-live">上课中</span>}
-            <Button
-              className="cc-class-btn"
-              type="primary"
-              danger={settings.isInClass}
-              disabled={!selectedClass}
-              onClick={toggleInClass}
-            >
-              {settings.isInClass ? '下课' : '上课'}
-            </Button>
           </div>
+          )}
         </div>
 
-        {/* 第二行：学生权限开关；右侧课堂工具 */}
+        {/* 第二行：学生权限，等宽方块填满整行 */}
         <div className="cc-row">
           <span className="cc-caption">学生</span>
-          <div className="cc-group">
+          <div className="cc-perms">
             <TogglePill
               on={settings.allowAiUsage}
               icon={<RobotOutlined />}
@@ -1100,14 +1082,6 @@ const ClassroomManagement = () => {
               onChange={toggleGameOpen}
             />
           </div>
-          <div className="cc-spacer" />
-          <ClassroomTools
-            classId={selectedClass}
-            hasOnlineStudents={hasOnlineStudents}
-            onSimulate={openStudentSimulation}
-            onPick={openRandomPick}
-            onGroup={() => setRandomGroupOpen(true)}
-          />
         </div>
 
         {/* 第三行：活动发布 */}
@@ -1124,6 +1098,41 @@ const ClassroomManagement = () => {
           onTestCases={handlePythonTestCaseVisibility}
           onQuizStatus={handleQuizPublishStatus}
         />
+        </div>
+
+        {/* 右侧固定一栏：上课 / 下课、提交情况、课堂工具 */}
+        <div className="cc-side">
+          <div className="cc-side-class">
+            {settings.isInClass && <span className="cc-live">上课中</span>}
+            <Button
+              className="cc-class-btn"
+              type="primary"
+              danger={settings.isInClass}
+              disabled={!selectedClass}
+              onClick={toggleInClass}
+            >
+              {settings.isInClass ? '下课' : '上课'}
+            </Button>
+          </div>
+          <Button
+            block
+            icon={<FileDoneOutlined />}
+            type={showAssignmentWindow ? 'primary' : 'default'}
+            ghost={showAssignmentWindow}
+            onClick={handleToggleAssignmentWindow}
+            disabled={!selectedClass}
+          >
+            提交情况
+          </Button>
+          <ClassroomTools
+            layout="grid"
+            classId={selectedClass}
+            hasOnlineStudents={hasOnlineStudents}
+            onSimulate={openStudentSimulation}
+            onPick={openRandomPick}
+            onGroup={() => setRandomGroupOpen(true)}
+          />
+        </div>
       </div>
 
       {/* 座位图 */}

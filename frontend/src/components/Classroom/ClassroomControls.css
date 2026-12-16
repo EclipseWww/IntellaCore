@@ -1,10 +1,30 @@
-/* 上课页控制面板：第一行班级、课时和上课；第二行学生权限和课堂工具；第三行活动发布 */
+/* 上课页控制面板：左边三行（班级和课时、学生权限、活动发布）各自填满宽度；
+   右边固定一栏放上课 / 下课、提交情况和课堂工具。行内不用左右对齐留空，宽屏时中间不出现大片空白 */
 .cc-panel {
+  display: flex;
   margin-bottom: 16px;
   background: #fff;
   border: 1px solid #e3e9e5;
   border-radius: 10px;
 }
+.cc-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.cc-main > .cc-row { flex: 1 0 auto; }
+.cc-side {
+  flex: 0 0 236px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: #fafbfa;
+  border-left: 1px solid #eef2ef;
+  border-radius: 0 10px 10px 0;
+}
+.cc-side-class { display: flex; align-items: center; gap: 10px; }
+.cc-side-class .cc-class-btn { flex: 1; height: 38px; font-size: 15px; font-weight: 500; }
+.cc-tools-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cc-tools-grid .ant-btn { width: 100%; }
+.cc-tools-grid > span { display: block; }
 .cc-row {
   display: flex;
   flex-wrap: wrap;
@@ -20,7 +40,8 @@
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-  min-width: 44px;
+  flex: none;
+  width: 52px;
   font-size: 12px;
   color: #738078;
   white-space: nowrap;
@@ -45,24 +66,43 @@
 }
 .cc-class-btn { min-width: 76px; }
 
-/* 开关药丸：关为虚线空心，开为浅主色实心（与活动发布一致） */
-.cc-pill-wrap { display: inline-flex; }
+/* 权限方块：等宽填满一行；关为虚线空心，开为浅主色实心（与活动发布一致） */
+.cc-perms {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  container-type: inline-size;
+}
+/* 方块太窄时只留图标和名称，开关状态靠底色和虚线区分 */
+@container (max-width: 700px) {
+  .cc-pill-state { display: none; }
+  .cc-pill { justify-content: center; padding: 0 6px; }
+}
+.cc-pill-wrap { display: block; min-width: 0; }
 .cc-pill {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 5px;
-  height: 28px;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
   padding: 0 12px;
   font-size: 13px;
   line-height: 1;
   color: #8a958f;
   background: #fff;
   border: 1px dashed #cfd8d2;
-  border-radius: 14px;
+  border-radius: 10px;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
   transition: background .15s, color .15s, border-color .15s;
 }
+.cc-pill-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.cc-pill-state { font-size: 12px; color: #a3ada7; font-weight: 400; }
+.cc-pill.is-on .cc-pill-state { color: var(--lg-accent, #326b59); }
 .cc-pill .anticon { font-size: 13px; opacity: .6; }
 .cc-pill:hover:not(:disabled) { background: #f4f6f5; color: #25352f; }
 .cc-pill.is-on {
@@ -164,6 +204,7 @@
 /* 液态玻璃皮肤：面板描边和浅底用皮肤变量 */
 [data-skin="liquid-glass"] .cc-panel { border-color: var(--lg-card-border); border-radius: 14px; }
 [data-skin="liquid-glass"] .cc-row + .cc-row { border-top-color: #f1f1ee; }
+[data-skin="liquid-glass"] .cc-side { background: #f7f7f5; border-left-color: #f1f1ee; border-radius: 0 14px 14px 0; }
 [data-skin="liquid-glass"] .cc-pill:hover:not(:disabled) { background: #f7f7f5; color: var(--lg-ink); }
 [data-skin="liquid-glass"] .cc-pill.is-on,
 [data-skin="liquid-glass"] .cc-act.is-on {
