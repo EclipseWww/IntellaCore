@@ -1,5 +1,5 @@
 import { contrast, hexToHsl, hslToHex, isHex, mix } from './color';
-import { PALETTES, antdTokens, buildPalette, findPalette, resolvePalette } from './palette';
+import { PALETTES, antdTokens, buildPalette, findPalette, resolvePalette, swatchColors } from './palette';
 import { SKINS, findSkin } from './skins';
 
 const BRAND = ['--c-primary', '--c-primary-hover', '--c-primary-active', '--c-primary-light', '--c-primary-bg', '--c-primary-bg-2',
@@ -37,11 +37,10 @@ test('green preset stays close to the original liquid glass colours', () => {
   expect(p.neutral['--c-ink']).toBe('#20322c'); // 原来是 #20322b
 });
 
-test('every skin is well formed and its palettes exist', () => {
+test('every skin is well formed; its own palette is complete', () => {
   SKINS.forEach((skin) => {
-    expect(skin.palettes).toContain(skin.defaultPalette);
-    skin.palettes.forEach(v => expect(findPalette(v)).toBeTruthy());
     expect(typeof skin.features).toBe('object');
+    if (skin.defaultPalette) expect(isHex(skin.defaultPalette.primary)).toBe(true);
     if (skin.vars) {
       const vars = skin.vars(buildPalette(findPalette('sky')));
       Object.keys(vars).forEach(k => expect(k.startsWith('--')).toBe(true));
@@ -50,15 +49,20 @@ test('every skin is well formed and its palettes exist', () => {
   expect(findSkin('nope').value).toBe('liquid-glass');
 });
 
-test('saved palette resolves per skin: unknown or disallowed values fall back to the default', () => {
+test('one saved palette works for every skin; default and unknown values use the skin\'s own palette', () => {
   const glass = findSkin('liquid-glass');
   const minimal = findSkin('default');
-  expect(resolvePalette(glass, undefined).value).toBe('green');
-  expect(resolvePalette(glass, 'original').value).toBe('green');
-  expect(resolvePalette(glass, 'removed-preset').value).toBe('green');
-  expect(resolvePalette(glass, '#3B6FD6')).toMatchObject({ value: '#3b6fd6' });
-  expect(resolvePalette(minimal, undefined)).toEqual({ value: 'original', palette: null });
-  expect(resolvePalette(minimal, 'sky').palette.primary).toBe('#3566c8');
+  expect(resolvePalette(glass, undefined)).toMatchObject({ value: 'default' });
+  expect(resolvePalette(glass, 'default').palette.primary).toBe('#2f7a62');
+  expect(resolvePalette(glass, 'removed-preset').value).toBe('default');
+  expect(resolvePalette(minimal, 'default')).toEqual({ value: 'default', palette: null });
+  ['sky', '#3B6FD6'].forEach((saved) => {
+    expect(resolvePalette(glass, saved).palette.primary).toBe(resolvePalette(minimal, saved).palette.primary);
+  });
+  expect(resolvePalette(glass, '#3B6FD6').value).toBe('#3b6fd6');
+  expect(swatchColors('default', glass).primary).toBe('#2f7a62');
+  expect(swatchColors('default', minimal).primary).toBe('#1677ff');
+  expect(PALETTES[0].value).toBe('default');
 });
 
 test('antd tokens follow the palette', () => {

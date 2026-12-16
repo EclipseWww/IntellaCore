@@ -224,30 +224,23 @@ const settingController = {
     }
   },
 
-  // 界面皮肤：每个人读自己的设置（皮肤和各皮肤的配色）
+  // 界面皮肤：每个人读自己的外观、配色、买过的配色和换配色的价格
   async getMySkin(req, res) {
     try {
-      res.json(await uiSkin.prefsForUser(req.user._id || req.user.id));
+      res.json(await uiSkin.prefsForUser(req.user._id || req.user.id, req.user.role));
     } catch (error) {
       logger.error('获取界面皮肤失败', { error: error.message, stack: error.stack });
       res.status(500).json({ message: '服务器错误' });
     }
   },
 
-  // 每个人（教师、学生、管理员）设置自己的界面皮肤；带 palette 时同时保存这个皮肤的配色
+  // 每个人（教师、学生、管理员）设置自己的外观和/或配色；学生换到没买过的配色要扣积分（见 services/uiSkin.js）
   async updateMySkin(req, res) {
     try {
       const { value, palette } = req.body || {};
-      if (!uiSkin.SKINS.includes(value)) return res.status(400).json({ message: '不支持的皮肤' });
-      const $set = { uiSkin: value };
-      if (palette !== undefined) {
-        const clean = uiSkin.normalizePalette(palette);
-        if (!clean) return res.status(400).json({ message: '不支持的配色' });
-        $set[`uiPalettes.${value}`] = clean;
-      }
-      await User.updateOne({ _id: req.user._id || req.user.id }, { $set });
-      res.json(await uiSkin.prefsForUser(req.user._id || req.user.id));
+      res.json(await uiSkin.savePrefs(req.user, { value, palette }));
     } catch (error) {
+      if (error.status) return res.status(error.status).json({ message: error.message });
       logger.error('保存界面皮肤失败', { error: error.message, stack: error.stack });
       res.status(500).json({ message: '服务器错误' });
     }

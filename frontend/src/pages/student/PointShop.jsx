@@ -55,6 +55,7 @@ const TRANSACTION_TYPE_MAPS = {
   shop_purchase: { color: 'red', text: '商店购买' },
   system_reward: { color: 'orange', text: '系统奖励' },
   crowdfunding: { color: 'cyan', text: '众筹活动' },
+  ui_palette: { color: 'magenta', text: '界面配色' },
   default: { color: 'blue', text: '其他' }
 };
 

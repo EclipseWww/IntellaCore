@@ -7,10 +7,12 @@
 | 概念 | 是什么 | 在哪里 |
 | --- | --- | --- |
 | 外观（皮肤） | 结构和材质：背景、玻璃还是实色、圆角、布局能力 | `frontend/src/theme/skins/*.js`，样式写在 `[data-skin="<名字>"]` 下 |
-| 配色 | 一个主色（可加辅助色）算出的整套颜色变量 `--c-*` | `frontend/src/theme/palette.js` |
+| 配色 | 一个主色（可加辅助色）算出的整套颜色变量 `--c-*`，**对所有外观都生效** | `frontend/src/theme/palette.js` |
 | 能力（features） | 外观提供的布局能力，组件按能力分支 | 每个外观文件的 `features` |
 
-- 每个人（教师、学生、管理员）在顶栏自己选外观和配色，存在自己的账号上：`User.uiSkin` 是外观，`User.uiPalettes` 按外观各存一份配色（预设名，或自定义主色 `#rrggbb`）
+- 每个人（教师、学生、管理员）在顶栏自己选外观和配色，存在自己的账号上：`User.uiSkin` 是外观，`User.uiPalette` 是配色（预设名、自定义主色 `#rrggbb`，或 `default`）。外观和配色互相独立：换外观配色不变，换配色所有外观都跟着变
+- `default`（“默认”）表示用外观自带的配色（外观的 `defaultPalette`：液态玻璃是青竹，极简没有，页面显示各自的原色）。和外观自带配色相同的预设不在选择框里重复列出
+- **积分**：学生换到没买过的配色花 200 积分（`backend/src/config/uiSkins.js` 的 `PALETTE_PRICE`），买过的记在 `User.uiOwnedPalettes`，以后换回来免费；“默认”、切换外观免费；教师、管理员免费。选择框里学生点没买过的配色先预览，点“200 积分”才扣分保存，取消或关掉恢复原样。扣分在后端完成（先记为已买再扣分，余额不够就撤销），积分流水类型 `ui_palette`
 - `theme/skin.js` 把当前外观写到 `<html data-skin>`，把配色变量和外观专用变量（如 `--lg-wallpaper`）写到 `<html>` 的 style 上，并让 antd 主题的主色跟着配色走
 - 这台电脑上次的外观和配色缓存在 localStorage（`uiSkin`、`uiSkinPalettes`、`uiSkinBoot`），登录页和启动画面（`public/index.html`）先用它
 
@@ -48,7 +50,7 @@
 
 ## 三、写样式的规则
 
-1. **颜色只用变量**。所有外观都要生效的页面样式写成带原色兜底的形式：`color: var(--c-primary, #1677ff)`、`rgba(var(--c-primary-rgb, 22, 119, 255), .2)`。没有配色时（极简皮肤的“原色”）显示原色，选了配色就跟着变
+1. **颜色只用变量**。所有外观都要生效的页面样式写成带原色兜底的形式：`color: var(--c-primary, #1677ff)`、`rgba(var(--c-primary-rgb, 22, 119, 255), .2)`。没有配色时（极简皮肤选“默认”）显示原色，选了配色就跟着变
 2. 只在某个外观下的样式（`[data-skin="liquid-glass"] ...`）里可以直接写 `var(--c-primary)`，不用兜底，因为这个外观一定有配色
 3. 行内样式同理：`style={{ color: 'var(--c-primary, #1677ff)' }}`。**不能用在** SVG 的 `fill`/`stroke`/`stopColor` 属性、图表配置、拼接透明度的写法（`` `${color}20` ``）里，这些在 JS 里取色：
    ```js
@@ -63,7 +65,7 @@
 
 ## 四、加一个预设配色
 
-在 `palette.js` 的 `PALETTES` 加一项 `{ value, label, primary, secondary }`，然后加到需要它的外观的 `palettes` 列表里。`value` 一旦上线就不要改（存在用户账号上）；删掉的预设会自动按该外观的默认配色显示。后端不用改。
+在 `palette.js` 的 `PALETTES` 加一项 `{ value, label, primary, secondary }`，所有外观自动都能用。`value` 一旦上线就不要改（存在用户账号上，学生买过的也按它记）；删掉的预设按“默认”显示。后端不用改。
 
 ## 五、加一个新外观
 
@@ -73,9 +75,7 @@
      value: 'paper',             // 存在账号上，上线后不要改
      label: '纸本',
      features: { floatingLayout: false, glassHeader: false, pageFrame: true },
-     palettes: ['green', 'sky', 'orange'],
-     defaultPalette: 'green',
-     customPalette: true,        // 允许自定义主色
+     defaultPalette: { primary: '#8a5a2b', secondary: '#b98b4e' }, // 自带配色，用户选“默认”时用；null 表示页面原色
      tintNeutrals: true,         // 中性色带主色色相
      vars: palette => ({ '--paper-bg': '...' }), // 外观专用变量，可选
    };

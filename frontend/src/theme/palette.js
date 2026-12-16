@@ -15,11 +15,13 @@ const WHITE = '#ffffff';
 const BLACK = '#000000';
 
 /**
- * 预设配色。value 存在用户账号上，改 label 和颜色不影响已保存的选择；删掉的预设按皮肤的默认配色显示。
- * primary 为 null 表示“原色”：不设置任何配色变量，页面按各自写死的原色显示（极简皮肤的默认）。
+ * 预设配色，对所有外观都生效。value 存在用户账号上（学生买过的也按 value 记），上线后不要改；
+ * 改 label 和颜色不影响已保存的选择；删掉的预设按“默认”显示。
+ * default 表示用外观自带的配色（外观的 defaultPalette；极简没有，页面按各自写死的原色显示），免费。
  */
+export const DEFAULT_PALETTE = 'default';
 export const PALETTES = [
-  { value: 'original', label: '原色', primary: null, swatch: '#1677ff' },
+  { value: DEFAULT_PALETTE, label: '默认', primary: null },
   { value: 'green', label: '青竹', primary: '#2f7a62', secondary: '#3b8ea5' },
   { value: 'sky', label: '晴空', primary: '#3566c8', secondary: '#4f9bd1' },
   { value: 'violet', label: '星紫', primary: '#6a4fc4', secondary: '#3f86c6' },
@@ -86,17 +88,22 @@ export const buildPalette = ({ primary, secondary }) => {
 };
 
 /**
- * 把保存的配色值（预设名或 #rrggbb）解析成配色；skin 不允许的值用它的默认配色。
- * 返回 { value, palette }，palette 为 null 表示原色。
+ * 把保存的配色值（预设名或 #rrggbb）在某个外观下解析成配色；不认识的值按“默认”。
+ * 返回 { value, palette }，palette 为 null 表示原色（外观没有自带配色）。
  */
 export const resolvePalette = (skin, saved) => {
-  const allowed = value => skin.palettes.includes(value) && findPalette(value);
-  let value = skin.defaultPalette;
-  if (allowed(saved)) value = saved;
-  else if (skin.customPalette && isHex(saved)) value = saved.toLowerCase();
-  if (isHex(value)) return { value, palette: buildPalette({ primary: value }) };
+  if (isHex(saved)) return { value: saved.toLowerCase(), palette: buildPalette({ primary: saved }) };
+  const preset = findPalette(saved);
+  if (preset?.primary) return { value: preset.value, palette: buildPalette(preset) };
+  return { value: DEFAULT_PALETTE, palette: skin.defaultPalette ? buildPalette(skin.defaultPalette) : null };
+};
+
+/** 选择框里色块的颜色：左上主色、右下辅助色；“默认”显示当前外观自带的配色 */
+export const swatchColors = (value, skin) => {
+  if (isHex(value)) return { primary: value, secondary: value };
   const preset = findPalette(value);
-  return { value, palette: preset.primary ? buildPalette(preset) : null };
+  if (preset?.primary) return preset;
+  return skin.defaultPalette || { primary: '#1677ff', secondary: '#1677ff' };
 };
 
 /** antd 主题里跟配色走的部分（主色、信息色、链接、菜单选中） */

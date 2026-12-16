@@ -133,6 +133,7 @@ const pointTransactionSchema = new mongoose.Schema({
       'peer_help_revoked',
       'exam_reward',
       'exam_reward_revoked',
+      'ui_palette', // 更换界面配色
       'other'
     ]
   },

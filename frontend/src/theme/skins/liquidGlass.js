@@ -15,9 +15,8 @@ const liquidGlass = {
     glassHeader: true, // 教师顶栏、登录页用折射药丸
     pageFrame: true, // SkinFrame：没有专门样式的页面铺背景、内容放进大卡片
   },
-  palettes: ['green', 'sky', 'violet', 'rose', 'orange', 'slate'],
-  defaultPalette: 'green',
-  customPalette: true,
+  // 自带配色：用户的配色选“默认”时用它（青竹）
+  defaultPalette: { primary: '#2f7a62', secondary: '#3b8ea5' },
   tintNeutrals: true,
   // 皮肤专用的变量：背景随主色、辅助色变化，暖色光斑固定
   vars: ({ hue, secondary }) => {

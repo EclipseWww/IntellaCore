@@ -1,5 +1,6 @@
 /* 顶栏“界面皮肤”弹出框 */
 .skin-picker { display: flex; flex-direction: column; gap: 8px; width: 260px; }
+.skin-picker-caption { margin-top: 2px; color: #8a948f; font-size: 12px; }
 .skin-option {
   display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; text-align: left;
   border: 1px solid #dce3de; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; color: inherit;
@@ -34,6 +35,12 @@
   background: conic-gradient(#e5484d, #f5a524, #46a758, #12a5b5, #3e63dd, #8e4ec6, #e5484d);
 }
 @media (prefers-reduced-motion: reduce) { .skin-palette:hover { transform: none; } }
+/* 学生预览没买过的配色时：确认花积分 */
+.skin-confirm {
+  display: flex; align-items: center; gap: 8px; margin-top: 2px; padding: 8px 8px 8px 12px;
+  border-radius: 8px; background: var(--c-primary-bg, #f3f8f5);
+}
+.skin-confirm-label { flex: 1; min-width: 0; color: #25352f; font-weight: 500; }
 
 .teacher-skin-button.ant-btn { color: #536159; }
 /* 玻璃顶栏上的圆形按钮 */

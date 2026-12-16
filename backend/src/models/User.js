@@ -149,8 +149,10 @@ const userSchema = new mongoose.Schema({
   },
   // 界面皮肤（每个人自己在顶栏选择，见 config/uiSkins.js）；没有选过时用默认皮肤
   uiSkin: { type: String, enum: require('../config/uiSkins').SKINS, default: undefined },
-  // 各皮肤的配色（键是皮肤名，值是预设配色名或自定义主色 #rrggbb，见 config/uiSkins.js）；没有设置时用该皮肤的默认配色
-  uiPalettes: { type: Map, of: String, default: undefined },
+  // 配色（对所有外观都生效）：预设名或自定义主色 #rrggbb，default 或没有设置时用外观自带的配色
+  uiPalette: { type: String, default: undefined },
+  // 学生买过的配色（换回来不再扣积分），见 config/uiSkins.js
+  uiOwnedPalettes: { type: [String], default: undefined },
   // 当前登录会话所属的班级（学生在登录页所选的行政班或教学班）；为空表示行政班
   sessionClassId: {
     type: mongoose.Schema.Types.ObjectId,

@@ -92,14 +92,17 @@ test('only administrators can change teacher upload file types; values are valid
 });
 
 
-test('teachers, students and admins each save their own skin; only known skins are accepted', async () => {
-  const updates = [];
+test('skin settings: controller passes the user and body to the service and maps its errors', async () => {
+  const calls = [];
   const mocks = {
-    '../models/User': { updateOne: async (query, update) => updates.push([String(query._id), update.$set.uiSkin, update.$set['uiPalettes.' + update.$set.uiSkin]]) },
     '../services/uiSkin': {
-      SKINS: ['liquid-glass', 'default'],
-      normalizePalette: v => (v === 'sky' || v === '#3b6fd6' ? v : null),
-      prefsForUser: async () => ({ value: 'liquid-glass', palettes: { 'liquid-glass': 'sky' } }),
+      prefsForUser: async (id, role) => ({ value: 'liquid-glass', palette: 'default', owned: [], price: role === 'student' ? 200 : 0 }),
+      savePrefs: async (user, body) => {
+        calls.push([user.role, body]);
+        if (body.palette === 'violet') throw Object.assign(new Error('积分不足，换配色需要 200 积分'), { status: 400 });
+        if (body.value === 'boom') throw new Error('db down');
+        return { value: body.value || 'liquid-glass', palette: body.palette || 'default', owned: [], price: 0 };
+      },
     },
     '../utils/logger': { info() {}, warn() {}, error() {} },
     '../services/maintenanceTasks': {}
@@ -107,20 +110,16 @@ test('teachers, students and admins each save their own skin; only known skins a
   const context = { module: { exports: {} }, require: name => mocks[name] || (name.startsWith('../') ? {} : require(name)), __dirname, Date, console };
   vm.runInNewContext(fs.readFileSync(require.resolve('./settingController'), 'utf8'), context);
   const c = context.module.exports;
-  const call = async (fn, role, { body, params } = {}) => {
+  const call = async (fn, role, { body } = {}) => {
     const res = { code: 200, status(code) { this.code = code; return this; }, json(b) { this.body = b; } };
-    await c[fn]({ params: params || {}, body: body || {}, user: { _id: 'u-' + role, role } }, res);
+    await c[fn]({ params: {}, body: body || {}, user: { _id: 'u-' + role, role } }, res);
     return res;
   };
-  assert.equal((await call('updateMySkin', 'teacher', { body: { value: 'liquid-glass' } })).code, 200);
-  assert.equal((await call('updateMySkin', 'admin', { body: { value: 'default' } })).code, 200);
-  assert.equal((await call('updateMySkin', 'student', { body: { value: 'default' } })).code, 200);
-  assert.equal((await call('updateMySkin', 'teacher', { body: { value: 'neon' } })).code, 400);
-  assert.equal((await call('updateMySkin', 'student', { body: { value: 'default', palette: '#3b6fd6' } })).code, 200);
-  assert.equal((await call('updateMySkin', 'student', { body: { value: 'default', palette: 'url(x)' } })).code, 400);
-  assert.deepEqual(updates, [
-    ['u-teacher', 'liquid-glass', undefined], ['u-admin', 'default', undefined], ['u-student', 'default', undefined],
-    ['u-student', 'default', '#3b6fd6'],
-  ]);
-  assert.deepEqual(JSON.parse(JSON.stringify((await call('getMySkin', 'student')).body)), { value: 'liquid-glass', palettes: { 'liquid-glass': 'sky' } });
+  assert.equal((await call('updateMySkin', 'teacher', { body: { value: 'default' } })).code, 200);
+  const poor = await call('updateMySkin', 'student', { body: { palette: 'violet' } });
+  assert.equal(poor.code, 400);
+  assert.match(poor.body.message, /积分不足/);
+  assert.equal((await call('updateMySkin', 'admin', { body: { value: 'boom' } })).code, 500);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['teacher', { value: 'default' }], ['student', { palette: 'violet' }], ['admin', { value: 'boom' }]]);
+  assert.equal((await call('getMySkin', 'student')).body.price, 200);
 });

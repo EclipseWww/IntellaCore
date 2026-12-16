@@ -1,20 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import api from '../services/api';
 import { SKINS, DEFAULT_SKIN, findSkin } from './skins';
-import { antdTokens, resolvePalette } from './palette';
+import { DEFAULT_PALETTE, antdTokens, resolvePalette } from './palette';
 
 /**
  * 界面皮肤：每个人（教师、学生、管理员）在顶栏自己选择，保存在自己的账号上，不跟随班级。
  *
- * 皮肤 = 外观（theme/skins/ 下每个文件一个）+ 配色（theme/palette.js 的预设或自定义主色，每个皮肤各存一份）。
- * 当前外观写在 <html data-skin>，配色算出的 --c-* 变量和皮肤专用变量（如 --lg-wallpaper）写在 <html> 的 style 上。
+ * 皮肤 = 外观（theme/skins/ 下每个文件一个）+ 配色（theme/palette.js 的预设或自定义主色，对所有外观都生效）。
+ * 当前外观写在 <html data-skin>，配色算出的 --c-* 变量和外观专用变量（如 --lg-wallpaper）写在 <html> 的 style 上。
  * 页面 CSS 按 data-skin 切换结构、颜色只用变量；组件里用 useSkinFeatures() 判断能力，不要直接比较皮肤名。
- * 详见 docs/THEMING.md。
+ * 学生换到没买过的配色要花积分（价格由后端返回，见 backend/src/config/uiSkins.js）。详见 docs/THEMING.md。
  */
 export { SKINS, DEFAULT_SKIN };
 
 const SKIN_KEY = 'uiSkin';
-const PALETTE_KEY = 'uiSkinPalettes';
+const PALETTE_KEY = 'uiSkinPalette';
 const BOOT_KEY = 'uiSkinBoot'; // public/index.html 的启动画面用
 
 const store = {
@@ -24,16 +24,14 @@ const store = {
 const loggedIn = () => !!store.get('token');
 
 const normalize = value => findSkin(value).value;
-const readCache = () => {
-  let palettes = {};
-  try { palettes = JSON.parse(store.get(PALETTE_KEY) || '{}') || {}; } catch (e) { palettes = {}; }
-  return { skin: normalize(store.get(SKIN_KEY)), palettes };
-};
+const readCache = () => ({
+  skin: normalize(store.get(SKIN_KEY)), palette: store.get(PALETTE_KEY) || DEFAULT_PALETTE, owned: [], price: 0,
+});
 
-/** 把 { skin, palettes } 解析成页面要用的全部信息 */
-const resolve = ({ skin, palettes }) => {
+/** 某个外观、某个配色下的变量 */
+const resolve = ({ skin, palette: saved }) => {
   const def = findSkin(skin);
-  const { value: paletteValue, palette } = resolvePalette(def, palettes?.[def.value]);
+  const { value: paletteValue, palette } = resolvePalette(def, saved);
   const vars = {
     ...(palette ? palette.brand : {}),
     ...(palette && def.tintNeutrals ? palette.neutral : {}),
@@ -43,9 +41,12 @@ const resolve = ({ skin, palettes }) => {
 };
 
 let state = readCache();
-let current = resolve(state);
+let current = null;
 const listeners = new Set();
 let appliedVars = [];
+
+/** 页面上要用的全部信息：外观、配色、买过的配色（owned）、换配色的价格（price，教师为 0） */
+const describe = () => ({ ...resolve(state), owned: state.owned, price: state.price });
 
 const paint = (next) => {
   const root = document.documentElement;
@@ -58,11 +59,16 @@ const paint = (next) => {
 const notify = () => listeners.forEach(fn => fn(current));
 
 const apply = (next) => {
-  state = { skin: normalize(next.skin), palettes: { ...(next.palettes || {}) } };
-  current = resolve(state);
+  state = {
+    skin: normalize(next.skin),
+    palette: next.palette || DEFAULT_PALETTE,
+    owned: Array.isArray(next.owned) ? next.owned : [],
+    price: Number(next.price) || 0,
+  };
+  current = describe();
   paint(current);
   store.set(SKIN_KEY, state.skin);
-  store.set(PALETTE_KEY, JSON.stringify(state.palettes));
+  store.set(PALETTE_KEY, state.palette);
   store.set(BOOT_KEY, JSON.stringify({
     skin: current.skin,
     wallpaper: current.vars['--lg-wallpaper'] || '',
@@ -72,7 +78,11 @@ const apply = (next) => {
   }));
   notify();
 };
+current = describe();
 paint(current);
+
+/** 服务器返回的 { value, palette, owned, price } */
+const applyServer = data => apply({ skin: data?.value, palette: data?.palette, owned: data?.owned, price: data?.price });
 
 // 登录后读取自己的皮肤；未登录时沿用这台电脑上次的皮肤
 let request = null;
@@ -80,7 +90,7 @@ const load = () => {
   if (!loggedIn()) return Promise.resolve();
   if (!request) {
     request = api.get('/settings/ui-skin')
-      .then(({ data }) => apply({ skin: data?.value, palettes: data?.palettes }))
+      .then(({ data }) => applyServer(data))
       .catch(() => { request = null; });
   }
   return request;
@@ -97,28 +107,36 @@ export const refreshSkin = () => {
   return load();
 };
 
-/**
- * 保存自己的皮肤；palette 不传时只换皮肤（沿用这个皮肤上次的配色）。
- * 先在页面上切换，保存失败时恢复原样并抛出错误。
- */
-export const saveMySkin = async (skin, palette) => {
+/** 换外观（免费，配色不变）：先在页面上切换，保存失败时恢复原样并抛出错误 */
+export const saveMySkin = async (skin) => {
   const before = state;
-  const palettes = palette === undefined ? state.palettes : { ...state.palettes, [normalize(skin)]: palette };
-  apply({ skin, palettes });
+  apply({ ...state, skin });
   try {
-    const { data } = await api.put('/settings/ui-skin', palette === undefined ? { value: skin } : { value: skin, palette });
-    apply({ skin: data?.value, palettes: data?.palettes });
-    return data?.value;
+    const { data } = await api.put('/settings/ui-skin', { value: skin });
+    applyServer(data);
   } catch (e) {
     apply(before);
     throw e;
   }
 };
 
+/** 换这个配色要不要花积分：默认、当前配色、买过的配色和教师都免费 */
+export const paletteIsFree = (s, value) => !s.price || value === DEFAULT_PALETTE || value === s.paletteValue || s.owned.includes(value);
+
+/** 换配色（学生换到没买过的配色时后端扣积分；积分不够时抛出错误，页面恢复原来的配色） */
+export const savePalette = async (palette) => {
+  try {
+    const { data } = await api.put('/settings/ui-skin', { palette });
+    applyServer(data);
+  } catch (e) {
+    paint(current);
+    throw e;
+  }
+};
+
 /** 调色时实时预览（不保存）；value 为 null 时恢复已保存的配色 */
 export const previewPalette = (value) => {
-  if (value == null) { paint(current); return; }
-  paint(resolve({ skin: state.skin, palettes: { ...state.palettes, [state.skin]: value } }));
+  paint(value == null ? current : resolve({ skin: state.skin, palette: value }));
 };
 
 /** 组件外订阅皮肤和配色的变化（如浏览器标签页图标），返回取消订阅的函数 */
@@ -131,7 +149,7 @@ export const onSkinChange = (fn) => {
 export const getSkinState = () => current;
 export const getSkin = () => current.skin;
 
-/** 当前皮肤和配色：{ skin, def, features, paletteValue, palette, vars } */
+/** 当前皮肤和配色：{ skin, def, features, paletteValue, palette, vars, owned, price } */
 export const useSkinState = () => {
   const [value, setValue] = useState(current);
   useEffect(() => {
