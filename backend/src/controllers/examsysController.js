@@ -176,7 +176,15 @@ const LIVE_FIELDS = 'type grade name title teacher coTeachers selectedClassroomL
  *   names    都没有时，选了其他机房的班级（考生姓名要对上一半以上才用，防止记到别的机房的班上）
  */
 async function liveClasses(link) {
-  const all = await Class.find(LIVE).select(LIVE_FIELDS).lean();
+  return narrowClasses(await Class.find(LIVE).select(LIVE_FIELDS).lean(), link);
+}
+/** 下课 20 分钟内的班级（只用来记下课后交的卷），按同样的顺序找这个机房的班 */
+async function endedClasses(link) {
+  const ids = [...new Set((await examResults.endedSessions()).map(s => str(s.class)))];
+  if (!ids.length) return { classes: [], mode: 'only' };
+  return narrowClasses(await Class.find({ _id: { $in: ids }, isInClass: { $ne: true }, status: { $ne: 'archived' } }).select(LIVE_FIELDS).lean(), link);
+}
+function narrowClasses(all, link) {
   if (all.length <= 1) return { classes: all, mode: 'only' };
   const inRoom = all.filter(c => sameId(c.selectedClassroomLayout, link.room));
   if (inRoom.length) return { classes: inRoom, mode: 'room' };
@@ -307,8 +315,8 @@ async function matchStudent(identity, classId, students, bindings = new Map()) {
  * 选本场考试对应的班级：名单和考生姓名重合最多的一个。
  * @returns {{ cls, message }} 找不到时 cls 为 null，message 是原因
  */
-async function pickClass(link, clients) {
-  const { classes, mode } = await liveClasses(link);
+async function pickClass(link, clients, { ended = false } = {}) {
+  const { classes, mode } = await (ended ? endedClasses(link) : liveClasses(link));
   if (!classes.length) return { cls: null, message: await noClassMessage(mode, classes) };
   if (classes.length === 1 && mode !== 'names') return { cls: classes[0], message: '' };
   const names = new Set(clients.map(c => normName(c.name)).filter(Boolean));
@@ -540,6 +548,59 @@ async function raise({ uid, cls, classId, practice, students, action, usedMap })
 
 const remaining = (expiresAt, now) => (expiresAt ? Math.max(0, expiresAt - now) : 0);
 
+/** 记一次评分：评分记录、评分点和知识点掌握情况；交卷的记到课时活动 */
+async function saveScore({ s, uid, score, classId, practice, session }) {
+  await ExamAttempt.create({
+    practice: practice.id,
+    class: classId,
+    student: uid,
+    score,
+    maxScore: Math.max(0, Number(s.maxScore) || session.maxScore),
+    kind: s.kind === 'submit' ? 'submit' : 'preview',
+    lost: cleanLost(s.lost),
+    passed: cleanLost(s.passed, 60),
+    skills: cleanLost(s.skills?.passed, 60),
+    parts: cleanParts(s.parts)
+  });
+  await recordAttempt({ classId, student: uid, paper: practice.title, passed: cleanLost(s.passed, 60), lost: cleanLost(s.lost) })
+    .catch(error => logger.error('记录评分点掌握情况失败', { error: error.message }));
+  if (s.skills) {
+    await recordSkills({ classId, student: uid, paper: practice.title, passed: cleanLost(s.skills.passed, 60), lost: cleanLost(s.skills.lost, 60) })
+      .catch(error => logger.error('记录知识点掌握情况失败', { error: error.message }));
+  }
+  if (s.kind === 'submit') {
+    await examResults.recordSubmit({
+      student: uid,
+      classId,
+      practice: practice.id,
+      paperKey: practice.paperKey,
+      paperTitle: practice.title,
+      score,
+      maxScore: Math.max(0, Number(s.maxScore) || session.maxScore),
+      parts: cleanParts(s.parts)
+    }).catch(error => logger.error('记录考试系统练习成绩失败', { error: error.message }));
+  }
+}
+
+/** 下课 20 分钟内交的卷：只记成绩，不处理在线、举手 */
+async function recordLateSubmits(link, cls, session, submits) {
+  const classId = str(cls._id);
+  const [students, bindings, practice] = await Promise.all([dispatch.rosterOf(classId), bindingsFor(classId), practiceFor(link, cls, session)]);
+  let count = 0;
+  for (const s of submits) {
+    const { uid } = await matchStudent(s, classId, students, bindings);
+    const score = Number(s.score);
+    if (!uid || !Number.isFinite(score)) continue;
+    await saveScore({ s, uid, score, classId, practice, session });
+    count += 1;
+  }
+  if (count) {
+    dispatch.invalidateExam(practice.id);
+    logger.info('记录下课后交卷成绩', { class: classId, practice: practice.id, count });
+  }
+  return count;
+}
+
 exports.sync = async (req, res) => {
   try {
     const body = req.body || {};
@@ -557,6 +618,12 @@ exports.sync = async (req, res) => {
 
     const { cls: target, message: noClass } = await pickClass(req.examLink, [...clients, ...scores, ...actions]);
     if (!target) {
+      // 刚下课：交的卷仍记到这节课
+      const submits = scores.filter(sc => sc.kind === 'submit');
+      if (submits.length) {
+        const { cls: ended } = await pickClass(req.examLink, submits, { ended: true });
+        if (ended) await recordLateSubmits(req.examLink, ended, session, submits);
+      }
       linkStatus.set(str(req.examLink._id), { at: Date.now(), state: 'none', message: noClass, totalCount: clients.length });
       return res.json({
         success: true,
@@ -591,36 +658,7 @@ exports.sync = async (req, res) => {
       const { uid } = await resolve(s);
       const score = Number(s.score);
       if (!uid || !Number.isFinite(score)) continue;
-      await ExamAttempt.create({
-        practice: practice.id,
-        class: classId,
-        student: uid,
-        score,
-        maxScore: Math.max(0, Number(s.maxScore) || session.maxScore),
-        kind: s.kind === 'submit' ? 'submit' : 'preview',
-        lost: cleanLost(s.lost),
-        passed: cleanLost(s.passed, 60),
-        skills: cleanLost(s.skills?.passed, 60),
-        parts: cleanParts(s.parts)
-      });
-      await recordAttempt({ classId, student: uid, paper: practice.title, passed: cleanLost(s.passed, 60), lost: cleanLost(s.lost) })
-        .catch(error => logger.error('记录评分点掌握情况失败', { error: error.message }));
-      if (s.skills) {
-        await recordSkills({ classId, student: uid, paper: practice.title, passed: cleanLost(s.skills.passed, 60), lost: cleanLost(s.skills.lost, 60) })
-          .catch(error => logger.error('记录知识点掌握情况失败', { error: error.message }));
-      }
-      if (s.kind === 'submit') {
-        await examResults.recordSubmit({
-          student: uid,
-          classId,
-          practice: practice.id,
-          paperKey: practice.paperKey,
-          paperTitle: practice.title,
-          score,
-          maxScore: Math.max(0, Number(s.maxScore) || session.maxScore),
-          parts: cleanParts(s.parts)
-        }).catch(error => logger.error('记录考试系统练习成绩失败', { error: error.message }));
-      }
+      await saveScore({ s, uid, score, classId, practice, session });
       scored = true;
       const pending = await HelpRequest.find({ practice: practice.id, student: uid, 'reward.state': 'pending' }).lean();
       for (const r of pending) await dispatch.settle(r).catch(error => logger.error('结算互助积分失败', { error: error.message }));
@@ -1262,4 +1300,4 @@ exports.deleteManualEntry = async (req, res) => {
 };
 
 exports._internal = { examSessionForClass, examLinkForStudent, saveBinding };
-exports._test = { linkStatus, activeSessions, liveClasses, pickClass, canUseClass, matchStudent, normName, normIp, identityKeys, identityKeyOf, ipCache, practiceCache, bindingsCache, liveLobby };
+exports._test = { linkStatus, activeSessions, liveClasses, endedClasses, pickClass, recordLateSubmits, canUseClass, matchStudent, normName, normIp, identityKeys, identityKeyOf, ipCache, practiceCache, bindingsCache, liveLobby };

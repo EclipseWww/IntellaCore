@@ -171,6 +171,29 @@ test('全校只有一个班在上课时直接用它，不看选的机房', async
   });
 });
 
+test('下课后：找下课 20 分钟内的班级记交卷成绩，同样先用这个机房的班', async () => {
+  const { pickClass } = examsys._test;
+  const SessionModel = require('../models/LessonSession');
+  const link = { _id: 'L1', room: ROOM };
+  let sessionQuery = null;
+  let classQuery = null;
+  const ended = [{ _id: 'c1', teacher: 't1', selectedClassroomLayout: OTHER_ROOM }, { _id: 'c2', teacher: 't2', selectedClassroomLayout: ROOM }];
+  await withStubs([
+    [SessionModel, 'find', q => { sessionQuery = q; return chain([{ class: 'c1', endedAt: new Date() }, { class: 'c2', endedAt: new Date() }]); }],
+    [ClassModel, 'find', q => { classQuery = q; return chain(ended); }]
+  ], async () => {
+    assert.equal((await pickClass(link, [{ name: '张三' }], { ended: true })).cls._id, 'c2');
+  });
+  assert.equal(sessionQuery.status, 'completed');
+  const since = sessionQuery.$or[0].endedAt.$gte.getTime();
+  assert.ok(Math.abs(Date.now() - 20 * 60 * 1000 - since) < 5000);
+  assert.deepEqual(classQuery._id.$in, ['c1', 'c2']);
+  assert.deepEqual(classQuery.isInClass, { $ne: true });
+  await withStubs([[SessionModel, 'find', () => chain([])]], async () => {
+    assert.equal((await pickClass(link, [], { ended: true })).cls, null);
+  });
+});
+
 test('管理员页面“当前联动”：候考、考试中、找不到班级都显示，1 分钟内没同步不显示', async () => {
   const { linkStatus, activeSessions } = examsys._test;
   const UserModel = require('../models/User');

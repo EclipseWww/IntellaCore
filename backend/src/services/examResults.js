@@ -16,6 +16,20 @@ const logger = require('../utils/logger');
 const str = v => (v == null ? '' : String(v && v._id ? v._id : v));
 const PART_LABELS = { operation: '操作题', objective: '选择判断题', typing: '打字题' };
 const TICKET_LOOKBACK_MS = 4 * 60 * 60 * 1000;
+const AFTER_CLASS_MS = 20 * 60 * 1000; // 下课后 20 分钟内交的卷仍算这节课
+
+/** 刚下课（20 分钟内）的课节，最近结束的在前 */
+async function endedSessions({ classIds = null, now = new Date() } = {}) {
+  const LessonSession = require('../models/LessonSession');
+  const since = new Date(now.getTime() - AFTER_CLASS_MS);
+  const list = await LessonSession.find({
+    status: 'completed',
+    ...(classIds ? { class: { $in: classIds } } : {}),
+    $or: [{ endedAt: { $gte: since, $lte: now } }, { endedAt: null, endAt: { $gte: since, $lte: now } }]
+  }).select('class lesson endAt endedAt').lean();
+  const endOf = x => new Date(x.endedAt || x.endAt).getTime();
+  return list.sort((a, b) => endOf(b) - endOf(a));
+}
 
 /** 计分项编号：每道操作题、打字题为 `operation:q12`，选择判断题合计为 `objective` */
 const itemIdOf = p => (p.key ? `${p.kind}:${p.key}` : p.kind);
@@ -106,7 +120,7 @@ function summaryOf(results) {
 /**
  * 交卷成绩对应到哪个课时活动：
  *   1. 学生从平台点“打开考试系统”用过的凭证（同一试卷，4 小时内最近一次）
- *   2. 本班进行中的课节，课时里有同一试卷的考试系统练习
+ *   2. 本班进行中的课节，课时里有同一试卷的考试系统练习；没有时用下课 20 分钟内的课节
  */
 async function activityFor({ student, classId, paperKey }) {
   if (!paperKey) return null;
@@ -117,7 +131,8 @@ async function activityFor({ student, classId, paperKey }) {
 
   const LessonSession = require('../models/LessonSession');
   const Lesson = require('../models/Lesson');
-  const session = await LessonSession.findOne({ class: classId, status: 'in_progress' }).sort({ startAt: -1 }).select('lesson').lean();
+  const session = (await LessonSession.findOne({ class: classId, status: 'in_progress' }).sort({ startAt: -1 }).select('lesson').lean())
+    || (await endedSessions({ classIds: [classId] }))[0];
   if (!session || !session.lesson) return null;
   const lesson = await Lesson.findById(session.lesson).select('activities._id activities.type activities.examsysSettings activities.isPublished').lean();
   const activity = (lesson?.activities || []).find(a => a.type === 'examsys' && a.isPublished !== false && a.examsysSettings?.paperKey === paperKey);
@@ -220,4 +235,4 @@ async function recordSubmit({ student, classId, practice, paperKey, paperTitle, 
   return doc;
 }
 
-module.exports = { PART_LABELS, itemIdOf, dailyKeyBase, partPercents, bestPercents, dailyMaps, sumMap, summaryOf, templateOf, activityFor, settlePoints, recordSubmit };
+module.exports = { AFTER_CLASS_MS, endedSessions, PART_LABELS, itemIdOf, dailyKeyBase, partPercents, bestPercents, dailyMaps, sumMap, summaryOf, templateOf, activityFor, settlePoints, recordSubmit };
