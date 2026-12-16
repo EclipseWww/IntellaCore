@@ -29,9 +29,9 @@
 .lg-skin-button:hover { background: rgba(255, 255, 255, .75); }
 .lg-skin-button:focus-visible { outline: 2px solid #326b59; outline-offset: 2px; }
 
-/* 学生顶栏的圆形按钮：极简皮肤下在蓝色渐变上，液态玻璃下在浅色玻璃条上（不再加模糊，避免玻璃叠玻璃） */
+/* 学生顶栏的圆形按钮（用块级 grid，避免行内元素在 64px 行高的顶栏里按基线偏上）：极简皮肤下在蓝色渐变上，液态玻璃下在浅色玻璃条上（不再加模糊，避免玻璃叠玻璃） */
 .student-skin-button {
-  display: inline-grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; padding: 0;
+  display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; padding: 0;
   border: 1px solid rgba(255, 255, 255, .3); border-radius: 50%; cursor: pointer; color: #fff; font-size: 17px;
   background: rgba(255, 255, 255, .15); transition: background .2s;
 }
