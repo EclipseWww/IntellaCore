@@ -22,12 +22,12 @@
 }
 
 .teacher-manual .ant-alert-info {
-  background: #f3f8f5;
-  border: 1px solid #dce8df;
+  background: var(--c-primary-bg-2, #f3f8f5);
+  border: 1px solid var(--c-primary-border, #dce8df);
   padding: 14px 16px;
   border-radius: 6px;
 }
-.teacher-manual .ant-alert-info .ant-alert-icon { color: #326b59; }
+.teacher-manual .ant-alert-info .ant-alert-icon { color: var(--c-primary, #326b59); }
 .teacher-manual .ant-alert-info .ant-alert-message { color: #2d493b; font-size: 14px; font-weight: 600; }
 .teacher-manual .ant-alert-info .ant-alert-description { color: #59675f; font-size: 13px; line-height: 1.8; }
 .teacher-manual-rules { margin-top: 16px; color: #59675f; }

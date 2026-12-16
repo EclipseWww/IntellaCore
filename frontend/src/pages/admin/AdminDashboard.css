@@ -1,5 +1,5 @@
 /* 管理员控制台：外框沿用教师工作台（TeacherDashboard.css），这里只放管理员页面内部的样式，配色取自 teacherTheme */
-.admin-workspace { --admin-accent: #326b59; --admin-accent-soft: #e8f0eb; --admin-text: #25352f; --admin-muted: #738078; --admin-warn: #b26a00; --admin-warn-soft: #fdf5e6; }
+.admin-workspace { --admin-accent: var(--c-primary, #326b59); --admin-accent-soft: var(--c-primary-bg, #e8f0eb); --admin-text: #25352f; --admin-muted: #738078; --admin-warn: #b26a00; --admin-warn-soft: #fdf5e6; }
 
 .admin-muted { color: var(--admin-muted); font-size: 13px; }
 .admin-empty { color: var(--admin-muted); text-align: center; padding: 24px 0; }

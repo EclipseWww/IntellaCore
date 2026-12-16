@@ -673,8 +673,8 @@ const EmailClient = () => {
                                                 style={{
                                                     padding: '12px 16px',
                                                     cursor: 'pointer',
-                                                    background: selectedEmail?._id === email._id ? 'var(--lg-e6f7ff, #e6f7ff)' : (email.isRead ? '#fff' : '#fafafa'),
-                                                    borderLeft: selectedEmail?._id === email._id ? '3px solid var(--lg-1890ff, #1890ff)' : '3px solid transparent'
+                                                    background: selectedEmail?._id === email._id ? 'var(--c-primary-bg, #e6f7ff)' : (email.isRead ? '#fff' : '#fafafa'),
+                                                    borderLeft: selectedEmail?._id === email._id ? '3px solid var(--c-primary, #1890ff)' : '3px solid transparent'
                                                 }}
                                             >
                                                 <div style={{ width: '100%' }}>
@@ -1091,7 +1091,7 @@ const EmailClient = () => {
                     width={400}
                 >
                     <div style={{ textAlign: 'center', marginBottom: 24, marginTop: 16 }}>
-                        <HddOutlined style={{ fontSize: 48, color: 'var(--lg-1890ff, #1890ff)', marginBottom: 16 }} />
+                        <HddOutlined style={{ fontSize: 48, color: 'var(--c-primary, #1890ff)', marginBottom: 16 }} />
                         <Title level={2} style={{ margin: 0 }}>{attachmentStats.totalSize}</Title>
                         <Text type="secondary">附件总数: {attachmentStats.count} 个</Text>
                     </div>

@@ -168,7 +168,7 @@ const GamePage = () => {
                 cover={
                   <div style={{ 
                     height: 140, 
-                    background: 'var(--lg-1890ff, #1890ff)', 
+                    background: 'var(--c-primary, #1890ff)', 
                     display: 'flex', 
                     justifyContent: 'center', 
                     alignItems: 'center',

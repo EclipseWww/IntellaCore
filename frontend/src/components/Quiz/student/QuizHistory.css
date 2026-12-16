@@ -33,5 +33,5 @@
 .quiz-history-view.ant-btn .anticon { font-size: 10px; }
 .quiz-history-more.ant-btn { padding-left: 8px; color: var(--qh-accent); }
 
-[data-skin="liquid-glass"] .quiz-history { background: #f6f9f7; border-color: var(--lg-card-border); }
+[data-skin="liquid-glass"] .quiz-history { background: var(--c-fill); border-color: var(--lg-card-border); }
 [data-skin="liquid-glass"] .quiz-history-item { border-top-color: var(--lg-line); }

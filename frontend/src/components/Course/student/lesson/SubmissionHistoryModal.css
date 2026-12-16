@@ -3,7 +3,7 @@
   --sm-accent: var(--lg-accent, #1677ff);
   --sm-border: var(--lg-card-border, #f0f0f0);
   --sm-line: var(--lg-line, #f0f0f0);
-  --sm-soft: var(--lg-fafafa, #fafafa);
+  --sm-soft: var(--c-fill, #fafafa);
   --sm-ink: var(--lg-ink, #262626);
   --sm-muted: var(--lg-muted, #8c8c8c);
 }

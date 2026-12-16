@@ -65,7 +65,7 @@ const CourseWelcomeHints = () => (
   <div style={{
     padding: '16px',
     textAlign: 'center',
-    background: 'linear-gradient(to bottom, #ffffff, var(--lg-e6f7ff, #e6f7ff))',
+    background: 'linear-gradient(to bottom, #ffffff, var(--c-primary-bg, #e6f7ff))',
     borderRadius: '12px',
     margin: '8px'
   }}>
@@ -89,7 +89,7 @@ const CourseWelcomeHints = () => (
           alignItems: 'center',
           gap: '8px'
         }}>
-          <BulbOutlined style={{ color: 'var(--lg-1890ff, #1890ff)' }} />
+          <BulbOutlined style={{ color: 'var(--c-primary, #1890ff)' }} />
           <Text style={{ fontSize: '13px' }}>我可以帮你理解课程内容，解答疑惑</Text>
         </div>
         <div style={{
@@ -154,7 +154,7 @@ if (typeof document !== 'undefined') {
         }
         
         .chat-input textarea:focus {
-          box-shadow: 0 0 0 2px rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.2);
+          box-shadow: 0 0 0 2px rgba(var(--c-primary-rgb, 24, 144, 255), 0.2);
         }
         
         /* 发送按钮样式 */
@@ -165,7 +165,7 @@ if (typeof document !== 'undefined') {
         
         .send-button:hover:not(:disabled) {
           transform: translateY(-1px);
-          box-shadow: 0 2px 6px rgba(var(--lg-rgb-1890ff, 24, 144, 255), 0.25);
+          box-shadow: 0 2px 6px rgba(var(--c-primary-rgb, 24, 144, 255), 0.25);
         }
       `;
 
@@ -205,7 +205,7 @@ const MessageBubble = ({ message }) => {
       <Avatar
         icon={message.type === 'user' ? <UserOutlined /> : <AIIcon style={{ fontSize: '14px' }} />}
         style={{
-          backgroundColor: message.type === 'user' ? 'var(--lg-1890ff, #1890ff)' : '#fff',
+          backgroundColor: message.type === 'user' ? 'var(--c-primary, #1890ff)' : '#fff',
           marginRight: '8px',
           flexShrink: 0,
           border: message.type === 'ai' ? '1px solid #e8e8e8' : 'none',
@@ -230,7 +230,7 @@ const MessageBubble = ({ message }) => {
             wordBreak: 'break-word',
             overflow: 'hidden',
             padding: message.type === 'user' ? '8px 12px' : '0',
-            backgroundColor: message.type === 'user' ? 'var(--lg-e6f7ff, #e6f7ff)' : 'transparent',
+            backgroundColor: message.type === 'user' ? 'var(--c-primary-bg, #e6f7ff)' : 'transparent',
             borderRadius: message.type === 'user' ? '8px' : '0',
             maxWidth: message.type === 'user' ? '90%' : '100%',
             alignSelf: 'flex-start',
@@ -743,7 +743,7 @@ const CourseAIHelper = ({
                                 return (
                                   <div key={msgIndex} style={{
                                     marginBottom: '12px',
-                                    background: message.role === 'user' ? 'var(--lg-e6f7ff, #e6f7ff)' : '#f6ffed',
+                                    background: message.role === 'user' ? 'var(--c-primary-bg, #e6f7ff)' : '#f6ffed',
                                     padding: '10px 14px',
                                     borderRadius: message.role === 'user' ? '8px 8px 0 8px' : '8px 8px 8px 0',
                                     marginLeft: message.role === 'user' ? '24px' : '0',
@@ -758,7 +758,7 @@ const CourseAIHelper = ({
                                       width: '20px',
                                       height: '20px',
                                       borderRadius: '50%',
-                                      background: message.role === 'user' ? 'var(--lg-1890ff, #1890ff)' : '#52c41a',
+                                      background: message.role === 'user' ? 'var(--c-primary, #1890ff)' : '#52c41a',
                                       display: 'flex',
                                       alignItems: 'center',
                                       justifyContent: 'center',

@@ -74,13 +74,13 @@ const PendingQuizzes = () => {
                                 <div style={{
                                     width: 40,
                                     height: 40,
-                                    background: 'var(--lg-f0f5ff, #f0f5ff)',
+                                    background: 'var(--c-primary-bg, #f0f5ff)',
                                     borderRadius: '50%',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center'
                                 }}>
-                                    <FileTextOutlined style={{ color: 'var(--lg-1890ff, #1890ff)', fontSize: 20 }} />
+                                    <FileTextOutlined style={{ color: 'var(--c-primary, #1890ff)', fontSize: 20 }} />
                                 </div>
                                 <Space direction="vertical" size={0}>
                                     <Text strong>{item.title}</Text>

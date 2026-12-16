@@ -131,7 +131,7 @@ const SortableLesson = ({ lesson, onEdit, onDelete, courseId, unitId, onStatusCh
     borderRadius: '4px',
     marginBottom: '8px',
     boxShadow: isDragging ? '0 2px 8px rgba(0,0,0,0.1)' : 'none',
-    border: isDragging ? '1px dashed var(--lg-1890ff, #1890ff)' : '1px solid transparent'
+    border: isDragging ? '1px dashed var(--c-primary, #1890ff)' : '1px solid transparent'
   };
 
   // 根据课时状态获取对应的图标和颜色
@@ -283,7 +283,7 @@ const SortableLesson = ({ lesson, onEdit, onDelete, courseId, unitId, onStatusCh
                 <ReadOutlined
                   style={{
                     fontSize: '16px',
-                    color: 'var(--lg-1890ff, #1890ff)',
+                    color: 'var(--c-primary, #1890ff)',
                     marginRight: '8px'
                   }}
                 />

@@ -117,8 +117,8 @@ const QuizQuestion = ({
               <div className="quiz-question-no" style={{
                 minWidth: '60px',
                 height: '24px',
-                backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
-                color: 'var(--lg-1890ff, #1890ff)',
+                backgroundColor: 'var(--c-primary-bg, #e6f7ff)',
+                color: 'var(--c-primary, #1890ff)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -190,8 +190,8 @@ const QuizQuestion = ({
               <div className="quiz-question-no" style={{
                 minWidth: '60px',
                 height: '24px',
-                backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
-                color: 'var(--lg-1890ff, #1890ff)',
+                backgroundColor: 'var(--c-primary-bg, #e6f7ff)',
+                color: 'var(--c-primary, #1890ff)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -235,8 +235,8 @@ const QuizQuestion = ({
                     >
                       <div style={{
                         padding: '8px 12px',
-                        background: (value || []).includes(option._id) ? 'var(--lg-e6f7ff, #e6f7ff)' : '#fff',
-                        border: `1px solid ${(value || []).includes(option._id) ? 'var(--lg-91d5ff, #91d5ff)' : '#d9d9d9'}`,
+                        background: (value || []).includes(option._id) ? 'var(--c-primary-bg, #e6f7ff)' : '#fff',
+                        border: `1px solid ${(value || []).includes(option._id) ? 'var(--c-primary-border, #91d5ff)' : '#d9d9d9'}`,
                         borderRadius: '4px',
                         display: 'flex',
                         alignItems: 'center',
@@ -245,12 +245,12 @@ const QuizQuestion = ({
                       }}>
                         <span style={{
                           width: '20px',
-                          color: (value || []).includes(option._id) ? 'var(--lg-1890ff, #1890ff)' : '#595959'
+                          color: (value || []).includes(option._id) ? 'var(--c-primary, #1890ff)' : '#595959'
                         }}>
                           {String.fromCharCode(65 + optIndex)}.
                         </span>
                         <span style={{
-                          color: (value || []).includes(option._id) ? 'var(--lg-1890ff, #1890ff)' : '#262626',
+                          color: (value || []).includes(option._id) ? 'var(--c-primary, #1890ff)' : '#262626',
                           fontWeight: (value || []).includes(option._id) ? '500' : 'normal'
                         }}>
                           <span className="quiz-option-content">
@@ -298,8 +298,8 @@ const QuizQuestion = ({
                 <div className="quiz-question-no" style={{
                   minWidth: '60px',
                   height: '24px',
-                  backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
-                  color: 'var(--lg-1890ff, #1890ff)',
+                  backgroundColor: 'var(--c-primary-bg, #e6f7ff)',
+                  color: 'var(--c-primary, #1890ff)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -341,7 +341,7 @@ const QuizQuestion = ({
                     minWidth: '600px'
                   }}>
                     <thead>
-                      <tr style={{ backgroundColor: 'var(--lg-fafafa, #fafafa)' }}>
+                      <tr style={{ backgroundColor: 'var(--c-fill, #fafafa)' }}>
                         <th style={{
                           padding: '12px 16px',
                           textAlign: 'left',
@@ -371,7 +371,7 @@ const QuizQuestion = ({
                     <tbody>
                       {question.matrixRows.map((row, rowIndex) => (
                         <tr key={row.id || rowIndex} style={{
-                          backgroundColor: rowIndex % 2 === 0 ? '#fff' : 'var(--lg-fafafa, #fafafa)'
+                          backgroundColor: rowIndex % 2 === 0 ? '#fff' : 'var(--c-fill, #fafafa)'
                         }}>
                           <td style={{
                             padding: '12px 16px',
@@ -403,7 +403,7 @@ const QuizQuestion = ({
                                 disabled={disabled}
                                 style={{
                                   transform: 'scale(1.2)',
-                                  color: 'var(--lg-1890ff, #1890ff)'
+                                  color: 'var(--c-primary, #1890ff)'
                                 }}
                               />
                             </td>
@@ -436,8 +436,8 @@ const QuizQuestion = ({
                 <div className="quiz-question-no" style={{
                   minWidth: '60px',
                   height: '24px',
-                  backgroundColor: 'var(--lg-e6f7ff, #e6f7ff)',
-                  color: 'var(--lg-1890ff, #1890ff)',
+                  backgroundColor: 'var(--c-primary-bg, #e6f7ff)',
+                  color: 'var(--c-primary, #1890ff)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

@@ -3,7 +3,7 @@
 .network-lab {
     --nl-accent: var(--lg-accent, #1677ff);
     --nl-accent-2: var(--lg-accent-2, #13c2c2);
-    --nl-accent-bg: var(--lg-e6f4ff, #e6f4ff);
+    --nl-accent-bg: var(--c-primary-bg, #e6f4ff);
     --nl-ink: #1f2a24;
     --nl-muted: #7a857f;
     --nl-line: #e8ecea;

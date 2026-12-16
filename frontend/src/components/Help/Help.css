@@ -130,8 +130,8 @@
 
 .help-tag:hover,
 .help-tag.on {
-  border-color: var(--lg-1677ff, #1677ff);
-  color: var(--lg-1677ff, #1677ff);
+  border-color: var(--c-primary, #1677ff);
+  color: var(--c-primary, #1677ff);
 }
 
 /* 派单、帮忙卡片：任何页面顶部居中（全屏游戏时放进全屏元素） */

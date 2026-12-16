@@ -95,8 +95,12 @@ test('only administrators can change teacher upload file types; values are valid
 test('teachers, students and admins each save their own skin; only known skins are accepted', async () => {
   const updates = [];
   const mocks = {
-    '../models/User': { updateOne: async (query, update) => updates.push([String(query._id), update.$set.uiSkin]) },
-    '../services/uiSkin': { SKINS: ['liquid-glass', 'default'], skinForUser: async () => 'liquid-glass' },
+    '../models/User': { updateOne: async (query, update) => updates.push([String(query._id), update.$set.uiSkin, update.$set['uiPalettes.' + update.$set.uiSkin]]) },
+    '../services/uiSkin': {
+      SKINS: ['liquid-glass', 'default'],
+      normalizePalette: v => (v === 'sky' || v === '#3b6fd6' ? v : null),
+      prefsForUser: async () => ({ value: 'liquid-glass', palettes: { 'liquid-glass': 'sky' } }),
+    },
     '../utils/logger': { info() {}, warn() {}, error() {} },
     '../services/maintenanceTasks': {}
   };
@@ -112,6 +116,11 @@ test('teachers, students and admins each save their own skin; only known skins a
   assert.equal((await call('updateMySkin', 'admin', { body: { value: 'default' } })).code, 200);
   assert.equal((await call('updateMySkin', 'student', { body: { value: 'default' } })).code, 200);
   assert.equal((await call('updateMySkin', 'teacher', { body: { value: 'neon' } })).code, 400);
-  assert.deepEqual(updates, [['u-teacher', 'liquid-glass'], ['u-admin', 'default'], ['u-student', 'default']]);
-  assert.equal((await call('getMySkin', 'student')).body.value, 'liquid-glass');
+  assert.equal((await call('updateMySkin', 'student', { body: { value: 'default', palette: '#3b6fd6' } })).code, 200);
+  assert.equal((await call('updateMySkin', 'student', { body: { value: 'default', palette: 'url(x)' } })).code, 400);
+  assert.deepEqual(updates, [
+    ['u-teacher', 'liquid-glass', undefined], ['u-admin', 'default', undefined], ['u-student', 'default', undefined],
+    ['u-student', 'default', '#3b6fd6'],
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify((await call('getMySkin', 'student')).body)), { value: 'liquid-glass', palettes: { 'liquid-glass': 'sky' } });
 });

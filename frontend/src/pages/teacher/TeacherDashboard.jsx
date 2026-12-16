@@ -4,7 +4,7 @@ import { ConfigProvider, Layout, Menu, Tabs } from 'antd';
 import teacherTheme from '../../theme/teacherTheme';
 import './TeacherDashboard.css';
 import './LiquidGlassSkin.css';
-import { isGlassSkin, useSkin } from '../../theme/skin';
+import { useAntdTheme, useSkinFeatures } from '../../theme/skin';
 import TeacherHeader from '../../layouts/TeacherHeader';
 import PendingReviews from '../../components/Review/PendingReviews';
 import ReviewHistory from '../../components/Review/ReviewHistory';
@@ -151,8 +151,9 @@ const TeacherDashboard = () => {
   const [{ key: selectedKey, sub }, setLocation] = useState(readUrl);
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
-  const skin = useSkin();
-  const glass = isGlassSkin(skin);
+  const features = useSkinFeatures();
+  const antdTheme = useAntdTheme(teacherTheme); // 教师端主题，有配色时主色跟着配色走
+  const glass = features.floatingLayout;
   // 液态玻璃皮肤下侧栏离屏幕边缘 12px，像一块漂浮的玻璃
   const navWidth = collapsed ? 80 : 224;
   const navGap = glass ? 12 : 0;
@@ -261,9 +262,9 @@ const TeacherDashboard = () => {
   };
 
   return (
-    <ConfigProvider theme={teacherTheme}>
+    <ConfigProvider theme={antdTheme}>
     <Layout className={`teacher-workspace${glass ? ' lg-skin' : ''}`} style={{ minHeight: '100vh' }}>
-      <TeacherHeader skin={skin} collapsed={collapsed} title={selectedKey === 'classroom' ? '课堂管理' : menuItems.flatMap(item => item.children || [item]).find(item => item.key === selectedKey)?.label || '教师工作台'} />
+      <TeacherHeader collapsed={collapsed} title={selectedKey === 'classroom' ? '课堂管理' : menuItems.flatMap(item => item.children || [item]).find(item => item.key === selectedKey)?.label || '教师工作台'} />
       <Layout style={{ paddingTop: 64 }}>
         {glass && <div className="lg-sider-backdrop" style={{ width: navWidth }} aria-hidden="true" />}
         <Sider

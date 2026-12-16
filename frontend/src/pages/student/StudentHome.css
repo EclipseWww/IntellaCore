@@ -3,17 +3,17 @@
    活动类型图标用 4 个颜色家族；正确率、达标用绿橙红。 */
 .student-home {
   --sh-accent: var(--lg-accent, #1677ff);
-  --sh-accent-soft: var(--lg-e6f4ff, #e6f4ff);
+  --sh-accent-soft: var(--c-primary-bg, #e6f4ff);
   --sh-accent-2: var(--lg-accent-2, #4096ff);
   --sh-border: #ebebe8;
   --sh-line: #f1f1ee;
   --sh-soft: #f7f7f5;
   --sh-ink: var(--lg-ink, #262626);
   --sh-muted: var(--lg-muted, #8c8c8c);
-  --sh-warn: var(--lg-faad14, #d48806);
+  --sh-warn: var(--c-warning-text, #d48806);
   --sh-good: var(--lg-accent, #389e0d);
-  --sh-fine: var(--lg-faad14, #d48806);
-  --sh-low: var(--lg-low, #cf1322);
+  --sh-fine: var(--c-warning-text, #d48806);
+  --sh-low: var(--c-danger-text, #cf1322);
   color: var(--sh-ink);
 }
 .sh-muted { color: var(--sh-muted); }
@@ -156,4 +156,4 @@
 .sh-recent-row b { color: var(--sh-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sh-recent-row .is-below b { color: var(--sh-warn); }
 .sh-recent-tag { text-align: right; }
-.sh-pass.ant-tag { margin: 0; color: var(--lg-accent, #389e0d); background: var(--lg-e6f4ff, #f6ffed); }
+.sh-pass.ant-tag { margin: 0; color: var(--lg-accent, #389e0d); background: var(--c-primary-bg, #f6ffed); }

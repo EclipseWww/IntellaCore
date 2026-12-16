@@ -24,7 +24,7 @@
 .teacher-page-surface .ant-table-tbody > tr > td { border-bottom-color: #edf0ec; }
 .teacher-page-surface .ant-tabs-nav::before { border-bottom-color: var(--teacher-line); }
 .teacher-page-surface .ant-btn { font-size: 13px; }
-.teacher-workspace :is(button, a):focus-visible { outline: 2px solid #326b59; outline-offset: 3px; }
+.teacher-workspace :is(button, a):focus-visible { outline: 2px solid var(--c-primary, #326b59); outline-offset: 3px; }
 @media (max-width: 767px) {
   .teacher-workspace .teacher-header { padding: 0 12px 0 0; }
   .teacher-brand-identity { padding-left: 12px; }

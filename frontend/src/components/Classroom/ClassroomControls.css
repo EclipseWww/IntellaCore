@@ -107,7 +107,7 @@
 .cc-pill:hover:not(:disabled) { background: #f4f6f5; color: #25352f; }
 .cc-pill.is-on {
   color: var(--lg-accent, #285b48);
-  background: #e8f0eb;
+  background: var(--c-primary-bg, #e8f0eb);
   border: 1px solid #c9dccf;
   font-weight: 500;
 }
@@ -138,7 +138,7 @@
   overflow: hidden;
   transition: background .15s, border-color .15s;
 }
-.cc-act.is-on { background: #e8f0eb; border: 1px solid #c9dccf; }
+.cc-act.is-on { background: var(--c-primary-bg, #e8f0eb); border: 1px solid #c9dccf; }
 .cc-act button {
   display: inline-flex;
   align-items: center;

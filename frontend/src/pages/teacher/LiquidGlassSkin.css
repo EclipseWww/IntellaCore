@@ -15,7 +15,7 @@
 }
 .lg-header::before {
   content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(rgba(234, 243, 238, .86), rgba(234, 243, 238, .62) 75%, rgba(234, 243, 238, 0));
+  background: linear-gradient(rgba(var(--lg-tint-rgb), .86), rgba(var(--lg-tint-rgb), .62) 75%, rgba(var(--lg-tint-rgb), 0));
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-mask-image: linear-gradient(#000 80%, transparent);
   mask-image: linear-gradient(#000 80%, transparent);
@@ -34,10 +34,10 @@
 .lg-brand { display: inline-flex; align-items: center; gap: 8px; }
 .lg-brand .teacher-brand-mark { width: 26px; height: 26px; }
 .lg-brand .teacher-brand-name { font-size: 15px; }
-.lg-skin .lg-title-pill .teacher-module-title { padding: 0; color: #4c5d54; font-size: 13px; }
+.lg-skin .lg-title-pill .teacher-module-title { padding: 0; color: var(--c-ink-2); font-size: 13px; }
 .lg-account { display: inline-flex; align-items: center; gap: 6px; }
 .lg-account .teacher-avatar { width: 26px; height: 26px; background: rgba(255, 255, 255, .7); }
-.lg-account .ant-btn { color: #3f5a4d; border-radius: 14px; }
+.lg-account .ant-btn { color: var(--c-ink-2); border-radius: 14px; }
 
 .lg-chip {
   display: inline-flex; align-items: center; max-width: 100%; height: 36px; padding: 0 16px; border-radius: 18px;
@@ -53,17 +53,17 @@
   transition: width .2s;
 }
 .teacher-workspace.lg-skin .teacher-sider { border-right: 0 !important; border-radius: 18px; }
-.lg-skin .teacher-nav-caption { color: #6b7a71; }
-.lg-skin .teacher-sider .ant-menu-item, .lg-skin .teacher-sider .ant-menu-submenu-title { color: #3f5047; border-radius: 10px; }
+.lg-skin .teacher-nav-caption { color: var(--c-muted-2); }
+.lg-skin .teacher-sider .ant-menu-item, .lg-skin .teacher-sider .ant-menu-submenu-title { color: var(--c-ink-2); border-radius: 10px; }
 .lg-skin .teacher-sider .ant-menu-item:hover, .lg-skin .teacher-sider .ant-menu-submenu-title:hover { background: rgba(255, 255, 255, .55) !important; }
 .lg-skin .teacher-sider .ant-menu-item-selected {
-  background: rgba(255, 255, 255, .85) !important; color: #24513f;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 2px 8px rgba(31, 66, 52, .12);
+  background: rgba(255, 255, 255, .85) !important; color: var(--c-primary-text);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 2px 8px rgba(var(--c-shade-rgb), .12);
 }
 .lg-skin .teacher-sider .ant-menu-sub.ant-menu-inline { background: rgba(255, 255, 255, .25); border-radius: 10px; }
 .teacher-workspace.lg-skin .teacher-sider .ant-layout-sider-trigger {
   left: 12px; bottom: 12px; border: 0; border-top: 1px solid rgba(255, 255, 255, .6);
-  border-radius: 0 0 18px 18px; background: rgba(255, 255, 255, .35); color: #4c5d54;
+  border-radius: 0 0 18px 18px; background: rgba(255, 255, 255, .35); color: var(--c-ink-2);
 }
 
 /* 内容区：白色半透明的大卡片。顶端紧贴顶栏下沿：药丸下方已有 12px 留白，和左右、底部的间距一致 */
@@ -82,9 +82,9 @@
 @media (prefers-reduced-motion: reduce) { .lg-sider-backdrop, .lg-header::before { transition: none; } }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .lg-sider-backdrop { background: rgba(255, 255, 255, .94); }
-  .lg-header::before { background: rgba(234, 243, 238, .97); }
+  .lg-header::before { background: rgba(var(--lg-tint-rgb), .97); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .lg-sider-backdrop { background: #fff; backdrop-filter: none; }
-  .lg-header::before { background: #eef4f1; backdrop-filter: none; }
+  .lg-header::before { background: rgb(var(--lg-tint-rgb)); backdrop-filter: none; }
 }

@@ -509,7 +509,7 @@ const ScheduleGrid = ({ config, classes, courses }) => {
           <div style={{ display: 'grid', gridTemplateColumns: cols, border: '1px solid #e5e9e7', borderRadius: 8, minWidth: 110 + dates.length * 130 }}>
             <div style={{ padding: 8, background: '#fafbfa', borderBottom: '1px solid #e5e9e7' }} />
             {dates.map(({ weekday, date }) => (
-              <div key={weekday} style={{ padding: 8, background: date === today && view === 'week' ? '#e8f0eb' : '#fafbfa', borderBottom: '1px solid #e5e9e7', borderLeft: '1px solid #eef1ef', textAlign: 'center' }}>
+              <div key={weekday} style={{ padding: 8, background: date === today && view === 'week' ? 'var(--c-primary-bg, #e8f0eb)' : '#fafbfa', borderBottom: '1px solid #e5e9e7', borderLeft: '1px solid #eef1ef', textAlign: 'center' }}>
                 <b>{DAY_NAMES[weekday]}</b>{view === 'week' && <div style={{ fontSize: 12, color: '#738078' }}>{date.slice(5)}</div>}
               </div>
             ))}
@@ -528,8 +528,8 @@ const ScheduleGrid = ({ config, classes, courses }) => {
                         : setCell({ occ: null, date, weekday, period: p.index, cancelAdjustment: cancelled.find(a => a.date === date && a.period === p.index) })}
                       style={{
                         minHeight: 78, padding: 6, cursor: 'pointer', borderBottom: '1px solid #eef1ef', borderLeft: '1px solid #eef1ef',
-                        background: over === key ? 'var(--lg-e6f4ff, #e6f4ff)' : (date === today && view === 'week' ? '#fbfdfb' : '#fff'),
-                        outline: over === key ? '2px dashed var(--lg-1677ff, #1677ff)' : 'none', outlineOffset: -3
+                        background: over === key ? 'var(--c-primary-bg, #e6f4ff)' : (date === today && view === 'week' ? '#fbfdfb' : '#fff'),
+                        outline: over === key ? '2px dashed var(--c-primary, #1677ff)' : 'none', outlineOffset: -3
                       }}>
                       {view === 'template' ? renderTemplateCell(weekday, p) : renderWeekCell(date, weekday, p)}
                     </div>

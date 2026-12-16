@@ -1,69 +1,86 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import api from '../services/api';
+import { SKINS, DEFAULT_SKIN, findSkin } from './skins';
+import { antdTokens, resolvePalette } from './palette';
 
 /**
  * 界面皮肤：每个人（教师、学生、管理员）在顶栏自己选择，保存在自己的账号上，不跟随班级。
  *
- * 每个皮肤属于一种“外观”（family）：
- *   - liquid-glass：彩色背景 + 玻璃导航（theme/liquidGlass.css、pages/teacher/LiquidGlassSkin.css）
- *   - default：原来的白色外观
- * 当前外观写在 <html data-skin>，当前皮肤写在 <html data-skin-id>；页面 CSS 只按 data-skin 切换，
- * 组件里用 isGlassSkin(skin) 判断，不要直接比较皮肤名。
- *
- * 以后加皮肤：在 SKINS 里加一项（同一外观换颜色时设置 family 和 vars，vars 会写到 <html> 的 CSS 变量上，
- * 如 { '--lg-accent': '#3b6fd6' }），后端 backend/src/config/uiSkins.js 同步加上名字。
- * 让学生自己调色时，也是生成一组 vars 应用到 <html> 上。
+ * 皮肤 = 外观（theme/skins/ 下每个文件一个）+ 配色（theme/palette.js 的预设或自定义主色，每个皮肤各存一份）。
+ * 当前外观写在 <html data-skin>，配色算出的 --c-* 变量和皮肤专用变量（如 --lg-wallpaper）写在 <html> 的 style 上。
+ * 页面 CSS 按 data-skin 切换结构、颜色只用变量；组件里用 useSkinFeatures() 判断能力，不要直接比较皮肤名。
+ * 详见 docs/THEMING.md。
  */
-export const SKINS = [
-  { value: 'liquid-glass', family: 'liquid-glass', label: 'Liquid Glass' },
-  { value: 'default', family: 'default', label: '极简' },
-];
-export const DEFAULT_SKIN = 'liquid-glass';
+export { SKINS, DEFAULT_SKIN };
 
-const find = value => SKINS.find(s => s.value === value);
-const normalize = value => (find(value) ? value : DEFAULT_SKIN);
-/** 皮肤属于液态玻璃外观 */
-export const isGlassSkin = value => find(normalize(value)).family === 'liquid-glass';
+const SKIN_KEY = 'uiSkin';
+const PALETTE_KEY = 'uiSkinPalettes';
+const BOOT_KEY = 'uiSkinBoot'; // public/index.html 的启动画面用
 
-// 这台电脑上次使用的皮肤：登录前的页面（登录页、电脑登记页）先用它，没有就用默认皮肤
-const CACHE_KEY = 'uiSkin';
+const store = {
+  get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* 存不了就下次再读 */ } },
+};
+const loggedIn = () => !!store.get('token');
+
+const normalize = value => findSkin(value).value;
 const readCache = () => {
-  try { return normalize(localStorage.getItem(CACHE_KEY)); } catch (e) { return DEFAULT_SKIN; }
-};
-const loggedIn = () => {
-  try { return !!localStorage.getItem('token'); } catch (e) { return false; }
+  let palettes = {};
+  try { palettes = JSON.parse(store.get(PALETTE_KEY) || '{}') || {}; } catch (e) { palettes = {}; }
+  return { skin: normalize(store.get(SKIN_KEY)), palettes };
 };
 
-let current = readCache();
-let request = null;
+/** 把 { skin, palettes } 解析成页面要用的全部信息 */
+const resolve = ({ skin, palettes }) => {
+  const def = findSkin(skin);
+  const { value: paletteValue, palette } = resolvePalette(def, palettes?.[def.value]);
+  const vars = {
+    ...(palette ? palette.brand : {}),
+    ...(palette && def.tintNeutrals ? palette.neutral : {}),
+    ...(palette && def.vars ? def.vars(palette) : {}),
+  };
+  return { skin: def.value, def, features: def.features || {}, paletteValue, palette, vars };
+};
+
+let state = readCache();
+let current = resolve(state);
 const listeners = new Set();
 let appliedVars = [];
 
-const paint = (value) => {
-  const skin = find(value);
+const paint = (next) => {
   const root = document.documentElement;
-  root.dataset.skin = skin.family;
-  root.dataset.skinId = skin.value;
+  root.dataset.skin = next.skin;
   appliedVars.forEach(name => root.style.removeProperty(name));
-  appliedVars = Object.keys(skin.vars || {});
-  appliedVars.forEach(name => root.style.setProperty(name, skin.vars[name]));
+  appliedVars = Object.keys(next.vars);
+  appliedVars.forEach(name => root.style.setProperty(name, next.vars[name]));
 };
 
-const apply = (value) => {
-  const next = normalize(value);
-  current = next;
-  paint(next);
-  try { localStorage.setItem(CACHE_KEY, next); } catch (e) { /* 存不了就下次再读 */ }
-  listeners.forEach(fn => fn(next));
+const notify = () => listeners.forEach(fn => fn(current));
+
+const apply = (next) => {
+  state = { skin: normalize(next.skin), palettes: { ...(next.palettes || {}) } };
+  current = resolve(state);
+  paint(current);
+  store.set(SKIN_KEY, state.skin);
+  store.set(PALETTE_KEY, JSON.stringify(state.palettes));
+  store.set(BOOT_KEY, JSON.stringify({
+    skin: current.skin,
+    wallpaper: current.vars['--lg-wallpaper'] || '',
+    primary: current.vars['--c-primary'] || '',
+    primaryBg: current.vars['--c-primary-bg'] || '',
+    ink: current.vars['--c-ink'] || '',
+  }));
+  notify();
 };
 paint(current);
 
 // 登录后读取自己的皮肤；未登录时沿用这台电脑上次的皮肤
+let request = null;
 const load = () => {
   if (!loggedIn()) return Promise.resolve();
   if (!request) {
     request = api.get('/settings/ui-skin')
-      .then(({ data }) => apply(data?.value))
+      .then(({ data }) => apply({ skin: data?.value, palettes: data?.palettes }))
       .catch(() => { request = null; });
   }
   return request;
@@ -80,23 +97,74 @@ export const refreshSkin = () => {
   return load();
 };
 
-/** 保存自己的皮肤，当前页面立即切换 */
-export const saveMySkin = async (value) => {
-  const { data } = await api.put('/settings/ui-skin', { value });
-  apply(data?.value);
-  return data?.value;
+/**
+ * 保存自己的皮肤；palette 不传时只换皮肤（沿用这个皮肤上次的配色）。
+ * 先在页面上切换，保存失败时恢复原样并抛出错误。
+ */
+export const saveMySkin = async (skin, palette) => {
+  const before = state;
+  const palettes = palette === undefined ? state.palettes : { ...state.palettes, [normalize(skin)]: palette };
+  apply({ skin, palettes });
+  try {
+    const { data } = await api.put('/settings/ui-skin', palette === undefined ? { value: skin } : { value: skin, palette });
+    apply({ skin: data?.value, palettes: data?.palettes });
+    return data?.value;
+  } catch (e) {
+    apply(before);
+    throw e;
+  }
 };
 
-/** 当前皮肤（组件外读取，如 antd 静态 message 的主题） */
-export const getSkin = () => current;
+/** 调色时实时预览（不保存）；value 为 null 时恢复已保存的配色 */
+export const previewPalette = (value) => {
+  if (value == null) { paint(current); return; }
+  paint(resolve({ skin: state.skin, palettes: { ...state.palettes, [state.skin]: value } }));
+};
 
-export const useSkin = () => {
-  const [skin, setLocal] = useState(current);
+/** 当前皮肤的全部信息（组件外读取，如 antd 静态 message 的主题） */
+export const getSkinState = () => current;
+export const getSkin = () => current.skin;
+
+/** 当前皮肤和配色：{ skin, def, features, paletteValue, palette, vars } */
+export const useSkinState = () => {
+  const [value, setValue] = useState(current);
   useEffect(() => {
-    listeners.add(setLocal);
-    setLocal(current);
+    listeners.add(setValue);
+    setValue(current);
     load();
-    return () => listeners.delete(setLocal);
+    return () => listeners.delete(setValue);
   }, []);
-  return skin;
+  return value;
+};
+
+/** 当前皮肤名（只在需要皮肤名本身时用，如皮肤选择框） */
+export const useSkin = () => useSkinState().skin;
+
+/** 当前外观的能力（floatingLayout、glassHeader、pageFrame），页面按能力决定布局 */
+export const useSkinFeatures = () => useSkinState().features;
+
+/** JS 里要用颜色时（图表、canvas）读配色变量；没有设置配色时用 fallback */
+export const skinColor = (s, name, fallback) => s.vars[name] || fallback;
+
+/**
+ * antd 主题：base 是页面原来的主题（如教师端 teacherTheme），有配色时主色、信息色、链接、菜单选中改为配色。
+ * 原色（没有配色）时原样返回 base。
+ */
+export const antdThemeFor = (s, base) => {
+  if (!s.palette) return base;
+  const extra = antdTokens(s.palette);
+  return {
+    ...(base || {}),
+    token: { ...(base?.token || {}), ...extra.token },
+    components: {
+      ...(base?.components || {}),
+      Menu: { ...(base?.components?.Menu || {}), ...extra.components.Menu },
+    },
+  };
+};
+
+/** 页面自己的 antd 主题跟着配色走：<ConfigProvider theme={useAntdTheme(teacherTheme)}> */
+export const useAntdTheme = (base) => {
+  const s = useSkinState();
+  return useMemo(() => antdThemeFor(s, base), [s, base]);
 };

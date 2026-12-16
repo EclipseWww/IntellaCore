@@ -46,10 +46,10 @@ const styles = {
     position: 'relative'
   },
   occupiedSeat: {
-    borderColor: 'var(--lg-91d5ff, #91d5ff)'
+    borderColor: 'var(--c-primary-border, #91d5ff)'
   },
   onlineSeat: {
-    borderColor: 'var(--lg-91d5ff, #91d5ff)'
+    borderColor: 'var(--c-primary-border, #91d5ff)'
   },
   offlineSeat: {
     borderColor: '#d9d9d9',
@@ -473,7 +473,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
                 student.submissionStats?.total || 0
               ) : '#f0f0f0' : // 未在线学生使用灰色背景
               'white',
-            borderColor: isOnline ? 'var(--lg-91d5ff, #91d5ff)' : '#d9d9d9',  // 未在线学生和空座位都使用灰色边框
+            borderColor: isOnline ? 'var(--c-primary-border, #91d5ff)' : '#d9d9d9',  // 未在线学生和空座位都使用灰色边框
             // 举手：按状态描边（红=等老师，橙=派单中，蓝=同学帮忙，绿=老师辅导）
             ...(help ? { borderColor: help.color, boxShadow: `0 0 0 2px ${help.color}` } : {}),
             // 随机抽问：外描边，不覆盖举手描边

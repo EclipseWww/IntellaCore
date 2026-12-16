@@ -1,0 +1,100 @@
+# 界面皮肤与配色（主题系统）
+
+本文说明皮肤系统的结构，以及怎样加配色、加新外观。各外观自己的设计规范另写（液态玻璃见 [LIQUID_GLASS_GUIDELINES.md](LIQUID_GLASS_GUIDELINES.md)）。
+
+## 一、概念
+
+| 概念 | 是什么 | 在哪里 |
+| --- | --- | --- |
+| 外观（皮肤） | 结构和材质：背景、玻璃还是实色、圆角、布局能力 | `frontend/src/theme/skins/*.js`，样式写在 `[data-skin="<名字>"]` 下 |
+| 配色 | 一个主色（可加辅助色）算出的整套颜色变量 `--c-*` | `frontend/src/theme/palette.js` |
+| 能力（features） | 外观提供的布局能力，组件按能力分支 | 每个外观文件的 `features` |
+
+- 每个人（教师、学生、管理员）在顶栏自己选外观和配色，存在自己的账号上：`User.uiSkin` 是外观，`User.uiPalettes` 按外观各存一份配色（预设名，或自定义主色 `#rrggbb`）
+- `theme/skin.js` 把当前外观写到 `<html data-skin>`，把配色变量和外观专用变量（如 `--lg-wallpaper`）写到 `<html>` 的 style 上，并让 antd 主题的主色跟着配色走
+- 这台电脑上次的外观和配色缓存在 localStorage（`uiSkin`、`uiSkinPalettes`、`uiSkinBoot`），登录页和启动画面（`public/index.html`）先用它
+
+## 二、配色变量（`--c-*`）
+
+由 `buildPalette({ primary, secondary })` 算出。主色太浅会自动调暗（白底对比度 ≥ 3.6），辅助色不给时按主色色相转 35° 生成。
+
+**品牌色**（所有外观都用）
+
+| 变量 | 用途 |
+| --- | --- |
+| `--c-primary` | 主按钮、链接、选中、焦点 |
+| `--c-primary-hover` / `--c-primary-active` | 悬停、按下 |
+| `--c-primary-light` | 较浅的主色（次要图标、进度） |
+| `--c-primary-bg` / `--c-primary-bg-2` | 主色浅底（选中行、提示框）/ 更浅 |
+| `--c-primary-border` | 主色浅描边 |
+| `--c-primary-text` | 浅底上的深主色文字 |
+| `--c-primary-rgb` / `--c-primary-active-rgb` | 半透明：`rgba(var(--c-primary-rgb), .12)` |
+| `--c-secondary` 及 `-light` `-bg` `-border` `-rgb` | 辅助色：渐变的另一端、图表折线、原来的紫色 |
+
+**中性色**（外观的 `tintNeutrals: true` 时才设置，带一点主色色相；否则页面保持纯灰）
+
+| 变量 | 用途 |
+| --- | --- |
+| `--c-ink` / `--c-ink-rgb` | 正文、标题墨色；弹窗遮罩 |
+| `--c-ink-2` | 次一级文字（菜单项、按钮文字） |
+| `--c-muted` / `--c-muted-2` | 说明文字 / 更淡的说明 |
+| `--c-shade-rgb` | 阴影：`0 8px 28px rgba(var(--c-shade-rgb), .12)` |
+| `--c-fill` / `--c-fill-2` / `--c-fill-3` | 浅灰底（统计块、输入框）/ 稍深 / 进度条槽、禁用 |
+| `--c-card-border` / `--c-border` | 卡片描边 / 输入框、格子描边 |
+
+**不随配色变化的颜色**：警告、错误等状态色（暖黄、浅红）、活动类型的分类色、课表里区分班级的颜色、网络实验和流程图里有含义的颜色、PDF 导出。这些可以写死。
+
+## 三、写样式的规则
+
+1. **颜色只用变量**。所有外观都要生效的页面样式写成带原色兜底的形式：`color: var(--c-primary, #1677ff)`、`rgba(var(--c-primary-rgb, 22, 119, 255), .2)`。没有配色时（极简皮肤的“原色”）显示原色，选了配色就跟着变
+2. 只在某个外观下的样式（`[data-skin="liquid-glass"] ...`）里可以直接写 `var(--c-primary)`，不用兜底，因为这个外观一定有配色
+3. 行内样式同理：`style={{ color: 'var(--c-primary, #1677ff)' }}`。**不能用在** SVG 的 `fill`/`stroke`/`stopColor` 属性、图表配置、拼接透明度的写法（`` `${color}20` ``）里，这些在 JS 里取色：
+   ```js
+   const s = useSkinState();
+   const color = skinColor(s, '--c-secondary', '#1677ff');
+   ```
+4. 组件按能力分支，不判断皮肤名：
+   ```js
+   const { floatingLayout } = useSkinFeatures();
+   ```
+5. 页面自己的 antd 主题要跟着配色走：`<ConfigProvider theme={useAntdTheme(teacherTheme)}>`
+
+## 四、加一个预设配色
+
+在 `palette.js` 的 `PALETTES` 加一项 `{ value, label, primary, secondary }`，然后加到需要它的外观的 `palettes` 列表里。`value` 一旦上线就不要改（存在用户账号上）；删掉的预设会自动按该外观的默认配色显示。后端不用改。
+
+## 五、加一个新外观
+
+1. 新建 `frontend/src/theme/skins/<名字>.js`，照 `liquidGlass.js` 写：
+   ```js
+   export default {
+     value: 'paper',             // 存在账号上，上线后不要改
+     label: '纸本',
+     features: { floatingLayout: false, glassHeader: false, pageFrame: true },
+     palettes: ['green', 'sky', 'orange'],
+     defaultPalette: 'green',
+     customPalette: true,        // 允许自定义主色
+     tintNeutrals: true,         // 中性色带主色色相
+     vars: palette => ({ '--paper-bg': '...' }), // 外观专用变量，可选
+   };
+   ```
+2. 加到 `skins/index.js` 的 `SKINS`；后端 `backend/src/config/uiSkins.js` 的 `SKINS` 加上 `value`
+3. 样式写在 `[data-skin="<名字>"]` 下，单独一个 CSS 文件（如 `theme/paper.css`），在 `App.jsx` 引入。只写结构和材质，颜色全用 `--c-*`
+4. 皮肤选择框的预览图：`components/shared/SkinPicker.css` 加 `.skin-swatch-<名字>`
+5. 需要启动画面也换样子时，在 `public/index.html` 加 `html[data-skin="<名字>"]` 的规则（可用 `--boot-wallpaper`、`--boot-primary`、`--boot-primary-bg`、`--boot-ink`）
+6. 写这个外观的设计规范文档，说明分层、材质和例外
+7. `npm test -- src/theme` 会检查每个外观的配置是否完整；改完后各外观、至少两种配色都截图看一遍（登录页、教师上课页、学生首页、学生课时页）
+
+现有能力：
+
+| 能力 | 作用 | 用到的地方 |
+| --- | --- | --- |
+| `floatingLayout` | 教师工作台、管理员控制台的侧栏和内容浮在背景上（`.lg-skin`） | TeacherDashboard、AdminDashboard |
+| `glassHeader` | 教师顶栏、登录页用折射药丸 | TeacherHeader、Login |
+| `pageFrame` | `SkinFrame` 给没有专门样式的页面铺背景、内容放进大卡片 | SkinFrame |
+
+新外观想要类似效果但材质不同时，优先新增一个能力，而不是复用带玻璃样式的能力。
+
+## 六、还没做完的
+
+页面里仍有不少写死的颜色（尤其是行内样式），它们在任何配色下都不变。改到这些页面时顺手换成 `var(--c-*, 原色)`。

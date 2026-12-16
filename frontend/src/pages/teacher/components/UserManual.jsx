@@ -1000,11 +1000,18 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.26.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.27.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.27.0 (2026-12-16)</strong>
+                                    <ul>
+                                        <li>界面皮肤可以选配色：点顶栏的“界面皮肤”，在皮肤下面点一个圆形色块（青竹、晴空、星紫、樱粉、暖橙、石墨），最后一个彩色圆圈可自定义主色，拖动时实时预览，松开后保存。按钮、链接、开关、选中的菜单和液态玻璃的彩色背景都随配色变化；颜色太浅时自动调深，保证文字看得清。每个皮肤各记一份配色，切换皮肤再切回来仍是原来的配色。极简皮肤默认“原色”，外观和以前一样。</li>
+                                        <li>打开网站时的启动画面使用这台电脑上次的皮肤和配色，不再先闪一下绿色。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.26.0 (2026-12-16)</strong>
                                     <ul>

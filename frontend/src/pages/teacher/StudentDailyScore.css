@@ -2,7 +2,7 @@
 .daily-score {
   --ds-accent: var(--lg-accent, #1677ff);
   --ds-border: var(--lg-card-border, #f0f0f0);
-  --ds-soft: var(--lg-fafafa, #fafafa);
+  --ds-soft: var(--c-fill, #fafafa);
   color: #262626;
 }
 
@@ -29,7 +29,7 @@
 .ds-total-unit { color: #8c8c8c; }
 .ds-grade { margin-left: 8px; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; align-self: center; }
 .ds-grade.is-good { color: #389e0d; background: #f6ffed; }
-.ds-grade.is-fine { color: var(--ds-accent); background: var(--lg-f0f5ff, #f0f5ff); }
+.ds-grade.is-fine { color: var(--ds-accent); background: var(--c-primary-bg, #f0f5ff); }
 .ds-grade.is-mid { color: #d48806; background: #fffbe6; }
 .ds-grade.is-low { color: #cf1322; background: #fff1f0; }
 .ds-compare { margin-top: 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }

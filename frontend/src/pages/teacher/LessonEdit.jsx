@@ -51,6 +51,7 @@ import ImageResizeModal from './components/lessonEdit/ImageResizeModal';
 import { activityKey, typeChangeWarning, newActivityDraft, duplicateActivity } from './components/lessonEdit/lessonEditHelpers';
 import MarkdownEditor from '../../components/shared/MarkdownEditor';
 import teacherTheme from '../../theme/teacherTheme';
+import { useAntdTheme } from '../../theme/skin';
 import { decodeHtmlBytes, showHtmlInWindow } from '../../utils/htmlResource';
 import { buildLessonDesignHtml, printLessonDesign } from './components/lessonEdit/lessonDesignPdf';
 import './LessonEdit.css';
@@ -134,6 +135,7 @@ const LessonEdit = () => {
   const navigate = useNavigate();
   const [lessonForm] = Form.useForm();
   const [activityForm] = Form.useForm();
+  const antdTheme = useAntdTheme(teacherTheme); // 教师端主题，有配色时主色跟着配色走
   const [lesson, setLesson] = useState(null);
   const [course, setCourse] = useState(null);
   const [unit, setUnit] = useState(null);
@@ -1140,7 +1142,7 @@ const LessonEdit = () => {
   const missingSize = (missingMedia.reduce((sum, item) => sum + item.size, 0) / 1024 / 1024).toFixed(1);
 
   return (
-    <ConfigProvider theme={teacherTheme}>
+    <ConfigProvider theme={antdTheme}>
       <div className="lesson-edit-page">
         <header className="le-header">
           <div className="le-header-left">

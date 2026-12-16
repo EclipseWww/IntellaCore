@@ -2,7 +2,7 @@
 .quiz-analysis {
   --qa-accent: var(--lg-accent, #1677ff);
   --qa-border: var(--lg-card-border, #f0f0f0);
-  --qa-soft: var(--lg-fafafa, #fafafa);
+  --qa-soft: var(--c-fill, #fafafa);
   color: #262626;
 }
 

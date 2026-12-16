@@ -153,7 +153,7 @@ const TypingLeaderboard = ({ currentTextId = null, onClose }) => {
             key: 'maxSpeed',
             sorter: (a, b) => a.maxSpeed - b.maxSpeed,
             render: (speed) => (
-                <Text strong style={{ color: 'var(--lg-1890ff, #1890ff)' }}>
+                <Text strong style={{ color: 'var(--c-primary, #1890ff)' }}>
                     {speed} 字/分
                 </Text>
             )
@@ -201,7 +201,7 @@ const TypingLeaderboard = ({ currentTextId = null, onClose }) => {
                 size="small"
                 style={{
                     marginBottom: 16,
-                    background: 'linear-gradient(135deg, var(--lg-667eea, #667eea) 0%, var(--lg-764ba2, #764ba2) 100%)',
+                    background: 'linear-gradient(135deg, var(--c-primary, #667eea) 0%, var(--c-secondary, #764ba2) 100%)',
                     borderRadius: 8
                 }}
             >
@@ -368,10 +368,10 @@ const TypingLeaderboard = ({ currentTextId = null, onClose }) => {
 
             <style>{`
         .highlight-row {
-          background-color: var(--lg-e6f7ff, #e6f7ff) !important;
+          background-color: var(--c-primary-bg, #e6f7ff) !important;
         }
         .highlight-row:hover > td {
-          background-color: var(--lg-bae7ff, #bae7ff) !important;
+          background-color: var(--c-primary-border, #bae7ff) !important;
         }
       `}</style>
         </Card>

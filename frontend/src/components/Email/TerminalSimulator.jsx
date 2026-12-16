@@ -700,9 +700,9 @@ const TerminalSimulator = ({ emailAddress, onSendSuccess, onExitTerminal, isTeac
                         background: '#0d0d1a',
                         borderRadius: 4,
                         marginBottom: 16,
-                        border: '1px solid var(--lg-1890ff, #1890ff)'
+                        border: '1px solid var(--c-primary, #1890ff)'
                     }}>
-                        <Text style={{ color: 'var(--lg-1890ff, #1890ff)', fontWeight: 'bold' }}>💡 下一步</Text>
+                        <Text style={{ color: 'var(--c-primary, #1890ff)', fontWeight: 'bold' }}>💡 下一步</Text>
                         <div style={{ color: '#ccc', marginTop: 8 }}>{hint.hint}</div>
                         <div style={{ marginTop: 8 }}>
                             {hint.examples.map((ex, i) => (

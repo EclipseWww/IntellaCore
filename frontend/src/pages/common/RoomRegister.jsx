@@ -11,7 +11,7 @@ const COLORS = {
   empty: { background: '#fff', border: '1px solid #d9d9d9', color: '#595959' },
   pending: { background: '#fff7e6', border: '1px solid #ffd591', color: '#ad6800' },
   confirmed: { background: '#f6ffed', border: '1px solid #b7eb8f', color: '#389e0d' },
-  selected: { background: 'var(--lg-1677ff, #1677ff)', border: '1px solid var(--lg-1677ff, #1677ff)', color: '#fff' }
+  selected: { background: 'var(--c-primary, #1677ff)', border: '1px solid var(--c-primary, #1677ff)', color: '#fff' }
 };
 
 /**
@@ -173,7 +173,7 @@ const RoomRegister = () => {
           onClick={() => setSelected(label)}
           style={{
             ...COLORS[state],
-            ...(cell?.mine && !isSelected ? { boxShadow: '0 0 0 2px var(--lg-1677ff, #1677ff) inset' } : {}),
+            ...(cell?.mine && !isSelected ? { boxShadow: '0 0 0 2px var(--c-primary, #1677ff) inset' } : {}),
             borderRadius: 8,
             height: 56,
             display: 'flex',

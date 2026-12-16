@@ -4,20 +4,20 @@ import { useNavigate } from 'react-router-dom';
 import api, { classAPI, loginRequestAPI } from '../../services/api';
 import { ExclamationCircleOutlined, LoadingOutlined, SyncOutlined } from '@ant-design/icons';
 import { formatClassName, groupLoginClasses } from '../../utils/className';
-import { isGlassSkin, useSkin, refreshSkin, showDeviceSkin } from '../../theme/skin';
+import { useSkinState, refreshSkin, showDeviceSkin } from '../../theme/skin';
+import { mix } from '../../theme/color';
 import LiquidGlassPill from '../../components/shared/LiquidGlassPill';
 import { useSiteBranding } from '../../utils/siteBranding';
 
 const { Option } = Select;
 
-// Logo组件 - 基于网站favicon；液态玻璃皮肤用绿青配色（与登录按钮、学生顶栏一致）
-const LOGO_COLORS = {
-  default: { stops: ['#4158D0', '#C850C0', '#FFCC70'], ink: '#4158D0', line: '#C850C0' },
-  glass: { stops: ['#2f7a62', '#33857a', '#3b8ea5'], ink: '#2f7a62', line: '#3b8ea5' },
-};
-const Logo = ({ glass = false }) => {
-  const c = glass ? LOGO_COLORS.glass : LOGO_COLORS.default;
-  const id = glass ? 'logoGradientGlass' : 'logoGradient';
+// Logo组件 - 基于网站favicon；有配色时用配色的主色和辅助色（与登录按钮、学生顶栏一致）
+const LOGO_DEFAULT = { stops: ['#4158D0', '#C850C0', '#FFCC70'], ink: '#4158D0', line: '#C850C0' };
+const Logo = ({ palette = null }) => {
+  const c = palette
+    ? { stops: [palette.primary, mix(palette.primary, palette.secondary, 0.5), palette.secondary], ink: palette.primary, line: palette.secondary }
+    : LOGO_DEFAULT;
+  const id = palette ? 'logoGradientTinted' : 'logoGradient';
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="64" height="64">
       <defs>
@@ -99,7 +99,8 @@ const IconWrap = ({ children }) => (
 
 const Login = () => {
   const [loading, setLoading] = useState(false);
-  const skin = useSkin();
+  const skinState = useSkinState();
+  const { glassHeader } = skinState.features;
   useEffect(() => { showDeviceSkin(); }, []);
   const { siteName, schoolName, iconUrl } = useSiteBranding();
   // 班级下拉分组：[{ key, label, items: [班级] }]
@@ -611,7 +612,7 @@ const Login = () => {
         <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
           <div style={{ flex: 3, minWidth: '300px' }}>
             <div style={{
-              background: 'linear-gradient(135deg, var(--lg-4158d0, #4158D0) 0%, var(--lg-c850c0, #C850C0) 100%)',
+              background: 'linear-gradient(135deg, var(--c-primary, #4158D0) 0%, var(--c-secondary, #C850C0) 100%)',
               color: 'white',
               textAlign: 'center',
               padding: '12px',
@@ -755,7 +756,7 @@ const Login = () => {
           }}>
             {iconUrl
               ? <img src={iconUrl} alt="" width={64} height={64} style={{ objectFit: 'contain', borderRadius: 14 }} />
-              : <Logo glass={isGlassSkin(skin)} />}
+              : <Logo palette={skinState.palette} />}
           </div>
           <h1 className="login-title" style={{
             fontSize: '28px',
@@ -764,7 +765,7 @@ const Login = () => {
             margin: '0 0 8px',
             letterSpacing: '-0.5px'
           }}>{siteName}</h1>
-          {isGlassSkin(skin) ? (
+          {glassHeader ? (
             <LiquidGlassPill className="login-subtitle-pill" padding="0 20px">欢迎回来，请登录您的账户</LiquidGlassPill>
           ) : (
             <p className="login-subtitle" style={{

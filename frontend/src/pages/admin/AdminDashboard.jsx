@@ -10,7 +10,7 @@ import teacherTheme from '../../theme/teacherTheme';
 import '../teacher/TeacherDashboard.css';
 import '../teacher/LiquidGlassSkin.css';
 import './AdminDashboard.css';
-import { isGlassSkin, useSkin } from '../../theme/skin';
+import { useAntdTheme, useSkinFeatures } from '../../theme/skin';
 import TeacherHeader from '../../layouts/TeacherHeader';
 import ScheduleSettings from '../../components/Schedule/ScheduleSettings';
 import ScriptsTab from './components/ScriptsTab';
@@ -135,7 +135,8 @@ const AdminDashboard = () => {
     return parent ? [parent] : [];
   });
   const [collapsed, setCollapsed] = useState(false);
-  const skin = useSkin();
+  const features = useSkinFeatures();
+  const antdTheme = useAntdTheme(teacherTheme); // 教师端主题，有配色时主色跟着配色走
   const currentTitle = FLAT_MENU.find(item => item.key === selectedKey)?.label || '管理员控制台';
   // 标题随页面变化，切走系统日志等子页面后也能恢复
   usePageTitle(selectedKey === 'overview' ? '管理员控制台' : `管理员控制台 - ${currentTitle}`);
@@ -1037,14 +1038,14 @@ const AdminDashboard = () => {
   };
 
   // 液态玻璃皮肤：与教师工作台相同，侧栏离屏幕边缘 12px
-  const glass = isGlassSkin(skin);
+  const glass = features.floatingLayout;
   const navWidth = collapsed ? 80 : 224;
   const navGap = glass ? 12 : 0;
 
   return (
-    <ConfigProvider theme={teacherTheme}>
+    <ConfigProvider theme={antdTheme}>
     <Layout className={`teacher-workspace admin-workspace${glass ? ' lg-skin' : ''}`} style={{ minHeight: '100vh' }}>
-      <TeacherHeader skin={skin} collapsed={collapsed} title={currentTitle} showSchedule={false} fallbackName="管理员" />
+      <TeacherHeader collapsed={collapsed} title={currentTitle} showSchedule={false} fallbackName="管理员" />
       <Layout style={{ paddingTop: 64 }}>
         {glass && <div className="lg-sider-backdrop" style={{ width: navWidth }} aria-hidden="true" />}
         <Sider
@@ -1300,7 +1301,7 @@ const AdminDashboard = () => {
                             fontSize: '16px',
                             fontWeight: 'bold',
                             marginBottom: 12,
-                            color: 'var(--lg-1890ff, #1890ff)',
+                            color: 'var(--c-primary, #1890ff)',
                             borderBottom: '1px solid #f0f0f0',
                             paddingBottom: 8
                           }}>
