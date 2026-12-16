@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Button, Col, Collapse, Divider, Empty, InputNumber, Row, Space, Switch, Table, Tag, Upload, message } from 'antd';
+import { Button, Col, Collapse, Divider, Empty, Input, InputNumber, Modal, Popconfirm, Row, Space, Switch, Table, Tag, Upload, message } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { SettingsSection } from './lessonEdit/SettingsSection';
+import { childrenToDelete, deleteRule, editRule, getEditableValue } from './officeRuleEdit';
 
 function requirement(rule) {
   if (rule.expected?.property === 'imageHash') return '使用参考答案中的背景图片';
@@ -12,8 +13,9 @@ function requirement(rule) {
     .replace(/；每格须使用对应函数且计算结果正确；手填数字不得分/g, '；使用对应函数，计算结果正确');
 }
 
-export default function OfficeGradingSettings({ settings, groups, accept, busy, requireOriginal = false, onUpload, onDownload, onEnabledChange, onRegenerate, onSave, onRuleChange, onGroupChange, onTypeChange, getTypeLabel }) {
+export default function OfficeGradingSettings({ settings, groups, accept, busy, requireOriginal = false, onUpload, onDownload, onEnabledChange, onRegenerate, onSave, onRuleChange, onRulesChange, onGroupChange, onTypeChange, getTypeLabel }) {
   const [uploading, setUploading] = useState(null);
+  const [editing, setEditing] = useState(null);
   const [pendingAction, setPendingAction] = useState(null);
   const rules = settings.rules || [];
   const enabledScore = rules.filter(r=>r.enabled!==false).reduce((sum,r)=>sum+(Number(r.score)||0),0);
@@ -23,12 +25,36 @@ export default function OfficeGradingSettings({ settings, groups, accept, busy, 
     try { await action(); }
     finally { setPendingAction(null); }
   };
+  const startEdit = (ruleIndex, childIndex, rule) => setEditing({ ruleIndex, childIndex, title: rule.address ? `${rule.address} ${rule.property || ''}` : rule.title, original: getEditableValue(rule).value, value: getEditableValue(rule).value });
+  const saveEdit = () => {
+    const { original, value } = editing;
+    const next = typeof original === 'number' ? Number(value) : typeof original === 'string' ? String(value ?? '') : value === '' ? null : value;
+    onRulesChange(editRule(rules, editing.ruleIndex, editing.childIndex, next));
+    setEditing(null);
+  };
+  const actions = (rule, ruleIndex, childIndex, deleteHint) => <Space size={4}>
+    {getEditableValue(rule) && <Button type="link" size="small" style={{padding:0}} disabled={disabled} onClick={()=>startEdit(ruleIndex, childIndex, rule)}>编辑</Button>}
+    <Popconfirm title={deleteHint || '删除这一项？'} okText="删除" cancelText="取消" okButtonProps={{danger:true}} disabled={disabled} onConfirm={()=>onRulesChange(deleteRule(rules, ruleIndex, childIndex))}>
+      <Button type="link" size="small" danger style={{padding:0}} disabled={disabled}>删除</Button>
+    </Popconfirm>
+  </Space>;
+  const childDeleteHint = (parent, childIndex) => {
+    const indexes = childrenToDelete(parent, childIndex);
+    if (indexes.length > 1) return `删除 ${parent.children[childIndex].address} 的 ${indexes.length} 项检查？`;
+    return parent.children.length === 1 ? '删除这一项？所在得分点将一并删除' : '删除这一项？';
+  };
+  const editor = editing && (typeof editing.original === 'number'
+    ? <InputNumber style={{width:'100%'}} value={editing.value} onChange={value=>setEditing({...editing,value})} />
+    : typeof editing.original === 'boolean'
+      ? <Switch checked={editing.value===true} checkedChildren="是" unCheckedChildren="否" onChange={value=>setEditing({...editing,value})} />
+      : <Input.TextArea autoSize={{minRows:1,maxRows:6}} value={editing.value ?? ''} onChange={e=>setEditing({...editing,value:e.target.value})} />);
   const columns = [
     { title:'启用', width:64, render:(_,r)=><Switch size="small" checked={r.enabled!==false} disabled={disabled} onChange={enabled=>onRuleChange(r.index,{enabled})} /> },
     { title:'得分点', dataIndex:'title', width:220 },
     { title:'要求', render:(_,r)=><div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:1.6}}>{requirement(r)}</div> },
     { title:'类型', width:90, render:(_,r)=>getTypeLabel(r.type,r) },
-    { title:'分值', width:100, render:(_,r)=><InputNumber min={0} max={100} size="small" disabled={disabled} value={r.score} onChange={score=>onRuleChange(r.index,{score:score || 0})} /> }
+    { title:'分值', width:100, render:(_,r)=><InputNumber min={0} max={100} size="small" disabled={disabled} value={r.score} onChange={score=>onRuleChange(r.index,{score:score || 0})} /> },
+    { title:'操作', width:96, render:(_,r)=>actions(r, r.index, undefined, r.children?.length ? `删除整个得分点（${r.children.length} 项检查）？` : undefined) }
   ];
   const upload = async (file, role) => {
     setUploading(role);
@@ -37,7 +63,7 @@ export default function OfficeGradingSettings({ settings, groups, accept, busy, 
     finally { setUploading(null); }
     return false;
   };
-  return <SettingsSection title="自动批阅设置" description="上传原始文件和参考答案后自动解析得分点。得分点的开关和分值改完后，点“保存批阅配置”。" extra={<Space><span>启用</span><Switch size="small" checked={settings.enabled===true} disabled={disabled} onChange={onEnabledChange} /></Space>}>
+  return <SettingsSection title="自动批阅设置" description="上传原始文件和参考答案后自动解析得分点。得分点可开关、改分值，也可编辑或删除细项，改完点“保存批阅配置”。" extra={<Space><span>启用</span><Switch size="small" checked={settings.enabled===true} disabled={disabled} onChange={onEnabledChange} /></Space>}>
     <Row gutter={[16,16]}>
       {['original','reference'].map(role=>{
         const file=settings[role==='original'?'originalFile':'referenceFile'];
@@ -58,8 +84,11 @@ export default function OfficeGradingSettings({ settings, groups, accept, busy, 
         <Space wrap><strong>{group.title}</strong>{group.types?.map(type=><Tag key={type} color={group.items.some(r=>getTypeLabel(r.type,r)===type && r.enabled!==false)?'blue':'default'} style={{cursor:'pointer'}} onClick={e=>{e.stopPropagation();if(!disabled)onTypeChange(group,type);}}>{type}</Tag>)}</Space>
         <Space><Switch size="small" disabled={disabled} checked={group.items.some(r=>r.enabled!==false)} onClick={(checked,e)=>{e.stopPropagation();onGroupChange(group,checked);}} /><span style={{color:'#666'}}>{group.items.filter(r=>r.enabled!==false).length}/{group.items.length} 项</span><Tag color="blue">{Number(group.items.filter(r=>r.enabled!==false).reduce((sum,r)=>sum+(Number(r.score)||0),0).toFixed(2))} 分</Tag></Space>
       </div>}>
-        <Table size="small" rowKey={r=>r.id || r.key || r.index} columns={columns} dataSource={group.items} pagination={group.items.length>20?{pageSize:20}:false} scroll={{x:700}} expandable={{rowExpandable:r=>!!r.children?.length,expandedRowRender:r=><Table size="small" rowKey={(c,i)=>c.id || i} dataSource={r.children} pagination={{pageSize:10}} columns={[{title:'单元格／得分点',render:(_,c)=>c.address || c.title},{title:'属性／类型',render:(_,c)=>c.property || getTypeLabel(c.type,c)},{title:'要求',render:(_,c)=>requirement(c)}]} />}} />
+        <Table size="small" rowKey={r=>r.id || r.key || r.index} columns={columns} dataSource={group.items} pagination={group.items.length>20?{pageSize:20}:false} scroll={{x:700}} expandable={{rowExpandable:r=>!!r.children?.length,expandedRowRender:r=><Table size="small" rowKey={c=>c.id || c.childIndex} pagination={{pageSize:10}} dataSource={r.children.map((c,i)=>({...c,childIndex:i}))} columns={[{title:'单元格／得分点',render:(_,c)=>c.address || c.title},{title:'属性／类型',render:(_,c)=>c.property || getTypeLabel(c.type,c)},{title:'要求',render:(_,c)=><div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{requirement(c)}</div>},{title:'操作',width:96,render:(_,c)=>actions(c, r.index, c.childIndex, childDeleteHint(r, c.childIndex))}]} />}} />
       </Collapse.Panel>)}
     </Collapse>:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无得分点" />}
+    <Modal open={!!editing} title={editing ? `编辑要求：${editing.title}` : ''} okText="确定" cancelText="取消" destroyOnClose onOk={saveEdit} onCancel={()=>setEditing(null)} okButtonProps={{disabled:editing && typeof editing.original==='number' && (editing.value===null || editing.value===undefined || Number.isNaN(Number(editing.value)))}}>
+      {editor}
+    </Modal>
   </SettingsSection>;
 }

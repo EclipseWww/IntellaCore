@@ -54,7 +54,7 @@ export default function ExcelGradingSettings({ lessonId, activity, onChange }) {
     onUpload={upload} onDownload={download} onEnabledChange={enabled=>onChange({...settings,enabled})}
     onRegenerate={()=>run(()=>lessonAPI.regenerateExcelGradingRules(lessonId,activity._id))}
     onSave={()=>run(()=>lessonAPI.updateExcelGradingSettings(lessonId,activity._id,settings))}
-    onRuleChange={patch} onGroupChange={(group,enabled)=>batch(group.items,enabled)}
+    onRuleChange={patch} onRulesChange={next=>onChange({...settings,rules:next})} onGroupChange={(group,enabled)=>batch(group.items,enabled)}
     onTypeChange={(group,type)=>{const items=group.items.filter(r=>typeLabel(r.type,r)===type);batch(items,!items.some(r=>r.enabled!==false));}}
     getTypeLabel={typeLabel} />;
 }

@@ -968,11 +968,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.8</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.9</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.20.9 (2026-12-16)</strong>
+                                    <ul>
+                                        <li>PPT 和 Excel 自动批阅的得分点可以逐项编辑和删除：每个得分点和展开后的每个细项都有“编辑”“删除”，参考答案里多做的操作直接删掉，不再计分；数值、文字、是 / 否类的要求可以改。Excel 函数计算里删一个单元格会同时删掉它的公式和结果两项检查，细项删光时整个得分点一起删除。改完点“保存批阅配置”生效；“重新解析得分点”会按参考答案重新生成，之前的编辑和删除不保留。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.20.8 (2026-12-16)</strong>
                                     <ul>

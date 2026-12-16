@@ -1404,6 +1404,7 @@ const LessonEdit = () => {
                               onRegenerate={handleRegeneratePptRules}
                               onSave={handleSavePptGradingSettings}
                               onRuleChange={handlePptRuleChange}
+                              onRulesChange={rules => updateCurrentPptSettings({ ...pptSettings, rules })}
                               onGroupChange={togglePptRuleGroup}
                               onTypeChange={togglePptRuleTypeInGroup}
                               getTypeLabel={getPptRuleTypeLabel}
