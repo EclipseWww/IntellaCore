@@ -1009,7 +1009,7 @@ function buildRules(originalAnalysis, referenceAnalysis) {
 function gradeRule(rule, studentAnalysis) {
   const slide = studentAnalysis.slides.find(s => s.slideNumber === rule.slideNumber);
   if(rule.type==='criteriaGroup') {
-    const details=(rule.children || []).filter(r=>r.enabled!==false).map(r=>gradeRule(r,studentAnalysis));
+    const details=(rule.children || []).filter(r=>r.enabled!==false && !r.excluded).map(r=>gradeRule(r,studentAnalysis));
     const passed=details.length>0 && details.every(r=>r.passed);
     const ratio=rule.scoringMode==='all'?(passed?1:0):details.length?details.reduce((sum,r)=>sum+r.ratio,0)/details.length:0;
     return {...baseResult(rule,ratio),passed,details,message:`通过 ${details.filter(r=>r.passed).length}/${details.length} 个要求${passed?'':'；'+details.filter(r=>!r.passed).map(r=>r.title).join('、')}`};

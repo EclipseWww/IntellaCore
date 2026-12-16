@@ -188,3 +188,23 @@ test('条件格式拆分区域、规则存储顺序和固色编码等价，忽�
  assert.equal(compareConditionalFormatting([{ref:'B3:E11',rules:[rule]}],required),false);
  const wrong=structuredClone(rule);wrong.operator='greaterThan';wrong.formulae=['90'];assert.equal(compareConditionalFormatting([{ref:'B3:F12',rules:[wrong]}],required),false);
 });
+
+test('教师取消勾选的细项不计分，全部取消的得分点跳过', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'excel-excluded-'));
+  try {
+    const original=path.join(dir,'original.xlsx'),reference=path.join(dir,'reference.xlsx'),student=path.join(dir,'student.xlsx');
+    const build=async(file,cells)=>{const wb=new ExcelJS.Workbook();const ws=wb.addWorksheet('成绩');[90,70,85].forEach((v,i)=>ws.getCell(`A${i+1}`).value=v);Object.entries(cells).forEach(([a,f])=>{ws.getCell(a).value={formula:f};});await wb.xlsx.writeFile(file);};
+    await build(original,{});
+    await build(reference,{B1:'COUNTIF(A1:A3,">=80")',B2:'COUNTIF(A1:A3,">=80")'});
+    await build(student,{B1:'COUNTIF(A1:A3,">=80")'});
+    const rules=await generateExcelGradeRules({originalPath:original,referencePath:reference});
+    const group=rules.find(r=>r.requireFormulaAndResult);
+    assert.equal((await gradeExcelSubmission({studentPath:student,rules:[group]})).results[0].passed,false);
+    const trimmed={...group,children:group.children.map(c=>c.address==='B2'?{...c,excluded:true}:c)};
+    const result=(await gradeExcelSubmission({studentPath:student,rules:[trimmed]})).results[0];
+    assert.equal(result.passed,true);
+    assert.equal(result.checkedCount,1);
+    const none={...group,children:group.children.map(c=>({...c,excluded:true}))};
+    await assert.rejects(gradeExcelSubmission({studentPath:student,rules:[none]}),/没有启用/);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});

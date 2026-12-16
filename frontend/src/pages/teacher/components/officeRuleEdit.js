@@ -1,66 +1,64 @@
-// Teacher-side editing of parsed Office grading rules: delete a rule or one of its
-// detail checks, and change a simple expected value (number / text / true-false).
+// Teacher-side editing of parsed Office grading rules: tick / untick detail checks
+// and change an expected value.
 
 const isPrimitive = value => value === null || ['string', 'number', 'boolean'].includes(typeof value);
 
-// PPT values shown with converted units or special wording are not edited as raw values.
+// PPT: only the `value` part is editable; the rest locates the slide object.
+// Values shown with converted units or special wording stay as generated.
 const PPT_EDITABLE = ['backgroundProperty', 'objectProperty', 'tableProperty', 'showProperty'];
 const PPT_SPECIAL = ['cx', 'cy', 'x', 'y', 'opacity', 'imageHash', 'showType'];
 
+// Leaf fields of a composite value, e.g. fill → pattern, fgColor.argb.
+export function leaves(value, path = []) {
+  if (isPrimitive(value)) return [{ path, value }];
+  if (!value || typeof value !== 'object') return [];
+  return Object.keys(value).flatMap(key => leaves(value[key], [...path, key]));
+}
+
+export function setLeaf(value, path, leaf) {
+  if (!path.length) return leaf;
+  const [key, ...rest] = path;
+  const copy = Array.isArray(value) ? [...value] : { ...value };
+  copy[key] = setLeaf(value[key], rest, leaf);
+  return copy;
+}
+
+const editableTarget = value => isPrimitive(value) || (value && typeof value === 'object' && leaves(value).length > 0);
+
 export function getEditableValue(rule) {
-  if (!rule || rule.type === 'group' || rule.type === 'criteriaGroup') return null;
+  if (!rule || rule.type === 'criteriaGroup') return null;
+  if (rule.type === 'group') {
+    // A grouped row is one requirement applied to many cells; editable when every
+    // cell shares it. Function groups differ per cell, so they are edited per cell.
+    const children = rule.children || [];
+    if (rule.requireFormulaAndResult || !children.length) return null;
+    const first = getEditableValue(children[0]);
+    if (!first || children.some(c => !getEditableValue(c) || JSON.stringify(c.expected) !== JSON.stringify(children[0].expected))) return null;
+    return first;
+  }
   if (PPT_EDITABLE.includes(rule.type)) {
     const expected = rule.expected;
     if (!expected || typeof expected !== 'object' || !('value' in expected)) return null;
-    if (PPT_SPECIAL.includes(expected.property) || !isPrimitive(expected.value)) return null;
+    if (PPT_SPECIAL.includes(expected.property) || !editableTarget(expected.value)) return null;
     return { value: expected.value };
   }
-  if (['cell', 'row', 'column', 'chart'].includes(rule.type) && isPrimitive(rule.expected)) return { value: rule.expected };
+  if (['cell', 'row', 'column', 'chart'].includes(rule.type) && editableTarget(rule.expected)) return { value: rule.expected };
   return null;
 }
 
 export function setEditableValue(rule, value) {
+  if (rule.type === 'group') {
+    const summary = String(rule.summary || '');
+    const head = summary.includes('；') ? summary.slice(0, summary.indexOf('；')) : summary;
+    return { ...rule, children: rule.children.map(c => setEditableValue(c, value)), summary: `${head}；要求：${JSON.stringify(value)}`, edited: true };
+  }
   const expected = PPT_EDITABLE.includes(rule.type) ? { ...rule.expected, value } : value;
   return { ...rule, expected, summary: `要求：${JSON.stringify(value)}`, edited: true };
 }
 
-const columnNumber = letters => letters.split('').reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
-
-// Same wording as the backend grouping: "A1:A5、B2，6 个单元格／12 项检查；<rest>".
-function refreshExcelGroup(group) {
-  const children = group.children || [];
-  const addresses = [...new Set(children.map(c => c.address))];
-  const ranges = [];
-  if (children[0]?.type === 'cell') {
-    const columns = new Map();
-    addresses.forEach(address => {
-      const m = String(address).match(/^([A-Z]+)(\d+)$/);
-      if (!m) { ranges.push(String(address)); return; }
-      if (!columns.has(m[1])) columns.set(m[1], []);
-      columns.get(m[1]).push(Number(m[2]));
-    });
-    [...columns.entries()].sort((a, b) => columnNumber(a[0]) - columnNumber(b[0])).forEach(([col, rows]) => {
-      rows.sort((a, b) => a - b);
-      let start = rows[0], end = start;
-      for (const row of [...rows.slice(1), Infinity]) {
-        if (row === end + 1) { end = row; continue; }
-        ranges.push(start === end ? `${col}${start}` : `${col}${start}:${col}${end}`);
-        start = end = row;
-      }
-    });
-  } else ranges.push(...addresses.map(String));
-  const location = ranges.join('、');
-  const short = location.length > 90 ? location.slice(0, 90) + '…' : location;
-  const summary = String(group.summary || '');
-  const rest = summary.includes('；') ? summary.slice(summary.indexOf('；')) : '';
-  return { ...group, summary: `${short}，${addresses.length} 个单元格／${children.length} 项检查${rest}`, checkCount: children.length };
-}
-
-const refresh = group => group.type === 'group' ? refreshExcelGroup(group) : group;
-
-// Checks removed together with child `childIndex`: a function-calculation cell is
-// graded on formula and result together, so both go.
-export function childrenToDelete(rule, childIndex) {
+// Checks switched together with child `childIndex`: a function-calculation cell is
+// graded on formula and result together, so both follow the same switch.
+export function linkedChildren(rule, childIndex) {
   const children = rule.children || [];
   const child = children[childIndex];
   if (!child) return [];
@@ -68,15 +66,23 @@ export function childrenToDelete(rule, childIndex) {
   return children.map((c, i) => (c.address === child.address ? i : -1)).filter(i => i >= 0);
 }
 
-export function deleteRule(rules, ruleIndex, childIndex) {
-  if (childIndex === undefined || childIndex === null) return rules.filter((_, i) => i !== ruleIndex);
-  const rule = rules[ruleIndex];
-  if (!rule) return rules;
-  const remove = new Set(childrenToDelete(rule, childIndex));
-  const children = (rule.children || []).filter((_, i) => !remove.has(i));
-  if (!children.length) return rules.filter((_, i) => i !== ruleIndex);
-  return rules.map((r, i) => (i === ruleIndex ? refresh({ ...r, children }) : r));
+// `excluded` (not `enabled`) marks a detail the teacher unticked: some generated
+// details are enabled:false yet graded once their group is switched on.
+export function setChildIncluded(rules, ruleIndex, childIndex, included) {
+  return rules.map((rule, i) => {
+    if (i !== ruleIndex) return rule;
+    const linked = new Set(linkedChildren(rule, childIndex));
+    const children = rule.children.map((c, j) => {
+      if (!linked.has(j)) return c;
+      const { excluded, ...rest } = c;
+      return included ? rest : { ...rest, excluded: true };
+    });
+    const anyIncluded = children.some(c => !c.excluded);
+    return { ...rule, children, enabled: anyIncluded ? (included ? true : rule.enabled) : false };
+  });
 }
+
+export const includedCount = rule => (rule.children || []).filter(c => !c.excluded).length;
 
 export function editRule(rules, ruleIndex, childIndex, value) {
   return rules.map((rule, i) => {

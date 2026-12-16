@@ -167,7 +167,10 @@ async function generateExcelGradeRules({ originalPath, referencePath }) {
   return compactExcelRules(rules);
 }
 async function gradeExcelSubmission({ studentPath, rules }) {
-  const enabled = normalizeOfficeRuleScores(rules || []).filter(r => r.enabled !== false && Number(r.score) > 0);
+  // Details the teacher unticked (`excluded`) are not graded; a group left with none is skipped.
+  const enabled = normalizeOfficeRuleScores(rules || [])
+    .map(r => r.type === 'group' ? { ...r, children: (r.children || []).filter(c => !c.excluded) } : r)
+    .filter(r => r.enabled !== false && Number(r.score) > 0 && (r.type !== 'group' || r.children.length));
   if (!enabled.length) throw new Error('没有启用的Excel得分点，请先解析并保存配置');
   const analysis = await analyzeExcel(studentPath);
   const gradeRule = rule => {
