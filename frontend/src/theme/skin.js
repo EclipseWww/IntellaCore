@@ -121,6 +121,12 @@ export const previewPalette = (value) => {
   paint(resolve({ skin: state.skin, palettes: { ...state.palettes, [state.skin]: value } }));
 };
 
+/** 组件外订阅皮肤和配色的变化（如浏览器标签页图标），返回取消订阅的函数 */
+export const onSkinChange = (fn) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+
 /** 当前皮肤的全部信息（组件外读取，如 antd 静态 message 的主题） */
 export const getSkinState = () => current;
 export const getSkin = () => current.skin;

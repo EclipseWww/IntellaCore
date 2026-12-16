@@ -5,40 +5,11 @@ import api, { classAPI, loginRequestAPI } from '../../services/api';
 import { ExclamationCircleOutlined, LoadingOutlined, SyncOutlined } from '@ant-design/icons';
 import { formatClassName, groupLoginClasses } from '../../utils/className';
 import { useSkinState, refreshSkin, showDeviceSkin } from '../../theme/skin';
-import { mix } from '../../theme/color';
+import BrandMark from '../../components/shared/BrandMark';
 import LiquidGlassPill from '../../components/shared/LiquidGlassPill';
 import { useSiteBranding } from '../../utils/siteBranding';
 
 const { Option } = Select;
-
-// Logo组件 - 基于网站favicon；有配色时用配色的主色和辅助色（与登录按钮、学生顶栏一致）
-const LOGO_DEFAULT = { stops: ['#4158D0', '#C850C0', '#FFCC70'], ink: '#4158D0', line: '#C850C0' };
-const Logo = ({ palette = null }) => {
-  const c = palette
-    ? { stops: [palette.primary, mix(palette.primary, palette.secondary, 0.5), palette.secondary], ink: palette.primary, line: palette.secondary }
-    : LOGO_DEFAULT;
-  const id = palette ? 'logoGradientTinted' : 'logoGradient';
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="64" height="64">
-      <defs>
-        <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={c.stops[0]} />
-          <stop offset="50%" stopColor={c.stops[1]} />
-          <stop offset="100%" stopColor={c.stops[2]} />
-        </linearGradient>
-      </defs>
-      <circle cx="100" cy="100" r="90" fill={`url(#${id})`} />
-      <rect x="60" y="70" width="80" height="60" rx="5" fill="white" />
-      <path d="M80 90 L70 100 L80 110" stroke={c.ink} strokeWidth="3" fill="none" />
-      <path d="M120 90 L130 100 L120 110" stroke={c.ink} strokeWidth="3" fill="none" />
-      <line x1="85" y1="100" x2="115" y2="100" stroke={c.line} strokeWidth="3" />
-      <rect x="70" y="140" width="60" height="10" rx="2" fill="white" />
-      <circle cx="80" cy="145" r="2" fill={c.ink} />
-      <circle cx="100" cy="145" r="2" fill={c.ink} />
-      <circle cx="120" cy="145" r="2" fill={c.ink} />
-    </svg>
-  );
-};
 
 // 自定义图标组件
 const UserIcon = () => (
@@ -756,7 +727,7 @@ const Login = () => {
           }}>
             {iconUrl
               ? <img src={iconUrl} alt="" width={64} height={64} style={{ objectFit: 'contain', borderRadius: 14 }} />
-              : <Logo palette={skinState.palette} />}
+              : <BrandMark size={64} />}
           </div>
           <h1 className="login-title" style={{
             fontSize: '28px',

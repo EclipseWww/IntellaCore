@@ -66,3 +66,14 @@ test('antd tokens follow the palette', () => {
   expect(t.token.colorPrimary).toBe('#3566c8');
   expect(t.token.colorLink).toBe('#3566c8');
 });
+
+test('brand mark follows the palette and keeps the original look without one', () => {
+  // eslint-disable-next-line global-require
+  const { brandColors, brandMarkUrl } = require('./brandMark');
+  const sky = buildPalette(findPalette('sky'));
+  expect(brandColors(sky).stops[0]).toBe(sky.primary);
+  expect(brandColors(sky).stops[2]).toBe(sky.secondary);
+  expect(brandColors(null, 'teacher').ink).toBe('#326b59');
+  expect(brandColors(null).stops[0]).toBe('#4158D0');
+  expect(brandMarkUrl(sky)).toMatch(/^data:image\/svg\+xml/);
+});

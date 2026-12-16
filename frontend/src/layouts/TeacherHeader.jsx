@@ -5,6 +5,7 @@ import ScheduleStatus from '../components/Schedule/ScheduleStatus';
 import LiquidGlassPill from '../components/shared/LiquidGlassPill';
 import SkinPicker from '../components/shared/SkinPicker';
 import { useSkinFeatures } from '../theme/skin';
+import BrandMark from '../components/shared/BrandMark';
 
 
 const { Header } = Layout;
@@ -43,7 +44,7 @@ const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSched
         <div className="lg-header-side">
           <LiquidGlassPill key={collapsed ? 'brand-collapsed' : 'brand'} padding={collapsed ? '0 7px' : '0 16px 0 8px'}>
             <span className="lg-brand">
-              <img className="teacher-brand-mark" src="/teacher-logo.svg" alt="" />
+              <BrandMark className="teacher-brand-mark" variant="teacher" />
               {!collapsed && <span className="teacher-brand-name">信息科技</span>}
             </span>
           </LiquidGlassPill>
@@ -69,7 +70,7 @@ const TeacherHeader = ({ title = '教师工作台', collapsed = false, showSched
     <Header className={`header teacher-header${collapsed ? ' teacher-header-collapsed' : ''}`} style={{ '--teacher-nav-width': collapsed ? '80px' : '224px' }}>
       <div className="teacher-brand">
         <div className="teacher-brand-identity">
-          <img className="teacher-brand-mark" src="/teacher-logo.svg" alt="" />
+          <BrandMark className="teacher-brand-mark" variant="teacher" />
           <span className="teacher-brand-name">信息科技</span>
         </div>
         <span className="teacher-module-title" aria-live="polite">{title}</span>

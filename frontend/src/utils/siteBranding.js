@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
+import { getSkinState, onSkinChange } from '../theme/skin';
+import { brandMarkUrl } from '../theme/brandMark';
 
 /**
  * 网站名称、学校名称和网站图标（管理员在“系统设置 - 网站信息”里修改）。
  * 启动时读取一次并缓存在这台电脑上，下次打开先用缓存，避免标题和图标闪一下默认值。
+ * 没有上传图标时，浏览器标签页图标按当前配色生成（theme/brandMark.js），换配色时跟着变。
  */
 export const DEFAULT_SITE_NAME = '信息科技学习平台';
 export const DEFAULT_SCHOOL_NAME = '山东省青岛第三十九中学';
@@ -31,7 +34,7 @@ const setFavicon = (href) => {
     document.head.appendChild(link);
   }
   link.removeAttribute('type');
-  link.href = href || '/favicon.svg';
+  link.href = href || brandMarkUrl(getSkinState().palette);
 };
 
 const apply = (data) => {
@@ -52,6 +55,7 @@ const apply = (data) => {
 
 if (typeof document !== 'undefined') {
   setFavicon(current.iconUrl);
+  onSkinChange(() => { if (!current.iconUrl) setFavicon(null); });
   if (document.title === DEFAULT_SITE_NAME) document.title = current.siteName;
 }
 
