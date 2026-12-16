@@ -142,7 +142,7 @@ const MarkdownRenderer = ({ content, hideCopyButton = false, onVideoLinkClick, c
               }}
             >
               <span className="md-video-link-icon" aria-hidden="true">
-                <svg viewBox="0 0 16 16" width="12" height="12"><path d="M5 3.2v9.6c0 .5.5.8.9.5l7.2-4.8c.4-.2.4-.8 0-1L5.9 2.7c-.4-.3-.9 0-.9.5z" fill="currentColor" /></svg>
+                <svg viewBox="0 0 16 16" width="10" height="10"><path d="M5 3.2v9.6c0 .5.5.8.9.5l7.2-4.8c.4-.2.4-.8 0-1L5.9 2.7c-.4-.3-.9 0-.9.5z" fill="currentColor" /></svg>
               </span>
               <span className="md-video-link-text">{children}</span>
             </a>

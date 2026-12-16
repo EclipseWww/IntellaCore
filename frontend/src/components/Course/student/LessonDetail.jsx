@@ -34,6 +34,9 @@ import './LessonDetail.css';
 const { Content } = Layout;
 const { Title, Text } = Typography;
 
+// 这些活动有自己的大块区域（编辑器、表格、测验等），要用满宽度；其余是阅读和交作业，内容居中成一栏
+const WIDE_BODY_TYPES = new Set(['quiz', 'typing', 'flowchart', 'spreadsheet', 'html', 'fillblank', 'python', 'examsys']);
+
 const idOf = value => (value && typeof value === 'object' ? value._id : value) || null;
 
 const readUser = () => {
@@ -271,7 +274,7 @@ const LessonDetail = ({ lessonId, courseId: routeCourseId, unitId: routeUnitId, 
     const submissions = submissionMap[activity._id] || [];
 
     return (
-      <div className={`activity-detail${workspace ? ' activity-detail-workspace' : ''}`}>
+      <div className={`activity-detail${workspace ? ' activity-detail-workspace' : ''}${WIDE_BODY_TYPES.has(activity.type) ? '' : ' activity-detail-reading'}`}>
         {!workspace && (
           <div className="activity-header">
             <div className="activity-header-main">

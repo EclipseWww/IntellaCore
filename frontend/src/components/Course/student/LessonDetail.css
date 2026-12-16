@@ -272,6 +272,18 @@
   padding: 16px 24px 32px;
 }
 
+/* 阅读、练习类活动：标题、资源、说明、提交区同宽居中，宽屏上不偏在左边 */
+.activity-detail-reading {
+  box-sizing: border-box;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.activity-detail-reading .activity-content,
+.activity-detail-reading .practice-submission {
+  max-width: none;
+}
+
 /* HTML、Python 整页编辑器：不留大边距 */
 .activity-detail-workspace {
   padding: 8px 12px 12px;
