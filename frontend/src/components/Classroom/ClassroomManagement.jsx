@@ -54,6 +54,9 @@ const ClassroomManagement = () => {
   const [lessonProgress, setLessonProgress] = useState({});
   const [loadingSubmissions, setLoadingSubmissions] = useState(false);
   const [showAssignmentWindow, setShowAssignmentWindow] = useState(false);
+  // 提交情况抽屉里查看的其他课时（不改变班级当前课时）：{ keys, activities, progress, loading }；null 表示看当前课时
+  const [otherLesson, setOtherLesson] = useState(null);
+  const otherSeqRef = useRef(0);
   const submissionsInFlightRef = useRef(false);
   const submissionsSeqRef = useRef(0);
   const [refreshingSubmissions, setRefreshingSubmissions] = useState(false);
@@ -726,6 +729,7 @@ const ClassroomManagement = () => {
     setCurrentLessonStatus(null);
     setSelectedKeys([]);
     setStudents([]);
+    setOtherLesson(null);
 
     // 更新选定的班级
     setSelectedClass(classId);
@@ -779,6 +783,11 @@ const ClassroomManagement = () => {
 
   // 重新拉取当前课时全部活动的提交情况（打开“作业提交情况”时、手动刷新、自动刷新共用）
   const refreshAllSubmissions = async ({ silent = true } = {}) => {
+    if (otherLesson) {
+      await fetchOtherLesson(otherLesson.keys, { silent });
+      setSubmissionsUpdatedAt(new Date());
+      return;
+    }
     if (!selectedClass || !selectedKeys || selectedKeys.length !== 3) return;
     const lessonId = selectedKeys[2];
     await fetchLessonProgress(lessonId, { silent });
@@ -807,9 +816,46 @@ const ClassroomManagement = () => {
     return () => clearInterval(timer);
   }, [showAssignmentWindow]); // 换班级/课时由原有流程加载，定时器通过 ref 始终用最新的班级与课时
 
-  // 处理显示作业浮窗
+  // 处理显示作业浮窗：每次打开都从当前课时开始
   const handleToggleAssignmentWindow = () => {
+    if (!showAssignmentWindow) setOtherLesson(null);
     setShowAssignmentWindow(!showAssignmentWindow);
+  };
+
+  // 抽屉里查看其他课时：重新取课时（活动发布状态以服务器为准）和本班完成情况；只采用最新一次请求的结果
+  const fetchOtherLesson = async (keys, { silent = false } = {}) => {
+    const [courseId, unitId, lessonId] = keys;
+    const seq = ++otherSeqRef.current;
+    if (!silent) setOtherLesson({ keys, activities: [], progress: {}, loading: true });
+    try {
+      const [lessonRes, progressRes] = await Promise.all([
+        courseManagementAPI.getLesson(courseId, unitId, lessonId),
+        lessonAPI.getProgress(lessonId, selectedClass)
+      ]);
+      if (seq !== otherSeqRef.current) return;
+      setOtherLesson({
+        keys,
+        activities: (lessonRes?.data?.activities || []).map(a => ({ ...a, lessonId })),
+        progress: progressRes?.data?.progress || {},
+        loading: false
+      });
+    } catch (error) {
+      if (seq !== otherSeqRef.current) return;
+      console.error('获取课时完成情况失败:', error);
+      if (!silent) message.error('获取作业提交情况失败');
+      setOtherLesson(prev => (prev ? { ...prev, loading: false } : prev));
+    }
+  };
+
+  const handleDrawerLessonChange = async (keys) => {
+    if (!keys || keys.length !== 3) return;
+    if (selectedKeys?.length === 3 && keys[2] === selectedKeys[2]) {
+      otherSeqRef.current += 1; // 丢弃还没返回的其他课时请求
+      setOtherLesson(null);
+      return;
+    }
+    await fetchOtherLesson(keys);
+    setSubmissionsUpdatedAt(new Date());
   };
 
   // 处理活动发布状态变更
@@ -992,7 +1038,7 @@ const ClassroomManagement = () => {
               type={showAssignmentWindow ? 'primary' : 'default'}
               ghost={showAssignmentWindow}
               onClick={handleToggleAssignmentWindow}
-              disabled={!selectedKeys || selectedKeys.length !== 3}
+              disabled={!selectedClass}
             >
               提交情况
             </Button>
@@ -1140,16 +1186,33 @@ const ClassroomManagement = () => {
       <SubmissionStatusDrawer
         open={showAssignmentWindow}
         onClose={() => setShowAssignmentWindow(false)}
-        loading={loadingSubmissions}
+        loading={otherLesson ? otherLesson.loading : loadingSubmissions}
         refreshing={refreshingSubmissions}
         onRefresh={handleManualRefreshSubmissions}
         updatedAt={submissionsUpdatedAt}
-        currentLesson={settings.currentLesson}
+        currentLesson={otherLesson ? otherLesson.keys[2] : settings.currentLesson}
         students={students}
-        activities={activities}
-        lessonProgress={lessonProgress}
-        lessonId={selectedKeys && selectedKeys.length === 3 ? selectedKeys[2] : null}
+        activities={otherLesson ? otherLesson.activities : activities}
+        lessonProgress={otherLesson ? otherLesson.progress : lessonProgress}
+        lessonId={otherLesson ? otherLesson.keys[2] : (selectedKeys && selectedKeys.length === 3 ? selectedKeys[2] : null)}
         classId={selectedClass}
+        lessonPicker={(
+          <Cascader
+            size="small"
+            style={{ width: 300 }}
+            displayRender={renderLessonPath}
+            options={options}
+            value={otherLesson ? otherLesson.keys : selectedKeys}
+            onChange={handleDrawerLessonChange}
+            placeholder="选择课时"
+            allowClear={false}
+            expandTrigger="click"
+            popupClassName="classroom-course-cascader-popup"
+            aria-label="查看课时"
+          />
+        )}
+        viewingOther={!!otherLesson}
+        onBackToCurrent={selectedKeys?.length === 3 ? () => handleDrawerLessonChange(selectedKeys) : null}
       />
 
       <HelpQueueDrawer

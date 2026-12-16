@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { Drawer, Table, Tag, Tooltip, Space, Button, Typography } from 'antd';
+import { Drawer, Table, Tag, Tooltip, Space, Button } from 'antd';
 import { ReloadOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { isTrackedActivity, getActivityShortLabel } from '../../utils/activityTypes';
 import ExamScoreEntryModal from './ExamScoreEntryModal';
 
-const { Text } = Typography;
 
 // 没有得分时按完成状态上色：已批阅、已提交、进行中
 const STATE_COLORS = { graded: 'success', submitted: 'purple', saved: 'default' };
@@ -64,7 +63,10 @@ const SubmissionStatusDrawer = ({
   activities,
   lessonProgress = {},
   lessonId,
-  classId
+  classId,
+  lessonPicker = null, // 切换课时的下拉框（只改变抽屉里查看的课时）
+  viewingOther = false, // 正在看的不是班级当前课时
+  onBackToCurrent = null
 }) => {
   // 考试系统练习：点格子补登成绩
   const [entry, setEntry] = useState(null); // { activityId, studentId }
@@ -119,8 +121,8 @@ const SubmissionStatusDrawer = ({
     }))
   ];
 
-  // Drawer 宽度随列数变化：最小 600，最大窗口宽度的 80%
-  const drawerWidth = Math.min(Math.max(columns.reduce((sum, col) => sum + (col.width || 100), 0) + 48, 600), window.innerWidth * 0.8);
+  // Drawer 宽度随列数变化：最小 600（有课时下拉框时 720），最大窗口宽度的 80%
+  const drawerWidth = Math.min(Math.max(columns.reduce((sum, col) => sum + (col.width || 100), 0) + 48, lessonPicker ? 720 : 600), window.innerWidth * 0.8);
 
   return (
   <Drawer
@@ -130,22 +132,21 @@ const SubmissionStatusDrawer = ({
         <Tooltip title={legend} color="#fff" overlayInnerStyle={{ color: 'rgba(0, 0, 0, 0.85)' }} overlayStyle={{ maxWidth: 420 }}>
           <InfoCircleOutlined style={{ color: '#8c8c8c', fontSize: 14, cursor: 'help' }} />
         </Tooltip>
+        {lessonPicker}
+        {viewingOther && onBackToCurrent && (
+          <Button size="small" type="link" onClick={onBackToCurrent} style={{ paddingInline: 4 }}>回到本节课</Button>
+        )}
       </Space>
     )}
     placement="right"
     onClose={onClose}
     open={open}
     extra={currentLesson && (
-      <Space>
-        {updatedAt && (
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            每 20 秒自动刷新 · 更新于 {updatedAt.toLocaleTimeString('zh-CN', { hour12: false })}
-          </Text>
-        )}
+      <Tooltip title={updatedAt ? `每 20 秒自动刷新 · 更新于 ${updatedAt.toLocaleTimeString('zh-CN', { hour12: false })}` : '每 20 秒自动刷新'}>
         <Button size="small" icon={<ReloadOutlined />} loading={refreshing} onClick={onRefresh}>
           刷新
         </Button>
-      </Space>
+      </Tooltip>
     )}
     width={drawerWidth}
     bodyStyle={{ padding: '12px' }}
@@ -159,7 +160,7 @@ const SubmissionStatusDrawer = ({
         pagination={false}
         size="small"
         scroll={{ x: 'max-content' }}
-        locale={{ emptyText: '当前课时没有需要提交的作业' }}
+        locale={{ emptyText: '这个课时没有需要提交的作业' }}
         style={{ flex: 1 }}
       />
     ) : (

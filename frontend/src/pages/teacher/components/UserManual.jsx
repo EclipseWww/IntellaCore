@@ -93,7 +93,7 @@ const UserManual = () => {
                         <Divider orientation="left">上课页布局</Divider>
                         <Paragraph>上课页顶部是一块控制面板，分三行：</Paragraph>
                         <ul>
-                            <li><strong>第一行</strong>：左边选班级和课时；右边是待处理事项（<strong>举手</strong>、<strong>考试关联</strong>、<strong>登录请求</strong>，有事时才出现，带人数）、<strong>提交情况</strong>（打开作业提交情况，选好课时后可用）和 <strong>上课</strong> / <strong>下课</strong>。上课后按钮左边显示“上课中”。</li>
+                            <li><strong>第一行</strong>：左边选班级和课时；右边是待处理事项（<strong>举手</strong>、<strong>考试关联</strong>、<strong>登录请求</strong>，有事时才出现，带人数）、<strong>提交情况</strong>（打开作业提交情况；抽屉标题旁的下拉框可以切换到本班其他课时查看，不影响学生当前的课时，“回到本节课”切回来；每次打开都从当前课时开始）和 <strong>上课</strong> / <strong>下课</strong>。上课后按钮左边显示“上课中”。</li>
                             <li><strong>第二行“学生”</strong>：本班学生的权限开关，点一下切换。实心浅绿是开，虚线空心是关，鼠标停在上面显示说明。右边是课堂工具：模拟学生、抽问、分组、计时（窗口较窄时只显示图标）。</li>
                             <li><strong>第三行“活动”</strong>：本课时的活动，“3/5”是已发布数。点活动名称发布或收回，实心带圆点的是已发布，虚线空心的是未发布；“全部发布”一次发布所有未发布的活动。Python 活动右侧的眼睛图标切换测试点显示或隐藏；测验活动右侧显示“草稿”时学生还不能作答，点它发布测验（发布后显示对勾，再点转回草稿）。课时本身是草稿或已归档时，最前面显示橙色提示，点“发布课时”即可。</li>
                         </ul>
@@ -999,11 +999,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.25.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.26.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.26.0 (2026-12-16)</strong>
+                                    <ul>
+                                        <li>上课页“提交情况”抽屉新增课时下拉框：在抽屉里就能切换到这个班的其他课时，查看各活动的提交情况，不改变学生正在上的课时；看其他课时时点“回到本节课”切回来，每次打开抽屉从当前课时开始。自动刷新、手动刷新和考试系统练习补登都按抽屉里选的课时进行。“每 20 秒自动刷新 · 更新于”改为放在“刷新”按钮的提示里。没选课时也可以打开抽屉。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.25.0 (2026-12-16)</strong>
                                     <ul>
