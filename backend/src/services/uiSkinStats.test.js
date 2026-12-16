@@ -8,10 +8,10 @@ const classes = [
 ];
 const students = [
   { classId: 'c1' }, // 全部默认
-  { classId: 'c1', uiSkin: 'material', uiPalette: 'rose', uiOwnedPalettes: ['rose', '#C2410C'], uiPaletteSpent: 400 },
-  { classId: 'c1', uiSkin: 'pixel', uiPalette: 'sky', uiOwnedPalettes: ['sky'], uiPaletteSpent: 200 }, // 像素固定配色
-  { classId: 'c2', uiPalette: '#123abc', uiOwnedPalettes: ['#123abc'], uiPaletteSpent: 200 },
-  { classId: 'c2', uiSkin: 'neon' }, // 不认识的外观按默认
+  { classId: 'c1', uiSkin: 'material', uiPalette: 'rose', uiOwnedPalettes: ['rose', '#C2410C'], uiSkinSpent: 400 },
+  { classId: 'c1', uiSkin: 'pixel', uiPalette: 'sky', uiOwnedPalettes: ['sky'], uiSkinSpent: 200 }, // 像素固定配色
+  { classId: 'c2', uiPalette: '#123abc', uiOwnedPalettes: ['#123abc'], uiSkinSpent: 200 },
+  { classId: 'c2', uiSkin: 'neon', uiCustomUnlocked: true }, // 不认识的外观按默认
 ];
 let lastUserFilter;
 const query = rows => ({ select() { return this; }, sort() { return this; }, lean: async () => rows });
@@ -31,8 +31,8 @@ test('counts appearances, effective palettes, buyers and spending, overall and p
   const s = await skinStats();
   assert.equal(lastUserFilter.role, 'student');
   assert.equal(s.price, 200);
-  assert.deepEqual({ students: s.students, changed: s.changed, buyers: s.buyers, purchases: s.purchases, spent: s.spent },
-    { students: 5, changed: 3, buyers: 3, purchases: 4, spent: 800 });
+  assert.deepEqual({ students: s.students, changed: s.changed, buyers: s.buyers, purchases: s.purchases, spent: s.spent, customUnlocked: s.customUnlocked },
+    { students: 5, changed: 3, buyers: 3, purchases: 4, spent: 800, customUnlocked: 1 });
   const skin = v => s.skins.find(x => x.value === v).count;
   assert.equal(skin('liquid-glass'), 3);
   assert.equal(skin('material'), 1);

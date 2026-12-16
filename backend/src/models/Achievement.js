@@ -134,6 +134,7 @@ const pointTransactionSchema = new mongoose.Schema({
       'exam_reward',
       'exam_reward_revoked',
       'ui_palette', // 更换界面配色
+      'ui_custom_skin', // 解锁自定义皮肤
       'other'
     ]
   },

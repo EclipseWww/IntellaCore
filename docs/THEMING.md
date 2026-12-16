@@ -21,17 +21,17 @@
 | Fluent | Windows 蓝 | 按配色生成的 Bloom 背景（`--fl-bloom`）、导航放在背景上、内容是左上角圆角的半透明白色层、输入框底边、选中项左侧主色竖条，不用毛玻璃 | `theme/skins/fluent.css` |
 | 黏土 | 紫 + 珊瑚橙 | 按配色生成的粉彩背景（`--clay-bg`），面板和按钮大圆角、外侧柔和投影加内侧高光（`--clay-puff`），输入框凹进去（`--clay-press`），导航选中和主按钮是主色到辅助色的渐变胶囊 | `theme/skins/clay.css` |
 | 像素 | 草绿 + 泥土棕（固定，不能换配色） | 原创方块风格：棋盘格背景、顶栏下沿辅助色边、全部直角、3px 描边、硬投影、按钮按下下沉 | `theme/skins/pixel.css` |
-
 | 水墨 | 黛色 + 朱砂（固定，不能换配色） | 宣纸底、页面底部淡墨远山（SVG）、细墨线面板、导航选中左侧朱砂小方印、标题宋体、引用楷体、三线表 | `theme/skins/ink.css` |
 
 像素外观不使用任何具体游戏的名字、贴图、字体或标志。
 
 - 每个人（教师、学生、管理员）在顶栏自己选外观和配色，存在自己的账号上：`User.uiSkin` 是外观，`User.uiPalette` 是配色（预设名、自定义主色 `#rrggbb`，或 `default`）。外观和配色互相独立：换外观配色不变，换配色所有外观都跟着变
 - `default`（“默认”）表示用外观自带的配色（外观的 `defaultPalette`：液态玻璃是青竹，极简没有，页面显示各自的原色）。和外观自带配色相同的预设不在选择框里重复列出
-- **积分**：学生换到没买过的配色花 200 积分（`backend/src/config/uiSkins.js` 的 `PALETTE_PRICE`），买过的记在 `User.uiOwnedPalettes`，以后换回来免费；“默认”、切换外观免费；教师、管理员免费。学生在“界面外观”页（`pages/student/AppearanceSettings.jsx`，顶栏按钮和左侧菜单都能进）选，右边有常用控件和课时内容的预览；点没买过的配色先整页预览，底部确认栏点“200 积分”才扣分保存，取消或离开页面恢复原样。教师、管理员用顶栏的弹出框（`SkinPicker`）。两处的选择和扣分逻辑都在 `components/shared/useSkinChooser.js`。扣分在后端完成（先记为已买再扣分，余额不够就撤销），积分流水类型 `ui_palette`，累计花掉的积分记在 `User.uiPaletteSpent`
+- **积分**：学生换到没买过的配色花 200 积分（`backend/src/config/uiSkins.js` 的 `PALETTE_PRICE`），买过的记在 `User.uiOwnedPalettes`，以后换回来免费；“默认”、切换外观免费；教师、管理员免费。学生在“界面外观”页（`pages/student/AppearanceSettings.jsx`，顶栏按钮和左侧菜单都能进）选，右边有常用控件和课时内容的预览；点没买过的配色先整页预览，底部确认栏点“200 积分”才扣分保存，取消或离开页面恢复原样。教师、管理员用顶栏的弹出框（`SkinPicker`）。两处的选择和扣分逻辑都在 `components/shared/useSkinChooser.js`。扣分在后端完成（先记为已买再扣分，余额不够就撤销），积分流水类型 `ui_palette`，累计花掉的积分（配色和自定义皮肤一起）记在 `User.uiSkinSpent`
 - **统计**：教师工作台“积分与游戏 → 界面皮肤统计”（`components/Stats/SkinStats.jsx`，接口 `GET /settings/ui-skin/stats?classId=`，`backend/src/services/uiSkinStats.js`）：在读行政班学生正在用的外观、配色，买过配色的人数、次数和花掉的积分，各班对比。自定义颜色合并为“自定义颜色”，固定配色的外观按“默认”算
+- **自己设计的皮肤**（外观值 `custom`）：学生花 1000 积分解锁一次（`backend/src/config/customSkin.js` 的 `CUSTOM_SKIN_PRICE`，`User.uiCustomUnlocked`，积分流水类型 `ui_custom_skin`），以后随便改；教师、管理员免费。见下面“六、自己设计的皮肤”
 - `theme/skin.js` 把当前外观写到 `<html data-skin>`，把配色变量和外观专用变量（如 `--lg-wallpaper`）写到 `<html>` 的 style 上，并让 antd 主题的主色跟着配色走
-- 这台电脑上次的外观和配色缓存在 localStorage（`uiSkin`、`uiSkinPalettes`、`uiSkinBoot`），登录页和启动画面（`public/index.html`）先用它
+- 这台电脑上次的外观和配色缓存在 localStorage（`uiSkin`、`uiSkinPalette`、`uiSkinCustom`、`uiSkinBoot`），登录页和启动画面（`public/index.html`）先用它
 
 ## 二、配色变量（`--c-*`）
 
@@ -119,6 +119,14 @@
 
 新外观想要类似效果但材质不同时，优先新增一个能力，而不是复用带玻璃样式的能力。
 
-## 六、还没做完的
+## 六、自己设计的皮肤
+
+- **参数规格** `customSkinSpec.json`：前端 `frontend/src/theme/customSkinSpec.json` 和后端 `backend/src/config/customSkinSpec.json` 是同一份（前端测试会比对）。每个参数有 `key`（保存的名字）、`css`（代码模式里的变量名）、分组、类型（color / number / enum）、默认值、范围或选项。现有 7 组 32 个参数：颜色、背景（6 种样式）、面板（圆角、边框、6 种阴影、浮起还是贴边）、按钮和控件（圆角、形状、样式、按下效果、疏密）、顶栏和导航、文字（字体、大小、粗细、字距）、课时内容（小标题装饰、表格、引用）
+- **只保存参数，不执行学生的 CSS**：后端 `normalizeCustomParams` 按规格检查（颜色必须 `#rrggbb`、数字限制在范围内、关键字必须在选项里），存在 `User.uiCustomSkin`。前端 `theme/customSkin.js` 的 `buildCustomSkin(params)` 把参数算成外观定义（`fixedPalette`，主色、辅助色来自参数）和 `--cs-*` 变量；结构在 `theme/skins/custom.css`，那里只用变量
+- **编辑器** `components/shared/CustomSkinEditor.jsx`：模板（清爽、樱花、笔记本、科技蓝、方块、森林）、“调参数”（取色器、滑块、分段按钮）、“写代码”（`SkinCodeEditor`，CodeMirror：高亮、`--` 和冒号后自动提示、写错的行画波浪线）、“代码教程”（写法、颜色、单位、关键字、注释、常见错误、可以一键试的例子、由规格生成的变量表）。整页实时预览（`previewCustomSkin`），取消恢复原样。学生在“界面外观”页最后一张卡片打开（代替左栏，右边照常预览），教师在顶栏弹出框“设计我的皮肤”打开左侧面板
+- **代码模式** `theme/customSkinCode.js`：`serializeSkinCode` 把参数写成 `:root { --primary: #5b6cf0; … }`，`parseSkinCode` 反过来解析，错误带行号和中文提示（拼错的变量名、选项会猜正确写法；少分号只提醒，值照样生效）。它只是参数的另一种写法，不会插进页面
+- **加一个参数**：两份 `customSkinSpec.json` 都加 → `customVars` 算出变量 → `custom.css` 用变量。上线后不要改已有参数的 `key` 和选项值（已保存的皮肤会回到默认值）
+
+## 七、还没做完的
 
 页面里仍有不少写死的颜色（尤其是行内样式），它们在任何配色下都不变。改到这些页面时顺手换成 `var(--c-*, 原色)`。

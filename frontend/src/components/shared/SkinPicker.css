@@ -107,3 +107,23 @@
 }
 [data-skin="liquid-glass"] .student-skin-button:hover { background: rgba(255, 255, 255, .85); }
 [data-skin="liquid-glass"] .student-skin-button:focus-visible { outline-color: var(--lg-accent); }
+
+/* 自己设计的皮肤：预览图按参数画（变量来自 CustomSwatch 的 style）；没设计时是虚线框加号 */
+.skin-swatch-custom { background: var(--cs-bg); border: var(--cs-border); }
+.skin-swatch-custom i { background: var(--cs-surface); border: 0; border-radius: min(var(--cs-panel-radius), 8px); box-shadow: var(--cs-shadow-sm); }
+.skin-swatch-custom i:first-child { left: 4px; top: 7px; bottom: auto; width: 11px; height: 7px; background: var(--cs-nav-sel-bg); border-radius: var(--cs-nav-sel-radius); box-shadow: none; }
+.skin-swatch-custom i:last-child { left: 19px; right: 4px; top: 4px; bottom: 4px; border: var(--cs-border); }
+.skin-swatch-new { border: 1px dashed #b9c0cc; background: #f7f8fa; }
+.skin-swatch-new::before,
+.skin-swatch-new::after { content: ''; position: absolute; left: 50%; top: 50%; background: #9aa3b2; border-radius: 1px; transform: translate(-50%, -50%); }
+.skin-swatch-new::before { width: 14px; height: 2px; }
+.skin-swatch-new::after { width: 2px; height: 14px; }
+
+/* 教师顶栏：设计入口和左侧的编辑面板（右边留给页面实时预览） */
+.skin-design {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 8px 10px;
+  border: 1px dashed var(--c-primary-border, #b7cff5); border-radius: 8px; background: transparent;
+  color: var(--c-primary-text, #0958d9); font: inherit; cursor: pointer;
+}
+.skin-design:hover { background: var(--c-primary-bg, #e6f0ff); }
+.skin-design-panel { position: fixed; z-index: 1001; left: 16px; top: 72px; bottom: 16px; width: 460px; box-shadow: 0 16px 48px rgba(0, 0, 0, .18); border-radius: 12px; }

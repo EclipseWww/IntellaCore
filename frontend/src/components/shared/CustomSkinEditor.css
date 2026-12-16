@@ -1,0 +1,61 @@
+/* 设计自己的皮肤（CustomSkinEditor.jsx）。编辑器本身用白底、固定的中性色，不管预览成什么样都看得清 */
+.cse {
+  display: flex; flex-direction: column; min-height: 0; height: 100%;
+  border: 1px solid #e3e6ec; border-radius: 12px; background: #fff; color: #1f2633;
+  font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, sans-serif; font-size: 14px;
+}
+.cse-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 0; }
+.cse-title { font-size: 16px; font-weight: 600; }
+.cse-template { width: 120px; }
+.cse-tabs { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cse-tabs > .ant-tabs-nav { margin: 0 16px 0 !important; }
+.cse-tabs > .ant-tabs-content-holder { flex: 1; min-height: 0; overflow: auto; padding: 8px 16px 16px; }
+.cse-tabs > .ant-tabs-content-holder > .ant-tabs-content,
+.cse-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane-active { height: 100%; }
+.cse-foot {
+  display: flex; justify-content: flex-end; gap: 10px; padding: 12px 16px;
+  border-top: 1px solid #eef0f4; background: #fafbfc; border-radius: 0 0 12px 12px;
+}
+
+/* 调参数 */
+.cse .ant-collapse-ghost > .ant-collapse-item > .ant-collapse-header { padding: 10px 0 6px; font-weight: 600; }
+.cse .ant-collapse-ghost > .ant-collapse-item > .ant-collapse-content > .ant-collapse-content-box { padding: 0 0 6px; }
+.cse-field { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 36px; }
+.cse-field-label { color: #4a5262; font-size: 13px; }
+.cse-help { margin-left: 4px; color: #a3aab6; font-size: 12px; }
+.cse-slider { display: flex; align-items: center; gap: 10px; }
+.cse-slider .ant-slider { flex: 1; margin: 6px 4px; }
+.cse-slider-value { width: 52px; text-align: right; color: #4a5262; font-family: Consolas, Monaco, monospace; font-size: 12px; }
+.cse-select { width: 100%; }
+.cse .ant-segmented { font-size: 12px; }
+
+/* 写代码 */
+.cse-code { display: flex; flex-direction: column; gap: 10px; height: 100%; }
+.cse-code-box { flex: 1; min-height: 220px; border: 1px solid #e3e6ec; border-radius: 8px; overflow: hidden; }
+.cse-code-editor { height: 100%; }
+.cse-code-loading { display: block; margin: 40px auto; }
+.cse-errors { margin: 0; padding: 8px 12px; max-height: 160px; overflow: auto; list-style: none; border-radius: 8px; background: #fff4f2; color: #a8231a; font-size: 13px; }
+.cse-errors li + li { margin-top: 4px; }
+.cse-errors li.warning { color: #9a6200; }
+.cse-error-line { display: inline-block; min-width: 56px; margin-right: 6px; font-weight: 600; }
+.cse-errors-note { color: #8a929e; font-size: 12px; }
+.cse-ok { padding: 8px 12px; border-radius: 8px; background: #effaf3; color: #1d7a45; font-size: 13px; }
+
+/* 教程 */
+.cse-tutorial { line-height: 1.7; }
+.cse-tutorial section + section { margin-top: 18px; }
+.cse-tutorial h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: #1f2633; }
+.cse-tutorial p { margin: 0 0 8px; color: #3c4453; }
+.cse-tutorial ul { margin: 0; padding-left: 20px; color: #3c4453; }
+.cse-tutorial code { padding: 1px 5px; border-radius: 4px; background: #f1f3f7; color: #b3247a; font-family: Consolas, Monaco, monospace; font-size: 13px; }
+.cse-pre { margin: 6px 0 8px; padding: 10px 12px; border-radius: 8px; background: #f6f7f9; color: #2a3140; font-family: Consolas, Monaco, monospace; font-size: 13px; line-height: 1.6; white-space: pre; overflow-x: auto; }
+.cse-colors { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 8px; font-family: Consolas, Monaco, monospace; font-size: 12px; color: #3c4453; }
+.cse-colors span { display: inline-flex; align-items: center; gap: 6px; }
+.cse-colors i { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
+.cse-examples { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.cse-example { padding: 8px 10px; border: 1px solid #e3e6ec; border-radius: 8px; }
+.cse-example-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+.cse-example .cse-pre { margin-bottom: 0; font-size: 12px; }
+.cse-reference .ant-table { font-size: 12px; }
+.cse-reference code { white-space: nowrap; }
+.cse-errors code { font-family: Consolas, Monaco, monospace; }

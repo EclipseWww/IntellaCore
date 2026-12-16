@@ -13,7 +13,7 @@ const { roundPoints } = require('../utils/pointPrecision');
 
 const ATTENDANCE_STATES = ['present', 'late', 'absent', 'leave'];
 // 学生自己花掉的积分不算“发放”
-const SPENDING_TYPES = new Set(['shop_purchase', 'crowdfunding', 'ui_palette']);
+const SPENDING_TYPES = new Set(['shop_purchase', 'crowdfunding', 'ui_palette', 'ui_custom_skin']);
 const TOP_SKILLS = 3;
 
 const str = v => (v == null ? '' : String(v && v._id ? v._id : v));

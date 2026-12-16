@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button, ColorPicker, Popover } from 'antd';
-import { BgColorsOutlined, CheckOutlined } from '@ant-design/icons';
+import { BgColorsOutlined, CheckOutlined, EditOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { SKINS } from '../../theme/skin';
-import { swatchColors } from '../../theme/palette';
+import { buildPalette, swatchColors } from '../../theme/palette';
+import { CUSTOM_SKIN, buildCustomSkin } from '../../theme/customSkin';
 import { isHex } from '../../theme/color';
 import useSkinChooser, { paletteLabel } from './useSkinChooser';
+import CustomSkinEditor from './CustomSkinEditor';
 import './SkinPicker.css';
 
 export const swatchStyle = ({ primary, secondary }) => ({
@@ -16,6 +18,17 @@ export const swatchStyle = ({ primary, secondary }) => ({
 export const SkinSwatch = ({ value, className = '' }) => (
   <span className={`skin-swatch skin-swatch-${value} ${className}`} aria-hidden="true"><i /><i /></span>
 );
+
+/** 自己设计的皮肤的小预览图：用参数算出的 --cs-* 变量画；还没设计时 params 为空，显示一个加号 */
+export const CustomSwatch = ({ params, className = '' }) => {
+  const style = useMemo(() => {
+    if (!params) return undefined;
+    const def = buildCustomSkin(params);
+    return def.vars(buildPalette(def.defaultPalette));
+  }, [params]);
+  if (!params) return <span className={`skin-swatch skin-swatch-new ${className}`} aria-hidden="true" />;
+  return <span className={`skin-swatch skin-swatch-custom ${className}`} style={style} aria-hidden="true"><i /><i /></span>;
+};
 
 /** 取色器：拖动时预览，松开后按 choosePalette 处理 */
 export const CustomColorButton = ({ chooser, placement = 'leftBottom', className = 'skin-custom' }) => {
@@ -69,6 +82,7 @@ const TeacherSkinPicker = ({ glass }) => {
   const { s, saving, pending, shown, customs, presets, chooseSkin, choosePalette, confirm, cancel, isFree } = chooser;
   const { skin, def, price } = s;
   const [open, setOpen] = useState(false);
+  const [designing, setDesigning] = useState(false);
 
   const swatch = (value, label, colors) => {
     const active = value === shown;
@@ -108,6 +122,23 @@ const TeacherSkinPicker = ({ glass }) => {
           </button>
         );
       })}
+      {s.custom && (
+        <button
+          type="button"
+          className={`skin-option${skin === CUSTOM_SKIN ? ' active' : ''}`}
+          aria-pressed={skin === CUSTOM_SKIN}
+          disabled={saving}
+          onClick={() => chooseSkin(CUSTOM_SKIN)}
+        >
+          <CustomSwatch params={s.custom} />
+          <span className="skin-option-label">我的皮肤</span>
+          {skin === CUSTOM_SKIN && <CheckOutlined className="skin-option-check" />}
+        </button>
+      )}
+      <button type="button" className="skin-design" onClick={() => { cancel(); setOpen(false); setDesigning(true); }}>
+        <EditOutlined />
+        {s.custom ? '修改我的皮肤' : '设计我的皮肤'}
+      </button>
       {!def.fixedPalette && <>
       <div className="skin-picker-caption">配色</div>
       <div className="skin-palettes" role="radiogroup" aria-label="配色">
@@ -131,16 +162,23 @@ const TeacherSkinPicker = ({ glass }) => {
     : <Button type="link" icon={<BgColorsOutlined />} className="teacher-skin-button">界面皮肤</Button>;
 
   return (
-    <Popover
-      trigger="click"
-      placement="bottomRight"
-      title="界面皮肤"
-      content={content}
-      open={open}
-      onOpenChange={(next) => { setOpen(next); if (!next) cancel(); }}
-    >
-      {trigger}
-    </Popover>
+    <>
+      <Popover
+        trigger="click"
+        placement="bottomRight"
+        title="界面皮肤"
+        content={content}
+        open={open}
+        onOpenChange={(next) => { setOpen(next); if (!next) cancel(); }}
+      >
+        {trigger}
+      </Popover>
+      {designing && (
+        <div className="skin-design-panel" role="dialog" aria-label="设计我的皮肤">
+          <CustomSkinEditor onClose={() => setDesigning(false)} />
+        </div>
+      )}
+    </>
   );
 };
 

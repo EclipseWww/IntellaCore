@@ -8,9 +8,10 @@
  * 学生换配色要花积分（PALETTE_PRICE）：换到没买过的配色时扣一次，买过的配色（User.uiOwnedPalettes）和 default 免费；
  * 切换外观免费；教师、管理员都免费。
  */
-const SKINS = ['liquid-glass', 'default', 'material', 'fluent', 'pixel', 'ink', 'clay'];
+// custom 是学生自己设计的皮肤（config/customSkin.js），要先解锁
+const SKINS = ['liquid-glass', 'default', 'material', 'fluent', 'pixel', 'ink', 'clay', 'custom'];
 // 固定配色的外观（前端 fixedPalette）：用这些外观时不能换配色，统计里按“默认”算
-const FIXED_PALETTE_SKINS = ['pixel', 'ink'];
+const FIXED_PALETTE_SKINS = ['pixel', 'ink', 'custom'];
 const DEFAULT_SKIN = 'liquid-glass';
 const DEFAULT_PALETTE = 'default';
 const PALETTE_PATTERN = /^(#[0-9a-f]{6}|[a-z][a-z0-9-]{0,23})$/;

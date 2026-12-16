@@ -248,6 +248,28 @@ const settingController = {
     }
   },
 
+  // 解锁自定义皮肤（学生花积分，见 config/customSkin.js）
+  async unlockCustomSkin(req, res) {
+    try {
+      res.json(await uiSkin.unlockCustomSkin(req.user));
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ message: error.message });
+      logger.error('解锁自定义皮肤失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
+  // 保存自己设计的皮肤（只保存参数）并换上它
+  async saveCustomSkin(req, res) {
+    try {
+      res.json(await uiSkin.saveCustomSkin(req.user, req.body?.params));
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ message: error.message });
+      logger.error('保存自定义皮肤失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
   // 界面皮肤使用统计（教师、管理员）：可按行政班筛选
   async getSkinStats(req, res) {
     try {

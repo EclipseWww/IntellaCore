@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Button, Checkbox, Input, Progress, Radio, Segmented, Switch, Tabs, Tag, Typography } from 'antd';
-import { CheckOutlined, SearchOutlined } from '@ant-design/icons';
+import { CheckOutlined, EditOutlined, SearchOutlined } from '@ant-design/icons';
 import { SKINS } from '../../theme/skin';
 import { swatchColors } from '../../theme/palette';
-import { CustomColorButton, SkinSwatch, swatchStyle } from '../../components/shared/SkinPicker';
+import { CustomColorButton, CustomSwatch, SkinSwatch, swatchStyle } from '../../components/shared/SkinPicker';
+import CustomSkinEditor from '../../components/shared/CustomSkinEditor';
+import { CUSTOM_SKIN } from '../../theme/customSkin';
 import useSkinChooser, { paletteLabel } from '../../components/shared/useSkinChooser';
 import MarkdownRenderer from '../../components/shared/MarkdownRenderer';
 import './AppearanceSettings.css';
@@ -24,13 +26,17 @@ const SAMPLE = `### 认识计算机
 /**
  * 学生的“界面外观”页：左边选外观和配色，右边是常用控件和课时内容的预览，选了马上能看到效果。
  * 换到没买过的配色先整页预览，底部确认栏点“200 积分”才扣分保存；离开页面时没确认的预览自动撤销。
- * 规则见 components/shared/useSkinChooser.js。
+ * 最后一张卡片是自己设计的皮肤：打开编辑器（调参数、写代码、教程）代替左栏，右边照常预览；第一次保存时花积分解锁。
+ * 规则见 components/shared/useSkinChooser.js 和 CustomSkinEditor.jsx。
  */
 const AppearanceSettings = () => {
   const chooser = useSkinChooser();
   const { s, saving, pending, shown, customs, presets, chooseSkin, choosePalette, confirm, cancel, isFree } = chooser;
   const { skin, def, price } = s;
   const [segment, setSegment] = useState('本周');
+  const [designing, setDesigning] = useState(false);
+
+  const openEditor = () => { cancel(); setDesigning(true); };
 
   const status = (value) => {
     if (value === shown) return pending ? '预览中' : '使用中';
@@ -61,6 +67,9 @@ const AppearanceSettings = () => {
     <div className="appearance-page">
       <Title level={2} className="ap-title">界面外观</Title>
       <div className="ap-layout">
+        {designing ? (
+          <div className="ap-editor"><CustomSkinEditor onClose={() => setDesigning(false)} /></div>
+        ) : (
         <div className="ap-choices">
           <section className="ap-section">
             <div className="ap-caption">外观</div>
@@ -85,7 +94,24 @@ const AppearanceSettings = () => {
                   </button>
                 );
               })}
+              <button
+                type="button"
+                className={`ap-skin ap-skin-mine${skin === CUSTOM_SKIN ? ' active' : ''}`}
+                aria-pressed={skin === CUSTOM_SKIN}
+                disabled={saving}
+                onClick={() => (s.custom ? chooseSkin(CUSTOM_SKIN) : openEditor())}
+              >
+                <span className="ap-skin-thumb"><CustomSwatch params={s.custom} /></span>
+                <span className="ap-skin-name">
+                  {s.custom ? '我的皮肤' : '自己设计'}
+                  {skin === CUSTOM_SKIN && <CheckOutlined />}
+                </span>
+                {!s.customUnlocked && <span className="ap-skin-note ap-skin-price">{`${s.customPrice} 积分解锁`}</span>}
+              </button>
             </div>
+            {s.custom && (
+              <Button icon={<EditOutlined />} className="ap-design" onClick={openEditor}>修改我的皮肤</Button>
+            )}
           </section>
 
           {!def.fixedPalette && (
@@ -99,6 +125,7 @@ const AppearanceSettings = () => {
             </section>
           )}
         </div>
+        )}
 
         <section className="ap-preview" aria-label="预览">
           <div className="ap-caption">预览</div>

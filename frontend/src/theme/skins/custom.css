@@ -1,0 +1,196 @@
+/* 学生自己设计的皮肤（theme/customSkin.js）：<html data-skin="custom"> 时生效。
+   这里只写结构，所有颜色、圆角、阴影、字体都来自 customSkin.js 按参数算出的 --cs-* 变量，
+   所以同一份 CSS 可以变出很多种样子。加新参数时：customSkinSpec.json（前后端两份）→ customVars → 这里用变量。 */
+
+html[data-skin="custom"] { background: var(--cs-bg); background-attachment: fixed; }
+html[data-skin="custom"] body { font-family: var(--cs-font); }
+[data-skin="custom"] .layout.ant-layout { background: transparent; }
+
+/* ===== 通用控件 ===== */
+[data-skin="custom"] .ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.ant-btn-background-ghost) {
+  background: var(--cs-btn-bg); color: var(--cs-btn-ink); border: 0; box-shadow: var(--cs-btn-shadow);
+}
+[data-skin="custom"] .ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.ant-btn-background-ghost):hover { filter: brightness(1.06); }
+[data-skin="custom"] .ant-btn:not(:disabled):not(.ant-btn-link):not(.ant-btn-text) { transition: transform .12s, filter .2s, box-shadow .2s; }
+[data-skin="custom"] .ant-btn:not(:disabled):not(.ant-btn-link):not(.ant-btn-text):active { transform: var(--cs-press); }
+[data-skin="custom"] .ant-card { background: var(--cs-card); border: var(--cs-border); box-shadow: var(--cs-shadow-sm); }
+[data-skin="custom"] .ant-card .ant-card { box-shadow: none; }
+[data-skin="custom"] .ant-card-head-title,
+[data-skin="custom"] .ant-modal-title,
+[data-skin="custom"] h1.ant-typography,
+[data-skin="custom"] h2.ant-typography,
+[data-skin="custom"] h3.ant-typography,
+[data-skin="custom"] h4.ant-typography {
+  font-family: var(--cs-heading-font); font-weight: var(--cs-heading-weight); letter-spacing: var(--cs-heading-spacing);
+}
+[data-skin="custom"] .ant-modal .ant-modal-content,
+[data-skin="custom"] .ant-popover .ant-popover-inner { border: var(--cs-border); box-shadow: var(--cs-shadow); }
+[data-skin="custom"] .ant-tabs .ant-tabs-ink-bar { height: 3px !important; border-radius: 3px; background: var(--cs-gradient); }
+[data-skin="custom"] .ant-switch.ant-switch-checked { background: var(--cs-btn-bg); }
+[data-skin="custom"] .ant-progress-bg { background: var(--cs-gradient) !important; }
+
+/* 导航选中 */
+[data-skin="custom"] .teacher-sider .ant-menu-item-selected,
+[data-skin="custom"] .student-sider .ant-menu-item-selected,
+[data-skin="custom"] .lesson-menu.ant-menu > .ant-menu-item-selected {
+  background: var(--cs-nav-sel-bg) !important; color: var(--cs-nav-sel-ink) !important; box-shadow: var(--cs-nav-sel-shadow);
+  border-radius: var(--cs-nav-sel-radius) !important; font-weight: 600;
+}
+[data-skin="custom"] .teacher-sider .ant-menu-item-selected .anticon,
+[data-skin="custom"] .student-sider .ant-menu-item-selected .anticon,
+[data-skin="custom"] .lesson-menu.ant-menu > .ant-menu-item-selected :is(.lesson-menu-title, .lesson-menu-index, .ant-typography, .anticon, span) { color: var(--cs-nav-sel-ink) !important; }
+[data-skin="custom"] .teacher-sider .ant-menu-item:not(.ant-menu-item-selected):hover,
+[data-skin="custom"] .student-sider .ant-menu-item:not(.ant-menu-item-selected):hover,
+[data-skin="custom"] .lesson-menu.ant-menu > .ant-menu-item:not(.ant-menu-item-selected):hover { background: var(--cs-nav-hover) !important; }
+
+/* ===== 顶栏 ===== */
+[data-skin="custom"] .teacher-workspace .teacher-header,
+[data-skin="custom"] .student-header {
+  background: var(--cs-header-bg) !important; border: 0 !important; border-bottom: var(--cs-header-border) !important;
+  box-shadow: none !important; backdrop-filter: none !important;
+}
+[data-skin="custom"] .teacher-brand-identity { border-right-color: transparent; }
+[data-skin="custom"] .teacher-brand-name,
+[data-skin="custom"] .student-header-title.ant-typography {
+  color: var(--cs-header-ink) !important; text-shadow: none !important; font-family: var(--cs-heading-font);
+  font-weight: var(--cs-heading-weight) !important; letter-spacing: var(--cs-heading-spacing) !important;
+}
+[data-skin="custom"] .teacher-module-title,
+[data-skin="custom"] .teacher-account { color: var(--cs-header-muted); }
+[data-skin="custom"] .teacher-skin-button.ant-btn { color: var(--cs-header-ink); }
+[data-skin="custom"] .teacher-avatar { background: var(--cs-surface-solid); color: var(--c-primary); }
+[data-skin="custom"] .student-header-logo {
+  background: var(--cs-gradient) !important; border: 0 !important; border-radius: var(--cs-radius) !important;
+  backdrop-filter: none !important; box-shadow: var(--cs-shadow-sm) !important;
+}
+[data-skin="custom"] .student-header-chip {
+  background: var(--cs-surface-solid) !important; border: var(--cs-border) !important; border-radius: var(--cs-btn-radius) !important;
+  box-shadow: var(--cs-shadow-sm) !important; backdrop-filter: none !important;
+}
+[data-skin="custom"] .student-header-divider { background: var(--cs-border-color) !important; }
+[data-skin="custom"] .student-header-name.ant-typography { color: var(--c-ink) !important; text-shadow: none !important; }
+[data-skin="custom"] .student-header-class.ant-typography { color: var(--c-muted) !important; }
+[data-skin="custom"] .student-header-avatar.ant-avatar { background: var(--cs-gradient) !important; color: #fff !important; }
+[data-skin="custom"] .student-skin-button {
+  color: var(--c-primary-text); background: var(--cs-surface-solid); border: var(--cs-border);
+  border-radius: var(--cs-btn-radius); box-shadow: var(--cs-shadow-sm);
+}
+
+/* ===== 教师工作台、管理员控制台 ===== */
+[data-skin="custom"] .teacher-workspace { background: var(--cs-bg); background-attachment: fixed; }
+[data-skin="custom"] .teacher-workspace > .ant-layout,
+[data-skin="custom"] .teacher-workspace > .ant-layout > .ant-layout { background: transparent; }
+[data-skin="custom"] .teacher-workspace .teacher-sider { background: transparent !important; border-right: var(--cs-frame-divider) !important; }
+[data-skin="custom"] .teacher-sider .ant-menu { background: transparent !important; }
+[data-skin="custom"] .teacher-nav-caption { color: var(--c-muted); }
+[data-skin="custom"] .teacher-sider .ant-menu-item,
+[data-skin="custom"] .teacher-sider .ant-menu-submenu-title { color: var(--c-ink-2); }
+[data-skin="custom"] .teacher-workspace .teacher-sider .ant-layout-sider-trigger { background: transparent; border: 0; color: var(--c-ink-2); }
+[data-skin="custom"] .teacher-workspace .teacher-content { background: transparent !important; }
+[data-skin="custom"] .teacher-page-surface {
+  margin: var(--cs-frame-margin); min-height: calc(100vh - 88px); padding: var(--cs-pad);
+  background: var(--cs-surface); border: var(--cs-frame-border); border-radius: var(--cs-frame-radius); box-shadow: var(--cs-frame-shadow);
+}
+
+/* ===== 学生首页、课程详情 ===== */
+[data-skin="custom"] .student-dashboard,
+[data-skin="custom"] .course-detail { background: var(--cs-bg); background-attachment: fixed; }
+[data-skin="custom"] .student-dashboard > .ant-layout { background: transparent; padding: var(--cs-frame-margin); }
+[data-skin="custom"] .student-sider.ant-layout-sider { background: transparent; border-right: var(--cs-frame-divider); }
+[data-skin="custom"] .student-sider .ant-menu { background: transparent; border-inline-end: 0 !important; }
+[data-skin="custom"] .student-sider .ant-menu-item { color: var(--c-ink-2); }
+[data-skin="custom"] .student-sider .ant-menu-item-group-title { color: var(--c-muted); }
+[data-skin="custom"] .student-content.ant-layout-content {
+  min-width: 0; background: var(--cs-surface); border: var(--cs-frame-border); border-radius: var(--cs-frame-radius); box-shadow: var(--cs-frame-shadow);
+}
+[data-skin="custom"] .sh-panel,
+[data-skin="custom"] .sh-course,
+[data-skin="custom"] .cc-panel {
+  background: var(--cs-card) !important; border: var(--cs-border) !important; border-radius: var(--cs-card-radius) !important; box-shadow: var(--cs-shadow-sm) !important;
+}
+[data-skin="custom"] .course-detail .course-header {
+  margin: var(--cs-frame-margin) !important; margin-bottom: 24px !important; background: var(--cs-surface) !important;
+  border: var(--cs-frame-border); border-radius: var(--cs-frame-radius); box-shadow: var(--cs-frame-shadow);
+}
+
+/* ===== 学生课时页 ===== */
+[data-skin="custom"] .lesson-page { background: var(--cs-bg); background-attachment: fixed; }
+[data-skin="custom"] .lesson-page > .ant-layout { background: transparent; }
+[data-skin="custom"] .lesson-sider.ant-layout-sider { background: transparent; box-shadow: none; border-right: var(--cs-frame-divider); }
+[data-skin="custom"] .lesson-sider-head { border-bottom: 0; }
+[data-skin="custom"] .lesson-menu.ant-menu { background: transparent; border-inline-end: 0 !important; }
+[data-skin="custom"] .lesson-menu.ant-menu-inline > .ant-menu-item { margin-inline: 10px; width: calc(100% - 20px); }
+[data-skin="custom"] .lesson-sider .ant-layout-sider-trigger { background: transparent; color: var(--c-ink-2); border-top: 0; }
+[data-skin="custom"] .lesson-content.ant-layout-content {
+  margin: var(--cs-frame-margin); margin-top: var(--cs-frame-top); background: var(--cs-surface); border: var(--cs-frame-border);
+  border-radius: var(--cs-frame-radius); box-shadow: var(--cs-frame-shadow); overflow: clip;
+}
+[data-skin="custom"] .lesson-header-compact { background: transparent; border-bottom: 0; }
+[data-skin="custom"] .activity-header-icon { border-radius: var(--cs-radius); }
+[data-skin="custom"] .activity-header-title.ant-typography {
+  font-family: var(--cs-heading-font); font-weight: var(--cs-heading-weight); letter-spacing: var(--cs-heading-spacing);
+}
+
+/* 课时内容 */
+[data-skin="custom"] .activity-content { font-size: var(--cs-font-size); }
+[data-skin="custom"] .md-h1,
+[data-skin="custom"] .md-h2,
+[data-skin="custom"] .md-h3 {
+  font-family: var(--cs-heading-font); font-weight: var(--cs-heading-weight); letter-spacing: var(--cs-heading-spacing); color: var(--c-ink);
+}
+[data-skin="custom"] .md-h1,
+[data-skin="custom"] .md-h2 {
+  border-bottom: var(--cs-h-border); padding: var(--cs-h-pad); background: var(--cs-h-bg);
+  border-radius: var(--cs-h-radius); color: var(--cs-h-ink);
+}
+[data-skin="custom"] .md-h2::after {
+  content: ''; display: block; width: var(--cs-h-bar-w); height: var(--cs-h-bar-h); margin-top: 6px;
+  border-radius: 6px; background: var(--cs-h-bar);
+}
+[data-skin="custom"] .md-quote {
+  border-left: var(--cs-quote-border); border-radius: var(--cs-quote-radius); background: var(--cs-quote-bg);
+  color: var(--cs-quote-ink); box-shadow: var(--cs-quote-shadow); padding: 14px 20px; font-style: normal;
+}
+[data-skin="custom"] .md-table-wrap { padding: 4px 6px 12px; }
+[data-skin="custom"] .md-table {
+  border-collapse: separate; border-spacing: 0; overflow: hidden; background: var(--cs-table-bg);
+  border: var(--cs-table-border); border-radius: var(--cs-table-radius); box-shadow: var(--cs-table-shadow);
+  border-top: var(--cs-table-top); border-bottom: var(--cs-table-bottom);
+}
+[data-skin="custom"] .md-th,
+[data-skin="custom"] .md-td { border: 0; border-bottom: var(--cs-table-cell); border-right: var(--cs-table-cell); padding: 10px 16px; }
+[data-skin="custom"] .md-th:last-child,
+[data-skin="custom"] .md-td:last-child { border-right: 0; }
+[data-skin="custom"] .md-th { background: var(--cs-table-th-bg); color: var(--cs-table-th-ink); font-weight: 700; border-bottom: var(--cs-table-line); }
+[data-skin="custom"] .md-table tr:nth-child(even) > .md-td { background: var(--cs-table-stripe); }
+[data-skin="custom"] .md-table tr:last-child > .md-td { border-bottom: 0; }
+[data-skin="custom"] .md-code-block pre { background: var(--cs-code-bg) !important; border: var(--cs-border) !important; border-radius: var(--cs-radius) !important; }
+[data-skin="custom"] .md-code-block pre code { background: transparent !important; }
+[data-skin="custom"] .md-video-link { border: var(--cs-border); border-radius: var(--cs-btn-radius); box-shadow: var(--cs-shadow-sm); background: var(--cs-surface-solid); }
+[data-skin="custom"] .md-video-link-icon { background: var(--cs-btn-bg); color: var(--cs-btn-ink); }
+
+/* ===== 登录页 ===== */
+[data-skin="custom"] .login-page { background: var(--cs-bg) !important; }
+[data-skin="custom"] .login-deco { display: none; }
+[data-skin="custom"] .login-card {
+  background: var(--cs-surface) !important; border: var(--cs-border) !important;
+  border-radius: var(--cs-panel-radius) !important; box-shadow: var(--cs-shadow) !important; backdrop-filter: none !important;
+}
+[data-skin="custom"] .login-title {
+  color: var(--c-ink) !important; font-family: var(--cs-heading-font); font-weight: var(--cs-heading-weight) !important; letter-spacing: var(--cs-heading-spacing) !important;
+}
+[data-skin="custom"] .login-submit.ant-btn-primary,
+[data-skin="custom"] .login-request-btn.ant-btn-primary:not(:disabled) { background: var(--cs-btn-bg) !important; color: var(--cs-btn-ink) !important; }
+
+/* ===== 其它页面、系统页面 ===== */
+[data-skin="custom"] .seat-selection,
+[data-skin="custom"] .room-register,
+[data-skin="custom"] .page-loading,
+[data-skin="custom"] .page-unavailable,
+[data-skin="custom"] .lesson-edit-page,
+[data-skin="custom"] .html-gallery-page { background: var(--cs-bg) !important; background-attachment: fixed; }
+[data-skin="custom"] .seat-card.ant-card,
+[data-skin="custom"] .room-register-card.ant-card,
+[data-skin="custom"] .setup-card.ant-card {
+  background: var(--cs-surface); border: var(--cs-border); border-radius: var(--cs-panel-radius) !important; box-shadow: var(--cs-shadow);
+}

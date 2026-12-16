@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import api from '../services/api';
 import { SKINS, DEFAULT_SKIN, findSkin } from './skins';
 import { DEFAULT_PALETTE, antdTokens, resolvePalette } from './palette';
+import { CUSTOM_SKIN, buildCustomSkin, normalizeCustomParams } from './customSkin';
 
 /**
  * 界面皮肤：每个人（教师、学生、管理员）在顶栏自己选择，保存在自己的账号上，不跟随班级。
@@ -9,13 +10,15 @@ import { DEFAULT_PALETTE, antdTokens, resolvePalette } from './palette';
  * 皮肤 = 外观（theme/skins/ 下每个文件一个）+ 配色（theme/palette.js 的预设或自定义主色，对所有外观都生效）。
  * 当前外观写在 <html data-skin>，配色算出的 --c-* 变量和外观专用变量（如 --lg-wallpaper）写在 <html> 的 style 上。
  * 页面 CSS 按 data-skin 切换结构、颜色只用变量；组件里用 useSkinFeatures() 判断能力，不要直接比较皮肤名。
- * 学生换到没买过的配色要花积分（价格由后端返回，见 backend/src/config/uiSkins.js）。详见 docs/THEMING.md。
+ * 学生换到没买过的配色要花积分（价格由后端返回，见 backend/src/config/uiSkins.js）。
+ * 外观 custom 是自己设计的皮肤：参数存在账号上（theme/customSkin.js 把参数变成外观定义），学生要先花积分解锁。详见 docs/THEMING.md。
  */
 export { SKINS, DEFAULT_SKIN };
 
 const SKIN_KEY = 'uiSkin';
 const PALETTE_KEY = 'uiSkinPalette';
 const BOOT_KEY = 'uiSkinBoot'; // public/index.html 的启动画面用
+const CUSTOM_KEY = 'uiSkinCustom';
 
 const store = {
   get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
@@ -23,14 +26,22 @@ const store = {
 };
 const loggedIn = () => !!store.get('token');
 
-const normalize = value => findSkin(value).value;
-const readCache = () => ({
-  skin: normalize(store.get(SKIN_KEY)), palette: store.get(PALETTE_KEY) || DEFAULT_PALETTE, owned: [], price: 0,
-});
+const readJson = (key) => { try { return JSON.parse(store.get(key) || 'null'); } catch (e) { return null; } };
+/** 外观名：custom 要有保存的参数才算数，其它不认识的按默认外观 */
+const normalize = (value, custom) => (value === CUSTOM_SKIN && custom ? CUSTOM_SKIN : findSkin(value).value);
+const readCache = () => {
+  const custom = readJson(CUSTOM_KEY);
+  return {
+    skin: normalize(store.get(SKIN_KEY), custom), palette: store.get(PALETTE_KEY) || DEFAULT_PALETTE, owned: [], price: 0,
+    custom, customUnlocked: false, customPrice: 0,
+  };
+};
+
+const defFor = (skin, custom) => (skin === CUSTOM_SKIN && custom ? buildCustomSkin(custom) : findSkin(skin));
 
 /** 某个外观、某个配色下的变量 */
-const resolve = ({ skin, palette: saved }) => {
-  const def = findSkin(skin);
+const resolve = ({ skin, palette: saved, custom }) => {
+  const def = defFor(skin, custom);
   const { value: paletteValue, palette } = resolvePalette(def, saved);
   const vars = {
     ...(palette ? palette.brand : {}),
@@ -46,8 +57,14 @@ const listeners = new Set();
 let appliedVars = [];
 let previewTimer = null;
 
-/** 页面上要用的全部信息：外观、配色、买过的配色（owned）、换配色的价格（price，教师为 0） */
-const describe = () => ({ ...resolve(state), owned: state.owned, price: state.price });
+/**
+ * 页面上要用的全部信息：外观、配色、买过的配色（owned）、换配色的价格（price，教师为 0）、
+ * 自己设计的皮肤参数（custom，没有为 null）、是否已解锁（customUnlocked）和解锁价格（customPrice）
+ */
+const describe = () => ({
+  ...resolve(state), owned: state.owned, price: state.price,
+  custom: state.custom, customUnlocked: state.customUnlocked, customPrice: state.customPrice,
+});
 
 const paint = (next) => {
   const root = document.documentElement;
@@ -61,19 +78,24 @@ const notify = () => listeners.forEach(fn => fn(current));
 
 const apply = (next) => {
   clearTimeout(previewTimer);
+  const custom = next.custom ? normalizeCustomParams(next.custom) : null;
   state = {
-    skin: normalize(next.skin),
+    skin: normalize(next.skin, custom),
     palette: next.palette || DEFAULT_PALETTE,
     owned: Array.isArray(next.owned) ? next.owned : [],
     price: Number(next.price) || 0,
+    custom,
+    customUnlocked: !!next.customUnlocked,
+    customPrice: Number(next.customPrice) || 0,
   };
   current = describe();
   paint(current);
   store.set(SKIN_KEY, state.skin);
   store.set(PALETTE_KEY, state.palette);
+  store.set(CUSTOM_KEY, JSON.stringify(state.custom));
   store.set(BOOT_KEY, JSON.stringify({
     skin: current.skin,
-    wallpaper: current.vars['--lg-wallpaper'] || '',
+    wallpaper: current.vars['--lg-wallpaper'] || current.vars['--cs-bg'] || '',
     primary: current.vars['--c-primary'] || '',
     primaryBg: current.vars['--c-primary-bg'] || '',
     ink: current.vars['--c-ink'] || '',
@@ -83,8 +105,11 @@ const apply = (next) => {
 current = describe();
 paint(current);
 
-/** 服务器返回的 { value, palette, owned, price } */
-const applyServer = data => apply({ skin: data?.value, palette: data?.palette, owned: data?.owned, price: data?.price });
+/** 服务器返回的 { value, palette, owned, price, custom, customUnlocked, customPrice } */
+const applyServer = data => apply({
+  skin: data?.value, palette: data?.palette, owned: data?.owned, price: data?.price,
+  custom: data?.custom, customUnlocked: data?.customUnlocked, customPrice: data?.customPrice,
+});
 
 // 登录后读取自己的皮肤；未登录时沿用这台电脑上次的皮肤
 let request = null;
@@ -136,17 +161,42 @@ export const savePalette = async (palette) => {
   }
 };
 
-/** 调色时实时预览（不保存）；value 为 null 时恢复已保存的配色 */
-export const previewPalette = (value) => {
-  const next = value == null ? null : resolve({ skin: state.skin, palette: value });
+/** 预览（不保存）：先改页面变量，antd 组件（按钮、开关等）稍后再跟上，拖动时不用每一帧都重新生成主题 */
+const showPreview = (next) => {
   paint(next || current);
-  // antd 组件（按钮、开关等）稍后再跟上，拖动取色时不用每一帧都重新生成主题
   clearTimeout(previewTimer);
   previewTimer = setTimeout(() => {
-    const { preview, ...rest } = current;
-    current = next ? { ...rest, preview: next.palette } : rest;
+    const { preview, previewDef, ...rest } = current;
+    current = next ? { ...rest, preview: next.palette, previewDef: next.def } : rest;
     notify();
   }, 120);
+};
+
+/** 调色时实时预览（不保存）；value 为 null 时恢复已保存的配色 */
+export const previewPalette = (value) => {
+  showPreview(value == null ? null : resolve({ skin: state.skin, palette: value, custom: state.custom }));
+};
+
+/** 设计自己的皮肤时实时预览（不保存）；params 为 null 时恢复已保存的皮肤 */
+export const previewCustomSkin = (params) => {
+  showPreview(params == null ? null : resolve({ skin: CUSTOM_SKIN, palette: state.palette, custom: normalizeCustomParams(params) }));
+};
+
+/** 保存自己设计的皮肤并换上（学生要先解锁）；失败时恢复原来的皮肤并抛出错误 */
+export const saveCustomSkin = async (params) => {
+  try {
+    const { data } = await api.put('/settings/ui-skin/custom', { params: normalizeCustomParams(params) });
+    applyServer(data);
+  } catch (e) {
+    paint(current);
+    throw e;
+  }
+};
+
+/** 花积分解锁自定义皮肤（一次解锁，以后随便改）；积分不够时抛出错误 */
+export const unlockCustomSkin = async () => {
+  const { data } = await api.post('/settings/ui-skin/custom/unlock');
+  applyServer(data);
 };
 
 /** 组件外订阅皮肤和配色的变化（如浏览器标签页图标），返回取消订阅的函数 */
@@ -195,8 +245,9 @@ const mergeThemes = layers => layers.reduce((out, layer) => {
  * 都没有时原样返回 base。
  */
 export const antdThemeFor = (s, base) => {
-  const palette = 'preview' in s ? s.preview : s.palette; // 正在预览的配色（previewPalette）优先
-  const layers = [base, palette ? antdTokens(palette) : null, s.def.antd ? s.def.antd(palette) : null].filter(Boolean);
+  const palette = 'preview' in s ? s.preview : s.palette; // 正在预览的配色、自定义皮肤优先
+  const def = s.previewDef || s.def;
+  const layers = [base, palette ? antdTokens(palette) : null, def.antd ? def.antd(palette) : null].filter(Boolean);
   if (layers.length <= 1) return base;
   return mergeThemes(layers);
 };

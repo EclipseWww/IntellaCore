@@ -56,6 +56,7 @@ const TRANSACTION_TYPE_MAPS = {
   system_reward: { color: 'orange', text: '系统奖励' },
   crowdfunding: { color: 'cyan', text: '众筹活动' },
   ui_palette: { color: 'magenta', text: '界面配色' },
+  ui_custom_skin: { color: 'magenta', text: '自定义皮肤' },
   default: { color: 'blue', text: '其他' }
 };
 

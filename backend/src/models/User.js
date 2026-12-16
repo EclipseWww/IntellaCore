@@ -153,8 +153,11 @@ const userSchema = new mongoose.Schema({
   uiPalette: { type: String, default: undefined },
   // 学生买过的配色（换回来不再扣积分），见 config/uiSkins.js
   uiOwnedPalettes: { type: [String], default: undefined },
-  // 学生买配色一共花掉的积分（皮肤使用统计用）
-  uiPaletteSpent: { type: Number, default: undefined },
+  // 学生在界面皮肤上一共花掉的积分（买配色、解锁自定义皮肤；皮肤使用统计用）
+  uiSkinSpent: { type: Number, default: undefined },
+  // 自己设计的皮肤：是否已解锁（学生花积分，见 config/customSkin.js）和参数
+  uiCustomUnlocked: { type: Boolean, default: undefined },
+  uiCustomSkin: { type: mongoose.Schema.Types.Mixed, default: undefined },
   // 当前登录会话所属的班级（学生在登录页所选的行政班或教学班）；为空表示行政班
   sessionClassId: {
     type: mongoose.Schema.Types.ObjectId,

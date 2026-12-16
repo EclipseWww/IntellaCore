@@ -11,7 +11,8 @@ import './SkinStats.css';
 const { Title } = Typography;
 
 const pct = (n, total) => (total ? Math.round((n / total) * 100) : 0);
-const skinLabel = value => SKINS.find(s => s.value === value)?.label || value;
+const skinLabel = value => (value === 'custom' ? '自己设计的' : SKINS.find(s => s.value === value)?.label || value);
+const skinIcon = v => <SkinSwatch value={v === 'custom' ? 'new' : v} className="ss-skin-swatch" />;
 const paletteLabel = value => (value === 'custom' ? '自定义颜色' : findPalette(value)?.label || (value === 'default' ? '默认' : value));
 // 色块：自定义颜色用彩虹色环；“默认”用液态玻璃（默认外观）自带的配色
 const paletteDot = value => (value === 'custom'
@@ -66,7 +67,8 @@ const SkinStats = () => {
     { label: '学生', value: data.students },
     { label: '换过外观或配色', value: data.changed, sub: `${pct(data.changed, data.students)}%` },
     { label: '买过配色', value: data.buyers, sub: `${pct(data.buyers, data.students)}%` },
-    { label: '花掉积分', value: data.spent, sub: `${data.purchases} 次` },
+    { label: '解锁自定义皮肤', value: data.customUnlocked, sub: `${pct(data.customUnlocked, data.students)}%` },
+    { label: '花掉积分', value: data.spent, sub: `${data.purchases} 次配色` },
   ] : [];
 
   const columns = [
@@ -74,6 +76,7 @@ const SkinStats = () => {
     { title: '学生', dataIndex: 'students', key: 'students', align: 'right', sorter: (a, b) => a.students - b.students },
     { title: '换过外观或配色', dataIndex: 'changed', key: 'changed', align: 'right', sorter: (a, b) => a.changed - b.changed, render: (v, r) => `${v}（${pct(v, r.students)}%）` },
     { title: '买过配色', dataIndex: 'buyers', key: 'buyers', align: 'right', sorter: (a, b) => a.buyers - b.buyers, render: (v, r) => `${v}（${pct(v, r.students)}%）` },
+    { title: '解锁自定义', dataIndex: 'customUnlocked', key: 'customUnlocked', align: 'right', sorter: (a, b) => a.customUnlocked - b.customUnlocked },
     { title: '购买次数', dataIndex: 'purchases', key: 'purchases', align: 'right', sorter: (a, b) => a.purchases - b.purchases },
     { title: '花掉积分', dataIndex: 'spent', key: 'spent', align: 'right', sorter: (a, b) => a.spent - b.spent },
   ];
@@ -110,7 +113,7 @@ const SkinStats = () => {
           <div className="ss-grid">
             <section className="ss-panel">
               <h4>正在用的外观</h4>
-              <Bars rows={data.skins} total={data.students} label={skinLabel} icon={v => <SkinSwatch value={v} className="ss-skin-swatch" />} />
+              <Bars rows={data.skins} total={data.students} label={skinLabel} icon={skinIcon} />
             </section>
             <section className="ss-panel">
               <h4>正在用的配色</h4>

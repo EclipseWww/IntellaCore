@@ -20,3 +20,10 @@ test('antd theme follows the palette being previewed, falling back to the saved 
   // 预览“默认”且外观没有自带配色时，回到页面自己的主题
   expect(antdThemeFor({ def: {}, palette: saved, preview: null }, base)).toBe(base);
 });
+
+test('antd theme uses the custom skin being previewed', () => {
+  const { buildCustomSkin } = require('./customSkin');
+  const saved = buildPalette({ primary: '#2f7a62' });
+  const previewDef = buildCustomSkin({ radius: 3 });
+  expect(antdThemeFor({ def: {}, palette: saved, previewDef }, { token: {} }).token.borderRadius).toBe(3);
+});

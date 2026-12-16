@@ -1974,6 +1974,7 @@ const PointShopManagement = () => {
                     { text: '积分商城购买', value: 'shop_purchase' },
                     { text: '参与众筹活动', value: 'crowdfunding' },
                     { text: '更换界面配色', value: 'ui_palette' },
+                    { text: '解锁自定义皮肤', value: 'ui_custom_skin' },
                     { text: '系统奖励', value: 'system_reward' },
                     { text: '教师奖励', value: 'teacher_reward' },
                     { text: '其他', value: 'other' }
@@ -1988,6 +1989,7 @@ const PointShopManagement = () => {
                       'shop_purchase': '积分商城购买',
                       'crowdfunding': '参与众筹活动',
                       'ui_palette': '更换界面配色',
+                      'ui_custom_skin': '解锁自定义皮肤',
                       'system_reward': '系统奖励',
                       'teacher_reward': '教师奖励',
                       'activity_completion': '完成活动',

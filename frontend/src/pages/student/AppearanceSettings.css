@@ -63,6 +63,11 @@
 .ap-confirm .ap-palette-dot { width: 24px; height: 24px; }
 .ap-confirm-label { min-width: 60px; color: var(--c-ink, #262626); font-weight: 600; }
 
+/* 自己设计的皮肤 */
+.ap-skin-price { color: var(--c-primary-text, #0958d9); }
+.ap-design.ant-btn { margin-top: 12px; }
+.ap-editor { position: sticky; top: 16px; height: calc(100vh - 220px); min-height: 520px; }
+
 @media (max-width: 1100px) {
   .ap-layout { grid-template-columns: 1fr; }
   .ap-preview { position: static; }

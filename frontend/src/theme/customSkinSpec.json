@@ -1,0 +1,71 @@
+{
+  "groups": [
+    { "key": "color", "label": "颜色" },
+    { "key": "background", "label": "背景" },
+    { "key": "panel", "label": "面板" },
+    { "key": "control", "label": "按钮和控件" },
+    { "key": "nav", "label": "顶栏和导航" },
+    { "key": "text", "label": "文字" },
+    { "key": "content", "label": "课时内容" }
+  ],
+  "fields": [
+    { "key": "primary", "css": "--primary", "group": "color", "label": "主色", "type": "color", "default": "#5b6cf0", "help": "按钮、链接、选中的菜单" },
+    { "key": "secondary", "css": "--secondary", "group": "color", "label": "辅助色", "type": "color", "default": "#e0609b", "help": "渐变、点缀" },
+    { "key": "text", "css": "--text", "group": "color", "label": "文字颜色", "type": "color", "default": "#1f2633", "help": "正文文字" },
+
+    { "key": "bgStyle", "css": "--bg-style", "group": "background", "label": "背景样式", "type": "enum", "default": "glow", "options": [
+      { "value": "solid", "label": "纯色" }, { "value": "gradient", "label": "渐变" }, { "value": "glow", "label": "光斑" },
+      { "value": "dots", "label": "圆点" }, { "value": "grid", "label": "方格" }, { "value": "stripes", "label": "斜纹" } ] },
+    { "key": "bgColor", "css": "--bg-color", "group": "background", "label": "背景颜色", "type": "color", "default": "#eef0fb" },
+    { "key": "bgColor2", "css": "--bg-color-2", "group": "background", "label": "背景第二种颜色", "type": "color", "default": "#fbeef4", "help": "渐变和图案的另一头" },
+    { "key": "bgAngle", "css": "--bg-angle", "group": "background", "label": "渐变方向", "type": "number", "min": 0, "max": 360, "step": 5, "unit": "deg", "default": 135 },
+    { "key": "patternSize", "css": "--pattern-size", "group": "background", "label": "图案大小", "type": "number", "min": 8, "max": 64, "step": 2, "unit": "px", "default": 24 },
+    { "key": "patternStrength", "css": "--pattern-strength", "group": "background", "label": "图案、光斑浓淡", "type": "number", "min": 0, "max": 100, "step": 5, "unit": "%", "default": 40 },
+
+    { "key": "surface", "css": "--surface", "group": "panel", "label": "面板颜色", "type": "color", "default": "#ffffff" },
+    { "key": "surfaceOpacity", "css": "--surface-opacity", "group": "panel", "label": "面板不透明度", "type": "number", "min": 50, "max": 100, "step": 5, "unit": "%", "default": 100 },
+    { "key": "layout", "css": "--layout", "group": "panel", "label": "内容区", "type": "enum", "default": "framed", "options": [
+      { "value": "framed", "label": "浮在背景上" }, { "value": "flush", "label": "贴边" } ] },
+    { "key": "panelRadius", "css": "--panel-radius", "group": "panel", "label": "面板圆角", "type": "number", "min": 0, "max": 40, "step": 1, "unit": "px", "default": 18 },
+    { "key": "borderWidth", "css": "--border-width", "group": "panel", "label": "边框粗细", "type": "number", "min": 0, "max": 4, "step": 1, "unit": "px", "default": 1 },
+    { "key": "borderColor", "css": "--border-color", "group": "panel", "label": "边框颜色", "type": "enum", "default": "subtle", "options": [
+      { "value": "subtle", "label": "浅色" }, { "value": "strong", "label": "深色" }, { "value": "primary", "label": "主色" } ] },
+    { "key": "shadow", "css": "--shadow", "group": "panel", "label": "阴影", "type": "enum", "default": "soft", "options": [
+      { "value": "none", "label": "无" }, { "value": "soft", "label": "柔和" }, { "value": "float", "label": "悬浮" },
+      { "value": "hard", "label": "硬投影" }, { "value": "puffy", "label": "鼓起" }, { "value": "glow", "label": "发光" } ] },
+    { "key": "shadowStrength", "css": "--shadow-strength", "group": "panel", "label": "阴影深浅", "type": "number", "min": 0, "max": 100, "step": 5, "unit": "%", "default": 50 },
+
+    { "key": "radius", "css": "--radius", "group": "control", "label": "控件圆角", "type": "number", "min": 0, "max": 20, "step": 1, "unit": "px", "default": 8, "help": "输入框、下拉框、标签" },
+    { "key": "buttonShape", "css": "--button-shape", "group": "control", "label": "按钮形状", "type": "enum", "default": "pill", "options": [
+      { "value": "square", "label": "直角" }, { "value": "rounded", "label": "圆角" }, { "value": "pill", "label": "胶囊" } ] },
+    { "key": "buttonStyle", "css": "--button-style", "group": "control", "label": "主按钮", "type": "enum", "default": "gradient", "options": [
+      { "value": "solid", "label": "纯色" }, { "value": "gradient", "label": "渐变" }, { "value": "soft", "label": "浅色" } ] },
+    { "key": "buttonPress", "css": "--button-press", "group": "control", "label": "按下效果", "type": "enum", "default": "shrink", "options": [
+      { "value": "none", "label": "无" }, { "value": "sink", "label": "下沉" }, { "value": "shrink", "label": "缩小" } ] },
+    { "key": "density", "css": "--density", "group": "control", "label": "疏密", "type": "enum", "default": "normal", "options": [
+      { "value": "compact", "label": "紧凑" }, { "value": "normal", "label": "适中" }, { "value": "roomy", "label": "宽松" } ] },
+
+    { "key": "headerStyle", "css": "--header-style", "group": "nav", "label": "顶栏", "type": "enum", "default": "plain", "options": [
+      { "value": "plain", "label": "透明" }, { "value": "surface", "label": "面板色" }, { "value": "primary", "label": "主色" }, { "value": "gradient", "label": "渐变" } ] },
+    { "key": "navStyle", "css": "--nav-style", "group": "nav", "label": "菜单选中", "type": "enum", "default": "pill", "options": [
+      { "value": "fill", "label": "浅色块" }, { "value": "bar", "label": "左侧竖条" }, { "value": "pill", "label": "渐变胶囊" }, { "value": "outline", "label": "描边框" } ] },
+
+    { "key": "font", "css": "--font", "group": "text", "label": "正文字体", "type": "enum", "default": "system", "options": [
+      { "value": "system", "label": "默认" }, { "value": "hei", "label": "黑体" }, { "value": "song", "label": "宋体" },
+      { "value": "kai", "label": "楷体" }, { "value": "fangsong", "label": "仿宋" }, { "value": "round", "label": "圆体" } ] },
+    { "key": "headingFont", "css": "--heading-font", "group": "text", "label": "标题字体", "type": "enum", "default": "system", "options": [
+      { "value": "system", "label": "默认" }, { "value": "hei", "label": "黑体" }, { "value": "song", "label": "宋体" },
+      { "value": "kai", "label": "楷体" }, { "value": "fangsong", "label": "仿宋" }, { "value": "round", "label": "圆体" } ] },
+    { "key": "fontSize", "css": "--font-size", "group": "text", "label": "文字大小", "type": "number", "min": 12, "max": 18, "step": 1, "unit": "px", "default": 14 },
+    { "key": "headingWeight", "css": "--heading-weight", "group": "text", "label": "标题粗细", "type": "enum", "default": "bold", "options": [
+      { "value": "normal", "label": "常规" }, { "value": "bold", "label": "粗" }, { "value": "heavy", "label": "特粗" } ] },
+    { "key": "letterSpacing", "css": "--letter-spacing", "group": "text", "label": "标题字距", "type": "number", "min": 0, "max": 6, "step": 1, "unit": "px", "default": 0 },
+
+    { "key": "headingDecor", "css": "--heading-decor", "group": "content", "label": "小标题装饰", "type": "enum", "default": "underline", "options": [
+      { "value": "none", "label": "无" }, { "value": "line", "label": "细线" }, { "value": "underline", "label": "彩色短条" }, { "value": "block", "label": "方块" } ] },
+    { "key": "tableStyle", "css": "--table-style", "group": "content", "label": "表格", "type": "enum", "default": "card", "options": [
+      { "value": "grid", "label": "网格" }, { "value": "lines", "label": "三线表" }, { "value": "striped", "label": "斑马纹" }, { "value": "card", "label": "卡片" } ] },
+    { "key": "quoteStyle", "css": "--quote-style", "group": "content", "label": "引用", "type": "enum", "default": "bubble", "options": [
+      { "value": "bar", "label": "竖条" }, { "value": "bubble", "label": "气泡" }, { "value": "note", "label": "便签" } ] }
+  ]
+}

@@ -10,6 +10,7 @@ import './material.css';
 import './fluent.css';
 import './ink.css';
 import './clay.css';
+import './custom.css'; // 自己设计的皮肤（theme/customSkin.js），不在下面的列表里
 
 /**
  * 所有皮肤（外观）。加一个新外观：
