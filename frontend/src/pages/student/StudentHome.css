@@ -2,16 +2,16 @@
    面板、描边、统计块用中性灰；主色（玻璃皮肤绿色、默认蓝色）只用于按钮、链接和选中状态；
    活动类型图标用 4 个颜色家族；正确率、达标用绿橙红。 */
 .student-home {
-  --sh-accent: var(--lg-accent, #1677ff);
+  --sh-accent: var(--c-primary, #1677ff);
   --sh-accent-soft: var(--c-primary-bg, #e6f4ff);
-  --sh-accent-2: var(--lg-accent-2, #4096ff);
+  --sh-accent-2: var(--c-secondary, #4096ff);
   --sh-border: #ebebe8;
   --sh-line: #f1f1ee;
   --sh-soft: #f7f7f5;
-  --sh-ink: var(--lg-ink, #262626);
-  --sh-muted: var(--lg-muted, #8c8c8c);
+  --sh-ink: var(--c-ink, #262626);
+  --sh-muted: var(--c-muted, #8c8c8c);
   --sh-warn: var(--c-warning-text, #d48806);
-  --sh-good: var(--lg-accent, #389e0d);
+  --sh-good: var(--c-primary, #389e0d);
   --sh-fine: var(--c-warning-text, #d48806);
   --sh-low: var(--c-danger-text, #cf1322);
   color: var(--sh-ink);
@@ -156,4 +156,4 @@
 .sh-recent-row b { color: var(--sh-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sh-recent-row .is-below b { color: var(--sh-warn); }
 .sh-recent-tag { text-align: right; }
-.sh-pass.ant-tag { margin: 0; color: var(--lg-accent, #389e0d); background: var(--c-primary-bg, #f6ffed); }
+.sh-pass.ant-tag { margin: 0; color: var(--c-primary, #389e0d); background: var(--c-primary-bg, #f6ffed); }

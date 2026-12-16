@@ -18,6 +18,24 @@
 .skin-swatch-liquid-glass { background: radial-gradient(circle at 15% 20%, #8fd0ae, transparent 60%), radial-gradient(circle at 90% 15%, #8fc6da, transparent 60%), radial-gradient(circle at 75% 95%, #f0cb86, transparent 60%), #eaf2ee; }
 /* 当前就是液态玻璃时，预览图用当前配色的背景 */
 [data-skin="liquid-glass"] .skin-swatch-liquid-glass { background: var(--lg-wallpaper); }
+/* Material：浅紫表面，圆角侧栏和内容 */
+.skin-swatch-material { background: #f3edf7; }
+.skin-swatch-material i { border: 0; border-radius: 6px; }
+.skin-swatch-material i:first-child { left: 3px; top: 3px; bottom: 3px; width: 12px; background: #e8def8; }
+.skin-swatch-material i:last-child { border-radius: 8px; }
+/* Fluent：浅灰云母底，内容层左上角圆角，左侧一条蓝色选中条 */
+.skin-swatch-fluent { background: linear-gradient(160deg, #e4ecf6, #f3f3f3 60%); }
+.skin-swatch-fluent i:first-child { left: 4px; top: 10px; bottom: auto; width: 3px; height: 8px; border: 0; border-radius: 2px; background: #0067c0; }
+.skin-swatch-fluent i:last-child { left: 18px; right: 0; top: 8px; bottom: 0; border-color: #e5e5e5; border-right: 0; border-bottom: 0; border-radius: 4px 0 0 0; background: #fbfbfb; }
+/* 像素：棋盘格底，草绿顶条加泥土边，直角面板硬投影 */
+.skin-swatch-pixel {
+  border-radius: 0; border: 2px solid #2d3a27;
+  background: linear-gradient(#4a8a2c 0 7px, #8a5a32 7px 10px, transparent 10px),
+    repeating-conic-gradient(#e6ece2 0 25%, #f4f6f2 0 50%) 0 0 / 8px 8px;
+}
+.skin-swatch-pixel i { border: 2px solid #2d3a27; border-radius: 0; }
+.skin-swatch-pixel i:first-child { left: 3px; top: 14px; bottom: 4px; width: 10px; }
+.skin-swatch-pixel i:last-child { left: 18px; right: 5px; top: 14px; bottom: 5px; box-shadow: 2px 2px 0 rgba(0, 0, 0, .25); }
 .skin-swatch-liquid-glass i { background: rgba(255, 255, 255, .6); border-color: rgba(255, 255, 255, .9); border-radius: 4px; }
 .skin-swatch-liquid-glass i:first-child { left: 3px; top: 3px; bottom: 3px; width: 13px; }
 

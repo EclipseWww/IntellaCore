@@ -24,6 +24,7 @@
   --lg-accent-soft: rgba(var(--c-primary-rgb), .1);   /* 开关打开时的浅主色底 */
   --lg-accent-line: rgba(var(--c-primary-rgb), .28);  /* 同上的描边 */
   --lg-mask: rgba(var(--c-ink-rgb), .34);              /* 弹窗遮罩：只压暗，不模糊 */
+  --page-bg: var(--lg-wallpaper);                      /* 各外观通用的整页背景（docs/THEMING.md） */
 }
 
 /* ===== 所有弹窗和抽屉：不透明白色面板，遮罩只压暗不模糊（规范第二、四条） =====

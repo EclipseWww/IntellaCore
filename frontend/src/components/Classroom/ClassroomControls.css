@@ -53,7 +53,7 @@
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: var(--lg-accent, #326b59);
+  color: var(--c-primary, #326b59);
   white-space: nowrap;
 }
 .cc-live::before {
@@ -102,20 +102,20 @@
 }
 .cc-pill-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .cc-pill-state { font-size: 12px; color: #a3ada7; font-weight: 400; }
-.cc-pill.is-on .cc-pill-state { color: var(--lg-accent, #326b59); }
+.cc-pill.is-on .cc-pill-state { color: var(--c-primary, #326b59); }
 .cc-pill .anticon { font-size: 13px; opacity: .6; }
 .cc-pill:hover:not(:disabled) { background: #f4f6f5; color: #25352f; }
 .cc-pill.is-on {
-  color: var(--lg-accent, #285b48);
+  color: var(--c-primary, #285b48);
   background: var(--c-primary-bg, #e8f0eb);
   border: 1px solid #c9dccf;
   font-weight: 500;
 }
 .cc-pill.is-on .anticon { opacity: 1; }
-.cc-pill.is-on:hover:not(:disabled) { background: #dfeae3; color: var(--lg-accent, #285b48); }
+.cc-pill.is-on:hover:not(:disabled) { background: #dfeae3; color: var(--c-primary, #285b48); }
 .cc-pill:disabled { cursor: not-allowed; opacity: .5; }
 .cc-pill:focus-visible, .cc-act button:focus-visible, .cc-lesson-warn:focus-visible, .cc-link:focus-visible {
-  outline: 2px solid var(--lg-accent, #326b59);
+  outline: 2px solid var(--c-primary, #326b59);
   outline-offset: 1px;
 }
 
@@ -162,7 +162,7 @@
   border-radius: 50%;
   border: 1.5px solid #b5c0b9;
 }
-.cc-act.is-on .cc-dot { background: var(--lg-accent, #326b59); border-color: var(--lg-accent, #326b59); }
+.cc-act.is-on .cc-dot { background: var(--c-primary, #326b59); border-color: var(--c-primary, #326b59); }
 .cc-act-sub { border-left: 1px solid rgba(0, 0, 0, .06) !important; padding: 0 9px !important; font-size: 12px !important; }
 .cc-act-sub:hover { background: rgba(0, 0, 0, .04); }
 .cc-act .cc-act-sub.is-warn { color: #b7650b; background: #fdf4e4; }
@@ -196,7 +196,7 @@
   height: 28px;
   padding: 0 4px;
   font-size: 13px;
-  color: var(--lg-accent, #326b59);
+  color: var(--c-primary, #326b59);
   background: none;
   border: 0;
   cursor: pointer;

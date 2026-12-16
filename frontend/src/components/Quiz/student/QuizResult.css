@@ -76,8 +76,8 @@
   line-height: 1.7 !important;
 } 
 /* ===== 测验结果（QuizResult.jsx） =====
-   主色用 var(--lg-accent, 原蓝色)：默认皮肤为 antd 蓝，液态玻璃皮肤为绿色；答对/答错用固定的绿、红 */
-.quiz-result { --qr-accent: var(--lg-accent, #1677ff); --qr-accent-bg: var(--c-primary-bg, #e6f4ff); --qr-line: #edf0ee; }
+   主色用 var(--c-primary, 原蓝色)：默认皮肤为 antd 蓝，液态玻璃皮肤为绿色；答对/答错用固定的绿、红 */
+.quiz-result { --qr-accent: var(--c-primary, #1677ff); --qr-accent-bg: var(--c-primary-bg, #e6f4ff); --qr-line: #edf0ee; }
 
 .qr-summary {
   display: flex; align-items: center; gap: 28px; flex-wrap: wrap;

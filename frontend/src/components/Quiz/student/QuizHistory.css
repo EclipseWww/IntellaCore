@@ -1,6 +1,6 @@
 /* 测验答题记录（QuizHistory.jsx）：主色随皮肤（默认蓝、液态玻璃绿），分数条按得分率显示绿、橙、红 */
 .quiz-history {
-  --qh-accent: var(--lg-accent, #1677ff);
+  --qh-accent: var(--c-primary, #1677ff);
   margin-top: 24px; padding: 14px 16px 10px; text-align: left;
   border: 1px solid #edf0ee; border-radius: 14px; background: #fafcfb;
 }

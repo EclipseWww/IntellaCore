@@ -9,6 +9,19 @@
 | 外观（皮肤） | 结构和材质：背景、玻璃还是实色、圆角、布局能力 | `frontend/src/theme/skins/*.js`，样式写在 `[data-skin="<名字>"]` 下 |
 | 配色 | 一个主色（可加辅助色）算出的整套颜色变量 `--c-*`，**对所有外观都生效** | `frontend/src/theme/palette.js` |
 | 能力（features） | 外观提供的布局能力，组件按能力分支 | 每个外观文件的 `features` |
+| 外观的 antd 主题 | 圆角、控件高度、描边粗细、按钮阴影等，很多外观差异不用写 CSS；叠加顺序：页面主题 → 配色 → 外观 | 每个外观文件的 `antd(palette)` |
+
+现有外观：
+
+| 外观 | 自带配色 | 特点 | 样式 |
+| --- | --- | --- | --- |
+| Liquid Glass | 青竹 | 彩色背景、玻璃导航、白色内容面板 | `theme/liquidGlass.css`、`pages/teacher/LiquidGlassSkin.css`，规范见 LIQUID_GLASS_GUIDELINES.md |
+| 极简 | 无（页面原色） | 原来的白色外观 | 无 |
+| Material | M3 基准紫 | 带主色色调的表面、28px 大圆角内容区、胶囊按钮和胶囊导航指示 | `theme/skins/material.css` |
+| Fluent | Windows 蓝 | 浅灰云母底、导航放在底上、内容是左上角圆角的白色层、选中项左侧主色竖条，不用毛玻璃 | `theme/skins/fluent.css` |
+| 像素 | 草绿 + 泥土棕 | 原创方块风格：棋盘格背景、顶栏下沿辅助色边、全部直角、3px 描边、硬投影、按钮按下下沉 | `theme/skins/pixel.css` |
+
+像素外观不使用任何具体游戏的名字、贴图、字体或标志。
 
 - 每个人（教师、学生、管理员）在顶栏自己选外观和配色，存在自己的账号上：`User.uiSkin` 是外观，`User.uiPalette` 是配色（预设名、自定义主色 `#rrggbb`，或 `default`）。外观和配色互相独立：换外观配色不变，换配色所有外观都跟着变
 - `default`（“默认”）表示用外观自带的配色（外观的 `defaultPalette`：液态玻璃是青竹，极简没有，页面显示各自的原色）。和外观自带配色相同的预设不在选择框里重复列出
@@ -50,6 +63,8 @@
 
 ## 三、写样式的规则
 
+0. 整页背景用 `var(--page-bg, 原色)`：每个外观都定义了它（液态玻璃是彩色背景，Material 是色调表面，Fluent 是云母底，像素是棋盘格）。新外观也要定义
+
 1. **颜色只用变量**。所有外观都要生效的页面样式写成带原色兜底的形式：`color: var(--c-primary, #1677ff)`、`rgba(var(--c-primary-rgb, 22, 119, 255), .2)`。没有配色时（极简皮肤选“默认”）显示原色，选了配色就跟着变
 2. 只在某个外观下的样式（`[data-skin="liquid-glass"] ...`）里可以直接写 `var(--c-primary)`，不用兜底，因为这个外观一定有配色
 3. 行内样式同理：`style={{ color: 'var(--c-primary, #1677ff)' }}`。**不能用在** SVG 的 `fill`/`stroke`/`stopColor` 属性、图表配置、拼接透明度的写法（`` `${color}20` ``）里，这些在 JS 里取色：
@@ -76,12 +91,13 @@
      label: '纸本',
      features: { floatingLayout: false, glassHeader: false, pageFrame: true },
      defaultPalette: { primary: '#8a5a2b', secondary: '#b98b4e' }, // 自带配色，用户选“默认”时用；null 表示页面原色
+     antd: palette => ({ token: { borderRadius: 2 }, components: { Button: { primaryShadow: 'none' } } }), // 可选
      tintNeutrals: true,         // 中性色带主色色相
      vars: palette => ({ '--paper-bg': '...' }), // 外观专用变量，可选
    };
    ```
 2. 加到 `skins/index.js` 的 `SKINS`；后端 `backend/src/config/uiSkins.js` 的 `SKINS` 加上 `value`
-3. 样式写在 `[data-skin="<名字>"]` 下，单独一个 CSS 文件（如 `theme/paper.css`），在 `App.jsx` 引入。只写结构和材质，颜色全用 `--c-*`
+3. 样式写在 `theme/skins/<名字>.css`，所有规则都以 `[data-skin="<名字>"]` 开头，在 `skins/index.js` 引入。只写结构和材质，颜色全用 `--c-*`。可以照 `material.css` 的分段写：整页底色 → 教师工作台（`.teacher-header` `.teacher-sider` `.teacher-page-surface`）→ 学生顶栏（`.student-header*`，原来是行内样式，要加 `!important`）→ 学生首页、课程详情 → 课时页（`.lesson-sider` `.lesson-content`）→ 登录页（`.login-page` `.login-card` `.login-submit`）→ 其它系统页面
 4. 皮肤选择框的预览图：`components/shared/SkinPicker.css` 加 `.skin-swatch-<名字>`
 5. 需要启动画面也换样子时，在 `public/index.html` 加 `html[data-skin="<名字>"]` 的规则（可用 `--boot-wallpaper`、`--boot-primary`、`--boot-primary-bg`、`--boot-ink`）
 6. 写这个外观的设计规范文档，说明分层、材质和例外

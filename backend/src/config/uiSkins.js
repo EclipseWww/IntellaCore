@@ -8,7 +8,7 @@
  * 学生换配色要花积分（PALETTE_PRICE）：换到没买过的配色时扣一次，买过的配色（User.uiOwnedPalettes）和 default 免费；
  * 切换外观免费；教师、管理员都免费。
  */
-const SKINS = ['liquid-glass', 'default'];
+const SKINS = ['liquid-glass', 'default', 'material', 'fluent', 'pixel'];
 const DEFAULT_SKIN = 'liquid-glass';
 const DEFAULT_PALETTE = 'default';
 const PALETTE_PATTERN = /^(#[0-9a-f]{6}|[a-z][a-z0-9-]{0,23})$/;

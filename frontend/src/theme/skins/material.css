@@ -1,0 +1,105 @@
+/* Material 外观（theme/skins/material.js）：<html data-skin="material"> 时生效。
+   结构：整页是带主色色调的浅色表面（--c-fill），顶栏和侧栏直接放在表面上、不加描边；
+   内容是大圆角（28px）的白色区域，卡片是白色描边卡片；导航选中是胶囊形的浅主色底。
+   颜色只用配色变量（docs/THEMING.md），圆角、控件高度等在 material.js 的 antd 主题里。 */
+
+[data-skin="material"] { --page-bg: var(--c-fill); }
+html[data-skin="material"] { background: var(--c-fill); }
+[data-skin="material"] .layout.ant-layout { background: transparent; }
+
+/* ===== 教师工作台、管理员控制台 ===== */
+[data-skin="material"] .teacher-workspace { background: var(--c-fill); }
+[data-skin="material"] .teacher-workspace .teacher-header { background: var(--c-fill); border-bottom: 0; }
+[data-skin="material"] .teacher-brand-identity { border-right: 0; }
+[data-skin="material"] .teacher-brand-name { color: var(--c-ink); font-weight: 500; letter-spacing: 0; font-size: 18px; }
+[data-skin="material"] .teacher-module-title { color: var(--c-muted); font-size: 14px; }
+[data-skin="material"] .teacher-account { color: var(--c-ink-2); }
+[data-skin="material"] .teacher-avatar { background: var(--c-primary-bg); color: var(--c-primary-text); }
+[data-skin="material"] .teacher-skin-button.ant-btn { color: var(--c-ink-2); }
+[data-skin="material"] .teacher-workspace .teacher-sider { background: var(--c-fill) !important; border-right: 0 !important; padding: 8px 0 60px; }
+[data-skin="material"] .teacher-nav-caption { color: var(--c-muted); letter-spacing: 0; font-size: 12px; font-weight: 500; padding: 8px 28px 12px; }
+[data-skin="material"] .teacher-sider .ant-menu-item,
+[data-skin="material"] .teacher-sider .ant-menu-submenu-title { width: auto; margin: 2px 12px; color: var(--c-ink-2); font-size: 14px; }
+[data-skin="material"] .teacher-sider .ant-menu-item-selected { color: var(--c-primary-text); font-weight: 600; }
+[data-skin="material"] .teacher-sider .ant-menu-sub.ant-menu-inline { background: transparent; }
+[data-skin="material"] .teacher-workspace .teacher-sider .ant-layout-sider-trigger { background: var(--c-fill); border: 0; color: var(--c-ink-2); }
+[data-skin="material"] .teacher-workspace .teacher-content { background: transparent !important; }
+[data-skin="material"] .teacher-page-surface {
+  margin: 0 16px 16px 0; min-height: calc(100vh - 80px); padding: 20px 24px;
+  border-radius: 28px; background: #fff;
+}
+[data-skin="material"] .teacher-page-surface .ant-card { border-color: var(--c-card-border); }
+[data-skin="material"] .teacher-page-surface .ant-card-head { border-bottom-color: var(--c-card-border); }
+[data-skin="material"] .teacher-page-surface .ant-table-tbody > tr > td { border-bottom-color: var(--c-card-border); }
+
+/* ===== 学生顶栏：表面色的顶部应用栏，深色文字 ===== */
+[data-skin="material"] .student-header {
+  background: var(--c-fill) !important; border-bottom: 0 !important; box-shadow: none !important;
+}
+[data-skin="material"] .student-header-logo {
+  background: var(--c-primary) !important; border-color: transparent !important; border-radius: 12px !important; backdrop-filter: none !important;
+}
+[data-skin="material"] .student-header-title.ant-typography { color: var(--c-ink) !important; text-shadow: none !important; font-weight: 500 !important; letter-spacing: 0 !important; }
+[data-skin="material"] .student-header-chip {
+  background: var(--c-primary-bg) !important; border-color: transparent !important; border-radius: 24px !important; box-shadow: none !important; backdrop-filter: none !important;
+}
+[data-skin="material"] .student-header-divider { background: var(--c-primary-border) !important; }
+[data-skin="material"] .student-header-name.ant-typography { color: var(--c-ink) !important; text-shadow: none !important; }
+[data-skin="material"] .student-header-class.ant-typography { color: var(--c-muted) !important; }
+[data-skin="material"] .student-header-avatar.ant-avatar { background: var(--c-primary) !important; color: #fff !important; }
+[data-skin="material"] .student-header-chip .ant-badge-count { background: var(--c-primary) !important; }
+[data-skin="material"] .student-header-chip .anticon-gift { color: var(--c-primary) !important; }
+[data-skin="material"] .student-skin-button { color: var(--c-primary-text); border-color: transparent; background: var(--c-primary-bg); }
+[data-skin="material"] .student-skin-button:hover { background: var(--c-primary-border); }
+[data-skin="material"] .student-skin-button:focus-visible { outline-color: var(--c-primary); }
+
+/* ===== 学生首页、课程详情：侧栏在表面上，内容是大圆角白色区域 ===== */
+[data-skin="material"] .student-dashboard,
+[data-skin="material"] .course-detail { background: var(--c-fill); }
+[data-skin="material"] .student-dashboard > .ant-layout { background: transparent; padding: 0 16px 16px 0; }
+[data-skin="material"] .student-sider.ant-layout-sider { background: transparent; }
+[data-skin="material"] .student-sider .ant-menu { background: transparent; border-inline-end: 0 !important; }
+[data-skin="material"] .student-sider .ant-menu-item { color: var(--c-ink-2); }
+[data-skin="material"] .student-sider .ant-menu-item-selected { color: var(--c-primary-text); font-weight: 600; }
+[data-skin="material"] .student-sider .ant-menu-item-group-title { color: var(--c-muted); font-size: 12px; font-weight: 500; padding: 12px 28px 4px; }
+[data-skin="material"] .student-content.ant-layout-content { border-radius: 28px; background: #fff; min-width: 0; }
+[data-skin="material"] .student-content .ant-card,
+[data-skin="material"] .course-detail-content .ant-card { border-color: var(--c-card-border); }
+[data-skin="material"] .course-detail .course-header { margin: 0 16px 24px !important; border-radius: 28px; background: #fff !important; }
+
+/* ===== 学生课时页 ===== */
+[data-skin="material"] .lesson-page { background: var(--c-fill); }
+[data-skin="material"] .lesson-page > .ant-layout { background: transparent; }
+[data-skin="material"] .lesson-sider.ant-layout-sider { background: var(--c-fill); box-shadow: none; }
+[data-skin="material"] .lesson-sider-head { border-bottom-color: var(--c-card-border); }
+[data-skin="material"] .lesson-menu.ant-menu { background: transparent; border-inline-end: 0 !important; }
+[data-skin="material"] .lesson-menu.ant-menu-inline > .ant-menu-item { border-radius: 16px; }
+[data-skin="material"] .lesson-menu.ant-menu > .ant-menu-item-selected { background: var(--c-primary-bg); }
+[data-skin="material"] .lesson-sider .ant-layout-sider-trigger { background: var(--c-fill); color: var(--c-ink-2); border-top: 1px solid var(--c-card-border); }
+[data-skin="material"] .lesson-content.ant-layout-content { margin: 8px 8px 8px 0; border-radius: 28px; overflow: clip; }
+
+/* ===== 登录页：表面色背景，大圆角白色卡片，胶囊主按钮 ===== */
+[data-skin="material"] .login-page { background: var(--c-fill) !important; }
+[data-skin="material"] .login-deco { display: none; }
+[data-skin="material"] .login-card {
+  border: 0 !important; border-radius: 28px !important;
+  box-shadow: 0 1px 3px rgba(var(--c-shade-rgb), .1), 0 8px 24px rgba(var(--c-shade-rgb), .08) !important;
+}
+[data-skin="material"] .login-title { color: var(--c-ink) !important; font-weight: 500 !important; letter-spacing: 0 !important; }
+[data-skin="material"] .login-submit.ant-btn-primary,
+[data-skin="material"] .login-request-btn.ant-btn-primary:not(:disabled) {
+  background: var(--c-primary) !important; border-radius: 24px !important; box-shadow: none !important;
+}
+
+/* ===== 其它页面、系统页面 ===== */
+[data-skin="material"] .seat-selection,
+[data-skin="material"] .room-register,
+[data-skin="material"] .page-loading,
+[data-skin="material"] .page-unavailable,
+[data-skin="material"] .lesson-edit-page,
+[data-skin="material"] .html-gallery-page { background: var(--c-fill) !important; }
+[data-skin="material"] .seat-card.ant-card,
+[data-skin="material"] .room-register-card.ant-card,
+[data-skin="material"] .setup-card.ant-card { border: 0; border-radius: 28px !important; box-shadow: 0 1px 3px rgba(var(--c-shade-rgb), .1), 0 8px 24px rgba(var(--c-shade-rgb), .08); }
+[data-skin="material"] .ant-tooltip .ant-tooltip-inner { background: var(--c-ink); border-radius: 8px; }
+[data-skin="material"] .ant-tooltip { --antd-arrow-background-color: var(--c-ink); }

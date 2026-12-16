@@ -1,7 +1,7 @@
 /* 平日成绩：学生“我的成绩”和教师查看单个学生共用；一层浅描边分块，颜色随皮肤 */
 .daily-score {
-  --ds-accent: var(--lg-accent, #1677ff);
-  --ds-border: var(--lg-card-border, #f0f0f0);
+  --ds-accent: var(--c-primary, #1677ff);
+  --ds-border: var(--c-card-border, #f0f0f0);
   --ds-soft: var(--c-fill, #fafafa);
   color: #262626;
 }
@@ -52,7 +52,7 @@
 .ds-items { border: 1px solid var(--ds-border); border-radius: 12px; padding: 8px 0; }
 .ds-items-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 20px 10px; }
 .ds-items-title { font-weight: 600; }
-.ds-item { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--lg-line, #f5f5f5); }
+.ds-item { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--c-card-border, #f5f5f5); }
 .ds-item-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
 .ds-item-main { flex: 1; min-width: 0; }
 .ds-item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -65,7 +65,7 @@
 .ds-item-bar.is-mid i { background: #faad14; }
 .ds-item-bar.is-low i { background: #ff7875; }
 .ds-item-value { width: 32px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ds-more { display: block; width: 100%; padding: 10px; border: none; border-top: 1px solid var(--lg-line, #f5f5f5); background: none; color: var(--ds-accent); cursor: pointer; font: inherit; font-size: 13px; }
+.ds-more { display: block; width: 100%; padding: 10px; border: none; border-top: 1px solid var(--c-card-border, #f5f5f5); background: none; color: var(--ds-accent); cursor: pointer; font: inherit; font-size: 13px; }
 
 @media (max-width: 768px) {
   .ds-summary { grid-template-columns: 1fr; }

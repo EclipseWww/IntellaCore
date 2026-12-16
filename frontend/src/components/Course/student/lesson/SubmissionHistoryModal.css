@@ -1,11 +1,11 @@
 /* 作业提交记录与评分弹窗（课时页、学生首页共用）：颜色随皮肤，玻璃皮肤下 --lg-* 有定义 */
 .assignment-feedback-modal {
-  --sm-accent: var(--lg-accent, #1677ff);
-  --sm-border: var(--lg-card-border, #f0f0f0);
-  --sm-line: var(--lg-line, #f0f0f0);
+  --sm-accent: var(--c-primary, #1677ff);
+  --sm-border: var(--c-card-border, #f0f0f0);
+  --sm-line: var(--c-card-border, #f0f0f0);
   --sm-soft: var(--c-fill, #fafafa);
-  --sm-ink: var(--lg-ink, #262626);
-  --sm-muted: var(--lg-muted, #8c8c8c);
+  --sm-ink: var(--c-ink, #262626);
+  --sm-muted: var(--c-muted, #8c8c8c);
 }
 
 .submission-heading { padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--sm-line); }

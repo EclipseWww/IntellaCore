@@ -170,21 +170,24 @@ export const useSkinFeatures = () => useSkinState().features;
 /** JS 里要用颜色时（图表、canvas）读配色变量；没有设置配色时用 fallback */
 export const skinColor = (s, name, fallback) => s.vars[name] || fallback;
 
+/** 叠加几层 antd 主题：后面的覆盖前面的，token 和每个组件的设置分别合并 */
+const mergeThemes = layers => layers.reduce((out, layer) => {
+  const components = { ...out.components };
+  Object.entries(layer.components || {}).forEach(([name, value]) => {
+    components[name] = { ...(components[name] || {}), ...value };
+  });
+  return { ...out, ...layer, token: { ...out.token, ...(layer.token || {}) }, components };
+}, { token: {}, components: {} });
+
 /**
- * antd 主题：base 是页面原来的主题（如教师端 teacherTheme），有配色时主色、信息色、链接、菜单选中改为配色。
- * 原色（没有配色）时原样返回 base。
+ * antd 主题，三层叠加：base 是页面原来的主题（如教师端 teacherTheme）→ 配色（主色、信息色、链接、菜单选中）
+ * → 外观自己的主题（外观的 antd(palette)，如圆角、控件高度，可以用配色的颜色，也可以覆盖配色的个别设置）。
+ * 都没有时原样返回 base。
  */
 export const antdThemeFor = (s, base) => {
-  if (!s.palette) return base;
-  const extra = antdTokens(s.palette);
-  return {
-    ...(base || {}),
-    token: { ...(base?.token || {}), ...extra.token },
-    components: {
-      ...(base?.components || {}),
-      Menu: { ...(base?.components?.Menu || {}), ...extra.components.Menu },
-    },
-  };
+  const layers = [base, s.palette ? antdTokens(s.palette) : null, s.def.antd ? s.def.antd(s.palette) : null].filter(Boolean);
+  if (layers.length <= 1) return base;
+  return mergeThemes(layers);
 };
 
 /** 页面自己的 antd 主题跟着配色走：<ConfigProvider theme={useAntdTheme(teacherTheme)}> */

@@ -6,7 +6,7 @@ import api from '../../services/api';
 import useInitializationStatus from '../../hooks/useInitializationStatus';
 
 const { Title, Paragraph, Text } = Typography;
-const frame = { minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 16px', background: 'var(--lg-wallpaper, #f0f4fa)' };
+const frame = { minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 16px', background: 'var(--page-bg, #f0f4fa)' };
 
 export default function Setup() {
   const { loading, status, error: connectionError, retry } = useInitializationStatus();

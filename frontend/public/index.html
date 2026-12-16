@@ -58,6 +58,13 @@
       html[data-skin="liquid-glass"] .app-boot-card { border-radius: 22px; box-shadow: 0 0 0 1px rgba(47, 122, 98, .1), 0 18px 44px rgba(31, 66, 52, .12); }
       html[data-skin="liquid-glass"] .app-boot-spinner { border-color: var(--boot-primary-bg, #e2efe8); border-top-color: var(--boot-primary, #2f7a62); }
       html[data-skin="liquid-glass"] .app-boot-text { color: var(--boot-ink, #20322b); }
+      /* 其它外观的启动画面：底色与各外观一致（theme/skins/*.css） */
+      html[data-skin="material"] { background: #f7f2fa; }
+      html[data-skin="material"] .app-boot-card { border-radius: 28px; box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+      html[data-skin="fluent"] { background: #f3f3f3; }
+      html[data-skin="fluent"] .app-boot-card { border-radius: 8px; box-shadow: 0 8px 16px rgba(0, 0, 0, .1); border: 1px solid #e5e5e5; }
+      html[data-skin="pixel"] { background: repeating-conic-gradient(#ecefe9 0 25%, #f5f7f3 0 50%) 0 0 / 32px 32px; }
+      html[data-skin="pixel"] .app-boot-card { border-radius: 0; border: 3px solid #2d3a27; box-shadow: 6px 6px 0 rgba(0, 0, 0, .2); }
       @keyframes app-boot-in { to { opacity: 1; } }
       @keyframes app-boot-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .app-boot { animation: none; opacity: 1; } .app-boot-spinner { animation-duration: 2s; } }

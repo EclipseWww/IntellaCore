@@ -1,7 +1,7 @@
 /* 测验分析：直接铺在教师工作区白色内容区上，只用一层浅描边分块，不再套外框 */
 .quiz-analysis {
-  --qa-accent: var(--lg-accent, #1677ff);
-  --qa-border: var(--lg-card-border, #f0f0f0);
+  --qa-accent: var(--c-primary, #1677ff);
+  --qa-border: var(--c-card-border, #f0f0f0);
   --qa-soft: var(--c-fill, #fafafa);
   color: #262626;
 }

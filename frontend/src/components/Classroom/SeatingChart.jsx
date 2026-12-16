@@ -477,7 +477,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
             // 举手：按状态描边（红=等老师，橙=派单中，蓝=同学帮忙，绿=老师辅导）
             ...(help ? { borderColor: help.color, boxShadow: `0 0 0 2px ${help.color}` } : {}),
             // 随机抽问：外描边，不覆盖举手描边
-            ...(picked ? { outline: '3px solid var(--lg-accent, #1677ff)', outlineOffset: 3, zIndex: 1 } : {})
+            ...(picked ? { outline: '3px solid var(--c-primary, #1677ff)', outlineOffset: 3, zIndex: 1 } : {})
           }}
           onClick={() => student && handleStudentClick(student)}
         >

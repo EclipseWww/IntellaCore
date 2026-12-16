@@ -1,8 +1,8 @@
-/* 网络实验室：浅色，与学生页面一致。主色用 var(--lg-accent, antd 蓝)：默认皮肤为蓝色，液态玻璃皮肤为绿色。
+/* 网络实验室：浅色，与学生页面一致。主色用 var(--c-primary, antd 蓝)：默认皮肤为蓝色，液态玻璃皮肤为绿色。
    表示含义的颜色（成功绿、失败红、警告橙，协议分层的四种颜色）两种皮肤相同。 */
 .network-lab {
-    --nl-accent: var(--lg-accent, #1677ff);
-    --nl-accent-2: var(--lg-accent-2, #13c2c2);
+    --nl-accent: var(--c-primary, #1677ff);
+    --nl-accent-2: var(--c-secondary, #13c2c2);
     --nl-accent-bg: var(--c-primary-bg, #e6f4ff);
     --nl-ink: #1f2a24;
     --nl-muted: #7a857f;
