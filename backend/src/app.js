@@ -56,6 +56,7 @@ const examRoutes = require('./routes/examRoutes');
 const loginRequestRoutes = require('./routes/loginRequestRoutes');
 const scheduleRoutes = require('./routes/scheduleRoutes');
 const logger = require('./utils/logger');
+const { uploadErrorResponse } = require('./middleware/uploadErrors');
 
 const app = express();
 
@@ -183,6 +184,11 @@ app.use('/api/quiz/free-practice', require('./routes/freePracticeRoutes'));
 
 // 错误处理中间件
 app.use((err, req, res, next) => {
+  const upload = uploadErrorResponse(err);
+  if (upload) {
+    logger.warn(`上传失败: ${req.method} ${req.path} ${err.code || err.message}`);
+    return res.status(upload.status).json({ message: upload.message });
+  }
   logger.error('Error:', err);
   res.status(err.status || 500).json({
     message: err.message || '服务器错误',

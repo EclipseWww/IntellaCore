@@ -125,6 +125,19 @@ const styles = {
 };
 
 // 根据提交比例获取背景色
+// 座位组号标签：浅色底 + 深色字，按组号循环取色
+const GROUP_TAG_COLORS = [
+  { bg: '#e6f4ff', fg: '#0958d9', bd: '#91caff' },
+  { bg: '#f6ffed', fg: '#389e0d', bd: '#b7eb8f' },
+  { bg: '#fff7e6', fg: '#d46b08', bd: '#ffd591' },
+  { bg: '#f9f0ff', fg: '#531dab', bd: '#d3adf7' },
+  { bg: '#e6fffb', fg: '#08979c', bd: '#87e8de' },
+  { bg: '#fff0f6', fg: '#c41d7f', bd: '#ffadd2' },
+  { bg: '#fcffe6', fg: '#7cb305', bd: '#eaff8f' },
+  { bg: '#f0f5ff', fg: '#1d39c4', bd: '#adc6ff' }
+];
+export const groupTagColor = (n) => GROUP_TAG_COLORS[(Math.max(1, Number(n) || 1) - 1) % GROUP_TAG_COLORS.length];
+
 const getSubmissionColor = (submitted, total) => {
   if (!total) return 'white';  // 如果没有需要提交的作业
   const ratio = submitted / total;
@@ -144,7 +157,7 @@ const getStatusColor = (status) => {
   }
 };
 
-const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraActions, helpBySeat = {} }) => {
+const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraActions, helpBySeat = {}, highlightStudentId = null, groupBySeat = null }) => {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [seatInput, setSeatInput] = useState('');
@@ -431,6 +444,9 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
     const isOnline = !!student?.isOnlineNow;
     const isTeacher = JSON.parse(localStorage.getItem('user') || '{}').role === 'teacher';
     const help = student ? helpBySeat[seatNumber] : null;
+    const picked = !!(student && highlightStudentId && String(student._id) === String(highlightStudentId));
+    const groupNo = student && groupBySeat ? groupBySeat[String(student._id)] : null;
+    const showLogout = isTeacher && isOnline;
 
     return (
       <Tooltip
@@ -443,6 +459,8 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
         placement="top"
       >
         <div
+          className={picked ? 'seat-pick-highlight' : undefined}
+          data-seat={seatNumber}
           style={{
             ...styles.seat,
             ...(student ? styles.occupiedSeat : {}),
@@ -457,7 +475,9 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
               'white',
             borderColor: isOnline ? 'var(--lg-91d5ff, #91d5ff)' : '#d9d9d9',  // 未在线学生和空座位都使用灰色边框
             // 举手：按状态描边（红=等老师，橙=派单中，蓝=同学帮忙，绿=老师辅导）
-            ...(help ? { borderColor: help.color, boxShadow: `0 0 0 2px ${help.color}` } : {})
+            ...(help ? { borderColor: help.color, boxShadow: `0 0 0 2px ${help.color}` } : {}),
+            // 随机抽问：外描边，不覆盖举手描边
+            ...(picked ? { outline: '3px solid var(--lg-accent, #1677ff)', outlineOffset: 3, zIndex: 1 } : {})
           }}
           onClick={() => student && handleStudentClick(student)}
         >
@@ -480,7 +500,22 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
                   {student.submissionStats.submitted}/{student.submissionStats.total}
                 </div>
               )}
-              {isTeacher && isOnline && (
+              {groupNo ? (() => {
+                const c = groupTagColor(groupNo);
+                return (
+                  <div
+                    data-group-tag={groupNo}
+                    style={{
+                      position: 'absolute', right: showLogout ? 22 : 4, top: 3, padding: '0 4px', height: 16,
+                      borderRadius: 4, fontSize: 11, lineHeight: '14px', fontWeight: 600,
+                      background: c.bg, color: c.fg, border: `1px solid ${c.bd}`, pointerEvents: 'none'
+                    }}
+                  >
+                    {groupNo}组
+                  </div>
+                );
+              })() : null}
+              {showLogout && (
                 <div
                   onClick={(e) => {
                     e.stopPropagation();

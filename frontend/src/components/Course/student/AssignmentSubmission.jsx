@@ -56,7 +56,7 @@ const AssignmentSubmission = ({
       }
     } catch (error) {
       console.error('提交作业失败:', error);
-      message.error('提交作业失败');  // 只在这里显示一次错误提示
+      message.error(error.response?.data?.message || '提交作业失败');  // 只在这里显示一次错误提示
     } finally {
       setUploading(false);
     }

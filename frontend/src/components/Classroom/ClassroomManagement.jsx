@@ -1,13 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Alert, message, Select, Space, Typography, Switch, Button, Cascader, Tag, Tooltip, Drawer, Badge, List, Empty, Modal } from 'antd';
 import { classAPI, courseManagementAPI, lessonAPI, loginRequestAPI } from '../../services/api';
 import { inTz } from '../../utils/scheduleTime';
 import SeatingChart from './SeatingChart';
+import RandomPickModal from './RandomPickModal';
+import RandomGroupModal from './RandomGroupModal';
+import ClassroomTools from './ClassroomTools';
+import { useGroups, groupBySeatMap } from './randomGroups';
+import { usePickedIds, onlineStudents, studentKey } from './randomPick';
 import SubmissionStatusDrawer from './SubmissionStatusDrawer';
 import SessionSummary from '../Schedule/SessionSummary';
 import { HelpQueueDrawer, helpBySeat, useHelpQueue } from './HelpQueue';
 import { HandIcon } from '../Course/student/lesson/HelpButton';
-import { RocketOutlined, DesktopOutlined, EyeOutlined, EyeInvisibleOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined, LinkOutlined } from '@ant-design/icons';
+import { RocketOutlined, EyeOutlined, EyeInvisibleOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined, LinkOutlined } from '@ant-design/icons';
 import { quizAPI } from '../../services/api';
 import { formatClassName } from '../../utils/className';
 import { isTrackedActivity } from '../../utils/activityTypes';
@@ -60,6 +65,43 @@ const ClassroomManagement = () => {
   const [helpDrawerVisible, setHelpDrawerVisible] = useState(false);
   const [helpDrawerTab, setHelpDrawerTab] = useState('active');
   const loginRequestPollingRef = useRef(null);
+
+  // 随机抽问：已抽名单按班级+当天保存；抽中的座位在弹窗关闭后再高亮 10 秒
+  const { pickedIds, addPicked, resetPicked } = usePickedIds(selectedClass);
+  const [randomPickOpen, setRandomPickOpen] = useState(false);
+  const [pickHighlightId, setPickHighlightId] = useState(null);
+  const pickHighlightTimerRef = useRef(null);
+  const clearPickHighlightTimer = () => {
+    clearTimeout(pickHighlightTimerRef.current);
+    pickHighlightTimerRef.current = null;
+  };
+  useEffect(() => () => clearTimeout(pickHighlightTimerRef.current), []);
+  useEffect(() => { clearTimeout(pickHighlightTimerRef.current); setPickHighlightId(null); }, [selectedClass]);
+  const openRandomPick = () => {
+    clearPickHighlightTimer();
+    setPickHighlightId(null);
+    setRandomPickOpen(true);
+  };
+  const closeRandomPick = () => {
+    setRandomPickOpen(false);
+    clearPickHighlightTimer();
+    pickHighlightTimerRef.current = setTimeout(() => setPickHighlightId(null), 10000);
+  };
+  const handlePicked = (student) => {
+    const id = studentKey(student);
+    addPicked(id);
+    setPickHighlightId(id);
+  };
+  const handleResetPicked = () => {
+    resetPicked();
+    setPickHighlightId(null);
+  };
+  const hasOnlineStudents = onlineStudents(students).length > 0;
+
+  // 随机分组：结果按班级+当天保存（只存学生 id）
+  const { groups: randomGroups, setGroups: setRandomGroups, clearGroups: clearRandomGroups } = useGroups(selectedClass, students);
+  const groupBySeat = useMemo(() => (randomGroups.length ? groupBySeatMap(randomGroups) : null), [randomGroups]);
+  const [randomGroupOpen, setRandomGroupOpen] = useState(false);
 
   // ───── 与课表联动：上课前/开课时自动切到这节课的班级，并刷新课时 ─────
   const selectedClassRef = useRef(selectedClass);
@@ -961,14 +1003,13 @@ const ClassroomManagement = () => {
 
         {/* 操作按钮 */}
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <Button
-            type="default"
-            icon={<DesktopOutlined />}
-            onClick={openStudentSimulation}
-            size="middle"
-          >
-            模拟学生
-          </Button>
+          <ClassroomTools
+            classId={selectedClass}
+            hasOnlineStudents={hasOnlineStudents}
+            onSimulate={openStudentSimulation}
+            onPick={openRandomPick}
+            onGroup={() => setRandomGroupOpen(true)}
+          />
           {(help.data?.settings?.enabled || help.data?.active?.length > 0) && (
             <Badge count={help.data?.active?.length || 0} offset={[-5, 5]}>
               <Button
@@ -1185,6 +1226,8 @@ const ClassroomManagement = () => {
         } : null}
         classId={selectedClass}
         helpBySeat={helpBySeat(help.data)}
+        highlightStudentId={pickHighlightId}
+        groupBySeat={groupBySeat}
         extraActions={(
           <Tooltip title={gameOpen
             ? `已提前开放，${inTz(settings.gameOpenUntil).format('HH:mm')} 自动关闭。点击立即关闭`
@@ -1195,6 +1238,24 @@ const ClassroomManagement = () => {
             </Button>
           </Tooltip>
         )}
+      />
+
+      <RandomPickModal
+        open={randomPickOpen}
+        onClose={closeRandomPick}
+        students={students}
+        pickedIds={pickedIds}
+        onPicked={handlePicked}
+        onReset={handleResetPicked}
+      />
+
+      <RandomGroupModal
+        open={randomGroupOpen}
+        onClose={() => setRandomGroupOpen(false)}
+        students={students}
+        groups={randomGroups}
+        onGroups={setRandomGroups}
+        onClear={clearRandomGroups}
       />
 
       <Modal open={!!summarySessionId} title="课堂小结" width={720} footer={null}

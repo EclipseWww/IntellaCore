@@ -137,6 +137,37 @@ const UserManual = () => {
                             <li><strong>积分</strong>：这节课时间内发放的积分和获得积分的人数，不含购物和众筹支出。</li>
                         </ul>
 
+                        <Divider orientation="left">随机抽问</Divider>
+                        <Paragraph>
+                            上课页工具栏点 <strong>抽问</strong>，点“抽一个”随机抽一名学生，大字显示姓名和座位号，座位图上同时描边标出。
+                        </Paragraph>
+                        <ul>
+                            <li>只抽今天在线的学生；没有在线学生时按钮不可用。</li>
+                            <li>同一个班当天抽过的不再抽，刷新页面也记得；都抽过后点“重新开始”，第二天自动重新开始。</li>
+                            <li>抽中后可点 <strong>+1</strong> 或 <strong>+2</strong> 加积分（每次抽中只能加一次），原因记为“课堂抽问”，计入课堂小结的积分。</li>
+                        </ul>
+
+                        <Divider orientation="left">随机分组</Divider>
+                        <Paragraph>
+                            上课页工具栏点 <strong>分组</strong>，选按组数或按每组人数（2–20），方式选随机或按座位相邻，点“分组”。结果大字显示，可“重新分组”或“复制”。
+                        </Paragraph>
+                        <ul>
+                            <li>只分今天在线的学生，各组人数最多差 1。</li>
+                            <li>分组后座位图右上角显示组号；“清除分组”去掉。</li>
+                            <li>同一个班当天保留结果，刷新不丢，第二天自动清空。</li>
+                        </ul>
+
+                        <Divider orientation="left">课堂计时</Divider>
+                        <Paragraph>
+                            上课页工具栏点 <strong>计时</strong>，选 1、3、5、10、15 分钟，或自定义 1–90 分钟，大字显示剩余时间。可“暂停”“+1 分钟”“重置”。
+                        </Paragraph>
+                        <ul>
+                            <li>关掉弹窗后继续计时，按钮上显示剩余时间（最后 60 秒变橙色），点按钮重新打开。</li>
+                            <li>到时响提示音并显示“时间到”。</li>
+                            <li>每个班单独计时，刷新页面不丢；切到别的班时，原来班级的计时到点不会提醒。</li>
+                            <li>窗口宽度小于 1366 时，“模拟学生”“抽问”“分组”“计时”只显示图标，鼠标悬停看名称。</li>
+                        </ul>
+
                         <Divider orientation="left">举手求助 (Help Queue)</Divider>
                         <Paragraph>
                             学生在电脑上举手，系统先派给附近已经做到的同学，没有合适的同学时交给老师。开启方法、派单和积分规则、老师操作和课后追踪见左侧 <strong>举手求助</strong>。
@@ -968,11 +999,38 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.10</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.24.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.24.0 (2026-12-15)</strong>
+                                    <ul>
+                                        <li>安全修复：升级上传组件，修复构造异常上传请求可导致服务中断的问题。</li>
+                                        <li>文件过大、数据不完整等上传错误改为中文提示。</li>
+                                        <li>修复邮件和群发邮件的中文附件名乱码。</li>
+                                    </ul>
+                                </Timeline.Item>
+                                <Timeline.Item color="green">
+                                    <strong>v1.23.0 (2026-12-15)</strong>
+                                    <ul>
+                                        <li>新增“课堂计时”：上课页工具栏点“计时”，选 1/3/5/10/15 分钟或自定义，大字倒计时，可暂停、加 1 分钟、重置；关掉弹窗继续计时，到时响提示音，刷新不丢。</li>
+                                        <li>工具栏的“模拟学生”“抽问”“分组”“计时”合为一组，窗口较窄时只显示图标。</li>
+                                    </ul>
+                                </Timeline.Item>
+                                <Timeline.Item color="green">
+                                    <strong>v1.22.0 (2026-12-14)</strong>
+                                    <ul>
+                                        <li>新增“课堂随机分组”：上课页工具栏点“分组”，把今天在线的学生按组数或每组人数分组（随机或按座位相邻，各组人数最多差 1），结果大字显示，可重新分组、复制；座位图上显示组号，可清除。同一个班当天保留结果，刷新不丢。</li>
+                                    </ul>
+                                </Timeline.Item>
+                                <Timeline.Item color="green">
+                                    <strong>v1.21.0 (2026-12-14)</strong>
+                                    <ul>
+                                        <li>新增“课堂随机抽问”：上课页工具栏点“抽问”，从今天在线的学生里随机抽一人，大字显示姓名和座位号，座位图上描边标出；同一个班当天不重复抽（刷新不丢，可“重新开始”，第二天自动重新开始）。抽中后可加 1 或 2 积分，原因记为“课堂抽问”，计入课堂小结。加积分接口同时加强校验：老师只能给自己任教（含共同执教、教学班）班级的学生加积分。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.20.10 (2026-12-16)</strong>
                                     <ul>

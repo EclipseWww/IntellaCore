@@ -16,6 +16,14 @@ const EMAIL_SYSTEM_KEY = 'emailSystemEnabled';
 // 命令行模式设置键
 const EMAIL_TERMINAL_MODE_KEY = 'emailTerminalMode';
 
+// multer 按 latin1 解码文件名，中文名需要转回 UTF-8
+const toAttachment = file => ({
+    filename: file.filename,
+    originalName: Buffer.from(file.originalname, 'latin1').toString('utf8'),
+    size: file.size,
+    mimeType: file.mimetype
+});
+
 /**
  * 检查邮件系统是否启用
  */
@@ -333,12 +341,7 @@ exports.sendEmail = async (req, res) => {
         }
 
         // 处理附件
-        const attachmentData = attachments.map(file => ({
-            filename: file.filename,
-            originalName: file.originalname,
-            size: file.size,
-            mimeType: file.mimetype
-        }));
+        const attachmentData = attachments.map(toAttachment);
 
         // 获取所有收件人和抄送人的姓名
         const recipientUserIds = existingAccounts.map(a => a.userId);
@@ -862,12 +865,7 @@ exports.sendBroadcast = async (req, res) => {
         }));
 
         // 处理附件
-        const attachmentData = attachments.map(file => ({
-            filename: file.filename,
-            originalName: file.originalname,
-            size: file.size,
-            mimeType: file.mimetype
-        }));
+        const attachmentData = attachments.map(toAttachment);
 
         const now = new Date();
         const emailsToCreate = [];
