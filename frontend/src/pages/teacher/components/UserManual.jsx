@@ -968,11 +968,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.9</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.20.10</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.20.10 (2026-12-16)</strong>
+                                    <ul>
+                                        <li>学生课时页里的视频链接改为“播放”按钮：圆形播放图标加标题，不再和普通超链接混在一起，液态玻璃皮肤下也一眼能看出来。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.20.9 (2026-12-16)</strong>
                                     <ul>

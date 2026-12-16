@@ -7,6 +7,7 @@ import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import './MarkdownRenderer.css';
 import jsx from 'react-syntax-highlighter/dist/esm/languages/prism/jsx';
 import javascript from 'react-syntax-highlighter/dist/esm/languages/prism/javascript';
 import typescript from 'react-syntax-highlighter/dist/esm/languages/prism/typescript';
@@ -128,15 +129,28 @@ const MarkdownRenderer = ({ content, hideCopyButton = false, onVideoLinkClick, c
         const isVideoLink = /\.(mp4|webm|ogg|avi|mov|mkv)(\?.*)?$/i.test(href) 
           || (href.includes('/resources/') && /\.(mp4|webm|ogg|avi|mov|mkv)/i.test(href))
           || href.startsWith('/public/media/') && /\.(mp4|webm|ogg|avi|mov|mkv)/i.test(href);
+        if (isVideoLink && onVideoLinkClick) {
+          const { children, ...rest } = props;
+          return (
+            <a
+              {...rest}
+              className="md-video-link"
+              role="button"
+              onClick={(e) => {
+                e.preventDefault();
+                onVideoLinkClick(href, props.title);
+              }}
+            >
+              <span className="md-video-link-icon" aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="12" height="12"><path d="M5 3.2v9.6c0 .5.5.8.9.5l7.2-4.8c.4-.2.4-.8 0-1L5.9 2.7c-.4-.3-.9 0-.9.5z" fill="currentColor" /></svg>
+              </span>
+              <span className="md-video-link-text">{children}</span>
+            </a>
+          );
+        }
         return (
           <a
             {...props}
-            onClick={(e) => {
-              if (isVideoLink && onVideoLinkClick) {
-                e.preventDefault();
-                onVideoLinkClick(href, props.title);
-              }
-            }}
             target={props.target || '_blank'}
             rel={props.rel || 'noopener noreferrer'}
           />

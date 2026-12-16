@@ -1,0 +1,47 @@
+/* Markdown 里的视频链接显示成“播放”按钮，不和普通超链接混在一起 */
+.md-video-link {
+  --md-video-accent: #1677ff;
+  --md-video-accent-2: #4096ff;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 6px 16px 6px 6px;
+  border: 1px solid #d9e4f5;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f2d3d !important;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none !important;
+  cursor: pointer;
+  vertical-align: middle;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+  transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+.md-video-link:hover {
+  border-color: var(--md-video-accent);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .1);
+  transform: translateY(-1px);
+}
+.md-video-link:focus-visible { outline: 2px solid var(--md-video-accent); outline-offset: 2px; }
+.md-video-link-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding-left: 2px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--md-video-accent-2), var(--md-video-accent));
+  color: #fff;
+}
+
+[data-skin="liquid-glass"] .md-video-link {
+  --md-video-accent: var(--lg-accent);
+  --md-video-accent-2: var(--lg-accent-2);
+  border-color: var(--lg-card-border, #d5e3dc);
+  color: var(--lg-ink) !important;
+}
+[data-skin="liquid-glass"] .md-video-link-icon { background: var(--lg-accent); }
