@@ -982,7 +982,7 @@ const ClassroomManagement = () => {
           </Select>
           {/* 基准宽 260、最多 460：右侧按钮多时先收窄选择框 */}
           <Cascader
-            style={{ flex: '1 1 260px', minWidth: 200 }}
+            style={{ flex: '1 1 260px', minWidth: 200, maxWidth: 520 }}
             displayRender={renderLessonPath}
             options={options}
             value={selectedKeys}

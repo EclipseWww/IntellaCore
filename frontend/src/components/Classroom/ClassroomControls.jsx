@@ -75,10 +75,17 @@ export function ActivityStrip({
   const lessonHidden = hasLesson && lessonStatus && lessonStatus !== 'published';
   return (
     <div className="cc-row cc-activities">
-      <span className="cc-caption">
-        活动
-        {hasLesson && activities.length > 0 && <span className="cc-count">{publishedCount}/{activities.length}</span>}
-      </span>
+      <div className="cc-act-caption">
+        <span className="cc-caption">
+          活动
+          {hasLesson && activities.length > 0 && <span className="cc-count">{publishedCount}/{activities.length}</span>}
+        </span>
+        {!loading && hasLesson && publishedCount < activities.length && (
+          <button type="button" className="cc-link" disabled={publishingAll} onClick={onPublishAll}>
+            {publishingAll ? '发布中…' : '全部发布'}
+          </button>
+        )}
+      </div>
       <div className="cc-act-list">
         {lessonHidden && (
           <Tooltip title="学生看不到这个课时，也不能参加其中的测验">
@@ -89,11 +96,6 @@ export function ActivityStrip({
           </Tooltip>
         )}
         {body}
-        {!loading && hasLesson && publishedCount < activities.length && (
-          <button type="button" className="cc-link" disabled={publishingAll} onClick={onPublishAll}>
-            {publishingAll ? '发布中…' : '全部发布'}
-          </button>
-        )}
       </div>
     </div>
   );

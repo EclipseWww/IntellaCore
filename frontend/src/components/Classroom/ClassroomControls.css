@@ -1,5 +1,5 @@
-/* 上课页控制面板：左边三行（班级和课时、学生权限、活动发布）各自填满宽度；
-   右边固定一栏放上课 / 下课、提交情况和课堂工具。行内不用左右对齐留空，宽屏时中间不出现大片空白 */
+/* 上课页控制面板：左边三行（班级和课时、学生权限、活动发布）都靠左排列，空白只留在行尾；
+   右边固定一栏放上课 / 下课、提交情况和课堂工具。行内不用左右对齐，宽屏时中间不出现大片空白 */
 .cc-panel {
   display: flex;
   margin-bottom: 16px;
@@ -66,17 +66,17 @@
 }
 .cc-class-btn { min-width: 76px; }
 
-/* 权限方块：等宽填满一行；关为虚线空心，开为浅主色实心（与活动发布一致） */
+/* 权限按钮：五个等宽、最宽 132px，靠左排列（不拉伸）；关为虚线空心，开为浅主色实心（与活动发布一致） */
 .cc-perms {
   flex: 1 1 0;
   min-width: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 132px));
   gap: 8px;
   container-type: inline-size;
 }
 /* 方块太窄时只留图标和名称，开关状态靠底色和虚线区分 */
-@container (max-width: 700px) {
+@container (max-width: 660px) {
   .cc-pill-state { display: none; }
   .cc-pill { justify-content: center; padding: 0 6px; }
 }
@@ -122,6 +122,10 @@
 /* 活动发布 */
 .cc-activities { align-items: flex-start; }
 .cc-activities .cc-caption { line-height: 28px; }
+/* 活动一行的标题列：“活动 3/5”下面放“全部发布”，不会跟在活动后面单独换行 */
+.cc-act-caption { flex: none; width: 52px; display: flex; flex-direction: column; align-items: flex-start; }
+.cc-act-caption .cc-caption { width: auto; }
+.cc-act-caption .cc-link { height: auto; padding: 0 0 4px; font-size: 12px; line-height: 1.4; }
 .cc-act-list { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 0; min-width: 0; align-items: center; min-height: 28px; }
 .cc-act {
   display: inline-flex;
