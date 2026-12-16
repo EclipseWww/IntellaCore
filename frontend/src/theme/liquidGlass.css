@@ -16,6 +16,8 @@
   --lg-panel: rgba(255, 255, 255, .55);
   --lg-surface: rgba(255, 255, 255, .93);
   --lg-card-border: #e3ebe6;
+  --lg-accent-soft: rgba(47, 122, 98, .1);   /* 开关打开时的浅主色底 */
+  --lg-accent-line: rgba(47, 122, 98, .28);  /* 同上的描边 */
   /* 背景：浅色底加几团淡淡的颜色，只在玻璃面板的边缘露出来，不抢内容 */
   --lg-wallpaper:
     radial-gradient(42vw 42vw at 8% 12%, rgba(121, 196, 160, .34), transparent 70%),
@@ -378,9 +380,6 @@
 [data-skin="liquid-glass"] .assignment-feedback-modal .ant-progress-inner { background: #e6eee9 !important; }
 
 /* ===== 上课页（components/Classroom/ClassroomManagement.jsx）：灰色工具栏和浅蓝活动区换成浅绿灰 ===== */
-[data-skin="liquid-glass"] .classroom-toolbar { background: #f4f8f6 !important; box-shadow: inset 0 0 0 1px var(--lg-card-border); border-radius: 12px !important; }
-[data-skin="liquid-glass"] .classroom-activities { background: #f4f8f6 !important; border-color: var(--lg-card-border) !important; border-radius: 12px !important; }
-[data-skin="liquid-glass"] .classroom-activity-item { border-color: var(--lg-card-border) !important; border-radius: 10px !important; }
 
 /* ===== 降级：浏览器不支持模糊，或系统开启了“降低透明度”时，玻璃面板退回接近不透明的白色 ===== */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

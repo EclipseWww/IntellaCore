@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Alert, message, Select, Space, Typography, Switch, Button, Cascader, Tag, Tooltip, Drawer, Badge, List, Empty, Modal } from 'antd';
+import { message, Select, Space, Typography, Button, Cascader, Tag, Tooltip, Drawer, Badge, List, Empty, Modal } from 'antd';
 import { classAPI, courseManagementAPI, lessonAPI, loginRequestAPI } from '../../services/api';
 import { inTz } from '../../utils/scheduleTime';
 import SeatingChart from './SeatingChart';
@@ -12,7 +12,8 @@ import SubmissionStatusDrawer from './SubmissionStatusDrawer';
 import SessionSummary from '../Schedule/SessionSummary';
 import { HelpQueueDrawer, helpBySeat, useHelpQueue } from './HelpQueue';
 import { HandIcon } from '../Course/student/lesson/HelpButton';
-import { RocketOutlined, EyeOutlined, EyeInvisibleOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined, LinkOutlined } from '@ant-design/icons';
+import { RocketOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined, LinkOutlined, RobotOutlined, LoginOutlined, FileDoneOutlined } from '@ant-design/icons';
+import { TogglePill, ActivityStrip } from './ClassroomControls';
 import { quizAPI } from '../../services/api';
 import { formatClassName } from '../../utils/className';
 import { isTrackedActivity } from '../../utils/activityTypes';
@@ -47,6 +48,7 @@ const ClassroomManagement = () => {
   const [activities, setActivities] = useState([]);
   const [currentLessonStatus, setCurrentLessonStatus] = useState(null);
   const [publishingLesson, setPublishingLesson] = useState(false);
+  const [publishingAll, setPublishingAll] = useState(false);
 
   // 当前课时各活动的完成情况（所有活动类型统一）：{ studentId: { activityId: { state, done, score, text, detail } } }
   const [lessonProgress, setLessonProgress] = useState({});
@@ -854,29 +856,63 @@ const ClassroomManagement = () => {
     }
   };
 
+  // 课时选择框的显示：课程/单元在前面先省略，课时名不省略
+  const renderLessonPath = (labels, selected = []) => {
+    const names = selected.map(opt => opt?.lesson?.title || (typeof opt?.label === 'string' ? opt.label : '')).filter(Boolean);
+    if (names.length < 2) return names[0] || labels.join(' / ');
+    const last = names[names.length - 1];
+    return (
+      <span title={names.join(' / ')} style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+        <span style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: '#8c8c8c' }}>{names.slice(0, -1).join(' / ')}</span>
+        <span style={{ flex: 'none', whiteSpace: 'pre' }}> / {last}</span>
+      </span>
+    );
+  };
+
+  const toggleInClass = async () => {
+    const newStatus = !settings.isInClass;
+    const res = await updateClassSettings('isInClass', newStatus);
+    // 上课时课表可能自动切换了课时，刷新显示
+    if (newStatus) fetchClassSettings();
+    else if (res?.endedSessionId) notifyClassEnded(res.endedSessionId);
+  };
+
+  const examLinks = help.data?.examSession ? (help.data.examSession.links || []) : null;
+  const examMatched = examLinks ? examLinks.filter(l => l.student).length : 0;
+
+  // 一次发布本课时所有未发布的活动
+  const handlePublishAllActivities = async () => {
+    const pending = activities.filter(a => !a.isPublished);
+    if (!pending.length || publishingAll) return;
+    setPublishingAll(true);
+    // 逐个发布（同一课时文档，不并发保存）；失败的由接口提示，其余照常发布
+    const done = new Set();
+    try {
+      for (const a of pending) {
+        try {
+          await lessonAPI.updateActivityPublishStatus(a.lessonId, a._id, true);
+          done.add(a._id);
+        } catch (e) { /* 接口已提示 */ }
+      }
+      if (done.size === pending.length) message.success('已全部发布');
+    } finally {
+      setActivities(prev => prev.map(a => (done.has(a._id) ? { ...a, isPublished: true } : a)));
+      setPublishingAll(false);
+    }
+  };
+
   return (
     <div style={{ margin: '16px 0' }}>
-      {/* 顶部操作栏 */}
-      <div className="classroom-toolbar" style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '12px',
-        marginBottom: '16px',
-        background: '#f5f5f5',
-        padding: '12px',
-        borderRadius: '8px',
-        alignItems: 'center'
-      }}>
-        {/* 班级选择 */}
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <Text strong style={{ marginRight: '8px', whiteSpace: 'nowrap' }}>班级：</Text>
+      <div className="cc-panel">
+        {/* 第一行：班级、课时；右侧是待处理事项、作业提交和上课 / 下课 */}
+        <div className="cc-row cc-head">
           <Select
-            style={{ width: 160 }}
+            style={{ width: 150 }}
             value={selectedClass}
             onChange={handleClassChange}
-            placeholder="请选择班级"
-            size="middle"
+            placeholder="选择班级"
             popupMatchSelectWidth={false}
+            aria-label="班级"
           >
             {Object.entries(classes)
               // 行政班按年级从新到旧，社团/选修排在最后
@@ -897,41 +933,19 @@ const ClassroomManagement = () => {
               </Select.OptGroup>
             ))}
           </Select>
-        </div>
-
-        {/* 课程选择 */}
-        {/* 基准宽 260、最多 420：右侧多出按钮（如登录请求）时先收窄选择框，不换行 */}
-        <div style={{ display: 'flex', alignItems: 'center', flex: '1 1 260px', maxWidth: 420, minWidth: 0 }}>
-          <Text strong style={{ marginRight: '8px', whiteSpace: 'nowrap' }}>课程：</Text>
+          {/* 基准宽 260、最多 460：右侧按钮多时先收窄选择框 */}
           <Cascader
-            style={{ flex: 1, minWidth: 0 }}
-            displayRender={(labels, selected = []) => {
-              const names = selected.map(opt => opt?.lesson?.title || (typeof opt?.label === 'string' ? opt.label : '')).filter(Boolean);
-              if (names.length < 2) return names[0] || labels.join(' / ');
-              // 课程/单元放在前面先省略，课时名不省略
-              const last = names[names.length - 1];
-              const lessonStatus = selected[selected.length - 1]?.lesson?.status || (selected.length === 3 ? currentLessonStatus : null);
-              return (
-                <span title={names.join(' / ')} style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
-                  <span style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: '#8c8c8c' }}>{names.slice(0, -1).join(' / ')}</span>
-                  <span style={{ flex: 'none', whiteSpace: 'pre' }}> / {last}</span>
-                  {lessonStatus === 'draft' && <Tag color="orange" style={{ flex: 'none', marginLeft: 6, marginInlineEnd: 0 }}>草稿</Tag>}
-                  {lessonStatus === 'archived' && <Tag style={{ flex: 'none', marginLeft: 6, marginInlineEnd: 0 }}>已归档</Tag>}
-                </span>
-              );
-            }}
+            style={{ flex: '1 1 260px', maxWidth: 460, minWidth: 200 }}
+            displayRender={renderLessonPath}
             options={options}
             value={selectedKeys}
             onChange={handleCascaderChange}
-            placeholder="请选择课程/单元/课时"
+            placeholder="选择课程 / 单元 / 课时"
             changeOnSelect={false}
             expandTrigger="click"
-            size="middle"
-            dropdownMenuColumnStyle={{
-              minWidth: 180,
-              maxHeight: 600
-            }}
+            dropdownMenuColumnStyle={{ minWidth: 180, maxHeight: 600 }}
             popupClassName="classroom-course-cascader-popup"
+            aria-label="课时"
           />
           <style>{`
             .classroom-course-cascader-popup .ant-cascader-menu {
@@ -943,66 +957,104 @@ const ClassroomManagement = () => {
               font-size: 14px !important;
             }
           `}</style>
+
+          <div className="cc-spacer" />
+
+          <div className="cc-group">
+            {(help.data?.settings?.enabled || help.data?.active?.length > 0) && (
+              <Badge count={help.data?.active?.length || 0} offset={[-5, 5]}>
+                <Button
+                  icon={<span className="anticon"><HandIcon size={15} /></span>}
+                  onClick={() => { setHelpDrawerTab('active'); setHelpDrawerVisible(true); }}
+                >
+                  举手
+                </Button>
+              </Badge>
+            )}
+            {examLinks && (
+              <Badge count={examLinks.length - examMatched} offset={[-5, 5]}>
+                <Tooltip title={`考试系统账号已关联 ${examMatched}/${examLinks.length} 人`}>
+                  <Button icon={<LinkOutlined />} onClick={() => { setHelpDrawerTab('exam'); setHelpDrawerVisible(true); }}>
+                    考试关联 {examMatched}/{examLinks.length}
+                  </Button>
+                </Tooltip>
+              </Badge>
+            )}
+            {loginRequests.length > 0 && (
+              <Badge count={loginRequests.length} offset={[-5, 5]}>
+                <Button icon={<UserSwitchOutlined />} onClick={() => setLoginRequestDrawerVisible(true)}>
+                  登录请求
+                </Button>
+              </Badge>
+            )}
+            <Button
+              icon={<FileDoneOutlined />}
+              type={showAssignmentWindow ? 'primary' : 'default'}
+              ghost={showAssignmentWindow}
+              onClick={handleToggleAssignmentWindow}
+              disabled={!selectedKeys || selectedKeys.length !== 3}
+            >
+              提交情况
+            </Button>
+            {settings.isInClass && <span className="cc-live">上课中</span>}
+            <Button
+              className="cc-class-btn"
+              type="primary"
+              danger={settings.isInClass}
+              disabled={!selectedClass}
+              onClick={toggleInClass}
+            >
+              {settings.isInClass ? '下课' : '上课'}
+            </Button>
+          </div>
         </div>
 
-        {/* 班级设置开关 */}
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <Tooltip title={!settings.currentLesson ? "请先选择课程" : "学生登录后自动跳转到课程页面"}>
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <Switch
-                size="default"
-                checkedChildren="自动跳转"
-                unCheckedChildren="手动跳转"
-                checked={settings.autoRedirectToLesson}
-                onChange={(checked) => updateClassSettings('autoRedirectToLesson', checked)}
-                disabled={!settings.currentLesson}
-              />
-            </div>
-          </Tooltip>
-
-          <Tooltip title="允许学生从不同IP地址登录">
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <Switch
-                size="default"
-                checkedChildren="允许换IP"
-                unCheckedChildren="禁止换IP"
-                checked={settings.allowIpChange}
-                onChange={(checked) => updateClassSettings('allowIpChange', checked)}
-              />
-            </div>
-          </Tooltip>
-
-          <Tooltip title="允许学生使用AI辅助功能">
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <Switch
-                size="default"
-                checkedChildren="允许AI"
-                unCheckedChildren="禁止AI"
-                checked={settings.allowAiUsage}
-                onChange={(checked) => updateClassSettings('allowAiUsage', checked)}
-              />
-            </div>
-          </Tooltip>
-
-          <Tooltip title="学生在课时页举手求助，可派给附近已完成的同学">
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <Switch
-                size="default"
-                checkedChildren="允许举手"
-                unCheckedChildren="禁止举手"
-                checked={!!help.data?.settings?.enabled}
-                disabled={!help.data}
-                onChange={help.setEnabled}
-              />
-            </div>
-          </Tooltip>
-        </div>
-
-        {/* 分隔：自动推到右侧 */}
-        <div style={{ flex: '1 1 auto' }} />
-
-        {/* 操作按钮 */}
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+        {/* 第二行：学生权限开关；右侧课堂工具 */}
+        <div className="cc-row">
+          <span className="cc-caption">学生</span>
+          <div className="cc-group">
+            <TogglePill
+              on={settings.allowAiUsage}
+              icon={<RobotOutlined />}
+              label="AI"
+              tip={settings.allowAiUsage ? '学生可以使用 AI，点击关闭' : '学生不能使用 AI，点击开放'}
+              onChange={(checked) => updateClassSettings('allowAiUsage', checked)}
+            />
+            <TogglePill
+              on={!!help.data?.settings?.enabled}
+              icon={<span className="anticon"><HandIcon size={13} /></span>}
+              label="举手"
+              tip={help.data?.settings?.enabled ? '学生可以在课时页举手求助，点击关闭' : '学生不能举手，点击开放'}
+              disabled={!help.data}
+              onChange={help.setEnabled}
+            />
+            <TogglePill
+              on={settings.autoRedirectToLesson}
+              icon={<LoginOutlined />}
+              label="直达课时"
+              tip={!settings.currentLesson ? '先选择课时' : (settings.autoRedirectToLesson ? '学生登录后直接进入本课时，点击关闭' : '学生登录后停在首页，点击改为直接进入本课时')}
+              disabled={!settings.currentLesson}
+              onChange={(checked) => updateClassSettings('autoRedirectToLesson', checked)}
+            />
+            <TogglePill
+              on={settings.allowIpChange}
+              icon={<SwapOutlined />}
+              label="换电脑"
+              tip={settings.allowIpChange ? '学生可以换一台电脑（IP）登录，点击关闭' : '换电脑（IP）登录需要老师同意，点击允许'}
+              onChange={(checked) => updateClassSettings('allowIpChange', checked)}
+            />
+            <TogglePill
+              on={gameOpen}
+              icon={<RocketOutlined />}
+              label="游戏"
+              tip={gameOpen
+                ? `已提前开放，${inTz(settings.gameOpenUntil).format('HH:mm')} 自动关闭，点击关闭`
+                : (settings.isInClass ? '现在就开放游戏中心，不必等登录满 35 分钟，下课自动关闭' : '上课后才能提前开放游戏')}
+              disabled={!settings.isInClass && !gameOpen}
+              onChange={toggleGameOpen}
+            />
+          </div>
+          <div className="cc-spacer" />
           <ClassroomTools
             classId={selectedClass}
             hasOnlineStudents={hasOnlineStudents}
@@ -1010,192 +1062,23 @@ const ClassroomManagement = () => {
             onPick={openRandomPick}
             onGroup={() => setRandomGroupOpen(true)}
           />
-          {(help.data?.settings?.enabled || help.data?.active?.length > 0) && (
-            <Badge count={help.data?.active?.length || 0} offset={[-5, 5]}>
-              <Button
-                type="default"
-                icon={<span className="anticon"><HandIcon size={15} /></span>}
-                onClick={() => { setHelpDrawerTab('active'); setHelpDrawerVisible(true); }}
-                size="middle"
-              >
-                举手
-              </Button>
-            </Badge>
-          )}
-          {help.data?.examSession && (() => {
-            const links = help.data.examSession.links || [];
-            const matched = links.filter(l => l.student).length;
-            const unmatched = links.length - matched;
-            return (
-              <Badge count={unmatched} offset={[-5, 5]}>
-                <Tooltip title={`考试系统账号关联：已关联 ${matched}/${links.length} 人`}>
-                  <Button
-                    type="default"
-                    icon={<LinkOutlined />}
-                    onClick={() => { setHelpDrawerTab('exam'); setHelpDrawerVisible(true); }}
-                    size="middle"
-                  >
-                    考试关联 {matched}/{links.length}
-                  </Button>
-                </Tooltip>
-              </Badge>
-            );
-          })()}
-          {loginRequests.length > 0 && (
-            <Tooltip title="登录请求">
-              <Badge count={loginRequests.length} offset={[-5, 5]}>
-                <Button
-                  type="default"
-                  icon={<UserSwitchOutlined />}
-                  onClick={() => setLoginRequestDrawerVisible(true)}
-                  size="middle"
-                  aria-label="登录请求"
-                />
-              </Badge>
-            </Tooltip>
-          )}
-          <Button
-            type={settings.isInClass ? "danger" : "primary"}
-            onClick={async () => {
-              const newStatus = !settings.isInClass;
-              const res = await updateClassSettings('isInClass', newStatus);
-              // 上课时课表可能自动切换了课时，刷新显示
-              if (newStatus) fetchClassSettings();
-              else if (res?.endedSessionId) notifyClassEnded(res.endedSessionId);
-            }}
-          >
-            {settings.isInClass ? '下课' : '上课'}
-          </Button>
-          <Button
-            type="primary"
-            onClick={handleToggleAssignmentWindow}
-            icon={showAssignmentWindow ? <EyeInvisibleOutlined /> : <EyeOutlined />}
-          >
-            {showAssignmentWindow ? '隐藏作业' : '显示作业'}
-          </Button>
         </div>
-      </div>
 
-      {selectedKeys?.length === 3 && currentLessonStatus && currentLessonStatus !== 'published' && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message={currentLessonStatus === 'archived'
-            ? '当前所选课时处于“已归档”状态，学生在课程目录中看不到本课时，也无法参加本课时的测验。'
-            : '当前所选课时仍为“草稿”状态，学生在课程目录中看不到本课时，也无法参加本课时的测验。'}
-          action={
-            <Button
-              size="small"
-              type="primary"
-              loading={publishingLesson}
-              onClick={handlePublishCurrentLesson}
-            >
-              立即发布课时
-            </Button>
-          }
+        {/* 第三行：活动发布 */}
+        <ActivityStrip
+          hasLesson={selectedKeys?.length === 3}
+          loading={loadingActivities}
+          activities={activities}
+          lessonStatus={currentLessonStatus}
+          publishingLesson={publishingLesson}
+          onPublishLesson={handlePublishCurrentLesson}
+          onPublish={handleActivityPublishChange}
+          onPublishAll={handlePublishAllActivities}
+          publishingAll={publishingAll}
+          onTestCases={handlePythonTestCaseVisibility}
+          onQuizStatus={handleQuizPublishStatus}
         />
-      )}
-
-      {/* 活动发布状态区域 */}
-      {loadingActivities ? (
-        <div style={{
-          padding: '12px',
-          background: 'var(--lg-f0f7ff, #f0f7ff)',
-          borderRadius: '8px',
-          border: '1px solid #d6e8ff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: '16px',
-          height: '60px'
-        }}>
-          <Text type="secondary">活动加载中...</Text>
-        </div>
-      ) : activities.length > 0 ? (
-        <div className="classroom-activities" style={{
-          padding: '12px',
-          background: 'var(--lg-f0f7ff, #f0f7ff)',
-          borderRadius: '8px',
-          border: '1px solid #d6e8ff',
-          marginBottom: '16px'
-        }}>
-          <div style={{ marginBottom: '12px' }}>
-            <Text strong>活动发布状态</Text>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center' }}>
-            {activities.map(activity => (
-              <div key={activity._id} className="classroom-activity-item" style={{
-                display: 'flex',
-                alignItems: 'center',
-                padding: '8px 16px',
-                background: '#fff',
-                borderRadius: '4px',
-                border: '1px solid #e8e8e8'
-              }}>
-                <Text strong style={{ marginRight: '12px', minWidth: '80px' }}>{activity.title}</Text>
-
-                {/* 只有发布状态控制，对于所有活动都适用 */}
-                {/* 只有发布状态控制，对于所有活动都适用 */}
-                <div style={{ display: 'flex', alignItems: 'center', marginRight: '16px' }}>
-                  <Switch
-                    size="default"
-                    checkedChildren="已发布"
-                    unCheckedChildren="未发布"
-                    checked={activity.isPublished}
-                    onChange={(checked) => handleActivityPublishChange(activity, checked)}
-                  />
-                </div>
-
-                {/* Python活动额外的控制：隐藏/显示测试用例 */}
-                {activity.type === 'python' && (
-                  <div style={{ display: 'flex', alignItems: 'center', marginRight: '16px' }}>
-                    <Text type="secondary" style={{ marginRight: '8px', fontSize: '12px' }}>测试点:</Text>
-                    <Switch
-                      size="small"
-                      checkedChildren="显示"
-                      unCheckedChildren="隐藏"
-                      // 如果所有测试用例都是隐藏的，或者大部分是隐藏的，则显示为隐藏状态
-                      // 这里我们检查第一个测试用例的状态作为代表，或者如果没有测试用例默认为显示
-                      checked={!activity.pythonSettings?.testCases?.some(tc => tc.isHidden)}
-                      onChange={(checked) => handlePythonTestCaseVisibility(activity, checked)}
-                    />
-                  </div>
-                )}
-
-                {/* Quiz活动额外的控制：测验发布状态 (Draft vs Published) */}
-                {activity.type === 'quiz' && activity.quizSettings?.quiz && (
-                  <div style={{ display: 'flex', alignItems: 'center' }}>
-                    <Text type="secondary" style={{ marginRight: '8px', fontSize: '12px' }}>测验状态:</Text>
-                    <Switch
-                      size="small"
-                      checkedChildren="已发布"
-                      unCheckedChildren="草稿"
-                      // 只有当 quiz 对象存在且状态为 PUBLISHED 时才为 true
-                      checked={activity.quizSettings.quiz.status === 'PUBLISHED'}
-                      onChange={(checked) => handleQuizPublishStatus(activity, checked)}
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div style={{
-          padding: '12px',
-          background: 'var(--lg-f0f7ff, #f0f7ff)',
-          borderRadius: '8px',
-          border: '1px solid #d6e8ff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: '16px',
-          height: '60px'
-        }}>
-          <Text type="secondary">请选择课时查看活动</Text>
-        </div>
-      )}
+      </div>
 
       {/* 座位图 */}
       <SeatingChart
@@ -1228,16 +1111,6 @@ const ClassroomManagement = () => {
         helpBySeat={helpBySeat(help.data)}
         highlightStudentId={pickHighlightId}
         groupBySeat={groupBySeat}
-        extraActions={(
-          <Tooltip title={gameOpen
-            ? `已提前开放，${inTz(settings.gameOpenUntil).format('HH:mm')} 自动关闭。点击立即关闭`
-            : (settings.isInClass ? '不必等学生登录满 35 分钟，现在就让本班可以进入游戏中心（到下课自动关闭）' : '上课后才能提前开放')}>
-            <Button size="small" block icon={<RocketOutlined />} type={gameOpen ? 'primary' : 'default'} ghost={gameOpen}
-              disabled={!settings.isInClass && !gameOpen} onClick={toggleGameOpen}>
-              {gameOpen ? '游戏已开放（点击关闭）' : '提前开放游戏'}
-            </Button>
-          </Tooltip>
-        )}
       />
 
       <RandomPickModal

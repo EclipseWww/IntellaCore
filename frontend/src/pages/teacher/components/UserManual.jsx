@@ -90,22 +90,21 @@ const UserManual = () => {
                             <Text type="secondary">注：状态延迟通常小于 30秒。</Text>
                         </Paragraph>
 
-                        <Divider orientation="left">课堂控制开关 (Classroom Control)</Divider>
+                        <Divider orientation="left">上课页布局</Divider>
+                        <Paragraph>上课页顶部是一块控制面板，分三行：</Paragraph>
+                        <ul>
+                            <li><strong>第一行</strong>：左边选班级和课时；右边是待处理事项（<strong>举手</strong>、<strong>考试关联</strong>、<strong>登录请求</strong>，有事时才出现，带人数）、<strong>提交情况</strong>（打开作业提交情况，选好课时后可用）和 <strong>上课</strong> / <strong>下课</strong>。上课后按钮左边显示“上课中”。</li>
+                            <li><strong>第二行“学生”</strong>：本班学生的权限开关，点一下切换。实心浅绿是开，虚线空心是关，鼠标停在上面显示说明。右边是课堂工具：模拟学生、抽问、分组、计时（窗口较窄时只显示图标）。</li>
+                            <li><strong>第三行“活动”</strong>：本课时的活动，“3/5”是已发布数。点活动名称发布或收回，实心带圆点的是已发布，虚线空心的是未发布；“全部发布”一次发布所有未发布的活动。Python 活动右侧的眼睛图标切换测试点显示或隐藏；测验活动右侧显示“草稿”时学生还不能作答，点它发布测验（发布后显示对勾，再点转回草稿）。课时本身是草稿或已归档时，最前面显示橙色提示，点“发布课时”即可。</li>
+                        </ul>
                         <List
                             itemLayout="horizontal"
                             dataSource={[
-                                {
-                                    title: '允许 IP 变更 (Allow IP Change)',
-                                    desc: '开启后，对于一般性的 IP 变动请求，系统将自动放行，不再弹出人工审批窗口。（仅推荐在网络环境不稳定时开启）'
-                                },
-                                {
-                                    title: '上课模式 (In-Class Mode)',
-                                    desc: '强制锁定。开启后，学生端首页将自动重定向至当前选中的课时，且禁止访问其他非课程页面（如游戏中心）。'
-                                },
-                                {
-                                    title: '允许 AI 辅助 (Allow AI)',
-                                    desc: '全局开关。关闭后，学生在作业界面将无法调用 AI 助手进行提示或代码生成。'
-                                }
+                                { title: 'AI', desc: '打开后学生可以在作业界面使用 AI 助手提示或生成代码；关闭后服务器拒绝本班学生的 AI 请求。' },
+                                { title: '举手', desc: '打开后上课时学生可以在课时页举手求助（见“举手求助”）；关闭时进行中的求助一起结束。' },
+                                { title: '直达课时', desc: '打开后学生登录直接进入当前课时，不停在首页。先选好课时才能打开。' },
+                                { title: '换电脑', desc: '打开后学生换一台电脑（IP 变化）登录时自动放行；关闭时需要老师在“登录请求”里同意。' },
+                                { title: '游戏', desc: '上课后可以提前开放游戏中心，不必等学生登录满 35 分钟，到下课自动关闭。' }
                             ]}
                             renderItem={item => (
                                 <List.Item>
@@ -123,7 +122,8 @@ const UserManual = () => {
                             <li>点击左侧菜单的 <strong>上课</strong>。</li>
                             <li>在页面左上角选择当前班级。</li>
                             <li>在上方选择本节课的 <strong>课程</strong>、<strong>单元</strong> 和 <strong>课时</strong>。</li>
-                            <li>等待学生登录，处理右侧弹出的 <strong>登录请求</strong>。</li>
+                            <li>点右上角 <strong>上课</strong>，在“活动”一行发布本节课要用的活动。</li>
+                            <li>等待学生登录，有 <strong>登录请求</strong> 时点开处理。</li>
                         </ol>
 
                         <Divider orientation="left">课堂小结</Divider>
@@ -218,7 +218,7 @@ const UserManual = () => {
 
                         <Divider orientation="left">一、开启和设置</Divider>
                         <ul>
-                            <li><strong>开启</strong>：上课时在上课页工具栏打开 <strong>允许举手</strong>（每个班单独开启，默认关闭）。只有处于“上课”状态的班级可以举手；关闭举手或下课时，还没结束的求助自动关闭。</li>
+                            <li><strong>开启</strong>：上课时在上课页“学生”一行打开 <strong>举手</strong>（每个班单独开启，默认关闭）。只有处于“上课”状态的班级可以举手；关闭举手或下课时，还没结束的求助自动关闭。</li>
                             <li><strong>设置在哪里改</strong>：左侧 <strong>举手 → 设置</strong> 列出任教的所有班，不上课时也能改，“应用到其他班”把一个班的参数复制给其他班；上课时也可以在求助列表右上角的齿轮里改。</li>
                             <li><strong>哪些活动可以举手</strong>：在“可举手的活动”里按班选择，默认是练习、Python 和考试系统练习，还可以选电子表格、流程图、网页、填空、可以重做的测验。阅读、视频、讨论、打字和只能做一次的测验不能举手。考试系统练习在考试系统里举手（见“上课管理 → 考试系统联动”）。</li>
                         </ul>
@@ -999,11 +999,18 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.24.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.25.0</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.25.0 (2026-12-16)</strong>
+                                    <ul>
+                                        <li>上课页顶部改为一块三行的控制面板，不再挤在一排、随窗口宽度乱换行：第一行选班级和课时，右边是举手、登录请求等待处理事项，“提交情况”（原“显示作业”）和醒目的“上课 / 下课”（上课后显示“上课中”）；第二行“学生”是 AI、举手、直达课时（原“自动跳转”）、换电脑（原“允许换 IP”）、游戏（原座位图旁的“提前开放游戏”）五个开关，实心是开、虚线是关，不再出现“禁止举手”这类容易看错的文字，右边是模拟学生、抽问、分组、计时；第三行是活动发布。</li>
+                                        <li>活动发布改为一排紧凑的标签：点名称发布或收回，显示“已发布 3/5”，新增“全部发布”；Python 测试点改为眼睛图标，测验是草稿时标出“草稿”，点一下发布。课时是草稿或已归档时不再显示整行黄色提示，改为活动前面的“课时是草稿 · 发布课时”。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.24.0 (2026-12-15)</strong>
                                     <ul>

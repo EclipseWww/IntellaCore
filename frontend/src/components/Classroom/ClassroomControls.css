@@ -1,0 +1,176 @@
+/* 上课页控制面板：第一行班级、课时和上课；第二行学生权限和课堂工具；第三行活动发布 */
+.cc-panel {
+  margin-bottom: 16px;
+  background: #fff;
+  border: 1px solid #e3e9e5;
+  border-radius: 10px;
+}
+.cc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 14px;
+}
+.cc-row + .cc-row { border-top: 1px solid #eef2ef; }
+.cc-head { padding-top: 12px; padding-bottom: 12px; }
+.cc-spacer { flex: 1 1 auto; }
+.cc-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cc-caption {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 44px;
+  font-size: 12px;
+  color: #738078;
+  white-space: nowrap;
+}
+.cc-count { font-variant-numeric: tabular-nums; color: #25352f; font-weight: 600; }
+.cc-muted { font-size: 13px; color: #9aa59f; }
+.cc-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--lg-accent, #326b59);
+  white-space: nowrap;
+}
+.cc-live::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px rgba(50, 107, 89, .15);
+}
+.cc-class-btn { min-width: 76px; }
+
+/* 开关药丸：关为虚线空心，开为浅主色实心（与活动发布一致） */
+.cc-pill-wrap { display: inline-flex; }
+.cc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 12px;
+  font-size: 13px;
+  line-height: 1;
+  color: #8a958f;
+  background: #fff;
+  border: 1px dashed #cfd8d2;
+  border-radius: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.cc-pill .anticon { font-size: 13px; opacity: .6; }
+.cc-pill:hover:not(:disabled) { background: #f4f6f5; color: #25352f; }
+.cc-pill.is-on {
+  color: var(--lg-accent, #285b48);
+  background: #e8f0eb;
+  border: 1px solid #c9dccf;
+  font-weight: 500;
+}
+.cc-pill.is-on .anticon { opacity: 1; }
+.cc-pill.is-on:hover:not(:disabled) { background: #dfeae3; color: var(--lg-accent, #285b48); }
+.cc-pill:disabled { cursor: not-allowed; opacity: .5; }
+.cc-pill:focus-visible, .cc-act button:focus-visible, .cc-lesson-warn:focus-visible, .cc-link:focus-visible {
+  outline: 2px solid var(--lg-accent, #326b59);
+  outline-offset: 1px;
+}
+
+/* 活动发布 */
+.cc-activities { align-items: flex-start; }
+.cc-activities .cc-caption { line-height: 28px; }
+.cc-act-list { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 0; min-width: 0; align-items: center; min-height: 28px; }
+.cc-act {
+  display: inline-flex;
+  align-items: stretch;
+  height: 28px;
+  max-width: 260px;
+  background: #fff;
+  border: 1px dashed #cfd8d2;
+  border-radius: 14px;
+  overflow: hidden;
+  transition: background .15s, border-color .15s;
+}
+.cc-act.is-on { background: #e8f0eb; border: 1px solid #c9dccf; }
+.cc-act button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: #8a958f;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cc-act.is-on button { color: #25352f; }
+.cc-act-main { min-width: 0; flex: 1 1 auto; padding-left: 12px !important; }
+.cc-act-main:hover { background: rgba(0, 0, 0, .03); }
+.cc-act-title { overflow: hidden; text-overflow: ellipsis; }
+.cc-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid #b5c0b9;
+}
+.cc-act.is-on .cc-dot { background: var(--lg-accent, #326b59); border-color: var(--lg-accent, #326b59); }
+.cc-act-sub { border-left: 1px solid rgba(0, 0, 0, .06) !important; padding: 0 9px !important; font-size: 12px !important; }
+.cc-act-sub:hover { background: rgba(0, 0, 0, .04); }
+.cc-act .cc-act-sub.is-warn { color: #b7650b; background: #fdf4e4; }
+.cc-act .cc-act-sub.is-warn:hover { background: #fbebcf; }
+
+.cc-lesson-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 4px 0 12px;
+  font-size: 13px;
+  color: #ad6200;
+  background: #fdf6e7;
+  border: 1px solid #f3dfb4;
+  border-radius: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cc-lesson-warn-action {
+  padding: 2px 10px;
+  border-radius: 10px;
+  color: #fff;
+  background: #d48806;
+  font-size: 12px;
+}
+.cc-lesson-warn:hover .cc-lesson-warn-action { background: #b97505; }
+.cc-lesson-warn:disabled { cursor: default; opacity: .7; }
+
+.cc-link {
+  height: 28px;
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--lg-accent, #326b59);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cc-link:hover { text-decoration: underline; }
+.cc-link:disabled { color: #9aa59f; cursor: default; text-decoration: none; }
+
+/* 液态玻璃皮肤：面板描边和浅底用皮肤变量 */
+[data-skin="liquid-glass"] .cc-panel { border-color: var(--lg-card-border); border-radius: 14px; }
+[data-skin="liquid-glass"] .cc-row + .cc-row { border-top-color: #f1f1ee; }
+[data-skin="liquid-glass"] .cc-pill:hover:not(:disabled) { background: #f7f7f5; color: var(--lg-ink); }
+[data-skin="liquid-glass"] .cc-pill.is-on,
+[data-skin="liquid-glass"] .cc-act.is-on {
+  background: var(--lg-accent-soft);
+  border-color: var(--lg-accent-line);
+}
+[data-skin="liquid-glass"] .cc-act.is-on button { color: var(--lg-ink); }
+[data-skin="liquid-glass"] .cc-caption { color: var(--lg-muted); }
+[data-skin="liquid-glass"] .cc-count { color: var(--lg-ink); }
+[data-skin="liquid-glass"] .cc-lesson-warn { background: #faf6ec; }
