@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Setting = require('../models/Setting');
 const AssignmentSubmission = require('../models/AssignmentSubmission');
 const User = require('../models/User');
@@ -13,6 +14,7 @@ const logger = require('../utils/logger');
 const semesterUtils = require('../utils/semesterUtils');
 const resourceFileTypes = require('../utils/resourceFileTypes');
 const uiSkin = require('../services/uiSkin');
+const { skinStats } = require('../services/uiSkinStats');
 const siteBranding = require('../utils/siteBranding');
 const clock = require('../utils/clock');
 const ntp = require('../utils/ntp');
@@ -242,6 +244,18 @@ const settingController = {
     } catch (error) {
       if (error.status) return res.status(error.status).json({ message: error.message });
       logger.error('保存界面皮肤失败', { error: error.message, stack: error.stack });
+      res.status(500).json({ message: '服务器错误' });
+    }
+  },
+
+  // 界面皮肤使用统计（教师、管理员）：可按行政班筛选
+  async getSkinStats(req, res) {
+    try {
+      const { classId } = req.query;
+      if (classId && !mongoose.Types.ObjectId.isValid(classId)) return res.status(400).json({ message: '班级不存在' });
+      res.json(await skinStats({ classId: classId || null }));
+    } catch (error) {
+      logger.error('获取界面皮肤统计失败', { error: error.message, stack: error.stack });
       res.status(500).json({ message: '服务器错误' });
     }
   },

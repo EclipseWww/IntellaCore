@@ -23,6 +23,7 @@ const fakeUser = {
     if (filter.uiOwnedPalettes?.$ne && (u.uiOwnedPalettes || []).includes(filter.uiOwnedPalettes.$ne)) return { modifiedCount: 0 };
     if (update.$set) Object.assign(u, update.$set);
     if (update.$push) u.uiOwnedPalettes = [...(u.uiOwnedPalettes || []), ...update.$push.uiOwnedPalettes.$each];
+    if (update.$inc) for (const [k, v] of Object.entries(update.$inc)) u[k] = (u[k] || 0) + v;
     if (update.$pull) u.uiOwnedPalettes = (u.uiOwnedPalettes || []).filter(p => p !== update.$pull.uiOwnedPalettes);
     return { modifiedCount: 1 };
   },
@@ -99,4 +100,19 @@ test('not enough points: nothing is charged, saved or marked as owned', async ()
   users.s3 = {};
   await rejects(uiSkin.savePrefs(student('s3'), { palette: 'violet' }), /积分不足/);
   assert.deepEqual(users.s3.uiOwnedPalettes, []);
+});
+
+test('spending is recorded for statistics; fixed-palette appearances reject palette changes', async () => {
+  reset();
+  await uiSkin.savePrefs(student('s1'), { palette: 'rose' });
+  await uiSkin.savePrefs(student('s1'), { palette: 'default' });
+  await uiSkin.savePrefs(student('s1'), { palette: 'rose' }); // 买过的不再计
+  assert.equal(users.s1.uiPaletteSpent, 200);
+  await uiSkin.savePrefs(student('s1'), { value: 'pixel' });
+  await rejects(uiSkin.savePrefs(student('s1'), { palette: 'sky' }), /不能换配色/);
+  await rejects(uiSkin.savePrefs(teacher('t1'), { value: 'ink', palette: 'sky' }), /不能换配色/);
+  await uiSkin.savePrefs(student('s1'), { palette: 'rose' }); // 保持原配色不算更换
+  await uiSkin.savePrefs(student('s1'), { value: 'clay', palette: 'sky' });
+  assert.equal(users.s1.uiPalette, 'sky');
+  assert.equal(points.s1.totalPoints, 50);
 });

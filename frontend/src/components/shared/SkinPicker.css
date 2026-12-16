@@ -36,6 +36,16 @@
 .skin-swatch-pixel i { border: 2px solid #2d3a27; border-radius: 0; }
 .skin-swatch-pixel i:first-child { left: 3px; top: 14px; bottom: 4px; width: 10px; }
 .skin-swatch-pixel i:last-child { left: 18px; right: 5px; top: 14px; bottom: 5px; box-shadow: 2px 2px 0 rgba(0, 0, 0, .25); }
+/* 黏土：粉彩底，白色鼓起的圆角块 */
+.skin-swatch-clay { background: radial-gradient(70% 80% at 0% 0%, #d9ccff, transparent 70%), radial-gradient(70% 80% at 100% 100%, #ffd2c2, transparent 70%), #efeaff; }
+.skin-swatch-clay i { border: 0; border-radius: 9px; background: #fbf9ff; box-shadow: 0 3px 6px rgba(60, 30, 140, .15), inset 0 -2px 3px rgba(60, 30, 140, .08); }
+.skin-swatch-clay i:first-child { left: 4px; top: 6px; bottom: auto; width: 11px; height: 11px; border-radius: 50%; background: linear-gradient(135deg, #7d62ea, #e8663f); }
+.skin-swatch-clay i:last-child { left: 20px; right: 4px; top: 5px; bottom: 5px; }
+/* 水墨：宣纸底，淡墨远山，朱砂小方印 */
+.skin-swatch-ink { background: linear-gradient(170deg, transparent 62%, rgba(43, 58, 66, .16) 63%, rgba(43, 58, 66, .1) 80%, transparent 81%) , #f4efe4; }
+.skin-swatch-ink i { border-color: rgba(43, 58, 66, .25); border-radius: 1px; background: rgba(255, 253, 248, .85); }
+.skin-swatch-ink i:first-child { left: 4px; top: 6px; bottom: auto; width: 7px; height: 7px; border: 0; background: #b33b2a; }
+.skin-swatch-ink i:last-child { left: 18px; right: 5px; top: 5px; bottom: 5px; }
 .skin-swatch-liquid-glass i { background: rgba(255, 255, 255, .6); border-color: rgba(255, 255, 255, .9); border-radius: 4px; }
 .skin-swatch-liquid-glass i:first-child { left: 3px; top: 3px; bottom: 3px; width: 13px; }
 

@@ -1,0 +1,176 @@
+/* 黏土外观（theme/skins/clay.js）：<html data-skin="clay"> 时生效。
+   - 背景：按主色、辅助色生成的粉彩渐变（--clay-bg）
+   - 面板：大圆角，外侧柔和投影 + 内侧左上高光、右下阴影，看起来是鼓起来的（--clay-puff）
+   - 按钮：胶囊形、鼓起，按下时缩小一点；主按钮是主色到辅助色的渐变
+   - 输入框：按进去的凹槽（--clay-press）
+   --clay-* 由 clay.js 的 vars 按配色生成；圆角在 clay.js 的 antd 主题里。 */
+
+[data-skin="clay"] {
+  --clay-puff: 0 12px 28px rgba(var(--clay-shade-rgb), .13), 0 2px 6px rgba(var(--clay-shade-rgb), .06),
+    inset 0 -5px 10px rgba(var(--clay-shade-rgb), .06), inset 0 4px 8px rgba(255, 255, 255, .9);
+  --clay-puff-sm: 0 6px 14px rgba(var(--clay-shade-rgb), .12),
+    inset 0 -3px 6px rgba(var(--clay-shade-rgb), .07), inset 0 3px 5px rgba(255, 255, 255, .9);
+  --clay-press: inset 0 3px 6px rgba(var(--clay-shade-rgb), .12), inset 0 -2px 4px rgba(255, 255, 255, .9);
+  --clay-gradient: linear-gradient(135deg, var(--c-primary-hover), var(--c-primary) 55%, var(--c-secondary) 140%);
+  --page-bg: var(--clay-bg);
+}
+html[data-skin="clay"] { background: var(--clay-bg); background-attachment: fixed; }
+[data-skin="clay"] .layout.ant-layout { background: transparent; }
+
+/* ===== 通用控件 ===== */
+[data-skin="clay"] .ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.ant-btn-background-ghost) {
+  background: var(--clay-gradient); border: 0;
+  box-shadow: 0 8px 18px rgba(var(--c-primary-rgb), .32), inset 0 -4px 6px rgba(0, 0, 0, .14), inset 0 3px 5px rgba(255, 255, 255, .35);
+}
+[data-skin="clay"] .ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.ant-btn-background-ghost):hover { filter: brightness(1.06); }
+[data-skin="clay"] .ant-btn-default:not(:disabled):not(.ant-btn-dangerous):not(.ant-btn-background-ghost) {
+  background: #fff; border-color: transparent; color: var(--c-primary-text); box-shadow: var(--clay-puff-sm);
+}
+[data-skin="clay"] .ant-btn:not(:disabled):not(.ant-btn-link):not(.ant-btn-text) { transition: transform .12s, box-shadow .2s, filter .2s; }
+[data-skin="clay"] .ant-btn:not(:disabled):not(.ant-btn-link):not(.ant-btn-text):active { transform: scale(.96); }
+[data-skin="clay"] .ant-input-outlined,
+[data-skin="clay"] .ant-input-number-outlined,
+[data-skin="clay"] .ant-picker-outlined,
+[data-skin="clay"] .ant-select-outlined:not(.ant-select-customize-input) .ant-select-selector {
+  background: var(--clay-well) !important; border-color: transparent !important; box-shadow: var(--clay-press) !important;
+}
+[data-skin="clay"] .ant-input-outlined .ant-input { background: transparent !important; box-shadow: none !important; }
+[data-skin="clay"] .ant-input-outlined:focus-within,
+[data-skin="clay"] .ant-select-focused.ant-select-outlined .ant-select-selector,
+[data-skin="clay"] .ant-picker-outlined.ant-picker-focused { box-shadow: var(--clay-press), 0 0 0 3px rgba(var(--c-primary-rgb), .22) !important; }
+[data-skin="clay"] .ant-card { border-color: transparent; box-shadow: var(--clay-puff); }
+[data-skin="clay"] .ant-card .ant-card { box-shadow: var(--clay-puff-sm); }
+[data-skin="clay"] .ant-card-head { border-bottom: 0; }
+[data-skin="clay"] .ant-card-head-title { font-weight: 700; }
+[data-skin="clay"] .ant-modal .ant-modal-content,
+[data-skin="clay"] .ant-popover .ant-popover-inner { box-shadow: var(--clay-puff); }
+[data-skin="clay"] .ant-tag { border-color: transparent; box-shadow: inset 0 -2px 3px rgba(0, 0, 0, .05); }
+[data-skin="clay"] .ant-tabs .ant-tabs-ink-bar { height: 4px !important; border-radius: 4px; background: var(--clay-gradient); }
+[data-skin="clay"] .ant-switch.ant-switch-checked { background: var(--clay-gradient); }
+[data-skin="clay"] .ant-progress-bg { background: var(--clay-gradient) !important; }
+[data-skin="clay"] .ant-tooltip .ant-tooltip-inner { border-radius: 12px; }
+
+/* 导航选中：渐变胶囊、白字、鼓起 */
+[data-skin="clay"] .teacher-sider .ant-menu-item-selected,
+[data-skin="clay"] .student-sider .ant-menu-item-selected,
+[data-skin="clay"] .lesson-menu.ant-menu > .ant-menu-item-selected {
+  background: var(--clay-gradient) !important; color: #fff !important; font-weight: 600;
+  box-shadow: 0 6px 14px rgba(var(--c-primary-rgb), .3), inset 0 -3px 5px rgba(0, 0, 0, .12), inset 0 3px 4px rgba(255, 255, 255, .3);
+}
+[data-skin="clay"] .teacher-sider .ant-menu-item-selected .anticon,
+[data-skin="clay"] .student-sider .ant-menu-item-selected .anticon,
+[data-skin="clay"] .lesson-menu.ant-menu > .ant-menu-item-selected :is(.lesson-menu-title, .lesson-menu-index, .ant-typography, .anticon, span) { color: #fff !important; }
+[data-skin="clay"] .teacher-sider .ant-menu-item:not(.ant-menu-item-selected):hover,
+[data-skin="clay"] .student-sider .ant-menu-item:not(.ant-menu-item-selected):hover { background: rgba(255, 255, 255, .6) !important; }
+
+/* ===== 顶栏：放在粉彩背景上，白色鼓起的小块 ===== */
+[data-skin="clay"] .teacher-workspace .teacher-header,
+[data-skin="clay"] .student-header { background: transparent !important; border-bottom: 0 !important; box-shadow: none !important; }
+[data-skin="clay"] .teacher-brand-identity { border-right: 0; }
+[data-skin="clay"] .teacher-brand-name { color: var(--c-ink); font-weight: 800; letter-spacing: 0; }
+[data-skin="clay"] .teacher-module-title { color: var(--c-muted); }
+[data-skin="clay"] .teacher-account { color: var(--c-ink-2); }
+[data-skin="clay"] .teacher-avatar { background: #fff; color: var(--c-primary); box-shadow: var(--clay-puff-sm); }
+[data-skin="clay"] .teacher-skin-button.ant-btn { color: var(--c-primary-text); }
+[data-skin="clay"] .student-header-logo {
+  background: var(--clay-gradient) !important; border: 0 !important; border-radius: 16px !important; backdrop-filter: none !important;
+  box-shadow: 0 6px 14px rgba(var(--c-primary-rgb), .3), inset 0 -3px 5px rgba(0, 0, 0, .12), inset 0 3px 4px rgba(255, 255, 255, .35) !important;
+}
+[data-skin="clay"] .student-header-title.ant-typography { color: var(--c-ink) !important; text-shadow: none !important; font-weight: 800 !important; letter-spacing: 0 !important; }
+[data-skin="clay"] .student-header-chip {
+  background: #fff !important; border: 0 !important; border-radius: 999px !important; box-shadow: var(--clay-puff-sm) !important; backdrop-filter: none !important;
+}
+[data-skin="clay"] .student-header-divider { background: var(--clay-soft) !important; }
+[data-skin="clay"] .student-header-name.ant-typography { color: var(--c-ink) !important; text-shadow: none !important; }
+[data-skin="clay"] .student-header-class.ant-typography { color: var(--c-muted) !important; }
+[data-skin="clay"] .student-header-avatar.ant-avatar { background: var(--clay-gradient) !important; color: #fff !important; }
+[data-skin="clay"] .student-header-chip .ant-badge-count { background: var(--clay-gradient) !important; }
+[data-skin="clay"] .student-header-chip .anticon-gift { color: var(--c-secondary) !important; }
+[data-skin="clay"] .student-skin-button { color: var(--c-primary-text); border: 0; background: #fff; box-shadow: var(--clay-puff-sm); }
+[data-skin="clay"] .student-skin-button:hover { transform: translateY(-1px); }
+[data-skin="clay"] .student-skin-button:focus-visible { outline-color: var(--c-primary); }
+
+/* ===== 教师工作台、管理员控制台 ===== */
+[data-skin="clay"] .teacher-workspace { background: var(--clay-bg); background-attachment: fixed; }
+[data-skin="clay"] .teacher-workspace > .ant-layout,
+[data-skin="clay"] .teacher-workspace > .ant-layout > .ant-layout { background: transparent; }
+[data-skin="clay"] .teacher-workspace .teacher-sider { background: transparent !important; border-right: 0 !important; }
+[data-skin="clay"] .teacher-sider .ant-menu { background: transparent !important; }
+[data-skin="clay"] .teacher-nav-caption { color: var(--c-muted); font-weight: 700; }
+[data-skin="clay"] .teacher-sider .ant-menu-item,
+[data-skin="clay"] .teacher-sider .ant-menu-submenu-title { color: var(--c-ink-2); }
+[data-skin="clay"] .teacher-workspace .teacher-sider .ant-layout-sider-trigger { background: transparent; border: 0; color: var(--c-ink-2); }
+[data-skin="clay"] .teacher-workspace .teacher-content { background: transparent !important; }
+[data-skin="clay"] .teacher-page-surface {
+  margin: 4px 20px 20px 4px; min-height: calc(100vh - 88px); padding: 24px 28px;
+  background: var(--clay-surface); border-radius: 32px; box-shadow: var(--clay-puff);
+}
+
+/* ===== 学生首页、课程详情 ===== */
+[data-skin="clay"] .student-dashboard,
+[data-skin="clay"] .course-detail { background: var(--clay-bg); background-attachment: fixed; }
+[data-skin="clay"] .student-dashboard > .ant-layout { background: transparent; padding: 4px 20px 20px 4px; }
+[data-skin="clay"] .student-sider.ant-layout-sider { background: transparent; }
+[data-skin="clay"] .student-sider .ant-menu { background: transparent; border-inline-end: 0 !important; }
+[data-skin="clay"] .student-sider .ant-menu-item { color: var(--c-ink-2); }
+[data-skin="clay"] .student-sider .ant-menu-item-group-title { color: var(--c-muted); font-weight: 700; }
+[data-skin="clay"] .student-content.ant-layout-content { min-width: 0; background: var(--clay-surface); border-radius: 32px; box-shadow: var(--clay-puff); }
+[data-skin="clay"] .sh-panel,
+[data-skin="clay"] .sh-course,
+[data-skin="clay"] .cc-panel { border-color: transparent !important; border-radius: 24px !important; background: #fff !important; box-shadow: var(--clay-puff-sm) !important; }
+[data-skin="clay"] .course-detail .course-header { margin: 4px 20px 24px !important; background: var(--clay-surface) !important; border-radius: 32px; box-shadow: var(--clay-puff); }
+
+/* ===== 学生课时页 ===== */
+[data-skin="clay"] .lesson-page { background: var(--clay-bg); background-attachment: fixed; }
+[data-skin="clay"] .lesson-page > .ant-layout { background: transparent; }
+[data-skin="clay"] .lesson-sider.ant-layout-sider { background: transparent; box-shadow: none; }
+[data-skin="clay"] .lesson-sider-head { border-bottom: 0; }
+[data-skin="clay"] .lesson-menu.ant-menu { background: transparent; border-inline-end: 0 !important; }
+[data-skin="clay"] .lesson-menu.ant-menu-inline > .ant-menu-item { border-radius: 22px; margin-inline: 10px; width: calc(100% - 20px); }
+[data-skin="clay"] .lesson-sider .ant-layout-sider-trigger { background: transparent; color: var(--c-ink-2); border-top: 0; }
+[data-skin="clay"] .lesson-content.ant-layout-content { margin: 14px 18px 18px 4px; background: var(--clay-surface); border-radius: 32px; box-shadow: var(--clay-puff); overflow: clip; }
+[data-skin="clay"] .lesson-header-compact { background: transparent; border-bottom: 0; height: 52px; padding: 0 28px; }
+[data-skin="clay"] .activity-header { border-bottom: 0; }
+[data-skin="clay"] .activity-header-icon { width: 46px; height: 46px; border-radius: 16px; background: #fff; box-shadow: var(--clay-puff-sm); font-size: 22px; }
+[data-skin="clay"] .activity-header-title.ant-typography { font-weight: 800; }
+[data-skin="clay"] .floating-ai-helper > .ant-btn { box-shadow: var(--clay-puff-sm) !important; border: 0 !important; }
+
+/* 课时内容：白色鼓起的表格、辅助色气泡引用、凹进去的代码块、渐变胶囊视频按钮 */
+[data-skin="clay"] .md-h1,
+[data-skin="clay"] .md-h2 { border-bottom: 0; padding-bottom: 0; color: var(--c-ink); font-weight: 800; }
+[data-skin="clay"] .md-h2 { margin-top: 26px; }
+[data-skin="clay"] .md-h2::after { content: ''; display: block; width: 44px; height: 6px; margin-top: 8px; border-radius: 6px; background: var(--clay-gradient); }
+[data-skin="clay"] .md-quote { border-left: 0; border-radius: 24px; padding: 16px 22px; background: var(--clay-secondary-soft); color: var(--c-ink); font-style: normal; box-shadow: var(--clay-puff-sm); }
+[data-skin="clay"] .md-table-wrap { padding: 4px 6px 14px; }
+[data-skin="clay"] .md-table { border-collapse: separate; border-spacing: 0; border-radius: 24px; overflow: hidden; background: #fff; box-shadow: var(--clay-puff-sm); }
+[data-skin="clay"] .md-th,
+[data-skin="clay"] .md-td { border: 0; border-bottom: 1px solid var(--clay-well); padding: 13px 18px; }
+[data-skin="clay"] .md-th { background: var(--clay-soft); color: var(--c-primary-text); font-weight: 700; }
+[data-skin="clay"] .md-table tr:last-child > .md-td { border-bottom: 0; }
+[data-skin="clay"] .md-code-block pre { background: var(--clay-well) !important; border: 0 !important; border-radius: 22px !important; box-shadow: var(--clay-press) !important; }
+[data-skin="clay"] .md-code-block pre code { background: transparent !important; }
+[data-skin="clay"] .md-video-link { padding: 5px 18px 5px 5px; border: 0; background: #fff; box-shadow: var(--clay-puff-sm); }
+[data-skin="clay"] .md-video-link:hover { border: 0; box-shadow: var(--clay-puff-sm); transform: translateY(-2px); }
+[data-skin="clay"] .md-video-link-icon { width: 28px; height: 28px; background: var(--clay-gradient); }
+
+/* ===== 登录页 ===== */
+[data-skin="clay"] .login-page { background: var(--clay-bg) !important; }
+[data-skin="clay"] .login-deco { display: none; }
+[data-skin="clay"] .login-card { background: var(--clay-surface) !important; border: 0 !important; border-radius: 32px !important; box-shadow: var(--clay-puff) !important; }
+[data-skin="clay"] .login-title { color: var(--c-ink) !important; font-weight: 800 !important; letter-spacing: 0 !important; }
+[data-skin="clay"] .login-submit.ant-btn-primary,
+[data-skin="clay"] .login-request-btn.ant-btn-primary:not(:disabled) {
+  background: var(--clay-gradient) !important; border-radius: 999px !important;
+  box-shadow: 0 8px 18px rgba(var(--c-primary-rgb), .32), inset 0 -4px 6px rgba(0, 0, 0, .14), inset 0 3px 5px rgba(255, 255, 255, .35) !important;
+}
+
+/* ===== 其它页面、系统页面 ===== */
+[data-skin="clay"] .seat-selection,
+[data-skin="clay"] .room-register,
+[data-skin="clay"] .page-loading,
+[data-skin="clay"] .page-unavailable,
+[data-skin="clay"] .lesson-edit-page,
+[data-skin="clay"] .html-gallery-page { background: var(--clay-bg) !important; background-attachment: fixed; }
+[data-skin="clay"] .seat-card.ant-card,
+[data-skin="clay"] .room-register-card.ant-card,
+[data-skin="clay"] .setup-card.ant-card { border: 0; border-radius: 32px !important; background: var(--clay-surface); box-shadow: var(--clay-puff); }

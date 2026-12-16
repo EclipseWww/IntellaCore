@@ -12,7 +12,8 @@ import {
   CodeOutlined,
   GlobalOutlined,
   FormOutlined,
-  AppstoreOutlined
+  AppstoreOutlined,
+  BgColorsOutlined
 } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import CourseAIHelper from '../../components/Course/student/CourseAIHelper';
@@ -28,6 +29,7 @@ import { getShopItems } from '../../services/pointShopService';
 import NetworkLab from '../../components/NetworkLab/NetworkLab';
 import QuizPracticeModule from '../../components/Quiz/student/QuizPracticeModule';
 import AiTools from './AiTools';
+import AppearanceSettings from './AppearanceSettings';
 import { aiToolAPI } from '../../services/api';
 
 const { Content, Sider } = Layout;
@@ -69,6 +71,12 @@ const StudentDashboard = () => {
       .catch(() => setHasAiTools(false));
   }, []);
 
+  // 地址里的 ?tab= 变了（如点顶栏的“界面外观”按钮）时切到对应页面
+  const tabParam = searchParams.get('tab');
+  useEffect(() => {
+    if (tabParam) setSelectedMenu(tabParam);
+  }, [tabParam]);
+
   useEffect(() => {
     if (PAGE_ROUTES[selectedMenu]) navigate(PAGE_ROUTES[selectedMenu]);
   }, [selectedMenu, navigate]);
@@ -96,6 +104,7 @@ const StudentDashboard = () => {
         { key: 'email', icon: <MailOutlined />, label: '邮件' },
         { key: 'point-shop', icon: <ShoppingOutlined />, label: '积分商店' },
         ...(hasGameItems ? [{ key: 'games', icon: <PlayCircleOutlined />, label: '游戏中心' }] : []),
+        { key: 'appearance', icon: <BgColorsOutlined />, label: '界面外观' },
       ],
     },
   ];
@@ -143,6 +152,8 @@ const StudentDashboard = () => {
         return <AiTools />;
       case 'point-shop':
         return <PointShop />;
+      case 'appearance':
+        return <AppearanceSettings />;
       case 'games':
         return <GameCenter onOpenShop={() => handleMenuClick('point-shop')} />;
       default:

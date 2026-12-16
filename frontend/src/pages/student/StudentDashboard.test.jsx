@@ -17,6 +17,7 @@ jest.mock('../../components/NetworkLab/NetworkLab', () => () => null);
 jest.mock('../../components/Quiz/student/QuizPracticeModule', () => () => null);
 jest.mock('../../services/pointShopService', () => ({ getShopItems: jest.fn() }));
 jest.mock('./AiTools', () => () => <div>AI TOOLS</div>);
+jest.mock('./AppearanceSettings', () => () => <div>APPEARANCE</div>);
 jest.mock('../../services/api', () => ({ aiToolAPI: { list: () => Promise.resolve({ data: { tools: [] } }) } }));
 
 let container, root;
@@ -52,4 +53,11 @@ test('home tab renders StudentHome inside grouped menu; page tabs navigate', asy
 test('?tab=email opens the email page', async () => {
   await render('/student/dashboard?tab=email');
   expect(container.textContent).toContain('EMAIL PAGE');
+});
+
+test('?tab=appearance opens the appearance page from the menu', async () => {
+  await render('/student/dashboard?tab=appearance');
+  expect(container.textContent).toContain('APPEARANCE');
+  const item = [...container.querySelectorAll('.ant-menu-item')].find(i => i.textContent === '界面外观');
+  expect(item.className).toContain('ant-menu-item-selected');
 });

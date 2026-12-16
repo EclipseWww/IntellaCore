@@ -153,6 +153,8 @@ const userSchema = new mongoose.Schema({
   uiPalette: { type: String, default: undefined },
   // 学生买过的配色（换回来不再扣积分），见 config/uiSkins.js
   uiOwnedPalettes: { type: [String], default: undefined },
+  // 学生买配色一共花掉的积分（皮肤使用统计用）
+  uiPaletteSpent: { type: Number, default: undefined },
   // 当前登录会话所属的班级（学生在登录页所选的行政班或教学班）；为空表示行政班
   sessionClassId: {
     type: mongoose.Schema.Types.ObjectId,

@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Achievement = require('../models/Achievement');
 const {
-  SKINS, DEFAULT_SKIN, DEFAULT_PALETTE, PALETTE_PATTERN, PALETTE_PRICE, MAX_OWNED_PALETTES,
+  SKINS, FIXED_PALETTE_SKINS, DEFAULT_SKIN, DEFAULT_PALETTE, PALETTE_PATTERN, PALETTE_PRICE, MAX_OWNED_PALETTES,
 } = require('../config/uiSkins');
 
 /**
@@ -70,6 +70,7 @@ async function buyPalette(userId, palette) {
     if (!paid) await User.updateOne({ _id: userId }, { $pull: { uiOwnedPalettes: palette } });
   }
   if (!paid) throw httpError(400, `积分不足，换配色需要 ${PALETTE_PRICE} 积分`);
+  await User.updateOne({ _id: userId }, { $inc: { uiPaletteSpent: PALETTE_PRICE } });
 }
 
 /**
@@ -86,8 +87,12 @@ async function savePrefs(user, { value, palette }) {
   if (palette !== undefined) {
     const clean = normalizePalette(palette);
     if (!clean) throw httpError(400, '不支持的配色');
+    const current = await User.findById(userId).select('uiSkin uiPalette uiOwnedPalettes').lean();
+    const skin = value !== undefined ? value : normalize(current?.uiSkin);
+    if (FIXED_PALETTE_SKINS.includes(skin) && clean !== (current?.uiPalette || DEFAULT_PALETTE)) {
+      throw httpError(400, '这个外观不能换配色');
+    }
     if (priceFor(user.role) > 0 && clean !== DEFAULT_PALETTE) {
-      const current = await User.findById(userId).select('uiPalette uiOwnedPalettes').lean();
       const owned = current?.uiPalette === clean || (current?.uiOwnedPalettes || []).includes(clean);
       if (!owned) await buyPalette(userId, clean);
     }

@@ -35,6 +35,7 @@ import ClassWrongQuestions from '../../components/Quiz/teacher/ClassWrongQuestio
 import AiTeachingAssistant from '../../components/AiRag/AiTeachingAssistant';
 import LearningStatsManagement from '../../components/Stats/LearningStatsManagement';
 import PointShopManagement from './PointShopManagement';
+import SkinStats from '../../components/Stats/SkinStats';
 import {
   DesktopOutlined,
   CalendarOutlined,
@@ -121,6 +122,7 @@ const MENU_ITEMS = [
     children: [
       { key: 'point-shop', label: '积分商店' },
       { key: 'games', label: '游戏管理' },
+      { key: 'skin-stats', label: '界面皮肤统计' },
     ],
   },
   {
@@ -237,6 +239,8 @@ const TeacherDashboard = () => {
         return <AiTeachingAssistant mode="quiz" />;
       case 'ai-chat':
         return <AiTeachingAssistant mode="chat" />;
+      case 'skin-stats':
+        return <SkinStats />;
       case 'point-shop':
         return <PointShopManagement />;
       case 'stats':

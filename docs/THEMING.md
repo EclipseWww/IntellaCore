@@ -19,13 +19,17 @@
 | 极简 | 无（页面原色） | 原来的白色外观 | 无 |
 | Material | M3 基准紫 | 按主色生成的色调分层（外层 `--md-container`、内容区 `--md-surface`、白色浮起卡片）、28px 大圆角、胶囊导航指示、色调按钮 | `theme/skins/material.css` |
 | Fluent | Windows 蓝 | 按配色生成的 Bloom 背景（`--fl-bloom`）、导航放在背景上、内容是左上角圆角的半透明白色层、输入框底边、选中项左侧主色竖条，不用毛玻璃 | `theme/skins/fluent.css` |
+| 黏土 | 紫 + 珊瑚橙 | 按配色生成的粉彩背景（`--clay-bg`），面板和按钮大圆角、外侧柔和投影加内侧高光（`--clay-puff`），输入框凹进去（`--clay-press`），导航选中和主按钮是主色到辅助色的渐变胶囊 | `theme/skins/clay.css` |
 | 像素 | 草绿 + 泥土棕（固定，不能换配色） | 原创方块风格：棋盘格背景、顶栏下沿辅助色边、全部直角、3px 描边、硬投影、按钮按下下沉 | `theme/skins/pixel.css` |
+
+| 水墨 | 黛色 + 朱砂（固定，不能换配色） | 宣纸底、页面底部淡墨远山（SVG）、细墨线面板、导航选中左侧朱砂小方印、标题宋体、引用楷体、三线表 | `theme/skins/ink.css` |
 
 像素外观不使用任何具体游戏的名字、贴图、字体或标志。
 
 - 每个人（教师、学生、管理员）在顶栏自己选外观和配色，存在自己的账号上：`User.uiSkin` 是外观，`User.uiPalette` 是配色（预设名、自定义主色 `#rrggbb`，或 `default`）。外观和配色互相独立：换外观配色不变，换配色所有外观都跟着变
 - `default`（“默认”）表示用外观自带的配色（外观的 `defaultPalette`：液态玻璃是青竹，极简没有，页面显示各自的原色）。和外观自带配色相同的预设不在选择框里重复列出
-- **积分**：学生换到没买过的配色花 200 积分（`backend/src/config/uiSkins.js` 的 `PALETTE_PRICE`），买过的记在 `User.uiOwnedPalettes`，以后换回来免费；“默认”、切换外观免费；教师、管理员免费。选择框里学生点没买过的配色先预览，点“200 积分”才扣分保存，取消或关掉恢复原样。扣分在后端完成（先记为已买再扣分，余额不够就撤销），积分流水类型 `ui_palette`
+- **积分**：学生换到没买过的配色花 200 积分（`backend/src/config/uiSkins.js` 的 `PALETTE_PRICE`），买过的记在 `User.uiOwnedPalettes`，以后换回来免费；“默认”、切换外观免费；教师、管理员免费。学生在“界面外观”页（`pages/student/AppearanceSettings.jsx`，顶栏按钮和左侧菜单都能进）选，右边有常用控件和课时内容的预览；点没买过的配色先整页预览，底部确认栏点“200 积分”才扣分保存，取消或离开页面恢复原样。教师、管理员用顶栏的弹出框（`SkinPicker`）。两处的选择和扣分逻辑都在 `components/shared/useSkinChooser.js`。扣分在后端完成（先记为已买再扣分，余额不够就撤销），积分流水类型 `ui_palette`，累计花掉的积分记在 `User.uiPaletteSpent`
+- **统计**：教师工作台“积分与游戏 → 界面皮肤统计”（`components/Stats/SkinStats.jsx`，接口 `GET /settings/ui-skin/stats?classId=`，`backend/src/services/uiSkinStats.js`）：在读行政班学生正在用的外观、配色，买过配色的人数、次数和花掉的积分，各班对比。自定义颜色合并为“自定义颜色”，固定配色的外观按“默认”算
 - `theme/skin.js` 把当前外观写到 `<html data-skin>`，把配色变量和外观专用变量（如 `--lg-wallpaper`）写到 `<html>` 的 style 上，并让 antd 主题的主色跟着配色走
 - 这台电脑上次的外观和配色缓存在 localStorage（`uiSkin`、`uiSkinPalettes`、`uiSkinBoot`），登录页和启动画面（`public/index.html`）先用它
 
@@ -93,14 +97,14 @@
      features: { floatingLayout: false, glassHeader: false, pageFrame: true },
      defaultPalette: { primary: '#8a5a2b', secondary: '#b98b4e' }, // 自带配色，用户选“默认”时用；null 表示页面原色
      antd: palette => ({ token: { borderRadius: 2 }, components: { Button: { primaryShadow: 'none' } } }), // 可选
-     fixedPalette: false,         // 可选：true 时只用自带配色，选择框不显示配色（像素外观就是这样）
+     fixedPalette: false,         // 可选：true 时只用自带配色，选择框不显示配色（像素、水墨）；后端 FIXED_PALETTE_SKINS 也要加上
      tintNeutrals: true,         // 中性色带主色色相
      vars: palette => ({ '--paper-bg': '...' }), // 外观专用变量，可选
    };
    ```
-2. 加到 `skins/index.js` 的 `SKINS`；后端 `backend/src/config/uiSkins.js` 的 `SKINS` 加上 `value`
+2. 加到 `skins/index.js` 的 `SKINS`；后端 `backend/src/config/uiSkins.js` 的 `SKINS` 加上 `value`（固定配色的还要加到 `FIXED_PALETTE_SKINS`，后端据此拒绝在这个外观下换配色）
 3. 样式写在 `theme/skins/<名字>.css`，所有规则都以 `[data-skin="<名字>"]` 开头，在 `skins/index.js` 引入。只写结构和材质，颜色全用 `--c-*`。可以照 `material.css` 的分段写：整页底色 → 教师工作台（`.teacher-header` `.teacher-sider` `.teacher-page-surface`）→ 学生顶栏（`.student-header*`，原来是行内样式，要加 `!important`）→ 学生首页、课程详情 → 课时页（`.lesson-sider` `.lesson-content`）→ 登录页（`.login-page` `.login-card` `.login-submit`）→ 其它系统页面
-4. 皮肤选择框的预览图：`components/shared/SkinPicker.css` 加 `.skin-swatch-<名字>`
+4. 皮肤选择框、“界面外观”页和统计页的预览图：`components/shared/SkinPicker.css` 加 `.skin-swatch-<名字>`（64×42，外观页放大显示）
 5. 需要启动画面也换样子时，在 `public/index.html` 加 `html[data-skin="<名字>"]` 的规则（可用 `--boot-wallpaper`、`--boot-primary`、`--boot-primary-bg`、`--boot-ink`）
 6. 写这个外观的设计规范文档，说明分层、材质和例外
 7. `npm test -- src/theme` 会检查每个外观的配置是否完整；改完后各外观、至少两种配色都截图看一遍（登录页、教师上课页、学生首页、学生课时页）
