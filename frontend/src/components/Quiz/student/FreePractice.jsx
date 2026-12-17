@@ -6,6 +6,7 @@ import { quizAPI } from '../../../services/quizAPI';
 import QuizQuestion from './QuizQuestion';
 import { useNavigate } from 'react-router-dom';
 import './FreePractice.css';
+import './quizLayout.css';
 import { formatPoints } from '../../../utils/points';
 
 const { Title, Text } = Typography;
@@ -272,9 +273,9 @@ const FreePractice = ({ mode = 'free', onExit }) => {
     // 4. Practice Interface
     return (
         <div className="free-practice-container">
-            <Row gutter={24}>
-                {/* Left Column: Question Area */}
-                <Col xs={24} lg={20}>
+            <div className="quiz-split">
+                {/* 题目区域 */}
+                <div className="quiz-split-main">
                     <div className="practice-left-panel">
                         {/* Question Area */}
                         <div className="question-area">
@@ -294,15 +295,15 @@ const FreePractice = ({ mode = 'free', onExit }) => {
 
 
                     </div>
-                </Col>
+                </div>
 
-                {/* Right Column: Info Panel */}
-                <Col xs={24} lg={4}>
+                {/* 信息面板：放得下在右边，放不下换到题目下面 */}
+                <div className="quiz-split-side">
                     <div className="practice-right-panel">
                         <Card
                             bordered={false}
                             className="practice-info-card"
-                            style={{ borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', position: 'sticky', top: 20 }}
+                            style={{ borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}
                             bodyStyle={{ padding: '20px 16px' }}
                         >
                             {/* Timer */}
@@ -342,14 +343,13 @@ const FreePractice = ({ mode = 'free', onExit }) => {
                             </div>
 
                             {/* Question Navigator */}
-                            <div className="question-indicators-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, justifyContent: 'center' }}>
+                            <div className="quiz-nav-grid">
                                 {questions.map((q, idx) => (
                                     <button
                                         key={q._id}
                                         className={`indicator-btn-small ${currentStep === idx ? 'active' : ''} ${answers[q._id] ? 'answered' : ''}`}
                                         onClick={() => setCurrentStep(idx)}
                                         title={`第 ${idx + 1} 题`}
-                                        style={{ width: '100%', aspectRatio: '1', margin: 0 }}
                                     >
                                         {idx + 1}
                                     </button>
@@ -392,8 +392,8 @@ const FreePractice = ({ mode = 'free', onExit }) => {
                             </div>
                         </Card>
                     </div>
-                </Col>
-            </Row>
+                </div>
+            </div>
 
             <style jsx>{`
                 .indicator-btn-small {
@@ -402,7 +402,6 @@ const FreePractice = ({ mode = 'free', onExit }) => {
                     background: #fff;
                     color: #666;
                     cursor: pointer;
-                    font-size: 14px;
                     transition: all 0.3s;
                     outline: none;
                     display: flex;
@@ -424,13 +423,6 @@ const FreePractice = ({ mode = 'free', onExit }) => {
                     background: var(--c-primary-bg, #e6f7ff);
                     border-color: var(--c-primary-border, #91d5ff);
                     color: var(--c-primary, #1890ff);
-                }
-                @media (max-width: 991px) {
-                    .practice-right-panel {
-                        margin-bottom: 24px;
-                        order: -1; 
-                    }
-                    /* Ensure info panel appears on top on mobile if desired, or let it follow natural order */
                 }
             `}</style>
         </div>

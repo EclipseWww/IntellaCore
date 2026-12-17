@@ -5,6 +5,7 @@ import { quizAPI } from '../../../services/api';
 import QuizQuestion from './QuizQuestion';
 import QuizResult from './QuizResult';
 import QuizHistory from './QuizHistory';
+import './quizLayout.css';
 import ReactMarkdown from 'react-markdown';
 
 const NO_SETTINGS = {};
@@ -804,10 +805,9 @@ const Quiz = ({
           <div style={statusLine}>已用完 {quizSettings.maxAttempts} 次提交</div>
         </Card>
       ) : (
-        <Row gutter={24}>
-          {/* 左侧：题目区域 */}
-          {/* 左侧：题目区域 */}
-          <Col xs={24} lg={18} xl={18} xxl={19}>
+        <div className="quiz-split">
+          {/* 题目区域 */}
+          <div className="quiz-split-main">
             <div style={{ minHeight: 300 }}>
               <QuizQuestion
                 question={{
@@ -821,14 +821,14 @@ const Quiz = ({
                 currentStep={currentStep}
               />
             </div>
-          </Col>
+          </div>
 
-          {/* 右侧：信息面板 */}
-          <Col xs={24} lg={6} xl={6} xxl={5}>
+          {/* 信息面板：放得下在右边，放不下换到题目下面 */}
+          <div className="quiz-split-side">
             <Card
               bordered={false}
               className="quiz-side-card"
-              style={{ borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', position: 'sticky', top: 20 }}
+              style={{ borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}
               bodyStyle={{ padding: '20px 12px' }}
             >
               {/* 计时器 */}
@@ -861,7 +861,7 @@ const Quiz = ({
               </div>
 
               {/* 题目导航 */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, 40px)', gap: 8, marginBottom: 24, justifyContent: 'center' }}>
+              <div className="quiz-nav-grid" style={{ marginBottom: 24 }}>
                 {orderedQuestions.map((q, idx) => {
                   const isAnswered = answers[q.originalQuestionId] !== undefined && answers[q.originalQuestionId] !== null && answers[q.originalQuestionId] !== '';
                   const isActive = currentStep === idx;
@@ -871,18 +871,12 @@ const Quiz = ({
                       onClick={() => setCurrentStep(idx)}
                       title={`第 ${idx + 1} 题`}
                       style={{
-                        width: '100%',
-                        aspectRatio: '1',
                         borderRadius: 8,
                         border: `1px solid ${isActive ? 'var(--c-primary, #1890ff)' : isAnswered ? '#52c41a' : '#d9d9d9'}`,
                         background: isActive ? 'var(--c-primary, #1890ff)' : isAnswered ? '#f6ffed' : '#fff',
                         color: isActive ? '#fff' : isAnswered ? '#52c41a' : '#666',
                         cursor: 'pointer',
-                        fontSize: 14,
                         fontWeight: isActive ? 'bold' : 'normal',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
                         transition: 'all 0.3s',
                         boxShadow: isActive ? '0 4px 10px rgba(var(--c-primary-rgb, 24, 144, 255), 0.2)' : 'none'
                       }}
@@ -920,8 +914,8 @@ const Quiz = ({
                 </div>
               </div>
             </Card>
-          </Col>
-        </Row>
+          </div>
+        </div>
       )}
 
       {/* 提交确认对话框 */}

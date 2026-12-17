@@ -1,0 +1,38 @@
+/* 答题页：题目 + 侧栏（计时、题号、上一题/下一题）。
+   按容器宽度而不是窗口宽度排版：课时页里左边还有目录，窗口宽但容器窄。
+   放得下时侧栏在右边固定约 240px；放不下时自动换到题目下面占满一行。
+   只用 flex-wrap 和负 margin，不用 flex gap / 容器查询（Win7 上的旧浏览器不支持）。 */
+.quiz-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-left: -24px;
+}
+.quiz-split-main,
+.quiz-split-side {
+  box-sizing: border-box;
+  padding-left: 24px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+/* 主区 flex-grow 远大于侧栏：同一行时多出的宽度几乎全给主区；换行后侧栏独占一行、撑满 */
+.quiz-split-main { flex: 999 1 520px; }
+.quiz-split-side { flex: 1 1 264px; position: sticky; top: 20px; }
+
+/* 题号：格子不小于 36px，放几列由宽度决定，不会被挤小或溢出 */
+.quiz-nav-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  grid-gap: 8px;
+}
+.quiz-nav-grid > button {
+  height: 36px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 34px;
+  text-align: center;
+}
