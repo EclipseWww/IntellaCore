@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Button, ColorPicker, Popover } from 'antd';
 import { BgColorsOutlined, CheckOutlined, EditOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
 import { SKINS } from '../../theme/skin';
 import { buildPalette, swatchColors } from '../../theme/palette';
 import { CUSTOM_SKIN, buildCustomSkin } from '../../theme/customSkin';
@@ -60,23 +59,11 @@ export const CustomColorButton = ({ chooser, placement = 'leftBottom', className
 
 /**
  * 教师、管理员顶栏的“界面皮肤”按钮：弹出框里上面选外观，下面选配色（对所有外观都生效）。
- * 学生顶栏的按钮直接打开“界面外观”页（pages/student/AppearanceSettings.jsx），那里可以看大预览、买配色。
+ * 学生不用这个弹出框，在左侧菜单“其他 → 界面外观”（pages/student/AppearanceSettings.jsx）选。
  * 选择和扣积分的规则在 useSkinChooser。外观设置了 fixedPalette（如像素、水墨）时不显示配色。
- * variant：teacher 教师顶栏（极简皮肤下的文字按钮，液态玻璃下的圆形按钮）；student 学生顶栏的圆形按钮。
+ * glass：液态玻璃顶栏的圆形按钮，否则是文字按钮。
  */
-const SkinPicker = ({ variant = 'teacher', glass = false }) => {
-  if (variant === 'student') return <StudentSkinButton />;
-  return <TeacherSkinPicker glass={glass} />;
-};
-
-const StudentSkinButton = () => {
-  const navigate = useNavigate();
-  return (
-    <button type="button" className="student-skin-button" aria-label="界面外观" title="界面外观" onClick={() => navigate('/student?tab=appearance')}>
-      <BgColorsOutlined />
-    </button>
-  );
-};
+const SkinPicker = ({ glass = false }) => <TeacherSkinPicker glass={glass} />;
 
 const TeacherSkinPicker = ({ glass }) => {
   const chooser = useSkinChooser();

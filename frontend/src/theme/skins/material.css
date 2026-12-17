@@ -57,7 +57,7 @@ html[data-skin="material"] { background: var(--md-container); }
 
 /* ===== 学生顶栏：surface-container 上的顶部应用栏，深色文字 ===== */
 [data-skin="material"] .student-header {
-  background: var(--md-container) !important; border-bottom: 0 !important; box-shadow: none !important;
+  background: var(--md-container, #f3edf7) !important; border-bottom: 0 !important; box-shadow: none !important;
 }
 [data-skin="material"] .student-header-logo {
   background: var(--c-primary) !important; border-color: transparent !important; border-radius: 14px !important; backdrop-filter: none !important;
@@ -72,9 +72,6 @@ html[data-skin="material"] { background: var(--md-container); }
 [data-skin="material"] .student-header-avatar.ant-avatar { background: var(--c-primary) !important; color: #fff !important; }
 [data-skin="material"] .student-header-chip .ant-badge-count { background: var(--c-primary) !important; }
 [data-skin="material"] .student-header-chip .anticon-gift { color: var(--c-primary) !important; }
-[data-skin="material"] .student-skin-button { color: var(--md-on-indicator); border-color: transparent; border-radius: 16px; background: var(--md-indicator); }
-[data-skin="material"] .student-skin-button:hover { background: var(--md-tonal-hover); box-shadow: var(--md-elev-1); }
-[data-skin="material"] .student-skin-button:focus-visible { outline-color: var(--c-primary); }
 
 /* ===== 学生首页、课程详情：侧栏在 surface-container 上，内容是大圆角 surface ===== */
 [data-skin="material"] .student-dashboard,

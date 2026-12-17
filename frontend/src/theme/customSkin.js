@@ -171,7 +171,8 @@ export const customVars = (input, palette) => {
   const framed = p.layout === 'framed';
 
   const header = {
-    plain: { bg: 'transparent', ink: text, muted: mix(text, p.bgColor, 0.4), border: '0' },
+    // 透明顶栏用整页背景（custom.css 里固定不随滚动），吸顶时内容从下面经过不会透出来
+    plain: { bg: background({ ...p, primary: pr, secondary: se }), ink: text, muted: mix(text, p.bgColor, 0.4), border: '0' },
     surface: { bg: surface, ink: text, muted: mix(text, p.surface, 0.4), border: border },
     primary: { bg: pr, ink: WHITE, muted: 'rgba(255, 255, 255, .8)', border: '0' },
     gradient: { bg: gradient, ink: WHITE, muted: 'rgba(255, 255, 255, .82)', border: '0' },

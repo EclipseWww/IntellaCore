@@ -27,7 +27,7 @@
 
 - 每个人（教师、学生、管理员）在顶栏自己选外观和配色，存在自己的账号上：`User.uiSkin` 是外观，`User.uiPalette` 是配色（预设名、自定义主色 `#rrggbb`，或 `default`）。外观和配色互相独立：换外观配色不变，换配色所有外观都跟着变
 - `default`（“默认”）表示用外观自带的配色（外观的 `defaultPalette`：液态玻璃是青竹，极简没有，页面显示各自的原色）。和外观自带配色相同的预设不在选择框里重复列出
-- **积分**：学生换到没买过的配色花 200 积分（`backend/src/config/uiSkins.js` 的 `PALETTE_PRICE`），买过的记在 `User.uiOwnedPalettes`，以后换回来免费；“默认”、切换外观免费；教师、管理员免费。学生在“界面外观”页（`pages/student/AppearanceSettings.jsx`，顶栏按钮和左侧菜单都能进）选，右边有常用控件和课时内容的预览；点没买过的配色先整页预览，底部确认栏点“200 积分”才扣分保存，取消或离开页面恢复原样。教师、管理员用顶栏的弹出框（`SkinPicker`）。两处的选择和扣分逻辑都在 `components/shared/useSkinChooser.js`。扣分在后端完成（先记为已买再扣分，余额不够就撤销），积分流水类型 `ui_palette`，累计花掉的积分（配色和自定义皮肤一起）记在 `User.uiSkinSpent`
+- **积分**：学生换到没买过的配色花 200 积分（`backend/src/config/uiSkins.js` 的 `PALETTE_PRICE`），买过的记在 `User.uiOwnedPalettes`，以后换回来免费；“默认”、切换外观免费；教师、管理员免费。学生在“界面外观”页（`pages/student/AppearanceSettings.jsx`，从左侧菜单进；学生顶栏没有皮肤按钮）选，右边有常用控件和课时内容的预览；点没买过的配色先整页预览，底部确认栏点“200 积分”才扣分保存，取消或离开页面恢复原样。教师、管理员用顶栏的弹出框（`SkinPicker`）。两处的选择和扣分逻辑都在 `components/shared/useSkinChooser.js`。扣分在后端完成（先记为已买再扣分，余额不够就撤销），积分流水类型 `ui_palette`，累计花掉的积分（配色和自定义皮肤一起）记在 `User.uiSkinSpent`
 - **统计**：教师工作台“积分与游戏 → 界面皮肤统计”（`components/Stats/SkinStats.jsx`，接口 `GET /settings/ui-skin/stats?classId=`，`backend/src/services/uiSkinStats.js`）：在读行政班学生正在用的外观、配色，买过配色的人数、次数和花掉的积分，各班对比。自定义颜色合并为“自定义颜色”，固定配色的外观按“默认”算
 - **自己设计的皮肤**（外观值 `custom`）：学生花 1000 积分解锁一次（`backend/src/config/customSkin.js` 的 `CUSTOM_SKIN_PRICE`，`User.uiCustomUnlocked`，积分流水类型 `ui_custom_skin`），以后随便改；教师、管理员免费。见下面“六、自己设计的皮肤”
 - `theme/skin.js` 把当前外观写到 `<html data-skin>`，把配色变量和外观专用变量（如 `--lg-wallpaper`）写到 `<html>` 的 style 上，并让 antd 主题的主色跟着配色走
@@ -66,6 +66,8 @@
 **不随配色变化的颜色**：警告、错误等状态色（暖黄、浅红）、活动类型的分类色、课表里区分班级的颜色、网络实验和流程图里有含义的颜色、PDF 导出。这些可以写死。
 
 ## 三、写样式的规则
+
+- 学生顶栏是吸顶的（sticky）。外观想让顶栏“放在背景上”时，不要用 transparent，要用和整页一样的背景并 `background-attachment: fixed`，否则往下滚时内容会透出来、和标题叠在一起
 
 0. 整页背景用 `var(--page-bg, 原色)`：每个外观都定义了它（液态玻璃是彩色背景，Material 是色调表面，Fluent 是 Bloom 背景，像素是棋盘格）。新外观也要定义
 

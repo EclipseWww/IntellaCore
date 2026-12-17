@@ -71,7 +71,7 @@ const StudentDashboard = () => {
       .catch(() => setHasAiTools(false));
   }, []);
 
-  // 地址里的 ?tab= 变了（如点顶栏的“界面外观”按钮）时切到对应页面
+  // 地址里的 ?tab= 变了（如从别的页面跳到 ?tab=appearance）时切到对应页面
   const tabParam = searchParams.get('tab');
   useEffect(() => {
     if (tabParam) setSelectedMenu(tabParam);

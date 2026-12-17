@@ -64,8 +64,11 @@ html[data-skin="clay"] { background: var(--clay-bg); background-attachment: fixe
 [data-skin="clay"] .student-sider .ant-menu-item:not(.ant-menu-item-selected):hover { background: rgba(255, 255, 255, .6) !important; }
 
 /* ===== 顶栏：放在粉彩背景上，白色鼓起的小块 ===== */
-[data-skin="clay"] .teacher-workspace .teacher-header,
-[data-skin="clay"] .student-header { background: transparent !important; border-bottom: 0 !important; box-shadow: none !important; }
+[data-skin="clay"] .teacher-workspace .teacher-header { background: transparent !important; border-bottom: 0 !important; box-shadow: none !important; }
+/* 学生顶栏吸顶：底色和整页背景一样（固定不随滚动），往下滚时内容从它下面经过、不会透出来 */
+[data-skin="clay"] .student-header {
+  background: var(--clay-bg) !important; background-attachment: fixed !important; border-bottom: 0 !important; box-shadow: none !important;
+}
 [data-skin="clay"] .teacher-brand-identity { border-right: 0; }
 [data-skin="clay"] .teacher-brand-name { color: var(--c-ink); font-weight: 800; letter-spacing: 0; }
 [data-skin="clay"] .teacher-module-title { color: var(--c-muted); }
@@ -86,9 +89,6 @@ html[data-skin="clay"] { background: var(--clay-bg); background-attachment: fixe
 [data-skin="clay"] .student-header-avatar.ant-avatar { background: var(--clay-gradient) !important; color: #fff !important; }
 [data-skin="clay"] .student-header-chip .ant-badge-count { background: var(--clay-gradient) !important; }
 [data-skin="clay"] .student-header-chip .anticon-gift { color: var(--c-secondary) !important; }
-[data-skin="clay"] .student-skin-button { color: var(--c-primary-text); border: 0; background: #fff; box-shadow: var(--clay-puff-sm); }
-[data-skin="clay"] .student-skin-button:hover { transform: translateY(-1px); }
-[data-skin="clay"] .student-skin-button:focus-visible { outline-color: var(--c-primary); }
 
 /* ===== 教师工作台、管理员控制台 ===== */
 [data-skin="clay"] .teacher-workspace { background: var(--clay-bg); background-attachment: fixed; }

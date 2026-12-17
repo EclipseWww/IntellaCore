@@ -75,9 +75,6 @@ html[data-skin="ink"] { background: var(--ink-canvas); }
 [data-skin="ink"] .student-header-avatar.ant-avatar { background: var(--c-primary) !important; border-radius: 2px !important; }
 [data-skin="ink"] .student-header-chip .ant-badge-count { background: var(--c-secondary) !important; box-shadow: none; }
 [data-skin="ink"] .student-header-chip .anticon-gift { color: var(--c-secondary) !important; }
-[data-skin="ink"] .student-skin-button { color: #2b2b2b; border: 1px solid var(--ink-line); border-radius: 2px; background: var(--ink-sheet); }
-[data-skin="ink"] .student-skin-button:hover { border-color: var(--ink-line-strong); background: #fff; }
-[data-skin="ink"] .student-skin-button:focus-visible { outline-color: var(--c-primary); }
 
 /* ===== 教师工作台、管理员控制台 ===== */
 [data-skin="ink"] .teacher-workspace { background: var(--ink-canvas); }

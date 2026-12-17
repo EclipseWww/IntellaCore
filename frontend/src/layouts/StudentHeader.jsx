@@ -3,7 +3,6 @@ import { Layout, Button, Space, Avatar, Typography, Modal, Tag, Tooltip, message
 import { LockOutlined, UserOutlined, LinkOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PointsDisplay from '../components/shared/PointsDisplay';
-import SkinPicker from '../components/shared/SkinPicker';
 import { useSiteBranding } from '../utils/siteBranding';
 import { useHelp } from '../components/Help/HelpDesk';
 
@@ -188,7 +187,6 @@ const StudentHeader = () => {
             )}
           </div>
         </div>
-        <SkinPicker variant="student" />
       </Space>
 
       {/* 教师退出登录模态框 */}

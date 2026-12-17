@@ -46,7 +46,7 @@ html[data-skin="custom"] body { font-family: var(--cs-font); }
 /* ===== 顶栏 ===== */
 [data-skin="custom"] .teacher-workspace .teacher-header,
 [data-skin="custom"] .student-header {
-  background: var(--cs-header-bg) !important; border: 0 !important; border-bottom: var(--cs-header-border) !important;
+  background: var(--cs-header-bg) !important; background-attachment: fixed !important; border: 0 !important; border-bottom: var(--cs-header-border) !important;
   box-shadow: none !important; backdrop-filter: none !important;
 }
 [data-skin="custom"] .teacher-brand-identity { border-right-color: transparent; }
@@ -71,10 +71,6 @@ html[data-skin="custom"] body { font-family: var(--cs-font); }
 [data-skin="custom"] .student-header-name.ant-typography { color: var(--c-ink) !important; text-shadow: none !important; }
 [data-skin="custom"] .student-header-class.ant-typography { color: var(--c-muted) !important; }
 [data-skin="custom"] .student-header-avatar.ant-avatar { background: var(--cs-gradient) !important; color: #fff !important; }
-[data-skin="custom"] .student-skin-button {
-  color: var(--c-primary-text); background: var(--cs-surface-solid); border: var(--cs-border);
-  border-radius: var(--cs-btn-radius); box-shadow: var(--cs-shadow-sm);
-}
 
 /* ===== 教师工作台、管理员控制台 ===== */
 [data-skin="custom"] .teacher-workspace { background: var(--cs-bg); background-attachment: fixed; }
