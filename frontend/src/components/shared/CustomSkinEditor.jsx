@@ -1,11 +1,14 @@
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { Button, Collapse, ColorPicker, Modal, Segmented, Select, Slider, Spin, Table, Tabs, Tooltip, message } from 'antd';
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import {
   CUSTOM_FIELDS, CUSTOM_GROUPS, CUSTOM_TEMPLATES, FONT_STACKS, normalizeCustomParams, templateParams,
 } from '../../theme/customSkin';
 import { codeReference, parseSkinCode, serializeSkinCode } from '../../theme/customSkinCode';
-import { previewCustomSkin, saveCustomSkin, unlockCustomSkin, useSkinState } from '../../theme/skin';
+import { saveCustomSkin, unlockCustomSkin, useSkinState } from '../../theme/skin';
+import {
+  closeCustomSkinEditor, updateCustomSkinSession, useCustomSkinEditorMount, useCustomSkinSession,
+} from './customSkinSession';
 import './CustomSkinEditor.css';
 
 const SkinCodeEditor = lazy(() => import('./SkinCodeEditor'));
@@ -186,52 +189,43 @@ const TutorialPanel = ({ onTry }) => {
 /**
  * 设计自己的皮肤：调参数、写代码（CSS 变量的写法，带教程）两种方式改同一份参数，整页实时预览。
  * 学生第一次保存时花积分解锁（customPrice），以后随便改；教师、管理员免费。
- * 关闭（取消）时恢复原来的皮肤。学生的“界面外观”页和教师顶栏的皮肤框都用它。
+ * 打开、关闭和草稿都在 customSkinSession.js（预览时页面布局会变、组件会重新挂载，草稿不能放在组件里）。
+ * 学生的“界面外观”页和教师顶栏的皮肤框在 useCustomSkinSession() 不为空时显示它。
  */
-const CustomSkinEditor = ({ onClose }) => {
+const CustomSkinEditor = () => {
   const s = useSkinState();
-  const initial = useRef(s.custom ? normalizeCustomParams(s.custom) : templateParams('fresh'));
-  const [params, setParams] = useState(initial.current);
-  const [tab, setTab] = useState('params');
-  const [code, setCode] = useState(() => serializeSkinCode(initial.current));
-  const [errors, setErrors] = useState([]);
+  const session = useCustomSkinSession();
   const [saving, setSaving] = useState(false);
-  const saved = useRef(false);
+  useCustomSkinEditorMount();
+  if (!session) return null;
+  const { params, tab, code, errors } = session;
   const locked = !s.customUnlocked;
 
-  useEffect(() => { previewCustomSkin(params); }, [params]);
-  useEffect(() => () => { if (!saved.current) previewCustomSkin(null); }, []);
-
-  const set = (next) => setParams(normalizeCustomParams(next));
+  const set = next => updateCustomSkinSession({ params: normalizeCustomParams(next) });
 
   const showTab = (key) => {
     // 切到代码时按当前参数重新生成代码；参数没变就保留自己写的注释和顺序
     if (key === 'code' && !same(parseSkinCode(code).params, params)) {
-      setCode(serializeSkinCode(params));
-      setErrors([]);
+      updateCustomSkinSession({ tab: key, code: serializeSkinCode(params), errors: [] });
+    } else {
+      updateCustomSkinSession({ tab: key });
     }
-    setTab(key);
   };
 
-  const editCode = (text) => {
-    setCode(text);
+  const editCode = (text, nextTab) => {
     const result = parseSkinCode(text);
-    setErrors(result.errors);
-    setParams(result.params);
+    updateCustomSkinSession({ code: text, errors: result.errors, params: result.params, ...(nextTab ? { tab: nextTab } : {}) });
   };
 
   const applyTemplate = (value) => {
     const next = templateParams(value);
-    setParams(next);
-    setCode(serializeSkinCode(next));
-    setErrors([]);
+    updateCustomSkinSession({ params: next, code: serializeSkinCode(next), errors: [] });
   };
 
   const trySnippet = (snippet) => {
     const base = tab === 'code' ? code : serializeSkinCode(params);
     const text = `${base.replace(/\n?\}\s*$/, '')}\n\n  /* 试试 */\n${snippet.split('\n').map(l => `  ${l}`).join('\n')}\n}`;
-    editCode(text);
-    setTab('code');
+    editCode(text, 'code');
   };
 
   const save = async () => {
@@ -239,12 +233,11 @@ const CustomSkinEditor = ({ onClose }) => {
     try {
       if (locked) await unlockCustomSkin();
       await saveCustomSkin(params);
-      saved.current = true;
+      closeCustomSkinEditor(false);
       message.success('已换上我的皮肤');
-      onClose?.();
     } catch (e) {
       message.error(errorText(e));
-      previewCustomSkin(params);
+      updateCustomSkinSession({ params }); // 失败时页面已恢复原皮肤，重新预览草稿
     } finally {
       setSaving(false);
     }
@@ -259,11 +252,6 @@ const CustomSkinEditor = ({ onClose }) => {
       cancelText: '再想想',
       onOk: save,
     });
-  };
-
-  const cancel = () => {
-    previewCustomSkin(null);
-    onClose?.();
   };
 
   return (
@@ -291,7 +279,7 @@ const CustomSkinEditor = ({ onClose }) => {
         ]}
       />
       <div className="cse-foot">
-        <Button onClick={cancel} disabled={saving}>取消</Button>
+        <Button onClick={() => closeCustomSkinEditor()} disabled={saving}>取消</Button>
         <Button type="primary" onClick={confirmSave} loading={saving}>
           {locked ? `${s.customPrice} 积分解锁并使用` : '保存并使用'}
         </Button>

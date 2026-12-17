@@ -123,7 +123,7 @@
 
 - **参数规格** `customSkinSpec.json`：前端 `frontend/src/theme/customSkinSpec.json` 和后端 `backend/src/config/customSkinSpec.json` 是同一份（前端测试会比对）。每个参数有 `key`（保存的名字）、`css`（代码模式里的变量名）、分组、类型（color / number / enum）、默认值、范围或选项。现有 7 组 32 个参数：颜色、背景（6 种样式）、面板（圆角、边框、6 种阴影、浮起还是贴边）、按钮和控件（圆角、形状、样式、按下效果、疏密）、顶栏和导航、文字（字体、大小、粗细、字距）、课时内容（小标题装饰、表格、引用）
 - **只保存参数，不执行学生的 CSS**：后端 `normalizeCustomParams` 按规格检查（颜色必须 `#rrggbb`、数字限制在范围内、关键字必须在选项里），存在 `User.uiCustomSkin`。前端 `theme/customSkin.js` 的 `buildCustomSkin(params)` 把参数算成外观定义（`fixedPalette`，主色、辅助色来自参数）和 `--cs-*` 变量；结构在 `theme/skins/custom.css`，那里只用变量
-- **编辑器** `components/shared/CustomSkinEditor.jsx`：模板（清爽、樱花、笔记本、科技蓝、方块、森林）、“调参数”（取色器、滑块、分段按钮）、“写代码”（`SkinCodeEditor`，CodeMirror：高亮、`--` 和冒号后自动提示、写错的行画波浪线）、“代码教程”（写法、颜色、单位、关键字、注释、常见错误、可以一键试的例子、由规格生成的变量表）。整页实时预览（`previewCustomSkin`），取消恢复原样。学生在“界面外观”页最后一张卡片打开（代替左栏，右边照常预览），教师在顶栏弹出框“设计我的皮肤”打开左侧面板
+- **编辑器** `components/shared/CustomSkinEditor.jsx`：模板（清爽、樱花、笔记本、科技蓝、方块、森林）、“调参数”（取色器、滑块、分段按钮）、“写代码”（`SkinCodeEditor`，CodeMirror：高亮、`--` 和冒号后自动提示、写错的行画波浪线）、“代码教程”（写法、颜色、单位、关键字、注释、常见错误、可以一键试的例子、由规格生成的变量表）。整页实时预览（`previewCustomSkin`），取消恢复原样。是否打开和草稿放在组件外的 `customSkinSession.js`：预览时外观的布局能力会变（如从液态玻璃换成自己的皮肤），编辑器所在组件会重新挂载，草稿不能放在组件 state 里；真正离开页面时才结束设计、恢复原皮肤。学生在“界面外观”页最后一张卡片打开（代替左栏，右边照常预览），教师在顶栏弹出框“设计我的皮肤”打开左侧面板
 - **代码模式** `theme/customSkinCode.js`：`serializeSkinCode` 把参数写成 `:root { --primary: #5b6cf0; … }`，`parseSkinCode` 反过来解析，错误带行号和中文提示（拼错的变量名、选项会猜正确写法；少分号只提醒，值照样生效）。它只是参数的另一种写法，不会插进页面
 - **加一个参数**：两份 `customSkinSpec.json` 都加 → `customVars` 算出变量 → `custom.css` 用变量。上线后不要改已有参数的 `key` 和选项值（已保存的皮肤会回到默认值）
 

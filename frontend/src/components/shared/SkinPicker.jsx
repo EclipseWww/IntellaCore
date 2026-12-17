@@ -8,6 +8,7 @@ import { CUSTOM_SKIN, buildCustomSkin } from '../../theme/customSkin';
 import { isHex } from '../../theme/color';
 import useSkinChooser, { paletteLabel } from './useSkinChooser';
 import CustomSkinEditor from './CustomSkinEditor';
+import { openCustomSkinEditor, useCustomSkinSession } from './customSkinSession';
 import './SkinPicker.css';
 
 export const swatchStyle = ({ primary, secondary }) => ({
@@ -82,7 +83,7 @@ const TeacherSkinPicker = ({ glass }) => {
   const { s, saving, pending, shown, customs, presets, chooseSkin, choosePalette, confirm, cancel, isFree } = chooser;
   const { skin, def, price } = s;
   const [open, setOpen] = useState(false);
-  const [designing, setDesigning] = useState(false);
+  const designing = !!useCustomSkinSession();
 
   const swatch = (value, label, colors) => {
     const active = value === shown;
@@ -135,7 +136,7 @@ const TeacherSkinPicker = ({ glass }) => {
           {skin === CUSTOM_SKIN && <CheckOutlined className="skin-option-check" />}
         </button>
       )}
-      <button type="button" className="skin-design" onClick={() => { cancel(); setOpen(false); setDesigning(true); }}>
+      <button type="button" className="skin-design" onClick={() => { cancel(); setOpen(false); openCustomSkinEditor(s.custom); }}>
         <EditOutlined />
         {s.custom ? '修改我的皮肤' : '设计我的皮肤'}
       </button>
@@ -175,7 +176,7 @@ const TeacherSkinPicker = ({ glass }) => {
       </Popover>
       {designing && (
         <div className="skin-design-panel" role="dialog" aria-label="设计我的皮肤">
-          <CustomSkinEditor onClose={() => setDesigning(false)} />
+          <CustomSkinEditor />
         </div>
       )}
     </>

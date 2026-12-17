@@ -5,6 +5,7 @@ import { SKINS } from '../../theme/skin';
 import { swatchColors } from '../../theme/palette';
 import { CustomColorButton, CustomSwatch, SkinSwatch, swatchStyle } from '../../components/shared/SkinPicker';
 import CustomSkinEditor from '../../components/shared/CustomSkinEditor';
+import { openCustomSkinEditor, useCustomSkinSession } from '../../components/shared/customSkinSession';
 import { CUSTOM_SKIN } from '../../theme/customSkin';
 import useSkinChooser, { paletteLabel } from '../../components/shared/useSkinChooser';
 import MarkdownRenderer from '../../components/shared/MarkdownRenderer';
@@ -34,9 +35,9 @@ const AppearanceSettings = () => {
   const { s, saving, pending, shown, customs, presets, chooseSkin, choosePalette, confirm, cancel, isFree } = chooser;
   const { skin, def, price } = s;
   const [segment, setSegment] = useState('本周');
-  const [designing, setDesigning] = useState(false);
+  const designing = !!useCustomSkinSession();
 
-  const openEditor = () => { cancel(); setDesigning(true); };
+  const openEditor = () => { cancel(); openCustomSkinEditor(s.custom); };
 
   const status = (value) => {
     if (value === shown) return pending ? '预览中' : '使用中';
@@ -68,7 +69,7 @@ const AppearanceSettings = () => {
       <Title level={2} className="ap-title">界面外观</Title>
       <div className="ap-layout">
         {designing ? (
-          <div className="ap-editor"><CustomSkinEditor onClose={() => setDesigning(false)} /></div>
+          <div className="ap-editor"><CustomSkinEditor /></div>
         ) : (
         <div className="ap-choices">
           <section className="ap-section">
