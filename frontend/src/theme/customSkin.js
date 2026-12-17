@@ -220,6 +220,19 @@ export const customVars = (input, palette) => {
     '--c-ink-2': mix(text, p.surface, 0.2),
     '--c-muted': mix(text, p.surface, 0.4),
     '--c-muted-2': mix(text, p.surface, 0.55),
+    // 浅色底、描边改成半透明：面板是彩色或半透明时，标签、提示框、分组底色这些叠在面板上跟着面板走，不会是一块块白底
+    '--c-primary-bg': alpha(pr, 0.1),
+    '--c-primary-bg-2': alpha(pr, 0.06),
+    '--c-primary-border': alpha(pr, 0.32),
+    '--c-secondary-bg': alpha(se, 0.1),
+    '--c-secondary-border': alpha(se, 0.3),
+    '--c-fill': alpha(text, 0.025),
+    '--c-fill-2': alpha(text, 0.04),
+    '--c-fill-3': alpha(text, 0.08),
+    '--c-card-border': alpha(text, 0.1),
+    '--c-border': alpha(text, 0.15),
+    '--cs-inset': alpha(text, 0.045), // 面板里的分块（活动块、上传区、统计块）
+    '--cs-line': alpha(text, 0.1),
     '--page-bg': background({ ...p, primary: pr, secondary: se }),
     '--cs-bg': background({ ...p, primary: pr, secondary: se }),
     '--cs-bg-color': p.bgColor,
@@ -316,7 +329,8 @@ export const buildCustomSkin = (input) => {
         fontFamily: FONT_STACKS[p.font],
         colorText: text,
         colorTextHeading: text,
-        colorBgContainer: p.surface,
+        // 卡片、表格、输入框跟面板一样透明度（浮在上面的下拉框、弹窗用 colorBgElevated，保持不透明）
+        colorBgContainer: p.surfaceOpacity >= 100 ? p.surface : alpha(p.surface, Math.min(1, p.surfaceOpacity / 100 + 0.08)),
         colorBgElevated: p.surface,
       },
       components: {

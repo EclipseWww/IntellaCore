@@ -59,7 +59,11 @@ html[data-skin="clay"] { background: var(--clay-bg); background-attachment: fixe
 }
 [data-skin="clay"] .teacher-sider .ant-menu-item-selected .anticon,
 [data-skin="clay"] .student-sider .ant-menu-item-selected .anticon,
-[data-skin="clay"] .lesson-menu.ant-menu > .ant-menu-item-selected :is(.lesson-menu-title, .lesson-menu-index, .ant-typography, .anticon, span) { color: #fff !important; }
+[data-skin="clay"] .lesson-menu.ant-menu > .ant-menu-item-selected .lesson-menu-title,
+[data-skin="clay"] .lesson-menu.ant-menu > .ant-menu-item-selected .lesson-menu-index,
+[data-skin="clay"] .lesson-menu.ant-menu > .ant-menu-item-selected .ant-typography,
+[data-skin="clay"] .lesson-menu.ant-menu > .ant-menu-item-selected .anticon,
+[data-skin="clay"] .lesson-menu.ant-menu > .ant-menu-item-selected span { color: #fff !important; }
 [data-skin="clay"] .teacher-sider .ant-menu-item:not(.ant-menu-item-selected):hover,
 [data-skin="clay"] .student-sider .ant-menu-item:not(.ant-menu-item-selected):hover { background: rgba(255, 255, 255, .6) !important; }
 

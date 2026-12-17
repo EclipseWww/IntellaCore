@@ -38,7 +38,11 @@ html[data-skin="custom"] body { font-family: var(--cs-font); }
 }
 [data-skin="custom"] .teacher-sider .ant-menu-item-selected .anticon,
 [data-skin="custom"] .student-sider .ant-menu-item-selected .anticon,
-[data-skin="custom"] .lesson-menu.ant-menu > .ant-menu-item-selected :is(.lesson-menu-title, .lesson-menu-index, .ant-typography, .anticon, span) { color: var(--cs-nav-sel-ink) !important; }
+[data-skin="custom"] .lesson-menu.ant-menu > .ant-menu-item-selected .lesson-menu-title,
+[data-skin="custom"] .lesson-menu.ant-menu > .ant-menu-item-selected .lesson-menu-index,
+[data-skin="custom"] .lesson-menu.ant-menu > .ant-menu-item-selected .ant-typography,
+[data-skin="custom"] .lesson-menu.ant-menu > .ant-menu-item-selected .anticon,
+[data-skin="custom"] .lesson-menu.ant-menu > .ant-menu-item-selected span { color: var(--cs-nav-sel-ink) !important; }
 [data-skin="custom"] .teacher-sider .ant-menu-item:not(.ant-menu-item-selected):hover,
 [data-skin="custom"] .student-sider .ant-menu-item:not(.ant-menu-item-selected):hover,
 [data-skin="custom"] .lesson-menu.ant-menu > .ant-menu-item:not(.ant-menu-item-selected):hover { background: var(--cs-nav-hover) !important; }
@@ -107,16 +111,41 @@ html[data-skin="custom"] body { font-family: var(--cs-font); }
 /* 首页面板里的统计块、日期分组、筛选按钮、标签：底色用文字颜色的半透明浅色，跟着面板颜色和透明度走
    （写死的白色、浅灰放在半透明或彩色面板上会是一块块突兀的白底） */
 [data-skin="custom"] .student-home {
-  --sh-soft: rgba(var(--c-ink-rgb), .05);
-  --sh-line: rgba(var(--c-ink-rgb), .08);
-  --sh-border: rgba(var(--c-ink-rgb), .12);
-  --sh-accent-soft: rgba(var(--c-primary-rgb), .14);
+  --sh-soft: var(--cs-inset);
+  --sh-line: var(--cs-line);
+  --sh-border: var(--cs-line);
+  --sh-accent-soft: var(--c-primary-bg);
 }
 [data-skin="custom"] .student-home .sh-stat { border-radius: var(--cs-radius); }
 [data-skin="custom"] .student-home .sh-chip { background: transparent; border-radius: var(--cs-btn-radius); }
 [data-skin="custom"] .student-home .sh-chip.is-active { background: var(--sh-accent-soft); }
 [data-skin="custom"] .student-home .sh-chart-tip { background: var(--cs-surface-solid); }
 [data-skin="custom"] .student-home .ant-tag:not(.sh-pass) { background: var(--sh-soft); border-color: var(--sh-border); }
+
+/* 课程详情、课时页里写死白色、浅灰底的分块（考试系统、上传区、资源卡片、填空表格、单元列表等）：
+   改成文字颜色的半透明浅色，叠在面板上跟着面板走。浮在内容上面的东西（AI 助手面板、浮动按钮、弹窗）保持不透明。 */
+[data-skin="custom"] .examsys-activity,
+[data-skin="custom"] .lesson-resource-card,
+[data-skin="custom"] .practice-submission,
+[data-skin="custom"] .course-unit-list,
+[data-skin="custom"] .course-unit-list .ant-collapse-header,
+[data-skin="custom"] .course-unit-list .ant-collapse-content,
+[data-skin="custom"] .status-bar,
+[data-skin="custom"] .submission-file {
+  background: var(--cs-inset) !important; border-color: var(--cs-line) !important;
+}
+[data-skin="custom"] .examsys-activity { border-radius: var(--cs-card-radius); }
+[data-skin="custom"] .examsys-activity * { border-color: var(--cs-line); }
+[data-skin="custom"] .practice-dragger.ant-upload-wrapper .ant-upload-drag { background: transparent; border-color: var(--cs-line); }
+[data-skin="custom"] .practice-dragger.ant-upload-wrapper .ant-upload-drag:hover { border-color: var(--c-primary); }
+[data-skin="custom"] .course-lesson-item:not(.active) { background: var(--cs-inset) !important; border-color: var(--cs-line) !important; }
+[data-skin="custom"] .activity-header-icon,
+[data-skin="custom"] .lesson-duration-tag { background: var(--cs-inset); }
+[data-skin="custom"] .fillblank-content td { background: transparent; }
+[data-skin="custom"] .quiz-teach-explanation { background: var(--c-primary-bg); border-color: var(--c-primary-border); }
+[data-skin="custom"] .grade-result-item--failed { background: rgba(208, 96, 96, .08); }
+[data-skin="custom"] .grade-result-item--review { background: rgba(216, 160, 62, .08); }
+[data-skin="custom"] .lesson-status.in-progress { background: rgba(250, 140, 22, .1); }
 [data-skin="custom"] .course-detail .course-header {
   margin: var(--cs-frame-margin) !important; margin-bottom: 24px !important; background: var(--cs-surface) !important;
   border: var(--cs-frame-border); border-radius: var(--cs-frame-radius); box-shadow: var(--cs-frame-shadow);
