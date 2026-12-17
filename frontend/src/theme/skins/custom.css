@@ -146,6 +146,29 @@ html[data-skin="custom"] body { font-family: var(--cs-font); }
 [data-skin="custom"] .grade-result-item--failed { background: rgba(208, 96, 96, .08); }
 [data-skin="custom"] .grade-result-item--review { background: rgba(216, 160, 62, .08); }
 [data-skin="custom"] .lesson-status.in-progress { background: rgba(250, 140, 22, .1); }
+
+/* 测验：答题记录和结果页的白底、浅灰块改成面板的半透明浅色；对（绿）错（红）保留颜色含义，改成半透明 */
+[data-skin="custom"] .quiz-history,
+[data-skin="custom"] .qr-summary,
+[data-skin="custom"] .qr-explanation,
+[data-skin="custom"] .qr-question-type,
+[data-skin="custom"] .qr-badge,
+[data-skin="custom"] .qr-option-letter { background: var(--cs-inset); border-color: var(--cs-line); }
+[data-skin="custom"] .quiz-history-no,
+[data-skin="custom"] .qr-sheet-cell,
+[data-skin="custom"] .qr-question,
+[data-skin="custom"] .qr-option { background: transparent; border-color: var(--cs-line); }
+[data-skin="custom"] .qr-question,
+[data-skin="custom"] .qr-summary { border-radius: var(--cs-card-radius); }
+[data-skin="custom"] .qr-option { border-radius: var(--cs-radius); }
+[data-skin="custom"] .qr-sheet-cell.is-correct,
+[data-skin="custom"] .qr-badge.is-correct,
+[data-skin="custom"] .qr-option.is-correct { background: rgba(82, 196, 26, .12); border-color: rgba(82, 196, 26, .45); }
+[data-skin="custom"] .qr-sheet-cell.is-wrong,
+[data-skin="custom"] .qr-badge.is-wrong,
+[data-skin="custom"] .qr-option.is-wrong { background: rgba(255, 77, 79, .1); border-color: rgba(255, 77, 79, .4); }
+[data-skin="custom"] .quiz-history-tag { background: rgba(250, 173, 20, .14); }
+[data-skin="custom"] .quiz-markdown-content :not(pre) > code { background-color: var(--cs-inset) !important; }
 [data-skin="custom"] .course-detail .course-header {
   margin: var(--cs-frame-margin) !important; margin-bottom: 24px !important; background: var(--cs-surface) !important;
   border: var(--cs-frame-border); border-radius: var(--cs-frame-radius); box-shadow: var(--cs-frame-shadow);
