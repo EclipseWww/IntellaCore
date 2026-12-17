@@ -247,9 +247,9 @@ const mergeThemes = layers => layers.reduce((out, layer) => {
 export const antdThemeFor = (s, base) => {
   const palette = 'preview' in s ? s.preview : s.palette; // 正在预览的配色、自定义皮肤优先
   const def = s.previewDef || s.def;
-  const layers = [base, palette ? antdTokens(palette) : null, def.antd ? def.antd(palette) : null].filter(Boolean);
-  if (layers.length <= 1) return base;
-  return mergeThemes(layers);
+  const skinLayers = [palette ? antdTokens(palette) : null, def.antd ? def.antd(palette) : null].filter(Boolean);
+  if (!skinLayers.length) return base;
+  return mergeThemes([base, ...skinLayers].filter(Boolean));
 };
 
 /** 页面自己的 antd 主题跟着配色走：<ConfigProvider theme={useAntdTheme(teacherTheme)}> */

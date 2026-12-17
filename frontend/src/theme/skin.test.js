@@ -27,3 +27,9 @@ test('antd theme uses the custom skin being previewed', () => {
   const previewDef = buildCustomSkin({ radius: 3 });
   expect(antdThemeFor({ def: {}, palette: saved, previewDef }, { token: {} }).token.borderRadius).toBe(3);
 });
+
+test('pages without their own antd theme still follow the palette (e.g. student pages under liquid glass)', () => {
+  const palette = buildPalette({ primary: '#2f7a62' });
+  expect(antdThemeFor({ def: {}, palette }, undefined).token.colorPrimary).toBe(palette.primary);
+  expect(antdThemeFor({ def: {}, palette: null }, undefined)).toBeUndefined();
+});
