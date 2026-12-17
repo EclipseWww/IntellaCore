@@ -1121,6 +1121,8 @@ export const classAPI = {
 };
 
 // 打字练习相关 API
+const TYPING_CLIENT_HEADER = { 'X-Typing-Client': '2' };
+
 export const typingAPI = {
   // 文本管理
   createText: async (textData) => {
@@ -1128,13 +1130,14 @@ export const typingAPI = {
     return response.data;
   },
 
+  // 带上 TYPING_CLIENT_HEADER：没带的是 12 月 9 日前的旧页面，服务器会把原文换成“请按 F5 刷新”
   getTexts: async (params = {}) => {
-    const response = await api.get('/typing/texts', { params });
+    const response = await api.get('/typing/texts', { params, headers: TYPING_CLIENT_HEADER });
     return response.data;
   },
 
   getTextById: async (textId) => {
-    const response = await api.get(`/typing/texts/${textId}`);
+    const response = await api.get(`/typing/texts/${textId}`, { headers: TYPING_CLIENT_HEADER });
     return response.data;
   },
 

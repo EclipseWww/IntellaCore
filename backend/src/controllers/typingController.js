@@ -11,6 +11,12 @@ const mongoose = require('mongoose');
 const { isTypingAttemptLocked, getLessonTypingTargets } = require('../services/typingAttempts');
 const typingSession = require('../services/typingSession');
 
+// 还原卡学生机开机会加载 12 月 9 日前的旧页面：它不领计时令牌，打完字提交必然失败。
+// 新页面取文本时带 X-Typing-Client 请求头；学生的请求没带时把原文换成刷新提示，让学生打字前就知道要按 F5。
+const OUTDATED_PAGE_MESSAGE = '页面版本过旧，请按 F5 刷新后再打字';
+const isOutdatedTypingPage = req => req.user?.role === 'student' && !req.get?.('x-typing-client');
+const forOutdatedPage = text => ({ ...(text.toObject ? text.toObject() : text), content: OUTDATED_PAGE_MESSAGE });
+
 const DEFAULT_TARGET_SPEED = 30;
 const DEFAULT_TARGET_ACCURACY = 90;
 
@@ -40,7 +46,7 @@ exports.getTexts = async (req, res) => {
 
     const texts = await TypingText.find(query);
     logger.info('获取打字文本列表', { count: texts.length });
-    res.json(texts);
+    res.json(isOutdatedTypingPage(req) ? texts.map(forOutdatedPage) : texts);
   } catch (error) {
     logger.error('获取打字文本失败', { error: error.message });
     res.status(500).json({ message: error.message });
@@ -55,7 +61,7 @@ exports.getTextById = async (req, res) => {
       return res.status(404).json({ message: '文本不存在' });
     }
     logger.info('获取文本信息', { textId: text._id });
-    res.json(text);
+    res.json(isOutdatedTypingPage(req) ? forOutdatedPage(text) : text);
   } catch (error) {
     logger.error('获取文本信息失败', { error: error.message });
     res.status(500).json({ message: error.message });
@@ -130,6 +136,10 @@ exports.recordTyping = async (req, res) => {
       return res.status(404).json({ message: '文本不存在' });
     }
 
+    // 新页面一定先领令牌再提交，没带令牌的只会是旧页面
+    if (!sessionToken) {
+      return res.status(400).json({ message: OUTDATED_PAGE_MESSAGE, shouldSave: false });
+    }
     const serverStart = typingSession.verifySessionToken(sessionToken, { userId: req.user._id, textId });
     if (!serverStart) {
       return res.status(400).json({ message: '练习已失效，请重新开始', shouldSave: false });

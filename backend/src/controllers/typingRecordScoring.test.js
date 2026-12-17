@@ -13,7 +13,11 @@ function setup({ lessonTargets = null } = {}) {
     async save() { saved.push(this); }
   }
   const controller = load(require.resolve('./typingController'), {
-    '../models/TypingText': { findById: async () => ({ content: CONTENT }), exists: async () => true },
+    '../models/TypingText': {
+      findById: async () => ({ _id: 'text', title: '春晓', content: CONTENT }),
+      find: async () => [{ _id: 'text', title: '春晓', content: CONTENT }],
+      exists: async () => true
+    },
     '../models/TypingRecord': TypingRecord,
     '../models/User': {}, '../models/Class': {}, mongoose: {},
     '../services/typingAttempts': {
@@ -41,7 +45,30 @@ test('submission without a valid session token is rejected', async () => {
   const { controller, saved } = setup(); const res = response();
   await controller.recordTyping({ body: { textId: 'text', input: CONTENT, duration: 60000, speed: 20, accuracy: 100 }, user: student }, res);
   assert.equal(res.statusCode, 400);
+  assert.match(res.body.message, /F5/);
   assert.equal(saved.length, 0);
+});
+
+const request = (user, headers = {}) => ({
+  params: { id: 'text' }, query: {}, user,
+  get: name => headers[name.toLowerCase()]
+});
+
+test('outdated student page gets a refresh notice instead of the text', async () => {
+  const { controller } = setup();
+  const one = response(); await controller.getTextById(request(student), one);
+  assert.match(one.body.content, /F5/);
+  assert.equal(one.body.title, '春晓');
+  const list = response(); await controller.getTexts(request(student), list);
+  assert.match(list.body[0].content, /F5/);
+});
+
+test('current pages and teachers get the real text', async () => {
+  const { controller } = setup();
+  const current = response(); await controller.getTextById(request(student, { 'x-typing-client': '2' }), current);
+  assert.equal(current.body.content, CONTENT);
+  const teacher = response(); await controller.getTexts(request({ _id: 't', role: 'teacher' }), teacher);
+  assert.equal(teacher.body[0].content, CONTENT);
 });
 
 test('pasted text submitted with forged speed and duration is not recorded', async () => {
