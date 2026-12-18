@@ -14,8 +14,9 @@
 }
 .sc-grid {
   display: grid;
-  gap: 8px;
-  justify-content: center;
+  gap: 16px 12px;
+  justify-items: center;
+  width: 100%;
 }
 .sc-desk {
   width: 60%;

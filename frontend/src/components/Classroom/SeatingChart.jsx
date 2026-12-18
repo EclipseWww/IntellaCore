@@ -554,7 +554,8 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
       <div className="sc-main">
         <div
           className="sc-grid"
-          style={{ gridTemplateColumns: `repeat(${maxCols}, 92px)` }}
+          // 和原来一样按宽度平分各列，座位在格子里居中；每列最宽 170px，超宽屏也不会散得太开
+          style={{ gridTemplateColumns: `repeat(${maxCols}, minmax(96px, 1fr))`, maxWidth: maxCols * 170 }}
         >
           {renderGrid()}
         </div>
