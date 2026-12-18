@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Tooltip, Popover, Popconfirm, Modal, Input, message, Form, Select, InputNumber, Tabs, Button, Switch } from 'antd';
-import { SettingOutlined, SwapOutlined, StarOutlined, LogoutOutlined } from '@ant-design/icons';
+import { SettingOutlined } from '@ant-design/icons';
 import api from '../../services/api';
 import { classAPI, classroomLayoutAPI } from '../../services/api';
 import { addStudentPoints } from '../../services/achievementService';
@@ -26,6 +26,9 @@ export const submissionLevel = (stats) => {
   return stats.submitted > 0 ? 'part' : 'none';
 };
 const LEVEL_LEGEND = [['none', '未交'], ['part', '部分'], ['done', '全交']];
+// 等级配色：A 绿、B 蓝、C 橙、D/F 红（与平日成绩页一致）
+const gradeTone = (grade) => (!grade ? 'none' : grade.startsWith('A') ? 'good' : grade.startsWith('B') ? 'fine' : grade.startsWith('C') ? 'mid' : 'low');
+const fmt1 = n => (Math.round(Number(n) * 10) / 10).toFixed(1);
 
 const isTeacherUser = () => {
   try {
@@ -354,7 +357,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
     });
   };
 
-  // 点座位或名单弹出的学生卡片：状态、作业、举手，以及换座位、调积分、下线
+  // 点座位或名单弹出的学生卡片：平日成绩、本课时各活动得分、举手，以及换座位、调积分、下线
   const renderStudentCard = (student) => {
     const online = !!student.isOnlineNow;
     const help = student.seatNumber ? helpBySeat[student.seatNumber] : null;
@@ -365,27 +368,38 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
           <span className="sc-card-name">{student.name}</span>
           <span className="sc-card-seat">{student.seatNumber || '无座位'}</span>
         </div>
-        <div className="sc-card-rows">
-          <div className="sc-card-row">
-            <span className={`sc-status-dot${online ? ' is-on' : ''}`} />
-            {online ? '在线' : '未在线'}
-          </div>
-          {stats?.total ? (
-            <div className="sc-card-row">
-              <span className={`sc-level-dot is-${submissionLevel(stats)}`} />
-              作业 {stats.submitted}/{stats.total}
-            </div>
-          ) : null}
-          {help && (
-            <div className="sc-card-row">
-              <span className="sc-status-dot" style={{ background: help.color }} />
-              <span className="sc-card-help">举手{help.text ? ` · ${help.text}` : ''}</span>
-            </div>
+        <div className="sc-card-meta">
+          <span className={online ? 'is-on' : ''}>{online ? '在线' : '未在线'}</span>
+          {student.dailyScore != null && (
+            <span data-daily-score>
+              平日成绩 <b>{fmt1(student.dailyScore)}</b>
+              {student.grade && <b className={`sc-grade is-${gradeTone(student.grade)}`}>{student.grade}</b>}
+            </span>
           )}
         </div>
+        {stats?.total ? (
+          <div className="sc-card-section">
+            <div className="sc-card-label">
+              <span>本课时 {stats.submitted}/{stats.total}</span>
+              {stats.avg != null && <span>平均 <b>{fmt1(stats.avg)}</b></span>}
+            </div>
+            {(stats.items || []).map(item => (
+              <div key={item.id} className={`sc-card-item${item.done ? '' : ' is-todo'}`}>
+                <span className="sc-card-item-title">{item.title}</span>
+                <span className="sc-card-item-val">{item.score10 != null ? fmt1(item.score10) : item.text}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {help && (
+          <div className="sc-card-section sc-card-help">
+            <span className="sc-card-help-mark" style={{ background: help.color }} />
+            举手{help.text ? `：${help.text}` : ''}
+          </div>
+        )}
         <div className="sc-card-actions">
-          <Button size="small" icon={<SwapOutlined />} onClick={() => openStudentModal(student, '1')}>换座位</Button>
-          <Button size="small" icon={<StarOutlined />} onClick={() => openStudentModal(student, '2')}>积分</Button>
+          <Button size="small" onClick={() => openStudentModal(student, '1')}>换座位</Button>
+          <Button size="small" onClick={() => openStudentModal(student, '2')}>调积分</Button>
           {teacherMode && online && (
             <Popconfirm
               title={`让 ${student.name} 下线？`}
@@ -394,7 +408,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
               cancelText="取消"
               onConfirm={() => handleForceLogout(student)}
             >
-              <Button size="small" danger icon={<LogoutOutlined />}>下线</Button>
+              <Button size="small" danger autoInsertSpace={false}>下线</Button>
             </Popconfirm>
           )}
         </div>
@@ -412,7 +426,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
       overlayClassName="sc-card-popover"
       open={menuFor === student._id}
       onOpenChange={(open) => setMenuFor(open ? student._id : null)}
-      content={renderStudentCard(student)}
+      content={() => renderStudentCard(student)}
       destroyTooltipOnHide
     >
       {node}
@@ -437,7 +451,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
     const picked = !!(highlightStudentId && String(student._id) === String(highlightStudentId));
     const groupNo = groupBySeat ? groupBySeat[String(student._id)] : null;
     const stats = student.submissionStats;
-    // 不在线时不按作业上色，整块变灰
+    // 不在线时不按作业标色，整块变灰
     const level = isOnline ? submissionLevel(stats) : null;
     const className = [
       'sc-seat',
@@ -458,25 +472,28 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter') setMenuFor(student._id); }}
       >
-        <div className="sc-seat-top">
+        <div className="sc-seat-row">
           <span className="sc-seat-no">{seatNumber}</span>
-          {groupNo ? (
-            <span
-              className="sc-group-tag"
-              data-group-tag={groupNo}
-              style={{ background: groupColor.bg, color: groupColor.fg, borderColor: groupColor.bd }}
-            >
-              {groupNo}组
-            </span>
-          ) : null}
+          <span className="sc-seat-tags">
+            {groupNo ? (
+              <span
+                className="sc-group-tag"
+                data-group-tag={groupNo}
+                style={{ color: groupColor.fg, borderColor: groupColor.bd }}
+              >
+                {groupNo}组
+              </span>
+            ) : null}
+            {student.grade && (
+              <span className={`sc-grade is-${gradeTone(student.grade)}`} data-seat-grade>{student.grade}</span>
+            )}
+          </span>
         </div>
         <div className="sc-seat-name">{student.name}</div>
-        {stats?.total ? (
-          <div className="sc-seat-progress">
-            <span className="sc-seat-count">{stats.submitted}/{stats.total}</span>
-            <span className="sc-seat-bar"><i style={{ width: `${Math.min(100, (stats.submitted / stats.total) * 100)}%` }} /></span>
-          </div>
-        ) : <div className="sc-seat-progress" />}
+        <div className="sc-seat-row sc-seat-foot">
+          <span data-seat-count>{stats?.total ? `${stats.submitted}/${stats.total}` : ''}</span>
+          {stats?.avg != null && <span className="sc-seat-avg" data-seat-avg>{fmt1(stats.avg)}</span>}
+        </div>
         {help && (
           <span className="sc-help-badge" data-help-badge>
             {help.order}{help.helperSeat ? ` ← ${help.helperSeat}` : ''}
@@ -503,9 +520,9 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
   };
 
   const renderChip = (student, type) => withStudentCard(student, (
-    <button type="button" className={`sc-chip is-${type}`} data-student-chip={student._id}>
-      {student.name}
-      {student.seatNumber && <span className="sc-chip-seat">{student.seatNumber}</span>}
+    <button type="button" className={`sc-person is-${type}`} data-student-chip={student._id}>
+      <span>{student.name}</span>
+      <span className="sc-person-seat">{student.seatNumber || ''}</span>
     </button>
   ));
 
@@ -555,14 +572,14 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
         {offlineStudents.length > 0 && (
           <div className="sc-list">
             <div className="sc-list-title">未在线 <b>{offlineStudents.length}</b></div>
-            <div className="sc-chips">{offlineStudents.map(s => renderChip(s, 'offline'))}</div>
+            <div className="sc-people">{offlineStudents.map(s => renderChip(s, 'offline'))}</div>
           </div>
         )}
 
         {noSeatStudents.length > 0 && (
           <div className="sc-list">
             <div className="sc-list-title">未分配座位 <b>{noSeatStudents.length}</b></div>
-            <div className="sc-chips">{noSeatStudents.map(s => renderChip(s, 'noseat'))}</div>
+            <div className="sc-people">{noSeatStudents.map(s => renderChip(s, 'noseat'))}</div>
           </div>
         )}
 

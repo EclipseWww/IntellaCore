@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { message, Select, Space, Typography, Button, Cascader, Tag, Tooltip, Drawer, Badge, List, Empty, Modal } from 'antd';
-import { classAPI, courseManagementAPI, lessonAPI, loginRequestAPI } from '../../services/api';
+import { classAPI, courseManagementAPI, lessonAPI, loginRequestAPI, learningStatsAPI } from '../../services/api';
+import { lessonSummary, currentSemester } from './seatStats';
 import { inTz } from '../../utils/scheduleTime';
 import SeatingChart from './SeatingChart';
 import RandomPickModal from './RandomPickModal';
@@ -107,6 +108,33 @@ const ClassroomManagement = () => {
   const { groups: randomGroups, setGroups: setRandomGroups, clearGroups: clearRandomGroups } = useGroups(selectedClass, students);
   const groupBySeat = useMemo(() => (randomGroups.length ? groupBySeatMap(randomGroups) : null), [randomGroups]);
   const [randomGroupOpen, setRandomGroupOpen] = useState(false);
+  // 座位图上的平日成绩和等级（本学期），换班级时重新取，之后每 2 分钟刷新
+  const [dailyScores, setDailyScores] = useState({});
+  useEffect(() => {
+    setDailyScores({});
+    if (!selectedClass) return undefined;
+    let cancelled = false;
+    const load = () => learningStatsAPI.getClassDailyScores(selectedClass, { semester: currentSemester() })
+      .then(res => {
+        if (cancelled || !res?.success) return;
+        const map = {};
+        (res.data?.studentsScores || []).forEach(s => { map[String(s.student.id)] = { dailyScore: s.dailyScore, grade: s.grade }; });
+        setDailyScores(map);
+      })
+      .catch(() => {});
+    load();
+    const timer = setInterval(load, 120000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [selectedClass]);
+  // 座位图用：本课时各活动的完成情况和得分（所有活动类型统一由完成情况接口提供），以及平日成绩和等级
+  const seatStudents = useMemo(() => {
+    const trackedActivities = activities.filter(isTrackedActivity);
+    return students.map(student => ({
+      ...student,
+      submissionStats: lessonSummary(trackedActivities, lessonProgress[student._id] || {}),
+      ...(dailyScores[String(student._id)] || {})
+    }));
+  }, [students, activities, lessonProgress, dailyScores]);
 
   // ───── 与课表联动：上课前/开课时自动切到这节课的班级，并刷新课时 ─────
   const selectedClassRef = useRef(selectedClass);
@@ -1137,21 +1165,7 @@ const ClassroomManagement = () => {
 
       {/* 座位图 */}
       <SeatingChart
-        students={students.map(student => {
-          // 本课时需要学生完成的活动，以及该学生已完成的数量（所有活动类型统一由完成情况接口提供）
-          const trackedActivities = activities.filter(isTrackedActivity);
-          const studentProgress = lessonProgress[student._id] || {};
-          const actualSubmittedCount = trackedActivities.filter(activity => studentProgress[activity._id]?.done).length;
-          const totalActivities = trackedActivities.length;
-
-          return {
-            ...student,
-            submissionStats: {
-              submitted: actualSubmittedCount,
-              total: totalActivities
-            }
-          };
-        })}
+        students={seatStudents}
         onUpdateSeat={(updatedStudents) => {
           setStudents(updatedStudents);
         }}
