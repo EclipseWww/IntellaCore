@@ -1,11 +1,12 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import SeatingChart from './SeatingChart';
+import SeatingChart, { submissionLevel } from './SeatingChart';
+import { classAPI } from '../../services/api';
 
 jest.mock('../../services/api', () => ({
   __esModule: true,
   default: {},
-  classAPI: { getClassDetails: jest.fn(() => Promise.resolve({ data: {} })) },
+  classAPI: { getClassDetails: jest.fn(() => Promise.resolve({ data: {} })), forceLogoutStudent: jest.fn(() => Promise.resolve({})) },
   classroomLayoutAPI: { getLayouts: jest.fn(() => Promise.resolve([])) }
 }));
 jest.mock('../../services/achievementService', () => ({ addStudentPoints: jest.fn() }));
@@ -14,6 +15,7 @@ const students = [
   { _id: 'a', name: '张三', seatNumber: 'A1', isOnlineToday: true, isOnlineNow: true },
   { _id: 'b', name: '李四', seatNumber: 'B1', isOnlineToday: true, isOnlineNow: true }
 ];
+const teacher = () => localStorage.setItem('user', JSON.stringify({ role: 'teacher' }));
 
 let container;
 let root;
@@ -28,6 +30,8 @@ beforeEach(() => {
 });
 afterEach(async () => {
   window.getComputedStyle = originalStyle;
+  localStorage.clear();
+  jest.clearAllMocks();
   await act(async () => root.unmount());
   container.remove();
 });
@@ -61,4 +65,80 @@ test('组号标签与抽问高亮可同时存在', async () => {
   expect(seat('B1').classList.contains('seat-pick-highlight')).toBe(true);
   expect(seat('B1').querySelector('[data-group-tag]').textContent).toBe('2组');
   expect(seat('A1').querySelector('[data-group-tag]')).toBeNull();
+});
+
+test('作业完成情况分三档', () => {
+  expect(submissionLevel({ submitted: 0, total: 0 })).toBeNull();
+  expect(submissionLevel(undefined)).toBeNull();
+  expect(submissionLevel({ submitted: 0, total: 3 })).toBe('none');
+  expect(submissionLevel({ submitted: 2, total: 3 })).toBe('part');
+  expect(submissionLevel({ submitted: 3, total: 3 })).toBe('done');
+});
+
+test('在线座位按作业上色，不在线的座位不上色', async () => {
+  const list = [
+    { _id: 'a', name: '张三', seatNumber: 'A1', isOnlineNow: true, submissionStats: { submitted: 3, total: 3 } },
+    { _id: 'b', name: '李四', seatNumber: 'B1', isOnlineNow: true, submissionStats: { submitted: 1, total: 3 } },
+    { _id: 'c', name: '王五', seatNumber: 'C1', isOnlineNow: false, submissionStats: { submitted: 0, total: 3 } }
+  ];
+  await act(async () => root.render(<SeatingChart students={list} />));
+  expect(seat('A1').classList.contains('is-done')).toBe(true);
+  expect(seat('B1').classList.contains('is-part')).toBe(true);
+  expect(seat('C1').classList.contains('is-offline')).toBe(true);
+  expect(seat('C1').classList.contains('is-none')).toBe(false);
+  expect(seat('B1').textContent).toContain('1/3');
+});
+
+test('A1 排在讲台一侧的右下角', async () => {
+  const list = [
+    { _id: 'a', name: '张三', seatNumber: 'A1', isOnlineNow: true },
+    { _id: 'b', name: '李四', seatNumber: 'B2', isOnlineNow: true }
+  ];
+  await act(async () => root.render(<SeatingChart students={list} />));
+  expect(seat('A1').style.gridRow).toBe('2');
+  expect(seat('A1').style.gridColumn).toBe('2');
+  expect(seat('B2').style.gridRow).toBe('1');
+  expect(seat('B2').style.gridColumn).toBe('1');
+});
+
+test('举手的座位显示序号和描边颜色', async () => {
+  await act(async () => root.render(<SeatingChart students={students} helpBySeat={{ A1: { color: '#ff4d4f', order: 2, helperSeat: '', text: '不会' } }} />));
+  expect(seat('A1').classList.contains('has-help')).toBe(true);
+  expect(seat('A1').querySelector('[data-help-badge]').textContent).toBe('2');
+  expect(seat('B1').querySelector('[data-help-badge]')).toBeNull();
+});
+
+test('座位上没有强制下线按钮，点座位弹出学生卡片，下线要确认', async () => {
+  teacher();
+  await act(async () => root.render(<SeatingChart students={students} classId="c1" />));
+  expect(seat('A1').querySelector('[title="强制下线"]')).toBeNull();
+  await act(async () => { seat('A1').click(); });
+  const card = document.querySelector('[data-student-card="a"]');
+  expect(card).not.toBeNull();
+  expect(card.textContent).toContain('张三');
+  const logout = [...card.querySelectorAll('button')].find(b => b.textContent.includes('下线'));
+  await act(async () => { logout.click(); });
+  expect(classAPI.forceLogoutStudent).not.toHaveBeenCalled();
+  const ok = [...document.querySelectorAll('.ant-popconfirm button')].find(b => b.textContent.replace(/\s/g, '') === '下线');
+  await act(async () => { ok.click(); });
+  expect(classAPI.forceLogoutStudent).toHaveBeenCalledWith('c1', 'a');
+});
+
+test('不在线的学生卡片没有下线按钮', async () => {
+  teacher();
+  const list = [{ _id: 'a', name: '张三', seatNumber: 'A1', isOnlineNow: false }];
+  await act(async () => root.render(<SeatingChart students={list} classId="c1" />));
+  await act(async () => { seat('A1').click(); });
+  const card = document.querySelector('[data-student-card="a"]');
+  expect([...card.querySelectorAll('button')].some(b => b.textContent.includes('下线'))).toBe(false);
+});
+
+test('未在线和未分配座位的学生显示在右侧名单里', async () => {
+  const list = [
+    { _id: 'a', name: '张三', seatNumber: 'A1', isOnlineNow: false },
+    { _id: 'b', name: '李四', isOnlineNow: true }
+  ];
+  await act(async () => root.render(<SeatingChart students={list} />));
+  expect(container.querySelector('[data-student-chip="a"]').textContent).toContain('张三');
+  expect(container.querySelector('[data-student-chip="b"]').textContent).toContain('李四');
 });

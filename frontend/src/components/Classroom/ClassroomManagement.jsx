@@ -1155,13 +1155,6 @@ const ClassroomManagement = () => {
         onUpdateSeat={(updatedStudents) => {
           setStudents(updatedStudents);
         }}
-        stats={students.length > 0 ? {
-          total: students.length,
-          online: students.filter(s => s.isOnlineToday).length,
-          absent: students.filter(s => !s.isOnlineToday).length,
-          withSeat: students.filter(s => s.hasSeat).length,
-          withoutSeat: students.filter(s => !s.hasSeat).length
-        } : null}
         classId={selectedClass}
         helpBySeat={helpBySeat(help.data)}
         highlightStudentId={pickHighlightId}

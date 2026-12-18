@@ -1,130 +1,11 @@
-import React, { useMemo, useState, useRef, useEffect } from 'react';
-import { Tooltip, Modal, Input, message, Badge, Form, Select, InputNumber, Tabs, Button, Switch } from 'antd';
+import React, { useMemo, useState, useEffect } from 'react';
+import { Tooltip, Popover, Popconfirm, Modal, Input, message, Form, Select, InputNumber, Tabs, Button, Switch } from 'antd';
+import { SettingOutlined, SwapOutlined, StarOutlined, LogoutOutlined } from '@ant-design/icons';
 import api from '../../services/api';
 import { classAPI, classroomLayoutAPI } from '../../services/api';
 import { addStudentPoints } from '../../services/achievementService';
+import './SeatingChart.css';
 
-const { TabPane } = Tabs;
-
-const styles = {
-  container: {
-    width: '100%',
-    display: 'flex',
-    gap: '24px',
-    flexWrap: 'wrap',
-    justifyContent: 'center'
-  },
-  mainContent: {
-    flex: '1 1 600px',
-    minWidth: '0',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center'
-  },
-  seatGrid: {
-    display: 'grid',
-    gap: '10px',
-    transform: 'rotate(180deg)', // 整体旋转180度
-    justifyContent: 'center',
-    padding: '16px',
-    width: '100%'
-  },
-  seat: {
-    width: '90px',
-    height: '70px',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    border: '1px solid #d9d9d9',
-    borderRadius: '4px',
-    padding: '4px',
-    backgroundColor: 'white',
-    transition: 'all 0.3s',
-    transform: 'rotate(180deg)', // 座位内容旋转回来
-    cursor: 'default',
-    position: 'relative'
-  },
-  occupiedSeat: {
-    borderColor: 'var(--c-primary-border, #91d5ff)'
-  },
-  onlineSeat: {
-    borderColor: 'var(--c-primary-border, #91d5ff)'
-  },
-  offlineSeat: {
-    borderColor: '#d9d9d9',
-    opacity: 0.8
-  },
-  submissionCount: {
-    fontSize: '11px',
-    color: '#666',
-    marginTop: '2px'
-  },
-  teacherDesk: {
-    width: '60%',
-    textAlign: 'center',
-    padding: '12px',
-    backgroundColor: '#f5f5f5',
-    borderRadius: '4px',
-    marginTop: '20px',
-    fontSize: '16px',
-    border: '1px solid #d9d9d9'
-  },
-  seatNumber: {
-    fontSize: '12px',
-    color: '#999',
-    marginBottom: '1px'
-  },
-  studentName: {
-    fontSize: '13px',
-    fontWeight: 'bold',
-    textAlign: 'center'
-  },
-  sidebarContainer: {
-    flex: '0 0 220px',
-    maxWidth: '260px',
-    padding: '0 10px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '20px'
-  },
-  studentsList: {
-    maxHeight: '300px',
-    overflowY: 'auto',
-    border: '1px solid #f0f0f0',
-    borderRadius: '4px',
-    padding: '8px'
-  },
-  studentsTitle: {
-    fontSize: '14px',
-    fontWeight: 'bold',
-    color: '#666',
-    marginBottom: '8px',
-    borderBottom: '1px solid #f0f0f0',
-    paddingBottom: '8px'
-  },
-  studentItem: {
-    padding: '8px 12px',
-    margin: '4px 0',
-    cursor: 'pointer',
-    borderRadius: '4px',
-    transition: 'all 0.2s',
-    fontSize: '14px',
-    color: '#333'
-  },
-  statusDot: {
-    width: '8px',
-    height: '8px',
-    borderRadius: '50%',
-    display: 'inline-block',
-    marginRight: '5px'
-  },
-  pointsAdjustForm: {
-    maxWidth: '500px'
-  }
-};
-
-// 根据提交比例获取背景色
 // 座位组号标签：浅色底 + 深色字，按组号循环取色
 const GROUP_TAG_COLORS = [
   { bg: '#e6f4ff', fg: '#0958d9', bd: '#91caff' },
@@ -138,31 +19,29 @@ const GROUP_TAG_COLORS = [
 ];
 export const groupTagColor = (n) => GROUP_TAG_COLORS[(Math.max(1, Number(n) || 1) - 1) % GROUP_TAG_COLORS.length];
 
-const getSubmissionColor = (submitted, total) => {
-  if (!total) return 'white';  // 如果没有需要提交的作业
-  const ratio = submitted / total;
-  if (ratio === 0) return '#ffd6d6';      // 未提交
-  if (ratio <= 0.3) return '#ffe7ba';     // 提交较少
-  if (ratio <= 0.6) return '#e8f4d9';     // 提交一般
-  if (ratio < 1) return '#d9f7be';        // 提交较多，颜色改为浅绿色
-  return '#b5f5ec';                       // 全部提交，颜色改为浅青色
+// 本课时作业完成情况分三档：没交、交了一部分、全交了（没有要交的作业时不上色）
+export const submissionLevel = (stats) => {
+  if (!stats?.total) return null;
+  if (stats.submitted >= stats.total) return 'done';
+  return stats.submitted > 0 ? 'part' : 'none';
 };
+const LEVEL_LEGEND = [['none', '未交'], ['part', '部分'], ['done', '全交']];
 
-// 获取状态对应的颜色
-const getStatusColor = (status) => {
-  switch (status) {
-    case 'online': return '#52c41a'; // 绿色
-    case 'absent': return '#ff7875'; // 红色
-    default: return '#d9d9d9'; // 灰色
+const isTeacherUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem('user') || '{}').role === 'teacher';
+  } catch {
+    return false;
   }
 };
 
-const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraActions, helpBySeat = {}, highlightStudentId = null, groupBySeat = null }) => {
+const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, helpBySeat = {}, highlightStudentId = null, groupBySeat = null }) => {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [seatInput, setSeatInput] = useState('');
-  const deskClickCountRef = useRef(0);
-  const deskClickTimerRef = useRef(null);
+  // 点座位或名单弹出的学生卡片：记录打开的是哪个学生
+  const [menuFor, setMenuFor] = useState(null);
+  const teacherMode = useMemo(isTeacherUser, []);
 
   // 添加调整积分相关状态
   const [adjustPointsLoading, setAdjustPointsLoading] = useState(false);
@@ -245,7 +124,9 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
     fetchLayoutsAndSetting();
   }, [classId]);
 
-  const handleStudentClick = (student) => {
+  // 打开“学生管理”弹窗：tab 为 '1' 换座位、'2' 调积分
+  const openStudentModal = (student, tab = '1') => {
+    setMenuFor(null);
     setSelectedStudent(student);
     setIsModalVisible(true);
     setSeatInput('');
@@ -256,8 +137,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
       amount: 10,
       reason: ''
     });
-    // 默认打开座位分配标签页
-    setActiveTabKey('1');
+    setActiveTabKey(tab);
   };
 
   // 提交调整积分
@@ -384,163 +264,232 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
     }
   };
 
-  const handleDeskClick = async () => {
-    const isTeacher = JSON.parse(localStorage.getItem('user') || '{}').role === 'teacher';
-    if (!isTeacher) return;
-
-    deskClickCountRef.current += 1;
-
-    // 重置之前的定时器
-    if (deskClickTimerRef.current) {
-      clearTimeout(deskClickTimerRef.current);
-    }
-
-    // 设置新的定时器，3秒后重置点击次数
-    deskClickTimerRef.current = setTimeout(() => {
-      deskClickCountRef.current = 0;
-    }, 3000);
-
-    // 如果点击次数达到10次
-    if (deskClickCountRef.current === 10) {
-      deskClickCountRef.current = 0;
-      if (deskClickTimerRef.current) {
-        clearTimeout(deskClickTimerRef.current);
-      }
-
-      try {
-        // 清空所有学生的座位号
-        const promises = students.map(student =>
-          student.seatNumber ?
-            api.post('/auth/update-seat', {
-              userId: student._id,
-              classId,
-              seatNumber: null
-            }) :
-            Promise.resolve()
-        );
-
-        await Promise.all(promises);
-        message.success('已清空所有座位');
-
-        // 更新所有学生的座位信息
-        const updatedStudents = students.map(student => ({
-          ...student,
-          seatNumber: null
-        }));
-
-        // 调用父组件的回调
-        if (onUpdateSeat) {
-          onUpdateSeat(updatedStudents);
-        }
-      } catch (error) {
-        message.error('清空座位失败');
-      }
+  const refreshStudents = () => {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('refresh-class-students'));
     }
   };
+
+  const handleForceLogout = async (student) => {
+    setMenuFor(null);
+    if (!classId) {
+      message.warning('请先选择班级');
+      return;
+    }
+    try {
+      await classAPI.forceLogoutStudent(classId, student._id);
+      message.success('已强制下线该学生');
+      refreshStudents();
+    } catch (e) {
+      message.error(e?.response?.data?.message || '操作失败');
+    }
+  };
+
+  const handleLayoutChange = async (val) => {
+    setSelectedLayoutId(val);
+    if (!classId) return;
+    try {
+      await classAPI.updateClassSettings(classId, { selectedClassroomLayout: val });
+      message.success('教室设置已更新');
+    } catch (e) {
+      message.error(e?.response?.data?.message || '更新教室失败');
+    }
+  };
+
+  const handleSeatSelectionChange = async (on) => {
+    if (!classId) return;
+    try {
+      await classAPI.updateClassSettings(classId, { skipSeatSelection: !on });
+      setSkipSeatSelection(!on);
+      message.success(on ? '已开启' : '已关闭');
+    } catch (e) {
+      message.error(e?.response?.data?.message || '设置失败');
+    }
+  };
+
+  const confirmClearSeats = () => {
+    if (!classId) {
+      message.warning('请先选择班级');
+      return;
+    }
+    Modal.confirm({
+      title: '确认清空座位',
+      content: '将清空本班所有学生的座位号，是否继续？',
+      okText: '清空',
+      okType: 'danger',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          const res = await classAPI.clearClassSeats(classId);
+          message.success(res?.message || '已清空班级座位号');
+          const updatedStudents = students.map(s => ({ ...s, seatNumber: null }));
+          if (onUpdateSeat) onUpdateSeat(updatedStudents);
+        } catch (e) {
+          message.error(e?.response?.data?.message || '清空座位失败');
+        }
+      }
+    });
+  };
+
+  const confirmLogoutAll = () => {
+    if (!classId) {
+      message.warning('请先选择班级');
+      return;
+    }
+    Modal.confirm({
+      title: '确认全班下线',
+      content: '将强制下线本班所有在线学生，是否继续？',
+      okText: '确认下线',
+      okType: 'danger',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          const res = await classAPI.forceLogoutAllStudents(classId);
+          message.success(res?.message || '已强制下线全班学生');
+          refreshStudents();
+        } catch (e) {
+          message.error(e?.response?.data?.message || '全班下线失败');
+        }
+      }
+    });
+  };
+
+  // 点座位或名单弹出的学生卡片：状态、作业、举手，以及换座位、调积分、下线
+  const renderStudentCard = (student) => {
+    const online = !!student.isOnlineNow;
+    const help = student.seatNumber ? helpBySeat[student.seatNumber] : null;
+    const stats = student.submissionStats;
+    return (
+      <div className="sc-card" data-student-card={student._id}>
+        <div className="sc-card-head">
+          <span className="sc-card-name">{student.name}</span>
+          <span className="sc-card-seat">{student.seatNumber || '无座位'}</span>
+        </div>
+        <div className="sc-card-rows">
+          <div className="sc-card-row">
+            <span className={`sc-status-dot${online ? ' is-on' : ''}`} />
+            {online ? '在线' : '未在线'}
+          </div>
+          {stats?.total ? (
+            <div className="sc-card-row">
+              <span className={`sc-level-dot is-${submissionLevel(stats)}`} />
+              作业 {stats.submitted}/{stats.total}
+            </div>
+          ) : null}
+          {help && (
+            <div className="sc-card-row">
+              <span className="sc-status-dot" style={{ background: help.color }} />
+              <span className="sc-card-help">举手{help.text ? ` · ${help.text}` : ''}</span>
+            </div>
+          )}
+        </div>
+        <div className="sc-card-actions">
+          <Button size="small" icon={<SwapOutlined />} onClick={() => openStudentModal(student, '1')}>换座位</Button>
+          <Button size="small" icon={<StarOutlined />} onClick={() => openStudentModal(student, '2')}>积分</Button>
+          {teacherMode && online && (
+            <Popconfirm
+              title={`让 ${student.name} 下线？`}
+              okText="下线"
+              okButtonProps={{ danger: true }}
+              cancelText="取消"
+              onConfirm={() => handleForceLogout(student)}
+            >
+              <Button size="small" danger icon={<LogoutOutlined />}>下线</Button>
+            </Popconfirm>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // 把学生卡片挂到座位或名单上（点击打开）
+  const withStudentCard = (student, node) => (
+    <Popover
+      key={student._id}
+      trigger="click"
+      placement="bottom"
+      arrow={false}
+      overlayClassName="sc-card-popover"
+      open={menuFor === student._id}
+      onOpenChange={(open) => setMenuFor(open ? student._id : null)}
+      content={renderStudentCard(student)}
+      destroyTooltipOnHide
+    >
+      {node}
+    </Popover>
+  );
 
   const renderSeat = (col, row) => {
     const seatNumber = `${String.fromCharCode(65 + col)}${row + 1}`;
     const student = seatMap[seatNumber];
-    const isOnline = !!student?.isOnlineNow;
-    const isTeacher = JSON.parse(localStorage.getItem('user') || '{}').role === 'teacher';
-    const help = student ? helpBySeat[seatNumber] : null;
-    const picked = !!(student && highlightStudentId && String(student._id) === String(highlightStudentId));
-    const groupNo = student && groupBySeat ? groupBySeat[String(student._id)] : null;
-    const showLogout = isTeacher && isOnline;
-
-    return (
-      <Tooltip
-        key={seatNumber}
-        title={student ?
-          `${student.name} - ${seatNumber}${!isOnline ? ' (未在线)' : ''}${student.submissionStats ?
-            `\n作业提交：${student.submissionStats.submitted}/${student.submissionStats.total}` :
-            ''}${help ? `\n举手：${help.text}` : ''}`
-          : seatNumber}
-        placement="top"
-      >
-        <div
-          className={picked ? 'seat-pick-highlight' : undefined}
-          data-seat={seatNumber}
-          style={{
-            ...styles.seat,
-            ...(student ? styles.occupiedSeat : {}),
-            ...(isOnline ? styles.onlineSeat : {}),
-            ...(!isOnline && student ? styles.offlineSeat : {}),
-            cursor: student ? 'pointer' : 'default',
-            backgroundColor: student ?
-              isOnline ? getSubmissionColor(
-                student.submissionStats?.submitted || 0,
-                student.submissionStats?.total || 0
-              ) : '#f0f0f0' : // 未在线学生使用灰色背景
-              'white',
-            borderColor: isOnline ? 'var(--c-primary-border, #91d5ff)' : '#d9d9d9',  // 未在线学生和空座位都使用灰色边框
-            // 举手：按状态描边（红=等老师，橙=派单中，蓝=同学帮忙，绿=老师辅导）
-            ...(help ? { borderColor: help.color, boxShadow: `0 0 0 2px ${help.color}` } : {}),
-            // 随机抽问：外描边，不覆盖举手描边
-            ...(picked ? { outline: '3px solid var(--c-primary, #1677ff)', outlineOffset: 3, zIndex: 1 } : {})
-          }}
-          onClick={() => student && handleStudentClick(student)}
-        >
-          <div style={styles.seatNumber}>{seatNumber}</div>
-          {help && (
-            <div style={{
-              position: 'absolute', left: 4, top: 4, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 8,
-              background: help.color, color: '#fff', fontSize: 11, lineHeight: '16px', textAlign: 'center'
-            }}>
-              {help.order}{help.helperSeat ? ` ← ${help.helperSeat}` : ''}
-            </div>
-          )}
-          {student && (
-            <>
-              <div style={styles.studentName}>
-                {student.name}
-              </div>
-              {student.submissionStats && (
-                <div style={styles.submissionCount}>
-                  {student.submissionStats.submitted}/{student.submissionStats.total}
-                </div>
-              )}
-              {groupNo ? (() => {
-                const c = groupTagColor(groupNo);
-                return (
-                  <div
-                    data-group-tag={groupNo}
-                    style={{
-                      position: 'absolute', right: showLogout ? 22 : 4, top: 3, padding: '0 4px', height: 16,
-                      borderRadius: 4, fontSize: 11, lineHeight: '14px', fontWeight: 600,
-                      background: c.bg, color: c.fg, border: `1px solid ${c.bd}`, pointerEvents: 'none'
-                    }}
-                  >
-                    {groupNo}组
-                  </div>
-                );
-              })() : null}
-              {showLogout && (
-                <div
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleForceLogout(student);
-                  }}
-                  style={{
-                    width: 12,
-                    height: 12,
-                    borderRadius: '50%',
-                    backgroundColor: '#faad14',
-                    border: '1px solid rgba(0,0,0,0.15)',
-                    boxShadow: '0 0 0 1px rgba(255,255,255,0.6) inset',
-                    cursor: 'pointer',
-                    position: 'absolute',
-                    right: 6,
-                    top: 6
-                  }}
-                  title="强制下线"
-                />
-              )}
-            </>
-          )}
+    // A1 在讲台一侧的右下角：行列都倒过来排
+    const pos = { gridRow: maxRows - row, gridColumn: maxCols - col };
+    if (!student) {
+      return (
+        <div key={seatNumber} className="sc-seat is-empty" data-seat={seatNumber} style={pos}>
+          <span className="sc-seat-no">{seatNumber}</span>
         </div>
-      </Tooltip>
+      );
+    }
+
+    const isOnline = !!student.isOnlineNow;
+    const help = helpBySeat[seatNumber];
+    const picked = !!(highlightStudentId && String(student._id) === String(highlightStudentId));
+    const groupNo = groupBySeat ? groupBySeat[String(student._id)] : null;
+    const stats = student.submissionStats;
+    // 不在线时不按作业上色，整块变灰
+    const level = isOnline ? submissionLevel(stats) : null;
+    const className = [
+      'sc-seat',
+      isOnline ? 'is-online' : 'is-offline',
+      level ? `is-${level}` : '',
+      help ? 'has-help' : '',
+      picked ? 'seat-pick-highlight' : ''
+    ].filter(Boolean).join(' ');
+    const groupColor = groupNo ? groupTagColor(groupNo) : null;
+
+    const seat = (
+      <div
+        className={className}
+        data-seat={seatNumber}
+        // 举手：按状态描边（红=等老师，橙=派单中，蓝=同学帮忙，绿=老师辅导）
+        style={help ? { ...pos, '--sc-help': help.color } : pos}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter') setMenuFor(student._id); }}
+      >
+        <div className="sc-seat-top">
+          <span className="sc-seat-no">{seatNumber}</span>
+          {groupNo ? (
+            <span
+              className="sc-group-tag"
+              data-group-tag={groupNo}
+              style={{ background: groupColor.bg, color: groupColor.fg, borderColor: groupColor.bd }}
+            >
+              {groupNo}组
+            </span>
+          ) : null}
+        </div>
+        <div className="sc-seat-name">{student.name}</div>
+        {stats?.total ? (
+          <div className="sc-seat-progress">
+            <span className="sc-seat-count">{stats.submitted}/{stats.total}</span>
+            <span className="sc-seat-bar"><i style={{ width: `${Math.min(100, (stats.submitted / stats.total) * 100)}%` }} /></span>
+          </div>
+        ) : <div className="sc-seat-progress" />}
+        {help && (
+          <span className="sc-help-badge" data-help-badge>
+            {help.order}{help.helperSeat ? ` ← ${help.helperSeat}` : ''}
+          </span>
+        )}
+      </div>
     );
+
+    // 举手的座位悬停显示内容；卡片打开时不再显示
+    const withTip = help?.text && menuFor !== student._id
+      ? <Tooltip title={`举手：${help.text}`} placement="top" mouseEnterDelay={0.3}>{seat}</Tooltip>
+      : seat;
+    return withStudentCard(student, withTip);
   };
 
   const renderGrid = () => {
@@ -553,195 +502,80 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
     return grid;
   };
 
-  const handleForceLogout = async (student) => {
-    if (!classId) {
-      message.warning('请先选择班级');
-      return;
-    }
-    try {
-      await classAPI.forceLogoutStudent(classId, student._id);
-      message.success('已强制下线该学生');
-      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-        window.dispatchEvent(new CustomEvent('refresh-class-students'));
-      }
-    } catch (e) {
-      message.error(e?.response?.data?.message || '操作失败');
-    }
-  };
+  const renderChip = (student, type) => withStudentCard(student, (
+    <button type="button" className={`sc-chip is-${type}`} data-student-chip={student._id}>
+      {student.name}
+      {student.seatNumber && <span className="sc-chip-seat">{student.seatNumber}</span>}
+    </button>
+  ));
 
-  // 渲染学生列表项
-  const renderStudentItem = (student, type) => {
-    return (
-      <div
-        key={student._id}
-        style={{
-          ...styles.studentItem,
-          backgroundColor: type === 'offline' ? '#fff1f0' : '#f9f9f9',
-          borderLeft: `3px solid ${type === 'offline' ? '#ff7875' : '#d9d9d9'}`,
-        }}
-        onClick={() => handleStudentClick(student)}
-      >
-        <span
-          style={{
-            ...styles.statusDot,
-            backgroundColor: type === 'offline' ? '#ff7875' : '#d9d9d9'
-          }}
+  const settingsPanel = (
+    <div className="sc-settings">
+      <div className="sc-settings-row">
+        <span>教室</span>
+        <Select
+          size="small"
+          style={{ width: 150 }}
+          placeholder="选择教室"
+          value={selectedLayoutId}
+          onChange={handleLayoutChange}
+          options={(layouts || []).map(l => ({ label: l.name, value: l._id }))}
         />
-        {student.name}
-        {student.seatNumber && ` (${student.seatNumber})`}
       </div>
-    );
-  };
+      <div className="sc-settings-row">
+        <Tooltip title="关闭后，没有座位的学生登录时不进入选座页" mouseEnterDelay={0.3}>
+          <span style={{ cursor: 'help' }}>登录后选座位</span>
+        </Tooltip>
+        <Switch size="small" checked={!skipSeatSelection} onChange={handleSeatSelectionChange} />
+      </div>
+      <Button danger block size="small" onClick={confirmClearSeats}>清空班级座位</Button>
+    </div>
+  );
 
   return (
-    <div style={styles.container}>
-      <div style={styles.mainContent}>
-        <div style={{
-          ...styles.seatGrid,
-          gridTemplateColumns: `repeat(${maxCols}, 1fr)`
-        }}>
+    <div className="cc-panel sc-panel">
+      <div className="sc-main">
+        <div
+          className="sc-grid"
+          style={{ gridTemplateColumns: `repeat(${maxCols}, 92px)` }}
+        >
           {renderGrid()}
         </div>
-        <div
-          style={styles.teacherDesk}
-          onClick={handleDeskClick}
-        >
-          讲台
-        </div>
+        <div className="sc-desk">讲台</div>
       </div>
 
-      <div style={styles.sidebarContainer}>
-        {/* 未在线学生列表 */}
+      <div className="sc-side">
+        <div className="sc-legend">
+          {LEVEL_LEGEND.map(([key, label]) => (
+            <span key={key}><i className={`sc-level-dot is-${key}`} />{label}</span>
+          ))}
+          <span><i className="sc-level-dot is-offline" />未在线</span>
+        </div>
+
         {offlineStudents.length > 0 && (
-          <div style={styles.studentsList}>
-            <div style={styles.studentsTitle}>
-              未在线学生 ({offlineStudents.length})
-            </div>
-            {offlineStudents.map(student => renderStudentItem(student, 'offline'))}
+          <div className="sc-list">
+            <div className="sc-list-title">未在线 <b>{offlineStudents.length}</b></div>
+            <div className="sc-chips">{offlineStudents.map(s => renderChip(s, 'offline'))}</div>
           </div>
         )}
 
-        {/* 未分配座位学生列表 */}
         {noSeatStudents.length > 0 && (
-          <div style={styles.studentsList}>
-            <div style={styles.studentsTitle}>
-              未分配座位 ({noSeatStudents.length})
-            </div>
-            {noSeatStudents.map(student => renderStudentItem(student, 'noSeat'))}
+          <div className="sc-list">
+            <div className="sc-list-title">未分配座位 <b>{noSeatStudents.length}</b></div>
+            <div className="sc-chips">{noSeatStudents.map(s => renderChip(s, 'noseat'))}</div>
           </div>
         )}
 
-        {/* 清空座位按钮（独立按钮，无标题无外框，教师可见） */}
-        {(() => {
-          const isTeacher = JSON.parse(localStorage.getItem('user') || '{}').role === 'teacher';
-          if (!isTeacher) return null;
-          return (
-            <>
-              <div style={{ marginTop: '8px', display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <Select
-                  size="small"
-                  style={{ flex: 1 }}
-                  placeholder="选择教室"
-                  value={selectedLayoutId}
-                  onChange={async (val) => {
-                    setSelectedLayoutId(val);
-                    if (!classId) return;
-                    try {
-                      await classAPI.updateClassSettings(classId, { selectedClassroomLayout: val });
-                      message.success('教室设置已更新');
-                    } catch (e) {
-                      message.error(e?.response?.data?.message || '更新教室失败');
-                    }
-                  }}
-                  options={(layouts || []).map(l => ({ label: l.name, value: l._id }))}
-                />
-                <Button
-                  danger
-                  size="small"
-                  onClick={() => {
-                    if (!classId) {
-                      message.warning('请先选择班级');
-                      return;
-                    }
-                    Modal.confirm({
-                      title: '确认清空座位',
-                      content: '将清空本班所有学生的座位号，是否继续？',
-                      okText: '清空',
-                      okType: 'danger',
-                      cancelText: '取消',
-                      onOk: async () => {
-                        try {
-                          const res = await classAPI.clearClassSeats(classId);
-                          message.success(res?.message || '已清空班级座位号');
-                          const updatedStudents = students.map(s => ({ ...s, seatNumber: null }));
-                          if (onUpdateSeat) onUpdateSeat(updatedStudents);
-                        } catch (e) {
-                          message.error(e?.response?.data?.message || '清空座位失败');
-                        }
-                      }
-                    });
-                  }}
-                >
-                  清空班级座位
-                </Button>
-              </div>
-              {extraActions && <div style={{ marginTop: '8px' }}>{extraActions}</div>}
-              <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
-                <Tooltip title="关闭后，没有座位的学生登录时不进入选座页" mouseEnterDelay={0.3}>
-                  <span style={{ cursor: 'help' }}>学生登录后选座位</span>
-                </Tooltip>
-                <Switch
-                  size="small"
-                  checked={!skipSeatSelection}
-                  onChange={async (on) => {
-                    if (!classId) return;
-                    try {
-                      await classAPI.updateClassSettings(classId, { skipSeatSelection: !on });
-                      setSkipSeatSelection(!on);
-                      message.success(on ? '已开启' : '已关闭');
-                    } catch (e) {
-                      message.error(e?.response?.data?.message || '设置失败');
-                    }
-                  }}
-                />
-              </div>
-              <div style={{ marginTop: '8px' }}>
-                <Button
-                  danger
-                  size="small"
-                  style={{ width: '100%' }}
-                  onClick={() => {
-                    if (!classId) {
-                      message.warning('请先选择班级');
-                      return;
-                    }
-                    Modal.confirm({
-                      title: '确认全班下线',
-                      content: '将强制下线本班所有在线学生，是否继续？',
-                      okText: '确认下线',
-                      okType: 'danger',
-                      cancelText: '取消',
-                      onOk: async () => {
-                        try {
-                          const res = await classAPI.forceLogoutAllStudents(classId);
-                          message.success(res?.message || '已强制下线全班学生');
-                          // 触发刷新
-                          if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-                            window.dispatchEvent(new CustomEvent('refresh-class-students'));
-                          }
-                        } catch (e) {
-                          message.error(e?.response?.data?.message || '全班下线失败');
-                        }
-                      }
-                    });
-                  }}
-                >
-                  全班下线
-                </Button>
-              </div>
-            </>
-          );
-        })()}
+        {extraActions && <div>{extraActions}</div>}
+
+        {teacherMode && (
+          <div className="sc-side-foot">
+            <Popover trigger="click" placement="topLeft" content={settingsPanel} title="座位设置">
+              <Button size="small" icon={<SettingOutlined />}>座位设置</Button>
+            </Popover>
+            <Button size="small" danger type="text" onClick={confirmLogoutAll}>全班下线</Button>
+          </div>
+        )}
       </div>
 
       <Modal
@@ -756,57 +590,60 @@ const SeatingChart = ({ students = [], onUpdateSeat, stats, classId, extraAction
         okText={activeTabKey === '1' ? '确认分配' : '确认调整'}
         confirmLoading={activeTabKey === '2' && adjustPointsLoading}
       >
-        <Tabs activeKey={activeTabKey} onChange={handleTabChange}>
-          <TabPane tab="分配座位" key="1">
-            <p>为 {selectedStudent?.name} 分配座位{selectedStudent?.seatNumber ? `(当前座位: ${selectedStudent.seatNumber})` : ''}：</p>
-            <Input
-              placeholder={JSON.parse(localStorage.getItem('user') || '{}').role === 'teacher' ? "请输入座位号（如：A1、B2），留空表示清除座位" : "请输入座位号（如：A1、B2）"}
-              value={seatInput}
-              onChange={e => setSeatInput(e.target.value)}
-              style={{ marginTop: '10px' }}
-            />
-          </TabPane>
-          <TabPane tab="调整积分" key="2">
-            <Form
-              form={adjustPointsForm}
-              layout="vertical"
-              style={styles.pointsAdjustForm}
-            >
-              <Form.Item
-                name="operationType"
-                label="操作类型"
-                initialValue="add"
-              >
-                <Select>
-                  <Select.Option value="add">增加积分</Select.Option>
-                  <Select.Option value="deduct">扣除积分</Select.Option>
-                </Select>
-              </Form.Item>
-
-              <Form.Item
-                name="amount"
-                label="积分数量"
-                initialValue={10}
-                rules={[
-                  { required: true, message: '请输入积分数量' },
-                  { type: 'number', min: 1, message: '积分必须大于0' }
-                ]}
-              >
-                <InputNumber style={{ width: '100%' }} min={1} />
-              </Form.Item>
-
-              <Form.Item
-                name="reason"
-                label="原因"
-              >
-                <Input.TextArea placeholder="例如：课堂表现优异" />
-              </Form.Item>
-            </Form>
-          </TabPane>
-        </Tabs>
+        <Tabs
+          activeKey={activeTabKey}
+          onChange={handleTabChange}
+          items={[
+            {
+              key: '1',
+              label: '分配座位',
+              children: (
+                <>
+                  <p>为 {selectedStudent?.name} 分配座位{selectedStudent?.seatNumber ? `(当前座位: ${selectedStudent.seatNumber})` : ''}：</p>
+                  <Input
+                    placeholder={teacherMode ? '请输入座位号（如：A1、B2），留空表示清除座位' : '请输入座位号（如：A1、B2）'}
+                    value={seatInput}
+                    onChange={e => setSeatInput(e.target.value)}
+                    onPressEnter={handleModalOk}
+                    style={{ marginTop: '10px' }}
+                  />
+                </>
+              )
+            },
+            {
+              key: '2',
+              label: '调整积分',
+              forceRender: true,
+              children: (
+                <Form form={adjustPointsForm} layout="vertical" style={{ maxWidth: 500 }}>
+                  <Form.Item name="operationType" label="操作类型" initialValue="add">
+                    <Select>
+                      <Select.Option value="add">增加积分</Select.Option>
+                      <Select.Option value="deduct">扣除积分</Select.Option>
+                    </Select>
+                  </Form.Item>
+                  <Form.Item
+                    name="amount"
+                    label="积分数量"
+                    initialValue={10}
+                    rules={[
+                      { required: true, message: '请输入积分数量' },
+                      { type: 'number', min: 1, message: '积分必须大于0' }
+                    ]}
+                  >
+                    <InputNumber style={{ width: '100%' }} min={1} />
+                  </Form.Item>
+                  <Form.Item name="reason" label="原因">
+                    <Input.TextArea placeholder="例如：课堂表现优异" />
+                  </Form.Item>
+                </Form>
+              )
+            }
+          ]}
+        />
       </Modal>
     </div>
   );
 };
 
-export default SeatingChart; 
+export default SeatingChart;
