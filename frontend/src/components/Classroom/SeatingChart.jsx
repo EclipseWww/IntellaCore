@@ -381,7 +381,6 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
           <div className="sc-card-section">
             <div className="sc-card-label">
               <span>本课时 {stats.submitted}/{stats.total}</span>
-              {stats.avg != null && <span>平均 <b>{fmt1(stats.avg)}</b></span>}
             </div>
             {(stats.items || []).map(item => (
               <div key={item.id} className={`sc-card-item${item.done ? '' : ' is-todo'}`}>
@@ -495,7 +494,6 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
         <div className="sc-seat-name">{student.name}</div>
         <div className="sc-seat-row sc-seat-foot">
           <span data-seat-count>{stats?.total ? `${stats.submitted}/${stats.total}` : ''}</span>
-          {stats?.avg != null && <span className="sc-seat-avg" data-seat-avg>{fmt1(stats.avg)}</span>}
         </div>
         {help && (
           <span className="sc-help-badge" data-help-badge>

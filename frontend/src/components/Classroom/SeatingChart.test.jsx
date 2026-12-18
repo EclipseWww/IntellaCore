@@ -143,18 +143,17 @@ test('未在线和未分配座位的学生显示在右侧名单里', async () =>
   expect(container.querySelector('[data-student-chip="b"]').textContent).toContain('李四');
 });
 
-test('座位显示等级和本课时平均分，卡片列出各活动得分和平日成绩', async () => {
+test('座位显示等级，卡片列出各活动得分和平日成绩', async () => {
   const list = [{
     _id: 'a', name: '张三', seatNumber: 'A1', isOnlineNow: true, dailyScore: 87.46, grade: 'A',
-    submissionStats: { submitted: 2, total: 3, avg: 8.9, items: [
-      { id: 'q', title: '测验', done: true, text: '85%', tone: 'success', score10: 8.5 },
-      { id: 'k', title: '打字练习', done: true, text: '28字/分', tone: 'warning', score10: 9.3 },
-      { id: 't', title: '打字', done: false, text: '未完成', score10: null }
+    submissionStats: { submitted: 2, total: 3, items: [
+      { id: 'q', title: '测验', done: true, text: '85%', tone: 'success' },
+      { id: 'k', title: '打字练习', done: true, text: '28字/分', tone: 'warning' },
+      { id: 't', title: '打字', done: false, text: '未完成' }
     ] }
   }];
   await act(async () => root.render(<SeatingChart students={list} />));
   expect(seat('A1').querySelector('[data-seat-grade]').textContent).toBe('A');
-  expect(seat('A1').querySelector('[data-seat-avg]').textContent).toBe('8.9');
   await act(async () => { seat('A1').click(); });
   const card = document.querySelector('[data-student-card="a"]');
   expect(card.querySelector('[data-daily-score]').textContent).toBe('平日成绩 87.5A');
@@ -164,8 +163,7 @@ test('座位显示等级和本课时平均分，卡片列出各活动得分和�
   expect(card.textContent).toContain('打字未完成');
 });
 
-test('没有成绩时座位不显示等级和平均分', async () => {
+test('没有成绩时座位不显示等级', async () => {
   await act(async () => root.render(<SeatingChart students={students} />));
   expect(seat('A1').querySelector('[data-seat-grade]')).toBeNull();
-  expect(seat('A1').querySelector('[data-seat-avg]')).toBeNull();
 });

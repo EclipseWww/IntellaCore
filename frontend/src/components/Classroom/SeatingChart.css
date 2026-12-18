@@ -137,7 +137,6 @@
   text-overflow: ellipsis;
   color: var(--c-ink, #1f2a25);
 }
-.sc-seat-avg { font-size: 12px; font-weight: 600; color: var(--c-ink, #1f2a25); }
 
 /* 平日成绩等级：只给文字上色（A 绿、B 蓝、C 橙、D/F 红） */
 .sc-grade { font-weight: 600; font-variant-numeric: tabular-nums; }
