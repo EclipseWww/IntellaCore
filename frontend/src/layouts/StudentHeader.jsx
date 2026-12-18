@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import PointsDisplay from '../components/shared/PointsDisplay';
 import { useSiteBranding } from '../utils/siteBranding';
 import { useHelp } from '../components/Help/HelpDesk';
+import { ClassNoticeBell } from '../components/Help/ClassNotices';
 
 const { Header } = Layout;
 const { Text, Title } = Typography;
@@ -128,6 +129,7 @@ const StudentHeader = () => {
       </div>
 
       <Space size={16}>
+        <ClassNoticeBell notices={help?.state?.notices} />
         {examLink && (
           <Tooltip
             title={examLink.linked

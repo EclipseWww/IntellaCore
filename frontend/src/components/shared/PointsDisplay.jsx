@@ -8,7 +8,7 @@ import { POINTS_MAYBE_CHANGED } from '../../services/api';
 const { Text } = Typography;
 
 const REFRESH_DELAY = 800;      // 写操作后稍等一下再查（连续操作只查一次）
-const POLL_INTERVAL = 60 * 1000; // 老师评分、举手积分到账等后台变化：页面在前台时每分钟查一次
+// 老师评分、举手积分到账等后台变化：随举手状态的定时查询（/help/me）一起返回，经 notifyPointsChange 更新，这里不再单独轮询
 
 /**
  * 积分显示组件，显示学生当前积分
@@ -64,12 +64,10 @@ const PointsDisplay = ({ size = 'default', showIcon = true, onPointsChange = nul
     window.addEventListener(POINTS_MAYBE_CHANGED, schedule);
     window.addEventListener('focus', schedule);
     document.addEventListener('visibilitychange', onVisible);
-    const poll = setInterval(() => { if (!document.hidden) fetchPoints(); }, POLL_INTERVAL);
 
     return () => {
       alive = false;
       clearTimeout(timer);
-      clearInterval(poll);
       unsubscribe();
       window.removeEventListener(POINTS_MAYBE_CHANGED, schedule);
       window.removeEventListener('focus', schedule);

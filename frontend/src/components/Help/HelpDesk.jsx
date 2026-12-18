@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Outlet } from 'react-router-dom';
 import { Button, Progress, Tooltip, message } from 'antd';
 import { helpAPI, POINTS_MAYBE_CHANGED } from '../../services/api';
+import { notifyPointsChange } from '../../services/achievementService';
+import { ClassNoticeModal } from './ClassNotices';
 import './Help.css';
 
 // 有事时每 3 秒查询（派单只等 15 秒），页面在后台或本班没开启举手时慢一些
@@ -65,6 +67,8 @@ export function HelpProvider({ children }) {
       if (!data?.success) return;
       offsetRef.current = data.now - Date.now();
       setState(data);
+      // 积分随这里一起查，顶栏不再单独轮询
+      if (typeof data.points === 'number') notifyPointsChange(data.points);
       for (const r of data.rewards || []) {
         const key = `${r._id}:${r.state}`;
         if (seenRef.current.has(key)) continue;
@@ -150,6 +154,14 @@ export function HelpProvider({ children }) {
     }
   }, [refresh]);
 
+  // 课堂通知：点了“知道了”马上关掉，不等下一次查询
+  const [ackedNotices, setAckedNotices] = useState(() => new Set());
+  const unreadNotices = (state?.notices || []).filter(n => !n.read && !ackedNotices.has(n._id));
+  const readNotices = useCallback(async ids => {
+    await Promise.all(ids.map(id => helpAPI.readNotice(id).catch(() => {})));
+    setAckedNotices(prev => new Set([...prev, ...ids]));
+  }, []);
+
   const value = useMemo(() => ({ state, refresh, act, busy, addBusy }), [state, refresh, act, busy, addBusy]);
 
   const helping = state?.helping;
@@ -209,6 +221,7 @@ export function HelpProvider({ children }) {
     <HelpContext.Provider value={value}>
       {children}
       {createPortal(cards, fullscreenEl || document.body)}
+      <ClassNoticeModal notices={unreadNotices} onRead={readNotices} container={fullscreenEl} />
     </HelpContext.Provider>
   );
 }

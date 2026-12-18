@@ -319,7 +319,11 @@ export const helpAPI = {
   records: async (classId, days, student) => (await api.get(`/help/class/${classId}/records`, { params: { days, ...(student ? { student } : {}) } })).data,
   tagGroups: async (classId) => (await api.get(`/help/class/${classId}/tags`)).data,
   suggestTags: async (classId) => (await api.post(`/help/class/${classId}/tags/suggest`, {}, { timeout: 40000 })).data,
-  applyTags: async (classId, items) => (await api.post(`/help/class/${classId}/tags/apply`, { items })).data
+  applyTags: async (classId, items) => (await api.post(`/help/class/${classId}/tags/apply`, { items })).data,
+  // 课堂通知
+  sendNotice: async (classId, text) => (await api.post(`/help/class/${classId}/notices`, { text })).data,
+  revokeNotice: async (classId, id) => (await api.post(`/help/class/${classId}/notices/${id}/revoke`)).data,
+  readNotice: async (id) => (await api.post(`/help/notices/${id}/read`)).data
 };
 
 // 测试 AI 设置（可传入未保存的 baseUrl/apiKey/model）：{ ok, model, latencyMs } 或 { ok:false, message, providerMessage }

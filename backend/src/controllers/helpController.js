@@ -2,7 +2,9 @@
  * 课堂举手求助
  *
  * 学生（课时页）：
- *   GET  /api/help/me                  自己的求助、收到的派单、正在帮的同学（顺带登记在线并派单）
+ *   GET  /api/help/me                  自己的求助、收到的派单、正在帮的同学（顺带登记在线并派单）；
+ *                                      顺带返回积分余额 points 和本节课的课堂通知 notices（学生端只有这一个定时请求）
+ *   POST /api/help/notices/:id/read    课堂通知点“知道了”
  *   GET  /api/help/tags                本活动常见问题（快捷标签）
  *   POST /api/help                     举手
  *   POST /api/help/:id/cancel          取消
@@ -14,6 +16,8 @@
  *   GET  /api/help/class/:classId      进行中的求助、今天的记录、共性问题、设置
  *   PUT  /api/help/class/:classId/settings
  *   POST /api/help/class/:classId/batch-done  { ids }
+ *   POST /api/help/class/:classId/notices      { text }：给正在上课的本班发课堂通知
+ *   POST /api/help/class/:classId/notices/:id/revoke  撤回课堂通知
  *   POST /api/help/:id/take|done|close        接手辅导 / 完成 / 取消（close 可带 { banMinutes }：禁用举手几分钟）
  *   PUT  /api/help/:id/tag             { tag }：同一活动同样标签的进行中求助一起改
  *   GET  /api/help/class/:classId/tags          今天的标签分组
@@ -32,6 +36,9 @@ const helpSkills = require('../services/helpSkills');
 const { lessonProgress, sourceOf } = require('../services/lessonProgress');
 const dispatch = require('../services/helpDispatch');
 const { ev, timelineOf } = require('../services/helpTimeline');
+const notices = require('../services/classNotices');
+const Achievement = require('../models/Achievement');
+const { roundPoints } = require('../utils/pointPrecision');
 const logger = require('../utils/logger');
 
 const { ACTIVE } = dispatch;
@@ -207,12 +214,20 @@ exports.me = async (req, res) => {
     const now = Date.now();
     const active = await HelpRequest.find({ class: ctx.classId, status: { $in: ACTIVE } }).sort({ createdAt: 1 }).lean();
     const examsys = require('./examsysController');
-    const [recent, examLink, cancel] = await Promise.all([
+    const [recent, examLink, cancel, classNotices, achievement] = await Promise.all([
       recentRewards([uid], now),
       examsys._internal.examLinkForStudent(uid, ctx.classId),
-      dispatch.cancelStateOf(ctx.classId, uid, now)
+      dispatch.cancelStateOf(ctx.classId, uid, now),
+      cls.isInClass ? notices.activeNotices(ctx.classId) : [],
+      Achievement.findOne({ studentId: uid }).select('totalPoints').lean()
     ]);
-    res.json({ success: true, ...studentState({ uid, cls, active, now, recent: recent.get(uid) || [], cancel }), examLink });
+    res.json({
+      success: true,
+      ...studentState({ uid, cls, active, now, recent: recent.get(uid) || [], cancel }),
+      examLink,
+      notices: notices.studentView(classNotices, uid),
+      points: roundPoints(achievement ? achievement.totalPoints : 0)
+    });
   } catch (error) {
     logger.error('获取举手状态失败', { error: error.message });
     fail(res, 500, '获取举手状态失败');
@@ -481,7 +496,7 @@ async function teacherClass(req, res, classId) {
     fail(res, 404, '班级不存在');
     return null;
   }
-  const cls = await Class.findById(classId).select('teacher coTeachers isInClass helpSettings').lean();
+  const cls = await Class.findById(classId).select('teacher coTeachers isInClass scheduledEndTime helpSettings').lean();
   if (!cls || !access.canTeachClass(req.user, cls)) {
     fail(res, 404, '未找到该班级或无权操作');
     return null;
@@ -509,11 +524,13 @@ exports.classList = async (req, res) => {
     if (!cls) return;
     await dispatch.advance(cls._id);
     const examsys = require('./examsysController');
-    const [active, closed, examSession, helped] = await Promise.all([
+    const [active, closed, examSession, helped, classNotices, roster] = await Promise.all([
       HelpRequest.find({ class: cls._id, status: { $in: ACTIVE } }).sort({ createdAt: 1 }).lean(),
       HelpRequest.find({ class: cls._id, status: { $nin: ACTIVE }, createdAt: { $gte: startOfToday() } }).sort({ closedAt: -1 }).limit(200).lean(),
       examsys._internal.examSessionForClass(cls._id),
-      dispatch.helpedMap(cls._id)
+      dispatch.helpedMap(cls._id),
+      cls.isInClass ? notices.activeNotices(cls._id) : [],
+      cls.isInClass ? dispatch.rosterOf(cls._id) : null
     ]);
     res.json({
       success: true,
@@ -523,11 +540,54 @@ exports.classList = async (req, res) => {
       active: queue.queueOrder(active, helped).map(r => ({ ...teacherView(r), helped: helped.get(String(r.student)) || 0 })),
       closed: closed.map(teacherView),
       clusters: queue.clusters(active),
-      examSession
+      examSession,
+      notices: notices.teacherView(classNotices, roster ? roster.size : 0)
     });
   } catch (error) {
     logger.error('获取举手列表失败', { error: error.message });
     fail(res, 500, '获取举手列表失败');
+  }
+};
+
+// ===== 课堂通知 =====
+exports.sendNotice = async (req, res) => {
+  try {
+    const cls = await teacherClass(req, res, req.params.classId);
+    if (!cls) return;
+    const result = await notices.send({ cls, teacherId: userIdOf(req), text: req.body && req.body.text });
+    if (result.error) return fail(res, 400, result.error);
+    res.json({ success: true, data: { _id: result.notice._id } });
+  } catch (error) {
+    logger.error('发送课堂通知失败', { error: error.message });
+    fail(res, 500, '发送课堂通知失败');
+  }
+};
+
+exports.revokeNotice = async (req, res) => {
+  try {
+    const cls = await teacherClass(req, res, req.params.classId);
+    if (!cls) return;
+    if (!validId(req.params.id) || !await notices.revoke({ classId: cls._id, noticeId: req.params.id })) {
+      return fail(res, 404, '通知不存在或已撤回');
+    }
+    res.json({ success: true });
+  } catch (error) {
+    logger.error('撤回课堂通知失败', { error: error.message });
+    fail(res, 500, '撤回课堂通知失败');
+  }
+};
+
+exports.readNotice = async (req, res) => {
+  try {
+    const side = await studentSide(req, res);
+    if (!side) return;
+    if (!validId(req.params.id) || !await notices.markRead({ classId: side.ctx.classId, noticeId: req.params.id, uid: side.uid })) {
+      return fail(res, 404, '通知不存在');
+    }
+    res.json({ success: true });
+  } catch (error) {
+    logger.error('课堂通知标记已读失败', { error: error.message });
+    fail(res, 500, '操作失败');
   }
 };
 

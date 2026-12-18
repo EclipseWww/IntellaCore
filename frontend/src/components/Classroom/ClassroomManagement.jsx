@@ -12,6 +12,7 @@ import { usePickedIds, onlineStudents, studentKey } from './randomPick';
 import SubmissionStatusDrawer from './SubmissionStatusDrawer';
 import SessionSummary from '../Schedule/SessionSummary';
 import { HelpQueueDrawer, helpBySeat, useHelpQueue } from './HelpQueue';
+import ClassNoticeButton from './ClassNoticeButton';
 import { HandIcon } from '../Course/student/lesson/HelpButton';
 import { RocketOutlined, UserSwitchOutlined, SwapOutlined, LaptopOutlined, LinkOutlined, RobotOutlined, LoginOutlined, FileDoneOutlined } from '@ant-design/icons';
 import { TogglePill, ActivityStrip } from './ClassroomControls';
@@ -1034,8 +1035,11 @@ const ClassroomManagement = () => {
             }
           `}</style>
 
-          {(help.data?.settings?.enabled || help.data?.active?.length > 0 || examLinks || loginRequests.length > 0) && (
+          {(help.data?.inClass || help.data?.settings?.enabled || help.data?.active?.length > 0 || examLinks || loginRequests.length > 0) && (
           <div className="cc-group">
+            {help.data?.inClass && (
+              <ClassNoticeButton classId={selectedClass} notices={help.data.notices} onChange={help.reload} />
+            )}
             {(help.data?.settings?.enabled || help.data?.active?.length > 0) && (
               <Badge count={help.data?.active?.length || 0} offset={[-5, 5]}>
                 <Button

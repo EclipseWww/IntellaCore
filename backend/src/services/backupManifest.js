@@ -41,6 +41,7 @@ const PracticeSession = require('../models/PracticeSession');
 const UserMessage = require('../models/UserMessage');
 const ClassMembership = require('../models/ClassMembership');
 const HelpRequest = require('../models/HelpRequest');
+const ClassNotice = require('../models/ClassNotice');
 const ExamLink = require('../models/ExamLink');
 const { ExamPractice, ExamBinding } = require('../models/ExamPractice');
 const HtmlActivityAsset = require('../models/HtmlActivityAsset');
@@ -98,6 +99,7 @@ const BACKUP_MODELS = [
   { model: PracticeSession, fileName: 'practiceSessions.json' },
   { model: UserMessage, fileName: 'userMessages.json' },
   { model: HelpRequest, fileName: 'helpRequests.json' },
+  { model: ClassNotice, fileName: 'classNotices.json' },
   { model: ExamLink, fileName: 'examLinks.json' },
   { model: ExamPractice, fileName: 'examPractices.json' },
   { model: ExamBinding, fileName: 'examBindings.json' },
@@ -121,7 +123,7 @@ const EXCLUDED_MODELS = {
 };
 
 // 当前系统版本（写入备份包元信息；发版时与使用手册里的“当前版本”同步）
-const APP_VERSION = '1.27.0';
+const APP_VERSION = '1.28.0';
 const BACKUP_INFO_FILE = 'backup-info.json';
 
 // 备份包元信息（backup-info.json）。恢复只读取 BACKUP_MODELS 里的文件和 uploads/，会忽略此文件。

@@ -11,6 +11,7 @@ router.get('/me', help.me);
 router.get('/tags', help.tags);
 router.get('/mastery/me', help.myMastery);
 router.post('/', help.create);
+router.post('/notices/:id/read', help.readNotice);
 
 router.get('/exam-papers', examsys.teacherPapers);
 router.get('/exam-activity/:lessonId/:activityId', examsys.activityStatus);
@@ -29,6 +30,8 @@ router.get('/class/:classId/records', help.records);
 router.post('/class/:classId/exam-bind', help.examBind);
 router.put('/class/:classId/settings', help.updateSettings);
 router.post('/class/:classId/batch-done', help.batchDone);
+router.post('/class/:classId/notices', help.sendNotice);
+router.post('/class/:classId/notices/:id/revoke', help.revokeNotice);
 router.get('/class/:classId/tags', help.tagGroups);
 router.post('/class/:classId/tags/suggest', help.suggestTags);
 router.post('/class/:classId/tags/apply', help.applyTags);

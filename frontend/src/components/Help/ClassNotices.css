@@ -1,0 +1,69 @@
+.class-notice-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-primary, #1677ff);
+}
+
+.class-notice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.class-notice-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.class-notice-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.class-notice-modal .class-notice-text {
+  font-size: 18px;
+}
+
+.class-notice-time {
+  flex: none;
+  font-size: 12px;
+  line-height: 1.6;
+  color: rgba(0, 0, 0, 0.45);
+  padding-top: 2px;
+}
+
+.class-notice-popover {
+  width: 300px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.class-notice-popover .class-notice-text {
+  font-size: 14px;
+}
+
+.class-notice-bell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.class-notice-bell:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
