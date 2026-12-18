@@ -146,18 +146,21 @@ test('未在线和未分配座位的学生显示在右侧名单里', async () =>
 test('座位显示等级和本课时平均分，卡片列出各活动得分和平日成绩', async () => {
   const list = [{
     _id: 'a', name: '张三', seatNumber: 'A1', isOnlineNow: true, dailyScore: 87.46, grade: 'A',
-    submissionStats: { submitted: 1, total: 2, avg: 8.5, items: [
-      { id: 'q', title: '测验', done: true, text: '85%', score10: 8.5 },
+    submissionStats: { submitted: 2, total: 3, avg: 8.9, items: [
+      { id: 'q', title: '测验', done: true, text: '85%', tone: 'success', score10: 8.5 },
+      { id: 'k', title: '打字练习', done: true, text: '28字/分', tone: 'warning', score10: 9.3 },
       { id: 't', title: '打字', done: false, text: '未完成', score10: null }
     ] }
   }];
   await act(async () => root.render(<SeatingChart students={list} />));
   expect(seat('A1').querySelector('[data-seat-grade]').textContent).toBe('A');
-  expect(seat('A1').querySelector('[data-seat-avg]').textContent).toBe('8.5');
+  expect(seat('A1').querySelector('[data-seat-avg]').textContent).toBe('8.9');
   await act(async () => { seat('A1').click(); });
   const card = document.querySelector('[data-student-card="a"]');
   expect(card.querySelector('[data-daily-score]').textContent).toBe('平日成绩 87.5A');
-  expect(card.textContent).toContain('测验8.5');
+  expect(card.textContent).toContain('测验85%');
+  expect(card.textContent).toContain('打字练习28字/分');
+  expect([...card.querySelectorAll('.sc-card-item-val')].map(e => e.className)).toEqual(expect.arrayContaining([expect.stringContaining('is-success'), expect.stringContaining('is-warning')]));
   expect(card.textContent).toContain('打字未完成');
 });
 

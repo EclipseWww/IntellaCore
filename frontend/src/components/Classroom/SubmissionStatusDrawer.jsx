@@ -16,7 +16,7 @@ const SCORE_LEVELS = [
 ];
 // 打字按平均速度是否达到活动的目标速度（没设置时 30 字/分）：达标绿色，达到目标的 2/3 橙色，更低红色
 const typingColor = (speed, target) => (speed >= target ? 'success' : speed >= target * 2 / 3 ? 'warning' : 'error');
-const colorOf = entry => {
+export const colorOf = entry => {
   if (entry.targetSpeed != null && entry.score != null) return typingColor(entry.score, entry.targetSpeed);
   if (entry.percent != null) return SCORE_LEVELS.find(level => entry.percent >= level.min).color;
   return STATE_COLORS[entry.state] || 'default';

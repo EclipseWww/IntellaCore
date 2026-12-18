@@ -128,7 +128,8 @@ const ClassroomManagement = () => {
   }, [selectedClass]);
   // 座位图用：本课时各活动的完成情况和得分（所有活动类型统一由完成情况接口提供），以及平日成绩和等级
   const seatStudents = useMemo(() => {
-    const trackedActivities = activities.filter(isTrackedActivity);
+    // 和“提交情况”抽屉一样只算已发布的活动（没发布的学生做不了，不应算“没交”）
+    const trackedActivities = activities.filter(activity => activity.isPublished !== false && isTrackedActivity(activity));
     return students.map(student => ({
       ...student,
       submissionStats: lessonSummary(trackedActivities, lessonProgress[student._id] || {}),

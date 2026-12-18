@@ -250,6 +250,13 @@
 .sc-card-item { display: flex; justify-content: space-between; gap: 12px; line-height: 22px; }
 .sc-card-item-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc-card-item-val { flex: none; font-weight: 600; color: var(--c-ink, #1f2a25); font-variant-numeric: tabular-nums; }
+/* 和“提交情况”抽屉的标签颜色对应 */
+.sc-card-item-val.is-success { color: #2f8a4c; }
+.sc-card-item-val.is-processing { color: #2f6fb5; }
+.sc-card-item-val.is-warning { color: #b7791f; }
+.sc-card-item-val.is-error { color: #c2413b; }
+.sc-card-item-val.is-purple { color: #7a4fb5; }
+.sc-card-item-val.is-default { color: var(--c-muted, #8a958f); font-weight: 400; }
 .sc-card-item.is-todo,
 .sc-card-item.is-todo .sc-card-item-val { color: var(--c-muted-2, #a3ada7); font-weight: 400; }
 .sc-card-help { display: flex; align-items: center; gap: 6px; }

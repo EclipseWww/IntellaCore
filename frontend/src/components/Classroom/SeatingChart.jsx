@@ -386,7 +386,10 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
             {(stats.items || []).map(item => (
               <div key={item.id} className={`sc-card-item${item.done ? '' : ' is-todo'}`}>
                 <span className="sc-card-item-title">{item.title}</span>
-                <span className="sc-card-item-val">{item.score10 != null ? fmt1(item.score10) : item.text}</span>
+                {/* 和“提交情况”抽屉一样：打字显示速度、测验显示正确率，颜色也一致；悬停看详情 */}
+                <Tooltip title={item.detail || null} placement="left">
+                  <span className={`sc-card-item-val is-${item.tone || 'default'}`}>{item.text}</span>
+                </Tooltip>
               </div>
             ))}
           </div>
