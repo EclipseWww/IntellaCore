@@ -3,8 +3,9 @@ const assert = require('node:assert/strict');
 const Module = require('node:module');
 
 const classes = [
-  { _id: 'c1', grade: 2024, name: 1, type: 'admin' },
-  { _id: 'c2', grade: 2024, name: 2, type: 'admin' },
+  { _id: 'c1', grade: 2024, name: 1, type: 'admin' }, // 早期建的班没有 status 字段
+  { _id: 'c2', grade: 2024, name: 2, type: 'admin', status: 'active' },
+  { _id: 'c3', grade: 2021, name: 1, type: 'admin', status: 'archived' },
 ];
 const students = [
   { classId: 'c1' }, // 全部默认
@@ -12,11 +13,14 @@ const students = [
   { classId: 'c1', uiSkin: 'pixel', uiPalette: 'sky', uiOwnedPalettes: ['sky'], uiSkinSpent: 200 }, // 像素固定配色
   { classId: 'c2', uiPalette: '#123abc', uiOwnedPalettes: ['#123abc'], uiSkinSpent: 200 },
   { classId: 'c2', uiSkin: 'neon', uiCustomUnlocked: true }, // 不认识的外观按默认
+  { classId: 'c3', uiSkin: 'material' }, // 已归档的班不算
 ];
 let lastUserFilter;
+// 按 Mongo 的语义处理 status 条件：字段缺失也满足 $ne
+const statusOk = (c, cond) => (cond === undefined ? true : typeof cond === 'string' ? c.status === cond : c.status !== cond.$ne);
 const query = rows => ({ select() { return this; }, sort() { return this; }, lean: async () => rows });
 const fakes = {
-  '../models/Class': { find: f => query(classes.filter(c => !f._id || c._id === f._id)) },
+  '../models/Class': { find: f => query(classes.filter(c => (!f._id || c._id === f._id) && statusOk(c, f.status))) },
   '../models/User': { find: (f) => { lastUserFilter = f; return query(students.filter(u => f.classId.$in.includes(u.classId))); } },
 };
 const originalLoad = Module._load;

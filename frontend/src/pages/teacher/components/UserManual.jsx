@@ -1010,11 +1010,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.28.1</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.28.2</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.28.2 (2026-12-18)</strong>
+                                    <ul>
+                                        <li>修复界面皮肤统计选不了班级：早期建的班级没有归档状态字段，之前统计时被漏掉，现在除已归档的班级外都会统计和列出。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.28.1 (2026-12-18)</strong>
                                     <ul>

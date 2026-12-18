@@ -40,7 +40,7 @@ function summarize(students) {
 }
 
 async function skinStats({ classId } = {}) {
-  const classFilter = { status: 'active', type: { $ne: 'elective' }, ...(classId ? { _id: classId } : {}) };
+  const classFilter = { status: { $ne: 'archived' }, type: { $ne: 'elective' }, ...(classId ? { _id: classId } : {}) };
   const classes = await Class.find(classFilter).select('grade name type title').sort({ grade: -1, name: 1 }).lean();
   const ids = classes.map(c => c._id);
   const students = await User.find({ role: 'student', isActive: { $ne: false }, classId: { $in: ids } })
