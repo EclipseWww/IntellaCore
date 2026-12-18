@@ -40,7 +40,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 6px 8px 6px 10px;
+  padding: 6px 8px 7px;
   background: #fff;
   border: 1px solid var(--c-border, #e1e6e3);
   border-radius: 6px;
@@ -48,15 +48,15 @@
   transition: border-color .12s;
   outline: none;
 }
-/* 作业状态：左侧细色条（没交红、部分橙、全交绿，状态色不随配色变） */
+/* 作业状态：底边色条（没交红、部分橙、全交绿，状态色不随配色变），左右对称不压一边 */
 .sc-seat::before {
   content: '';
   position: absolute;
   left: -1px;
-  top: -1px;
+  right: -1px;
   bottom: -1px;
-  width: 3px;
-  border-radius: 6px 0 0 6px;
+  height: 3px;
+  border-radius: 0 0 6px 6px;
   background: var(--sc-mark);
 }
 .sc-seat.is-none { --sc-mark: #d4564f; }
@@ -118,7 +118,6 @@
   color: var(--c-muted, #8a958f);
   font-variant-numeric: tabular-nums;
 }
-.sc-seat-tags { display: inline-flex; align-items: center; gap: 4px; }
 .sc-seat-no { font-size: 11px; color: var(--c-muted, #8a958f); font-variant-numeric: tabular-nums; }
 .sc-group-tag {
   padding: 0 3px;
@@ -136,6 +135,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-align: center;
   color: var(--c-ink, #1f2a25);
 }
 
@@ -148,7 +148,7 @@
 
 /* ---------- 右侧一栏 ---------- */
 .sc-side {
-  flex: 0 0 210px;
+  flex: 0 0 220px;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -157,23 +157,24 @@
 }
 .sc-legend {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 8px;
   font-size: 12px;
   color: var(--c-muted, #738078);
 }
-.sc-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sc-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .sc-level-dot {
   display: inline-block;
   flex: none;
-  width: 3px;
-  height: 12px;
+  width: 10px;
+  height: 3px;
   border-radius: 1px;
 }
 .sc-level-dot.is-none { background: #d4564f; }
 .sc-level-dot.is-part { background: #d99a2b; }
 .sc-level-dot.is-done { background: #3f9a5b; }
-.sc-level-dot.is-offline { width: 10px; height: 10px; background: #f0f2f1; border: 1px solid #e1e6e3; border-radius: 2px; }
+.sc-level-dot.is-offline { width: 8px; height: 8px; background: #f0f2f1; border: 1px solid #e1e6e3; border-radius: 2px; }
 
 .sc-list-title {
   margin-bottom: 4px;
@@ -219,7 +220,7 @@
 
 /* ---------- 学生卡片（点座位或名单弹出） ---------- */
 .sc-card-popover .ant-popover-inner { padding: 12px 14px; border-radius: 8px; }
-.sc-card { width: 300px; font-size: 13px; color: var(--c-ink-2, #3d4b45); }
+.sc-card { width: 264px; font-size: 13px; color: var(--c-ink-2, #3d4b45); }
 /* 一行：姓名、座位号、在线状态、平日成绩 */
 .sc-card-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 .sc-card-name { font-size: 15px; font-weight: 600; color: var(--c-ink, #1f2a25); }
@@ -258,9 +259,14 @@
 .sc-card-item.is-todo,
 .sc-card-item.is-todo .sc-card-item-val { color: var(--c-muted-2, #a3ada7); font-weight: 400; }
 .sc-card-actions { display: flex; gap: 6px; margin-top: 12px; }
+/* 卡片里直接换座位、调积分 */
+.sc-card-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.sc-card-form > .ant-input { flex: 1 1 0; min-width: 0; }
+.sc-card-form .sc-card-form-ok { margin-left: auto; }
+.sc-card-form > .ant-input.sc-card-form-full { flex: 1 1 100%; }
 
 /* 自动弹出的举手（最需要老师处理的一条） */
-.sc-urgent { width: 280px; font-size: 13px; color: var(--c-ink-2, #3d4b45); }
+.sc-urgent { width: 264px; font-size: 13px; color: var(--c-ink-2, #3d4b45); }
 .sc-urgent-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
 .sc-urgent-close {
   margin-left: auto;

@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { Tooltip, Popover, Popconfirm, Modal, Input, message, Form, Select, InputNumber, Tabs, Button, Switch } from 'antd';
+import { Tooltip, Popover, Popconfirm, Modal, Input, message, Select, InputNumber, Segmented, Button, Switch } from 'antd';
 import { SettingOutlined, CloseOutlined } from '@ant-design/icons';
 import api from '../../services/api';
 import { classAPI, classroomLayoutAPI } from '../../services/api';
@@ -40,19 +40,23 @@ const isTeacherUser = () => {
 };
 
 const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, helpBySeat = {}, helpNow = Date.now, onHelpChanged, highlightStudentId = null, groupBySeat = null }) => {
-  const [selectedStudent, setSelectedStudent] = useState(null);
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [seatInput, setSeatInput] = useState('');
   // 点座位或名单弹出的学生卡片：记录打开的是哪一个（“seat:学生”或“list:学生”，未在线的学生座位和名单里各有一个，只开点的那个）
   const [menuFor, setMenuFor] = useState(null);
   // 自动弹出的举手：老师点了关闭的求助不再自动弹出
   const [dismissedHelp, setDismissedHelp] = useState(() => new Set());
   const teacherMode = useMemo(isTeacherUser, []);
 
-  // 添加调整积分相关状态
-  const [adjustPointsLoading, setAdjustPointsLoading] = useState(false);
-  const [adjustPointsForm] = Form.useForm();
-  const [activeTabKey, setActiveTabKey] = useState('1');  // 添加标签页状态
+  // 卡片里正在做的操作：'seat' 换座位、'points' 调积分；输入内容；保存中
+  const [cardMode, setCardMode] = useState(null);
+  const [seatDraft, setSeatDraft] = useState('');
+  const [points, setPoints] = useState({ op: 'add', amount: 10, reason: '' });
+  const [saving, setSaving] = useState(false);
+  // 换了一张卡片（或关掉）时清空输入
+  useEffect(() => {
+    setCardMode(null);
+    setSeatDraft('');
+    setPoints({ op: 'add', amount: 10, reason: '' });
+  }, [menuFor]);
   const [layouts, setLayouts] = useState([]);
   const [selectedLayoutId, setSelectedLayoutId] = useState(null);
   const [skipSeatSelection, setSkipSeatSelection] = useState(false);
@@ -130,143 +134,63 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
     fetchLayoutsAndSetting();
   }, [classId]);
 
-  // 打开“学生管理”弹窗：tab 为 '1' 换座位、'2' 调积分
-  const openStudentModal = (student, tab = '1') => {
-    setMenuFor(null);
-    setSelectedStudent(student);
-    setIsModalVisible(true);
-    setSeatInput('');
-    // 重置表单
-    adjustPointsForm.resetFields();
-    adjustPointsForm.setFieldsValue({
-      operationType: 'add',
-      amount: 10,
-      reason: ''
-    });
-    setActiveTabKey(tab);
+  // 换座位：输入如 A1；老师留空表示清空座位
+  const saveSeat = async (student) => {
+    const value = seatDraft.trim().toUpperCase();
+    const clear = !value && teacherMode;
+    if (!value && !clear) {
+      message.error('请输入座位号');
+      return;
+    }
+    if (!clear) {
+      if (!/^[A-Z][1-9][0-9]*$/.test(value)) {
+        message.error('座位号格式不正确，请输入如 A1、B2 的格式');
+        return;
+      }
+      if (seatMap[value] && seatMap[value]._id !== student._id) {
+        message.error('该座位已被占用');
+        return;
+      }
+    }
+    const seatNumber = clear ? null : value;
+    setSaving(true);
+    try {
+      // 带上班级：教学班的座位与行政班分开保存
+      await api.post('/auth/update-seat', { userId: student._id, classId, seatNumber });
+      // 更新本地存储中该学生的座位信息
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      if (user._id === student._id) localStorage.setItem('user', JSON.stringify({ ...user, seatNumber }));
+      message.success(clear ? '已清空座位号' : '座位分配成功');
+      setMenuFor(null);
+      if (onUpdateSeat) onUpdateSeat(students.map(s => (s._id === student._id ? { ...s, seatNumber } : s)));
+    } catch (error) {
+      message.error(error.response?.data?.message || '座位分配失败');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  // 提交调整积分
-  const handleSubmitAdjustPoints = async () => {
+  // 调积分：加或扣，原因可不填
+  const savePoints = async (student) => {
+    const amount = Number(points.amount);
+    if (!amount || amount <= 0) {
+      message.error('请输入大于0的积分数值');
+      return;
+    }
+    const value = points.op === 'add' ? amount : -amount;
+    setSaving(true);
     try {
-      const values = await adjustPointsForm.validateFields();
-
-      if (!selectedStudent) {
-        message.error('未选择学生');
-        return;
-      }
-
-      const { amount, reason, operationType } = values;
-
-      if (!amount || amount <= 0) {
-        message.error('请输入大于0的积分数值');
-        return;
-      }
-
-      setAdjustPointsLoading(true);
-
-      // 根据操作类型设置积分值（增加为正数，扣除为负数）
-      const pointsAmount = operationType === 'add' ? amount : -amount;
-
-      const response = await addStudentPoints(
-        selectedStudent._id,
-        pointsAmount,
-        reason || (pointsAmount > 0 ? '教师奖励积分' : '教师扣除积分')
-      );
-
+      const response = await addStudentPoints(student._id, value, points.reason.trim() || (value > 0 ? '教师奖励积分' : '教师扣除积分'));
       if (response.success) {
-        message.success(`积分${pointsAmount > 0 ? '增加' : '扣除'}成功，当前积分：${response.newBalance}`);
-        setIsModalVisible(false);
-        setSelectedStudent(null);
+        message.success(`积分${value > 0 ? '增加' : '扣除'}成功，当前积分：${response.newBalance}`);
+        setMenuFor(null);
       } else {
         message.error(response.message || '操作失败');
       }
     } catch (error) {
-      console.error('调整积分失败:', error);
       message.error('调整积分失败: ' + (error.response?.data?.message || error.message));
     } finally {
-      setAdjustPointsLoading(false);
-    }
-  };
-
-  // 处理标签页切换
-  const handleTabChange = (key) => {
-    setActiveTabKey(key);
-  };
-
-  // 处理模态框确认按钮点击
-  const handleModalOk = async () => {
-    // 根据当前标签页执行不同的操作
-    if (activeTabKey === '1') {
-      // 座位分配标签页
-      // 如果输入为空且是老师操作,则视为清空座位号
-      const isTeacher = JSON.parse(localStorage.getItem('user') || '{}').role === 'teacher';
-      const shouldClearSeat = !seatInput && isTeacher;
-
-      if (!shouldClearSeat && !seatInput) {
-        message.error('请输入座位号');
-        return;
-      }
-
-      if (!shouldClearSeat) {
-        const upperSeat = seatInput.toUpperCase();
-        // 验证座位号格式
-        const isValidSeat = /^[A-Z][1-9][0-9]*$/.test(upperSeat);
-        if (!isValidSeat) {
-          message.error('座位号格式不正确，请输入如 A1、B2 的格式');
-          return;
-        }
-
-        // 检查座位是否已被占用(排除当前选中的学生)
-        if (seatMap[upperSeat] && seatMap[upperSeat]._id !== selectedStudent._id) {
-          message.error('该座位已被占用');
-          return;
-        }
-      }
-
-      try {
-        // 调用后端 API 更新座位
-        // 带上班级：教学班的座位与行政班分开保存
-        await api.post('/auth/update-seat', {
-          userId: selectedStudent._id,
-          classId,
-          seatNumber: shouldClearSeat ? null : seatInput.toUpperCase()
-        });
-
-        // 更新本地存储中该学生的座位信息
-        const user = JSON.parse(localStorage.getItem('user') || '{}');
-        if (user._id === selectedStudent._id) {
-          const updatedUser = {
-            ...user,
-            seatNumber: shouldClearSeat ? null : seatInput.toUpperCase()
-          };
-          localStorage.setItem('user', JSON.stringify(updatedUser));
-        }
-
-        message.success(shouldClearSeat ? '已清空座位号' : '座位分配成功');
-        setIsModalVisible(false);
-        setSelectedStudent(null);
-        setSeatInput('');
-
-        // 更新学生列表中的座位信息
-        const updatedStudents = students.map(student => {
-          if (student._id === selectedStudent._id) {
-            // 如果是被修改的学生,更新座位号
-            return { ...student, seatNumber: shouldClearSeat ? null : seatInput.toUpperCase() };
-          }
-          return student;
-        });
-
-        // 调用父组件的 onUpdateSeat 回调
-        if (onUpdateSeat) {
-          onUpdateSeat(updatedStudents);
-        }
-      } catch (error) {
-        message.error(error.response?.data?.message || '座位分配失败');
-      }
-    } else if (activeTabKey === '2') {
-      // 调整积分标签页
-      await handleSubmitAdjustPoints();
+      setSaving(false);
     }
   };
 
@@ -405,8 +329,8 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
           </div>
         ) : null}
         <div className="sc-card-actions">
-          <Button size="small" onClick={() => openStudentModal(student, '1')}>换座位</Button>
-          <Button size="small" onClick={() => openStudentModal(student, '2')}>调积分</Button>
+          <Button size="small" type={cardMode === 'seat' ? 'primary' : 'default'} ghost={cardMode === 'seat'} onClick={() => setCardMode(cardMode === 'seat' ? null : 'seat')}>换座位</Button>
+          <Button size="small" type={cardMode === 'points' ? 'primary' : 'default'} ghost={cardMode === 'points'} onClick={() => setCardMode(cardMode === 'points' ? null : 'points')}>调积分</Button>
           {teacherMode && online && (
             <Popconfirm
               title={`让 ${student.name} 下线？`}
@@ -419,6 +343,33 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
             </Popconfirm>
           )}
         </div>
+        {cardMode === 'seat' && (
+          <div className="sc-card-form" data-card-form="seat">
+            <Input
+              size="small"
+              autoFocus
+              maxLength={4}
+              value={seatDraft}
+              onChange={e => setSeatDraft(e.target.value)}
+              onPressEnter={() => saveSeat(student)}
+              placeholder={teacherMode ? '新座位，如 B3；留空清空' : '新座位，如 B3'}
+            />
+            <Button size="small" type="primary" loading={saving} autoInsertSpace={false} onClick={() => saveSeat(student)}>确定</Button>
+          </div>
+        )}
+        {cardMode === 'points' && (
+          <div className="sc-card-form" data-card-form="points">
+            <Segmented
+              size="small"
+              value={points.op}
+              onChange={op => setPoints(p => ({ ...p, op }))}
+              options={[{ label: '加', value: 'add' }, { label: '扣', value: 'deduct' }]}
+            />
+            <InputNumber size="small" min={1} precision={0} value={points.amount} onChange={amount => setPoints(p => ({ ...p, amount }))} style={{ width: 64 }} />
+            <Button size="small" type="primary" loading={saving} autoInsertSpace={false} onClick={() => savePoints(student)} className="sc-card-form-ok">确定</Button>
+            <Input size="small" maxLength={50} value={points.reason} onChange={e => setPoints(p => ({ ...p, reason: e.target.value }))} onPressEnter={() => savePoints(student)} placeholder="原因（可不填）" className="sc-card-form-full" />
+          </div>
+        )}
       </div>
     );
   };
@@ -510,25 +461,24 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter') setMenuFor(`seat:${student._id}`); }}
       >
+        {/* 上：座位号 · 等级；中：姓名；下：组号 · 完成数。作业状态是底边的色条，左右对称 */}
         <div className="sc-seat-row">
           <span className="sc-seat-no">{seatNumber}</span>
-          <span className="sc-seat-tags">
-            {groupNo ? (
-              <span
-                className="sc-group-tag"
-                data-group-tag={groupNo}
-                style={{ color: groupColor.fg, borderColor: groupColor.bd }}
-              >
-                {groupNo}组
-              </span>
-            ) : null}
-            {student.grade && (
-              <span className={`sc-grade is-${gradeTone(student.grade)}`} data-seat-grade>{student.grade}</span>
-            )}
-          </span>
+          {student.grade && (
+            <span className={`sc-grade is-${gradeTone(student.grade)}`} data-seat-grade>{student.grade}</span>
+          )}
         </div>
         <div className="sc-seat-name">{student.name}</div>
         <div className="sc-seat-row sc-seat-foot">
+          {groupNo ? (
+            <span
+              className="sc-group-tag"
+              data-group-tag={groupNo}
+              style={{ color: groupColor.fg, borderColor: groupColor.bd }}
+            >
+              {groupNo}组
+            </span>
+          ) : <span />}
           <span data-seat-count>{stats?.total ? `${stats.submitted}/${stats.total}` : ''}</span>
         </div>
         {help && (
@@ -637,70 +587,6 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
         )}
       </div>
 
-      <Modal
-        title={`学生管理 - ${selectedStudent?.name || ''}`}
-        open={isModalVisible}
-        onOk={handleModalOk}
-        onCancel={() => {
-          setIsModalVisible(false);
-          setSelectedStudent(null);
-          setSeatInput('');
-        }}
-        okText={activeTabKey === '1' ? '确认分配' : '确认调整'}
-        confirmLoading={activeTabKey === '2' && adjustPointsLoading}
-      >
-        <Tabs
-          activeKey={activeTabKey}
-          onChange={handleTabChange}
-          items={[
-            {
-              key: '1',
-              label: '分配座位',
-              children: (
-                <>
-                  <p>为 {selectedStudent?.name} 分配座位{selectedStudent?.seatNumber ? `(当前座位: ${selectedStudent.seatNumber})` : ''}：</p>
-                  <Input
-                    placeholder={teacherMode ? '请输入座位号（如：A1、B2），留空表示清除座位' : '请输入座位号（如：A1、B2）'}
-                    value={seatInput}
-                    onChange={e => setSeatInput(e.target.value)}
-                    onPressEnter={handleModalOk}
-                    style={{ marginTop: '10px' }}
-                  />
-                </>
-              )
-            },
-            {
-              key: '2',
-              label: '调整积分',
-              forceRender: true,
-              children: (
-                <Form form={adjustPointsForm} layout="vertical" style={{ maxWidth: 500 }}>
-                  <Form.Item name="operationType" label="操作类型" initialValue="add">
-                    <Select>
-                      <Select.Option value="add">增加积分</Select.Option>
-                      <Select.Option value="deduct">扣除积分</Select.Option>
-                    </Select>
-                  </Form.Item>
-                  <Form.Item
-                    name="amount"
-                    label="积分数量"
-                    initialValue={10}
-                    rules={[
-                      { required: true, message: '请输入积分数量' },
-                      { type: 'number', min: 1, message: '积分必须大于0' }
-                    ]}
-                  >
-                    <InputNumber style={{ width: '100%' }} min={1} />
-                  </Form.Item>
-                  <Form.Item name="reason" label="原因">
-                    <Input.TextArea placeholder="例如：课堂表现优异" />
-                  </Form.Item>
-                </Form>
-              )
-            }
-          ]}
-        />
-      </Modal>
     </div>
   );
 };

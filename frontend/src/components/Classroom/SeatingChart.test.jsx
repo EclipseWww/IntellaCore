@@ -1,11 +1,12 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import SeatingChart, { submissionLevel } from './SeatingChart';
-import { classAPI, helpAPI } from '../../services/api';
+import api, { classAPI, helpAPI } from '../../services/api';
+import { addStudentPoints } from '../../services/achievementService';
 
 jest.mock('../../services/api', () => ({
   __esModule: true,
-  default: {},
+  default: { post: jest.fn(() => Promise.resolve({})) },
   classAPI: { getClassDetails: jest.fn(() => Promise.resolve({ data: {} })), forceLogoutStudent: jest.fn(() => Promise.resolve({})) },
   classroomLayoutAPI: { getLayouts: jest.fn(() => Promise.resolve([])) },
   helpAPI: { take: jest.fn(() => Promise.resolve({})), done: jest.fn(() => Promise.resolve({})), close: jest.fn(() => Promise.resolve({})) }
@@ -242,4 +243,45 @@ test('没有等老师的举手时不自动弹出', async () => {
   const help = { A1: { kind: 'teacher', color: '#52c41a', order: 1, label: '老师辅导', request: req('R1', 'A1', 'teacher', Date.now()) } };
   await act(async () => root.render(<SeatingChart students={students} helpBySeat={help} />));
   expect(document.querySelectorAll('[data-urgent-help]')).toHaveLength(0);
+});
+
+const setInput = (input, value) => {
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  setter.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+};
+const cardButton = (card, text) => [...card.querySelectorAll('button')].find(b => b.textContent.replace(/\s/g, '') === text);
+
+test('卡片里直接换座位，不再弹出窗口', async () => {
+  teacher();
+  const onUpdateSeat = jest.fn();
+  await act(async () => root.render(<SeatingChart students={students} classId="c1" onUpdateSeat={onUpdateSeat} />));
+  await act(async () => { seat('A1').click(); });
+  const card = document.querySelector('[data-student-card="a"]');
+  await act(async () => { cardButton(card, '换座位').click(); });
+  const form = card.querySelector('[data-card-form="seat"]');
+  // 被占用的座位不能换
+  await act(async () => { setInput(form.querySelector('input'), 'b1'); });
+  await act(async () => { cardButton(form, '确定').click(); });
+  expect(api.post).not.toHaveBeenCalled();
+  await act(async () => { setInput(form.querySelector('input'), 'c2'); });
+  await act(async () => { cardButton(form, '确定').click(); });
+  expect(api.post).toHaveBeenCalledWith('/auth/update-seat', { userId: 'a', classId: 'c1', seatNumber: 'C2' });
+  expect(onUpdateSeat.mock.calls[0][0].find(s => s._id === 'a').seatNumber).toBe('C2');
+  expect(document.querySelector('.ant-modal')).toBeNull();
+});
+
+test('卡片里直接调积分', async () => {
+  teacher();
+  addStudentPoints.mockResolvedValue({ success: true, newBalance: 120 });
+  await act(async () => root.render(<SeatingChart students={students} classId="c1" />));
+  await act(async () => { seat('B1').click(); });
+  const card = document.querySelector('[data-student-card="b"]');
+  await act(async () => { cardButton(card, '调积分').click(); });
+  const form = card.querySelector('[data-card-form="points"]');
+  await act(async () => { form.querySelectorAll('.ant-segmented-item')[1].click(); });
+  const reason = form.querySelector('input[placeholder="原因（可不填）"]');
+  await act(async () => { setInput(reason, '上课说话'); });
+  await act(async () => { cardButton(form, '确定').click(); });
+  expect(addStudentPoints).toHaveBeenCalledWith('b', -10, '上课说话');
 });
