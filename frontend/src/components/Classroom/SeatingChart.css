@@ -227,6 +227,7 @@
 .sc-card-online,
 .sc-card-daily { font-size: 12px; color: var(--c-muted, #8a958f); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sc-card-online.is-on { color: #2f8a4c; }
+.sc-card-daily { margin-left: auto; } /* 平日成绩靠右 */
 .sc-card-daily b { font-weight: 600; color: var(--c-ink, #1f2a25); }
 .sc-card-daily .sc-grade { margin-left: 4px; }
 /* 举手：卡片里直接处理，左边一条举手状态色 */
@@ -257,6 +258,23 @@
 .sc-card-item.is-todo,
 .sc-card-item.is-todo .sc-card-item-val { color: var(--c-muted-2, #a3ada7); font-weight: 400; }
 .sc-card-actions { display: flex; gap: 6px; margin-top: 12px; }
+
+/* 自动弹出的举手（最需要老师处理的一条） */
+.sc-urgent { width: 280px; font-size: 13px; color: var(--c-ink-2, #3d4b45); }
+.sc-urgent-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.sc-urgent-close {
+  margin-left: auto;
+  padding: 2px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--c-muted, #8a958f);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.sc-urgent-close:hover { color: var(--c-ink, #1f2a25); background: rgba(0, 0, 0, .05); }
+.sc-urgent-popover .ant-popover-inner { box-shadow: 0 0 0 1px rgba(240, 96, 96, .35), 0 6px 16px rgba(0, 0, 0, .12); }
 
 /* 窄屏：右侧一栏放到座位图下面 */
 @media (max-width: 1100px) {

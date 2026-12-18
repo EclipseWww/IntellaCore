@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Tooltip, Popover, Popconfirm, Modal, Input, message, Form, Select, InputNumber, Tabs, Button, Switch } from 'antd';
-import { SettingOutlined } from '@ant-design/icons';
+import { SettingOutlined, CloseOutlined } from '@ant-design/icons';
 import api from '../../services/api';
 import { classAPI, classroomLayoutAPI } from '../../services/api';
 import { addStudentPoints } from '../../services/achievementService';
@@ -45,6 +45,8 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
   const [seatInput, setSeatInput] = useState('');
   // 点座位或名单弹出的学生卡片：记录打开的是哪一个（“seat:学生”或“list:学生”，未在线的学生座位和名单里各有一个，只开点的那个）
   const [menuFor, setMenuFor] = useState(null);
+  // 自动弹出的举手：老师点了关闭的求助不再自动弹出
+  const [dismissedHelp, setDismissedHelp] = useState(() => new Set());
   const teacherMode = useMemo(isTeacherUser, []);
 
   // 添加调整积分相关状态
@@ -438,6 +440,37 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
     </Popover>
   );
 
+  // 最需要老师马上处理的举手：“等老师”的里面等得最久的一条（派单中、同学帮忙、老师辅导的已经有人在处理）
+  // 自动在座位上弹出；老师打开了任意一张学生卡片时先收起，免得叠在一起
+  const urgentSeat = useMemo(() => {
+    let best = null;
+    Object.entries(helpBySeat).forEach(([seatNo, h]) => {
+      if (h.kind !== 'waiting' || !h.request || dismissedHelp.has(h.request._id) || !seatMap[seatNo]) return;
+      if (!best || h.request.createdAt < best[1].request.createdAt) best = [seatNo, h];
+    });
+    return best ? best[0] : null;
+  }, [helpBySeat, dismissedHelp, seatMap]);
+
+  const renderUrgentHelp = (student, help) => (
+    // 弹出框在 React 里仍挂在座位下面，点击会冒泡到座位并打开学生卡片，这里拦住
+    <div className="sc-urgent" data-urgent-help={student._id} onClick={e => e.stopPropagation()}>
+      <div className="sc-urgent-head">
+        <span className="sc-card-name">{student.name}</span>
+        <span className="sc-card-seat">{student.seatNumber}</span>
+        <button
+          type="button"
+          className="sc-urgent-close"
+          aria-label="收起"
+          title="收起，不再自动弹出这一条"
+          onClick={() => setDismissedHelp(prev => new Set(prev).add(help.request._id))}
+        >
+          <CloseOutlined />
+        </button>
+      </div>
+      <HelpSeatPanel request={help.request} now={helpNow} reload={onHelpChanged} />
+    </div>
+  );
+
   const renderSeat = (col, row) => {
     const seatNumber = `${String.fromCharCode(65 + col)}${row + 1}`;
     const student = seatMap[seatNumber];
@@ -499,9 +532,17 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
           <span data-seat-count>{stats?.total ? `${stats.submitted}/${stats.total}` : ''}</span>
         </div>
         {help && (
-          <span className="sc-help-badge" data-help-badge>
-            {help.order} · {help.label || ''}
-          </span>
+          <Popover
+            open={urgentSeat === seatNumber && !menuFor}
+            trigger={[]}
+            placement="top"
+            overlayClassName="sc-card-popover sc-urgent-popover"
+            content={() => renderUrgentHelp(student, help)}
+          >
+            <span className="sc-help-badge" data-help-badge>
+              {help.order} · {help.label || ''}
+            </span>
+          </Popover>
         )}
       </div>
     );

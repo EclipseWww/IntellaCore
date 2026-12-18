@@ -202,3 +202,44 @@ test('举手的座位点开后可以直接处理求助', async () => {
   expect(helpAPI.done).toHaveBeenCalledWith('R1');
   expect(reload).toHaveBeenCalled();
 });
+
+const req = (id, seatNo, status, createdAt, extra = {}) => ({ _id: id, seat: seatNo, studentName: 'x', status, activityTitle: '表格', text: '问题' + id, createdAt, ...extra });
+
+test('自动弹出最需要老师处理的举手：等老师里等得最久的一条', async () => {
+  const now = Date.now();
+  const list = [
+    { _id: 'a', name: '张三', seatNumber: 'A1', isOnlineNow: true },
+    { _id: 'b', name: '李四', seatNumber: 'B1', isOnlineNow: true },
+    { _id: 'c', name: '王五', seatNumber: 'C1', isOnlineNow: true }
+  ];
+  const help = {
+    A1: { kind: 'peer', color: '#1677ff', order: 1, label: 'D1 帮忙', request: req('R1', 'A1', 'helping', now - 900000, { helperSeat: 'D1' }) },
+    B1: { kind: 'waiting', color: '#ff4d4f', order: 2, label: '等老师', request: req('R2', 'B1', 'open', now - 300000) },
+    C1: { kind: 'waiting', color: '#ff4d4f', order: 3, label: '等老师', request: req('R3', 'C1', 'open', now - 60000) }
+  };
+  await act(async () => root.render(<SeatingChart students={list} helpBySeat={help} />));
+  const shown = document.querySelectorAll('[data-urgent-help]');
+  expect(shown).toHaveLength(1);
+  expect(shown[0].getAttribute('data-urgent-help')).toBe('b');
+  expect(shown[0].textContent).toContain('问题R2');
+
+  // 点收起后不再自动弹出这一条，换成下一条等老师的
+  await act(async () => { shown[0].querySelector('.sc-urgent-close').click(); });
+  const visible = [...document.querySelectorAll('[data-urgent-help]')].filter(e => !e.closest('.ant-popover-hidden'));
+  expect(visible.map(e => e.getAttribute('data-urgent-help'))).toEqual(['c']);
+  expect(document.querySelector('[data-student-card]')).toBeNull();
+});
+
+test('打开学生卡片时自动弹出的举手先收起', async () => {
+  const help = { B1: { kind: 'waiting', color: '#ff4d4f', order: 1, label: '等老师', request: req('R2', 'B1', 'open', Date.now()) } };
+  await act(async () => root.render(<SeatingChart students={students} helpBySeat={help} />));
+  expect(document.querySelector('[data-urgent-help="b"]').closest('.ant-popover-hidden')).toBeNull();
+  await act(async () => { seat('A1').click(); });
+  expect(document.querySelector('[data-urgent-help="b"]').closest('.ant-popover-hidden')).not.toBeNull();
+});
+
+test('没有等老师的举手时不自动弹出', async () => {
+  const help = { A1: { kind: 'teacher', color: '#52c41a', order: 1, label: '老师辅导', request: req('R1', 'A1', 'teacher', Date.now()) } };
+  await act(async () => root.render(<SeatingChart students={students} helpBySeat={help} />));
+  expect(document.querySelectorAll('[data-urgent-help]')).toHaveLength(0);
+});
