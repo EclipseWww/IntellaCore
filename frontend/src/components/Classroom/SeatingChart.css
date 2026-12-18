@@ -148,33 +148,34 @@
 
 /* ---------- 右侧一栏 ---------- */
 .sc-side {
-  flex: 0 0 220px;
+  flex: 0 0 180px;
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 16px 14px;
+  padding: 16px 10px;
   border-left: 1px solid var(--c-card-border, #eef2ef);
 }
 .sc-legend {
   display: flex;
   flex-wrap: nowrap;
   white-space: nowrap;
-  gap: 8px;
-  font-size: 12px;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
   color: var(--c-muted, #738078);
 }
-.sc-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.sc-legend span { display: inline-flex; align-items: center; gap: 3px; }
 .sc-level-dot {
   display: inline-block;
   flex: none;
-  width: 10px;
+  width: 8px;
   height: 3px;
   border-radius: 1px;
 }
 .sc-level-dot.is-none { background: #d4564f; }
 .sc-level-dot.is-part { background: #d99a2b; }
 .sc-level-dot.is-done { background: #3f9a5b; }
-.sc-level-dot.is-offline { width: 8px; height: 8px; background: #f0f2f1; border: 1px solid #e1e6e3; border-radius: 2px; }
+.sc-level-dot.is-offline { width: 7px; height: 7px; background: #f0f2f1; border: 1px solid #e1e6e3; border-radius: 2px; }
 
 .sc-list-title {
   margin-bottom: 4px;
