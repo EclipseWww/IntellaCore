@@ -1010,11 +1010,17 @@ const UserManual = () => {
                     >
                         <Title level={3}>更新日志 (Changelog)</Title>
                         <Paragraph>
-                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.28.0</Tag>
+                            以下是平台各版本的更新内容及发布日期。当前版本：<Tag color="blue">v1.28.1</Tag>
                         </Paragraph>
 
                         <div style={{ marginTop: 24 }}>
                             <Timeline>
+                                <Timeline.Item color="green">
+                                    <strong>v1.28.1 (2026-12-18)</strong>
+                                    <ul>
+                                        <li>课表里标着“课表外”的课（不在课表上、在上课页手动上的课，比如测试时点了上课）可以删除：点这节课，点“删除”并确认，考勤和判定记录一并删除，不再计入上课进度。正在上的课要先下课；课表上的课不能删除，仍用“标记未上”或“取消本次”。</li>
+                                    </ul>
+                                </Timeline.Item>
                                 <Timeline.Item color="green">
                                     <strong>v1.28.0 (2026-12-18)</strong>
                                     <ul>

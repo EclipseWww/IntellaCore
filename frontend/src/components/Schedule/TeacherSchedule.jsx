@@ -239,6 +239,12 @@ const CellModal = ({ cell, classes, courses, periods, onClose, onChanged, openSe
                 以后每周都上这个班
               </Button>
             )}
+            {occ.source === 'extra' && s && s.status !== 'in_progress' && (
+              <Popconfirm title="删除这节课？" description="考勤和判定记录一并删除" okButtonProps={{ danger: true }}
+                onConfirm={() => run(() => scheduleAPI.deleteSession(s._id), '已删除')}>
+                <Button danger icon={<DeleteOutlined />} loading={busy}>删除</Button>
+              </Popconfirm>
+            )}
           </Space>
 
           {s && s.status !== 'in_progress' && !(s.status === 'skipped' && !s.startedAt && dayjs(s.startAt).isAfter(nowTz())) && (

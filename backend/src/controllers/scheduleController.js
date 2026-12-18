@@ -284,6 +284,17 @@ async function ownSession(req, res) {
   return s;
 }
 
+/** 删除课表外的课节（教师测试等临时手动上课产生的记录），考勤随之删除 */
+exports.deleteExtraSession = guard(async (req, res) => {
+  const session = await ownSession(req, res);
+  if (!session) return;
+  if (session.status === 'in_progress') return fail(res, 409, '请先下课');
+  const occ = await svc.findOccurrence({ teacherId: req.user._id, classId: session.class, date: session.date, period: session.period });
+  if (!occ || occ.source !== 'extra') return fail(res, 409, '只能删除课表外的课');
+  await session.deleteOne();
+  res.json({ success: true, data: null });
+});
+
 /** 修改这节课实际上的课时 / 备注 */
 exports.updateSession = guard(async (req, res) => {
   const session = await ownSession(req, res);

@@ -31,6 +31,7 @@ router.get('/sessions/:id', c.getSession);
 router.get('/sessions/:id/summary', c.getSessionSummary);
 router.patch('/sessions/:id', c.updateSession);
 router.delete('/sessions/:id/skip', c.unskipOccurrence);
+router.delete('/sessions/:id', c.deleteExtraSession);
 router.put('/sessions/:id/judgement', c.setJudgement);
 router.put('/sessions/:id/attendance', c.saveAttendance);
 
