@@ -4,6 +4,7 @@ import { SettingOutlined } from '@ant-design/icons';
 import api from '../../services/api';
 import { classAPI, classroomLayoutAPI } from '../../services/api';
 import { addStudentPoints } from '../../services/achievementService';
+import { HelpSeatPanel } from './HelpQueue';
 import './SeatingChart.css';
 
 // 座位组号标签：浅色底 + 深色字，按组号循环取色
@@ -38,11 +39,11 @@ const isTeacherUser = () => {
   }
 };
 
-const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, helpBySeat = {}, highlightStudentId = null, groupBySeat = null }) => {
+const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, helpBySeat = {}, helpNow = Date.now, onHelpChanged, highlightStudentId = null, groupBySeat = null }) => {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [seatInput, setSeatInput] = useState('');
-  // 点座位或名单弹出的学生卡片：记录打开的是哪个学生
+  // 点座位或名单弹出的学生卡片：记录打开的是哪一个（“seat:学生”或“list:学生”，未在线的学生座位和名单里各有一个，只开点的那个）
   const [menuFor, setMenuFor] = useState(null);
   const teacherMode = useMemo(isTeacherUser, []);
 
@@ -364,19 +365,27 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
     const stats = student.submissionStats;
     return (
       <div className="sc-card" data-student-card={student._id}>
+        {/* 一行：姓名、座位号、在线状态、平日成绩 */}
         <div className="sc-card-head">
           <span className="sc-card-name">{student.name}</span>
           <span className="sc-card-seat">{student.seatNumber || '无座位'}</span>
-        </div>
-        <div className="sc-card-meta">
-          <span className={online ? 'is-on' : ''}>{online ? '在线' : '未在线'}</span>
+          <span className={`sc-card-online${online ? ' is-on' : ''}`}>{online ? '在线' : '未在线'}</span>
           {student.dailyScore != null && (
-            <span data-daily-score>
+            <span className="sc-card-daily" data-daily-score>
               平日成绩 <b>{fmt1(student.dailyScore)}</b>
               {student.grade && <b className={`sc-grade is-${gradeTone(student.grade)}`}>{student.grade}</b>}
             </span>
           )}
         </div>
+        {help && (
+          <div className="sc-card-section sc-card-help-panel" style={{ '--sc-help': help.color }}>
+            {help.request ? (
+              <HelpSeatPanel request={help.request} now={helpNow} reload={onHelpChanged} onDone={() => setMenuFor(null)} />
+            ) : (
+              <span>举手{help.text ? `：${help.text}` : ''}</span>
+            )}
+          </div>
+        )}
         {stats?.total ? (
           <div className="sc-card-section">
             <div className="sc-card-label">
@@ -393,12 +402,6 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
             ))}
           </div>
         ) : null}
-        {help && (
-          <div className="sc-card-section sc-card-help">
-            <span className="sc-card-help-mark" style={{ background: help.color }} />
-            举手{help.text ? `：${help.text}` : ''}
-          </div>
-        )}
         <div className="sc-card-actions">
           <Button size="small" onClick={() => openStudentModal(student, '1')}>换座位</Button>
           <Button size="small" onClick={() => openStudentModal(student, '2')}>调积分</Button>
@@ -419,15 +422,15 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
   };
 
   // 把学生卡片挂到座位或名单上（点击打开）
-  const withStudentCard = (student, node) => (
+  const withStudentCard = (student, node, where) => (
     <Popover
       key={student._id}
       trigger="click"
       placement="bottom"
       arrow={false}
       overlayClassName="sc-card-popover"
-      open={menuFor === student._id}
-      onOpenChange={(open) => setMenuFor(open ? student._id : null)}
+      open={menuFor === `${where}:${student._id}`}
+      onOpenChange={(open) => setMenuFor(open ? `${where}:${student._id}` : null)}
       content={() => renderStudentCard(student)}
       destroyTooltipOnHide
     >
@@ -472,7 +475,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
         style={help ? { ...pos, '--sc-help': help.color } : pos}
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => { if (e.key === 'Enter') setMenuFor(student._id); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') setMenuFor(`seat:${student._id}`); }}
       >
         <div className="sc-seat-row">
           <span className="sc-seat-no">{seatNumber}</span>
@@ -497,17 +500,13 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
         </div>
         {help && (
           <span className="sc-help-badge" data-help-badge>
-            {help.order}{help.helperSeat ? ` ← ${help.helperSeat}` : ''}
+            {help.order} · {help.label || ''}
           </span>
         )}
       </div>
     );
 
-    // 举手的座位悬停显示内容；卡片打开时不再显示
-    const withTip = help?.text && menuFor !== student._id
-      ? <Tooltip title={`举手：${help.text}`} placement="top" mouseEnterDelay={0.3}>{seat}</Tooltip>
-      : seat;
-    return withStudentCard(student, withTip);
+    return withStudentCard(student, seat, 'seat');
   };
 
   const renderGrid = () => {
@@ -525,7 +524,7 @@ const SeatingChart = ({ students = [], onUpdateSeat, classId, extraActions, help
       <span>{student.name}</span>
       <span className="sc-person-seat">{student.seatNumber || ''}</span>
     </button>
-  ));
+  ), 'list');
 
   const settingsPanel = (
     <div className="sc-settings">

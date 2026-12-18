@@ -83,6 +83,7 @@
 .sc-seat.has-help {
   border-color: var(--sc-help);
   box-shadow: 0 0 0 2px var(--sc-help);
+  padding-top: 11px; /* 给上方的举手标签留位置，不挡座位号 */
 }
 .sc-help-badge {
   position: absolute;
@@ -218,21 +219,18 @@
 
 /* ---------- 学生卡片（点座位或名单弹出） ---------- */
 .sc-card-popover .ant-popover-inner { padding: 12px 14px; border-radius: 8px; }
-.sc-card { width: 250px; font-size: 13px; color: var(--c-ink-2, #3d4b45); }
-.sc-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sc-card { width: 300px; font-size: 13px; color: var(--c-ink-2, #3d4b45); }
+/* 一行：姓名、座位号、在线状态、平日成绩 */
+.sc-card-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 .sc-card-name { font-size: 15px; font-weight: 600; color: var(--c-ink, #1f2a25); }
-.sc-card-seat { font-size: 12px; color: var(--c-muted, #8a958f); font-variant-numeric: tabular-nums; }
-.sc-card-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--c-muted, #8a958f);
-}
-.sc-card-meta .is-on { color: #2f8a4c; }
-.sc-card-meta b { font-weight: 600; color: var(--c-ink, #1f2a25); font-variant-numeric: tabular-nums; }
-.sc-card-meta .sc-grade { margin-left: 4px; }
+.sc-card-seat,
+.sc-card-online,
+.sc-card-daily { font-size: 12px; color: var(--c-muted, #8a958f); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sc-card-online.is-on { color: #2f8a4c; }
+.sc-card-daily b { font-weight: 600; color: var(--c-ink, #1f2a25); }
+.sc-card-daily .sc-grade { margin-left: 4px; }
+/* 举手：卡片里直接处理，左边一条举手状态色 */
+.sc-card-help-panel { padding-left: 8px; box-shadow: inset 3px 0 0 var(--sc-help); padding-bottom: 2px; }
 .sc-card-section {
   margin-top: 10px;
   padding-top: 8px;
@@ -258,8 +256,6 @@
 .sc-card-item-val.is-default { color: var(--c-muted, #8a958f); font-weight: 400; }
 .sc-card-item.is-todo,
 .sc-card-item.is-todo .sc-card-item-val { color: var(--c-muted-2, #a3ada7); font-weight: 400; }
-.sc-card-help { display: flex; align-items: center; gap: 6px; }
-.sc-card-help-mark { flex: none; width: 3px; height: 12px; border-radius: 1px; }
 .sc-card-actions { display: flex; gap: 6px; margin-top: 12px; }
 
 /* 窄屏：右侧一栏放到座位图下面 */

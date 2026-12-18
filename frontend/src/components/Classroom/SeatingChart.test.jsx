@@ -1,13 +1,14 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import SeatingChart, { submissionLevel } from './SeatingChart';
-import { classAPI } from '../../services/api';
+import { classAPI, helpAPI } from '../../services/api';
 
 jest.mock('../../services/api', () => ({
   __esModule: true,
   default: {},
   classAPI: { getClassDetails: jest.fn(() => Promise.resolve({ data: {} })), forceLogoutStudent: jest.fn(() => Promise.resolve({})) },
-  classroomLayoutAPI: { getLayouts: jest.fn(() => Promise.resolve([])) }
+  classroomLayoutAPI: { getLayouts: jest.fn(() => Promise.resolve([])) },
+  helpAPI: { take: jest.fn(() => Promise.resolve({})), done: jest.fn(() => Promise.resolve({})), close: jest.fn(() => Promise.resolve({})) }
 }));
 jest.mock('../../services/achievementService', () => ({ addStudentPoints: jest.fn() }));
 
@@ -102,9 +103,9 @@ test('A1 排在讲台一侧的右下角', async () => {
 });
 
 test('举手的座位显示序号和描边颜色', async () => {
-  await act(async () => root.render(<SeatingChart students={students} helpBySeat={{ A1: { color: '#ff4d4f', order: 2, helperSeat: '', text: '不会' } }} />));
+  await act(async () => root.render(<SeatingChart students={students} helpBySeat={{ A1: { color: '#ff4d4f', order: 2, helperSeat: '', label: '等老师', text: '不会' } }} />));
   expect(seat('A1').classList.contains('has-help')).toBe(true);
-  expect(seat('A1').querySelector('[data-help-badge]').textContent).toBe('2');
+  expect(seat('A1').querySelector('[data-help-badge]').textContent).toBe('2 · 等老师');
   expect(seat('B1').querySelector('[data-help-badge]')).toBeNull();
 });
 
@@ -166,4 +167,38 @@ test('座位显示等级，卡片列出各活动得分和平日成绩', async ()
 test('没有成绩时座位不显示等级', async () => {
   await act(async () => root.render(<SeatingChart students={students} />));
   expect(seat('A1').querySelector('[data-seat-grade]')).toBeNull();
+});
+
+test('未在线学生点座位只弹出一张卡片（名单里的不跟着弹出）', async () => {
+  const list = [{ _id: 'a', name: '张三', seatNumber: 'A1', isOnlineNow: false }];
+  await act(async () => root.render(<SeatingChart students={list} />));
+  expect(container.querySelector('[data-student-chip="a"]')).not.toBeNull();
+  await act(async () => { seat('A1').click(); });
+  expect(document.querySelectorAll('[data-student-card="a"]')).toHaveLength(1);
+});
+
+test('卡片第一行依次是姓名、座位号、在线状态、平日成绩', async () => {
+  const list = [{ _id: 'a', name: '张三', seatNumber: 'A1', isOnlineNow: true, dailyScore: 80, grade: 'B' }];
+  await act(async () => root.render(<SeatingChart students={list} />));
+  await act(async () => { seat('A1').click(); });
+  const head = document.querySelector('[data-student-card="a"] .sc-card-head');
+  expect([...head.children].map(e => e.textContent)).toEqual(['张三', 'A1', '在线', '平日成绩 80.0B']);
+});
+
+test('举手的座位点开后可以直接处理求助', async () => {
+  teacher();
+  const reload = jest.fn();
+  const request = { _id: 'R1', seat: 'A1', studentName: '张三', status: 'open', activityTitle: '表格', text: '公式不会', createdAt: Date.now() - 65000 };
+  await act(async () => root.render(
+    <SeatingChart students={students} classId="c1" onHelpChanged={reload}
+      helpBySeat={{ A1: { color: '#ff4d4f', order: 1, label: '等老师', text: '公式不会', request } }} />
+  ));
+  await act(async () => { seat('A1').click(); });
+  const panel = document.querySelector('[data-student-card="a"] [data-help-panel]');
+  expect(panel.textContent).toContain('等老师');
+  expect(panel.textContent).toContain('公式不会');
+  const done = [...panel.querySelectorAll('button')].find(b => b.textContent.replace(/\s/g, '') === '完成');
+  await act(async () => { done.click(); });
+  expect(helpAPI.done).toHaveBeenCalledWith('R1');
+  expect(reload).toHaveBeenCalled();
 });

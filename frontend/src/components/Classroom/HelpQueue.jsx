@@ -69,18 +69,24 @@ const kindOf = r => {
   return r.offer ? 'offer' : 'waiting';
 };
 
-/** 座位图用：座位号 -> { kind, color, order, helperSeat } */
+/**
+ * 座位图用：座位号 -> { kind, color, order, helperSeat, label, text, request }
+ * label 是座位上方标签的文字：等老师、派给 D3（正在问 D3 的同学愿不愿意帮）、D3 帮忙（D3 的同学正在帮）、老师辅导
+ */
 export function helpBySeat(data) {
   const map = {};
   (data?.active || []).forEach((r, index) => {
     if (!r.seat) return;
     const kind = kindOf(r);
+    const helperSeat = kind === 'peer' ? r.helperSeat : kind === 'offer' ? r.offer.helperSeat : '';
     map[r.seat] = {
       kind,
       color: STATUS[kind].color,
       order: index + 1,
-      helperSeat: kind === 'peer' ? r.helperSeat : kind === 'offer' ? r.offer.helperSeat : '',
-      text: r.text
+      helperSeat,
+      label: kind === 'offer' ? `派给 ${helperSeat || '同学'}` : kind === 'peer' ? `${helperSeat || '同学'} 帮忙` : STATUS[kind].label,
+      text: r.text,
+      request: r
     };
   });
   return map;
@@ -98,6 +104,18 @@ const waitColor = (kind, waited) => {
   return undefined;
 };
 const seatName = (seat, name) => [seat, name].filter(Boolean).join(' ');
+
+/** 求助现在的处理情况，如“派给 C2 王同学 · 12秒”“D1 李同学 协助中” */
+const helpStatusText = (r, now) => {
+  const kind = kindOf(r);
+  if (kind === 'offer') return `派给 ${seatName(r.offer.helperSeat, r.offer.helperName)} · ${Math.max(0, Math.ceil((r.offer.expiresAt - now()) / 1000))}秒`;
+  if (kind === 'peer') return `${seatName(r.helperSeat, r.helperName)} ${r.helperDoneAt ? '已完成协助，待确认' : '协助中'}`;
+  return STATUS[kind].label;
+};
+const takeTip = (r, kind) => (kind === 'peer' ? `收回 ${seatName(r.helperSeat, r.helperName)} 的单，由你去辅导` : kind === 'offer' ? `收回派给 ${seatName(r.offer.helperSeat, r.offer.helperName)} 的单，由你去辅导` : '由你去辅导，不再派给同学');
+const closeToast = r => result => (result?.banMinutes
+  ? `已取消，${seatName(r.seat, r.studentName)} ${result.banMinutes} 分钟内不能举手${result.auto ? '（本节课第 3 次被取消，自动禁用）' : ''}`
+  : '');
 const clock = t => (t ? new Date(t).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 
 /**
@@ -501,6 +519,49 @@ function ExamLinksTab({ classId, examSession, students, onSaved }) {
 }
 
 /** 举手列表（上课页右侧抽屉） */
+/**
+ * 座位图上点举手的座位：在学生卡片里直接看这条求助并处理（接手辅导、完成、取消），不用打开举手列表
+ * onDone：处理成功后调用（关掉卡片）
+ */
+export function HelpSeatPanel({ request: r, now, reload, onDone }) {
+  const kind = kindOf(r);
+  const waited = now() - r.createdAt;
+  const late = waitColor(kind, waited);
+  const act = async (fn, ok) => {
+    if (await call(fn, ok)) {
+      if (reload) reload();
+      if (onDone) onDone();
+    }
+  };
+  return (
+    <div data-help-panel>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+        <Tooltip title={r.declined ? `${r.declined} 位同学没接` : ''}>
+          <span style={{ color: STATUS[kind].color, fontWeight: 600 }}>{helpStatusText(r, now)}</span>
+        </Tooltip>
+        <span style={{ color: late || '#8c8c8c', fontWeight: late ? 600 : 400 }}>等了 {duration(waited)}</span>
+        {r.teacherOnly && <Tag style={{ marginInlineEnd: 0 }}>找老师</Tag>}
+        {r.overLimit && <Tag style={{ marginInlineEnd: 0 }}>超次数</Tag>}
+      </div>
+      <div style={{ margin: '4px 0 8px', wordBreak: 'break-all' }}>
+        <Text type="secondary" style={{ fontSize: 12 }}>{r.activityTitle} · </Text>{r.skills?.length ? r.skills.join('、') : r.text}
+        {r.skills?.length > 0 && r.note && <div><Text type="secondary" style={{ fontSize: 12 }}>备注：</Text>{r.note}</div>}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        {kind !== 'teacher' && (
+          <Tooltip title={takeTip(r, kind)}>
+            <Button size="small" onClick={() => act(() => helpAPI.take(r._id))}>接手辅导</Button>
+          </Tooltip>
+        )}
+        <Tooltip title={kind === 'peer' ? '同学帮忙解决，进入积分结算' : ''}>
+          <Button size="small" type="primary" autoInsertSpace={false} onClick={() => act(() => helpAPI.done(r._id))}>完成</Button>
+        </Tooltip>
+        <CloseButton onClose={minutes => act(() => helpAPI.close(r._id, minutes), closeToast(r))} />
+      </div>
+    </div>
+  );
+}
+
 export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, students = [], initialTab = 'active' }) {
   const [timelineId, setTimelineId] = useState(null);
   const closeTimeline = useCallback(() => setTimelineId(null), []);
@@ -523,12 +584,7 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
     if (await call(fn, ok)) reload();
   };
 
-  const statusText = r => {
-    const kind = kindOf(r);
-    if (kind === 'offer') return `派给 ${seatName(r.offer.helperSeat, r.offer.helperName)} · ${Math.max(0, Math.ceil((r.offer.expiresAt - now()) / 1000))}秒`;
-    if (kind === 'peer') return `${seatName(r.helperSeat, r.helperName)} ${r.helperDoneAt ? '已完成协助，待确认' : '协助中'}`;
-    return STATUS[kind].label;
-  };
+  const statusText = r => helpStatusText(r, now);
 
   const renderActive = r => {
     const kind = kindOf(r);
@@ -568,16 +624,14 @@ export function HelpQueueDrawer({ open, onClose, classId, data, reload, now, stu
           <Button size="small" type="link" style={{ padding: 0 }} onClick={() => setTimelineId(r._id)}>流转</Button>
           <span style={{ flex: 1 }} />
           {kind !== 'teacher' && (
-            <Tooltip title={kind === 'peer' ? `收回 ${seatName(r.helperSeat, r.helperName)} 的单，由你去辅导` : kind === 'offer' ? `收回派给 ${seatName(r.offer.helperSeat, r.offer.helperName)} 的单，由你去辅导` : '由你去辅导，不再派给同学'}>
+            <Tooltip title={takeTip(r, kind)}>
               <Button size="small" onClick={() => act(() => helpAPI.take(r._id))}>接手辅导</Button>
             </Tooltip>
           )}
           <Tooltip title={kind === 'peer' ? '同学帮忙解决，进入积分结算' : ''}>
             <Button size="small" type="primary" onClick={() => act(() => helpAPI.done(r._id))}>完成</Button>
           </Tooltip>
-          <CloseButton onClose={minutes => act(() => helpAPI.close(r._id, minutes), result => (result?.banMinutes
-            ? `已取消，${seatName(r.seat, r.studentName)} ${result.banMinutes} 分钟内不能举手${result.auto ? '（本节课第 3 次被取消，自动禁用）' : ''}`
-            : ''))} />
+          <CloseButton onClose={minutes => act(() => helpAPI.close(r._id, minutes), closeToast(r))} />
         </div>
       </div>
     );

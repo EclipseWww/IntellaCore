@@ -19,10 +19,11 @@ test('座位图按求助状态着色、标出顺序和帮忙的同学', () => {
       { _id: '5', seat: '', status: 'open', text: '没有座位' }
     ]
   });
-  expect(map.A1).toMatchObject({ kind: 'waiting', order: 1, helperSeat: '' });
-  expect(map.B2).toMatchObject({ kind: 'offer', order: 2, helperSeat: 'C2' });
-  expect(map.C1).toMatchObject({ kind: 'peer', order: 3, helperSeat: 'D1' });
-  expect(map.D3).toMatchObject({ kind: 'teacher', order: 4 });
+  expect(map.A1).toMatchObject({ kind: 'waiting', order: 1, helperSeat: '', label: '等老师' });
+  expect(map.B2).toMatchObject({ kind: 'offer', order: 2, helperSeat: 'C2', label: '派给 C2' });
+  expect(map.C1).toMatchObject({ kind: 'peer', order: 3, helperSeat: 'D1', label: 'D1 帮忙' });
+  expect(map.D3).toMatchObject({ kind: 'teacher', order: 4, label: '老师辅导' });
+  expect(map.A1.request._id).toBe('1');
   expect(Object.keys(map)).toHaveLength(4);
   expect(helpBySeat(null)).toEqual({});
 });

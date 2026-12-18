@@ -1172,6 +1172,8 @@ const ClassroomManagement = () => {
         }}
         classId={selectedClass}
         helpBySeat={helpBySeat(help.data)}
+        helpNow={help.now}
+        onHelpChanged={help.reload}
         highlightStudentId={pickHighlightId}
         groupBySeat={groupBySeat}
       />
